@@ -19,6 +19,7 @@ import { useActiveAcademicYearLabel } from '@/lib/use-active-academic-year';
 import { useStudentDashboard } from '@/lib/use-student-data';
 import { getStudentNavLinks } from '@/lib/student-navigation';
 import { Labi } from '@/features/portal/mascot/labi';
+import { SchoolLogo } from '@/components/brand/school-logo';
 
 function normalizeStudentPath(pathname: string): string {
   if (pathname === '/siswa') return '/portal/siswa/dashboard';
@@ -119,9 +120,7 @@ export default function StudentLayout({ children }: { children: React.ReactNode 
         >
           {/* Brand Header */}
           <div className="px-5 py-4 border-b border-indigo-50 flex items-center gap-3">
-            <div className="w-10 h-10 rounded-2xl siswa-hero text-white flex items-center justify-center font-bold text-lg shrink-0 shadow-md">
-              <School className="w-5 h-5 text-white" />
-            </div>
+            <SchoolLogo size={40} className="shadow-md" />
             <div className="min-w-0 flex-1">
               <h1 className="font-extrabold text-sm text-slate-900 tracking-tight leading-tight">LABSCHOOL UM</h1>
               <p className="text-xs text-indigo-500 font-semibold truncate">Portal Belajar Siswa</p>

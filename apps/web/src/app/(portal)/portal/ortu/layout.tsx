@@ -22,6 +22,7 @@ import {
 import { GuardianProvider, useGuardian } from '@/lib/guardian-context';
 import { useAuth } from '@/providers/auth-provider';
 import { RoleGuard } from '@/components/shared/role-guard';
+import { SchoolLogo } from '@/components/brand/school-logo';
 import { RoleSwitcher } from '@/components/shell/shared/role-switcher';
 import { NotificationBell } from '@/components/notifications/notification-bell';
 import { useActiveAcademicYearLabel } from '@/lib/use-active-academic-year';
@@ -147,9 +148,7 @@ function GuardianShell({ children }: { children: React.ReactNode }) {
       >
         {/* Brand Header */}
         <div className="px-5 py-4 border-b border-slate-100 flex items-center gap-3 bg-white">
-          <div className="w-10 h-10 rounded-xl bg-emerald-800 text-white flex items-center justify-center font-bold text-lg shrink-0 shadow-xs">
-            <School className="w-5 h-5 text-white" />
-          </div>
+          <SchoolLogo size={40} className="shadow-xs" />
           <div className="min-w-0 flex-1">
             <h1 className="font-bold text-sm text-slate-900 tracking-tight leading-tight">LABSCHOOL UM</h1>
             <p className="text-xs text-slate-500 font-medium truncate">Portal Wali Murid</p>

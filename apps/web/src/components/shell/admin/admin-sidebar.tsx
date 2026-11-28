@@ -7,6 +7,7 @@ import { useAuth } from '@/providers/auth-provider';
 import { ADMIN_NAV_SECTIONS, NavItem } from '@/lib/rbac/navigation';
 import { hasPermission } from '@/lib/rbac/evaluator';
 import { cn } from '@/lib/utils';
+import { SchoolLogo } from '@/components/brand/school-logo';
 import {
   LayoutDashboard,
   Database,
@@ -181,9 +182,7 @@ export function AdminSidebar({
         {/* Header Logo */}
         <div className="flex h-16 items-center justify-between px-5 border-b border-blue-900/50">
           <Link href="/admin" className="flex items-center gap-2.5">
-            <div className="flex h-9 w-9 items-center justify-center rounded-md bg-brand-blue text-white shadow-sm">
-              <School className="h-5 w-5" />
-            </div>
+            <SchoolLogo size={36} />
             <div>
               <div className="font-bold text-sm tracking-wide text-white">SISTLABUM</div>
               <div className="text-[10px] text-blue-200/80 font-medium">Labschool UM</div>

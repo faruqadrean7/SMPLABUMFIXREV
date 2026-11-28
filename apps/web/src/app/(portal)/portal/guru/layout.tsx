@@ -32,6 +32,7 @@ import { RoleSwitcher } from '@/components/shell/shared/role-switcher';
 import { NotificationBell } from '@/components/notifications/notification-bell';
 import { useActiveAcademicYearLabel } from '@/lib/use-active-academic-year';
 import { useTeacherClasses, useTeacherSubjects } from '@/lib/use-teacher-data';
+import { SchoolLogo } from '@/components/brand/school-logo';
 
 interface NavLinkItem {
   name: string;
@@ -177,9 +178,7 @@ export default function TeacherLayout({ children }: { children: React.ReactNode 
         >
           {/* Brand Header */}
           <div className="px-5 py-4 border-b border-slate-100 flex items-center gap-3 bg-white">
-            <div className="w-10 h-10 rounded-xl bg-blue-900 text-white flex items-center justify-center font-bold text-lg shrink-0 shadow-xs">
-              <School className="w-5 h-5 text-white" />
-            </div>
+            <SchoolLogo size={40} className="shadow-xs" />
             <div className="min-w-0 flex-1">
               <h1 className="font-extrabold text-sm text-slate-900 tracking-tight leading-tight">LABSCHOOL UM</h1>
               <p className="text-xs text-slate-500 font-medium truncate">Portal Pembelajaran Guru</p>
