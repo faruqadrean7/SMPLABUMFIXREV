@@ -182,7 +182,7 @@ export function AdminSidebar({
         {/* Header Logo */}
         <div className="flex h-16 items-center justify-between px-5 border-b border-blue-900/50">
           <Link href="/admin" className="flex items-center gap-2.5">
-            <SchoolLogo size={36} />
+            <SchoolLogo size={40} />
             <div>
               <div className="font-bold text-sm tracking-wide text-white">SISTLABUM</div>
               <div className="text-[10px] text-blue-200/80 font-medium">Labschool UM</div>
