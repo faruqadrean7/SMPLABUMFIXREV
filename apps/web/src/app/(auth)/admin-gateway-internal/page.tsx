@@ -17,7 +17,7 @@ export default function SecretAdminGatePage() {
     <div className="min-h-screen bg-slate-900 flex flex-col justify-center py-12 sm:px-6 lg:px-8">
       <div className="sm:mx-auto sm:w-full sm:max-w-md text-center">
         <div className="mb-4 flex justify-center">
-          <SchoolLogo size={64} variant="plain" className="rounded-2xl bg-white p-1.5 shadow-lg ring-1 ring-white/20" />
+          <SchoolLogo size={72} className="shadow-lg ring-2 ring-white/25" priority />
         </div>
         <h1 className="text-xl font-bold tracking-tight text-white">
           SISTLABUM Back-Office Gateway

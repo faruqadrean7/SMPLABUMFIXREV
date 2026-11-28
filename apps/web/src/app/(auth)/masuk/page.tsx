@@ -25,7 +25,7 @@ function MasukContent() {
     <div className="min-h-screen bg-slate-50 flex flex-col justify-center py-12 sm:px-6 lg:px-8">
       <div className="sm:mx-auto sm:w-full sm:max-w-md text-center">
         <div className="mb-4 flex justify-center">
-          <SchoolLogo size={64} variant="plain" className="rounded-2xl bg-white p-1.5 shadow-md ring-1 ring-slate-200" />
+          <SchoolLogo size={72} className="shadow-md" priority />
         </div>
         <h1 className="text-2xl font-bold tracking-tight text-slate-900">
           Portal Sekolah Satu Pintu
