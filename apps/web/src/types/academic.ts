@@ -1506,6 +1506,31 @@ export interface ReportCardExtracurricularItem {
   description?: string;
 }
 
+export interface ReportCardTahfidzSurahItem {
+  id: string;
+  juz_number: number;
+  surah_number?: number | null;
+  surah_name: string;
+  ayah_range?: string | null;
+  assessment_type: 'setoran' | 'murajaah' | 'tasmi' | string;
+  score: number;
+  predicate: string;
+  progress_note?: string | null;
+  assessed_at?: string | null;
+  grader_name?: string | null;
+}
+
+export interface ReportCardTahfidzSnapshot {
+  target_juz: number;
+  current_juz: number;
+  last_tasmi_grade?: string | null;
+  tasmi_evaluator?: string | null;
+  progress_note?: string | null;
+  average_score?: number | null;
+  total_surahs: number;
+  surahs: ReportCardTahfidzSurahItem[];
+}
+
 export interface ReportCardSnapshot {
   school_name?: string;
   student: {
@@ -1528,6 +1553,7 @@ export interface ReportCardSnapshot {
   attendance: ReportCardAttendanceSummary;
   extracurriculars: ReportCardExtracurricularItem[];
   homeroom_note?: string;
+  tahfidz?: ReportCardTahfidzSnapshot | null;
   generated_at?: string;
 }
 

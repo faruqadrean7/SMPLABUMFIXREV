@@ -141,6 +141,30 @@ class MeStudentProgramController extends Controller
         }
     }
 
+    /**
+     * GET /api/v1/me/program/tahfidz
+     * Riwayat penilaian hafalan per surah, catatan progres, dan profil Tahfidz siswa aktif.
+     */
+    public function tahfidz(Request $request): JsonResponse
+    {
+        try {
+            $student = $this->getStudent($request);
+            if (! $student) {
+                return $this->errorResponse('Akses ditolak: Profil siswa tidak ditemukan.', 'FORBIDDEN', 403);
+            }
+
+            $data = $this->service->getTahfidzOverviewForStudent($student, $request->query(), true);
+
+            return $this->successResponse($data);
+        } catch (HttpException $e) {
+            return $this->handleHttpException($e);
+        } catch (Throwable $e) {
+            report($e);
+
+            return $this->errorResponse('Terjadi kesalahan saat memuat capaian Tahfidz.', 'INTERNAL_ERROR', 500);
+        }
+    }
+
     protected function handleHttpException(HttpException $e): JsonResponse
     {
         $code = match ($e->getStatusCode()) {

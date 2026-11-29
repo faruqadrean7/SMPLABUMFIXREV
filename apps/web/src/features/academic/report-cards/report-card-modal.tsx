@@ -457,6 +457,72 @@ export function ReportCardModal({
             </p>
           </div>
 
+          {/* Section 3B: Capaian Tahfidz Al-Qur'an (Khusus Siswa Program Tahfidz) */}
+          {snapshot.tahfidz && (
+            <div className="rounded-xl border border-emerald-200 p-4 space-y-3 bg-emerald-50/30">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h3 className="text-xs font-bold text-emerald-950 uppercase tracking-wider flex items-center gap-1.5">
+                  <BookOpen className="h-4 w-4 text-emerald-700" />
+                  E. Capaian Tahfidz Al-Qur&apos;an (Per Surah)
+                </h3>
+                <span className="text-[11px] font-semibold text-emerald-800">
+                  Target: {snapshot.tahfidz.target_juz} Juz &bull; Capaian: {snapshot.tahfidz.current_juz} Juz
+                  {snapshot.tahfidz.last_tasmi_grade ? ` (${snapshot.tahfidz.last_tasmi_grade})` : ''}
+                </span>
+              </div>
+
+              <div className="overflow-x-auto rounded-lg border border-emerald-200 bg-white">
+                <table className="w-full text-left text-xs border-collapse">
+                  <thead className="bg-emerald-50 text-emerald-900 font-semibold border-b border-emerald-200">
+                    <tr>
+                      <th className="px-3 py-2 w-10 text-center">No</th>
+                      <th className="px-3 py-2 w-14 text-center">Juz</th>
+                      <th className="px-3 py-2">Nama Surah</th>
+                      <th className="px-3 py-2 w-20 text-center">Nilai</th>
+                      <th className="px-3 py-2 w-28 text-center">Predikat</th>
+                      <th className="px-3 py-2">Catatan Progres Hafalan</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-emerald-100">
+                    {snapshot.tahfidz.surahs.length === 0 ? (
+                      <tr>
+                        <td colSpan={6} className="px-4 py-4 text-center text-gray-400 italic">
+                          Belum ada penilaian surah Tahfidz pada semester ini.
+                        </td>
+                      </tr>
+                    ) : (
+                      snapshot.tahfidz.surahs.map((ts, idx) => (
+                        <tr key={ts.id || idx}>
+                          <td className="px-3 py-2 text-center text-gray-500">{idx + 1}</td>
+                          <td className="px-3 py-2 text-center text-gray-700">{ts.juz_number}</td>
+                          <td className="px-3 py-2 font-semibold text-gray-900">
+                            {ts.surah_name}
+                            {ts.ayah_range ? (
+                              <span className="block text-[10px] font-normal text-gray-500">
+                                Ayat: {ts.ayah_range}
+                              </span>
+                            ) : null}
+                          </td>
+                          <td className="px-3 py-2 text-center font-bold text-gray-900">{ts.score}</td>
+                          <td className="px-3 py-2 text-center font-semibold text-emerald-800">
+                            {ts.predicate}
+                          </td>
+                          <td className="px-3 py-2 text-gray-700">{ts.progress_note || '-'}</td>
+                        </tr>
+                      ))
+                    )}
+                  </tbody>
+                </table>
+              </div>
+
+              {snapshot.tahfidz.progress_note && (
+                <p className="text-xs text-emerald-950 bg-white border border-emerald-200 rounded-lg px-3 py-2">
+                  <strong>Catatan Pembina Tahfidz:</strong> {snapshot.tahfidz.progress_note}
+                </p>
+              )}
+            </div>
+          )}
+
           {/* Section 4: Pengesahan & Token QR Code Verifikasi */}
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-6 pt-4 border-t border-gray-200 text-center text-xs">
             {/* Tanda Tangan Wali Murid */}

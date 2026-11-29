@@ -500,8 +500,9 @@ class ReportCardService
 
         $siteProfile = app(SiteSettingService::class)->getSiteProfile();
         $schoolName = $siteProfile['identity']['name'] ?? 'SMP Laboratorium UM';
+        $tahfidzSnapshot = app(ProgramKhususService::class)->compileSemesterTahfidzSnapshot($student, $semester);
 
-        return [
+        $snapshot = [
             'school_name' => $schoolName,
             'student' => $studentData,
             'semester' => $semesterData,
@@ -511,6 +512,12 @@ class ReportCardService
             'homeroom_note' => $homeroomNote,
             'generated_at' => now()->toIso8601String(),
         ];
+
+        if ($tahfidzSnapshot !== null) {
+            $snapshot['tahfidz'] = $tahfidzSnapshot;
+        }
+
+        return $snapshot;
     }
 
     /**

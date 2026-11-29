@@ -3,9 +3,10 @@
 import React from 'react';
 import Link from 'next/link';
 import { BookOpen, CheckCircle2, UserCheck, ArrowLeft } from 'lucide-react';
-import { useStudentDashboard } from '@/lib/use-student-data';
+import { useStudentDashboard, useStudentTahfidz } from '@/lib/use-student-data';
 import { LoadingSpinner } from '@/components/shared/loading-spinner';
 import { StudentError } from '@/features/portal/mascot/student-states';
+import { TahfidzRecordsView } from '@/components/shared/tahfidz-records-view';
 import {
   ProgramMaterialsCard,
   ProgramTargetsCard,
@@ -14,6 +15,7 @@ import {
 
 export default function StudentHafalanPage() {
   const { data: studentDash, isLoading, isError, refetch } = useStudentDashboard();
+  const tahfidzQuery = useStudentTahfidz(true);
 
   if (isLoading) {
     return (
@@ -94,6 +96,15 @@ export default function StudentHafalanPage() {
           <p className="text-xs text-slate-500 mt-2">Halaqah harian: 06:45 - 07:15 WIB</p>
         </div>
       </div>
+
+      {/* Nilai Per Surah & Catatan Progres Hafalan */}
+      <TahfidzRecordsView
+        data={tahfidzQuery?.data}
+        isLoading={Boolean(tahfidzQuery?.isLoading)}
+        isError={Boolean(tahfidzQuery?.isError)}
+        onRetry={() => tahfidzQuery?.refetch?.()}
+        showSummaryBanner
+      />
 
       {/* Program Tasks Section */}
       <ProgramTasksCard

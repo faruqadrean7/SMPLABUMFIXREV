@@ -15,6 +15,7 @@ export interface TahfidzProfileData {
   last_tasmi_date?: string;
   last_tasmi_grade?: string;
   tasmi_evaluator?: string;
+  progress_summary?: string | null;
   mutabaah_today?: {
     sholat_fardhu: number;
     tilawah_pages: number;
@@ -22,6 +23,35 @@ export interface TahfidzProfileData {
     tahajud: boolean;
     updated_at?: string;
   };
+}
+
+export interface TahfidzSurahRecord {
+  id: string;
+  semester_id?: string | null;
+  semester_name?: string | null;
+  juz_number: number;
+  surah_number?: number | null;
+  surah_name: string;
+  ayah_range?: string | null;
+  assessment_type: 'setoran' | 'murajaah' | 'tasmi' | string;
+  score: number;
+  predicate: string;
+  progress_note?: string | null;
+  assessed_at?: string | null;
+  grader_name?: string | null;
+}
+
+export interface TahfidzOverviewData {
+  program_type: StudentProgramType | string;
+  profile: TahfidzProfileData;
+  stats: {
+    current_juz: number;
+    target_juz: number;
+    average_score: number | null;
+    total_records: number;
+    distinct_surahs: number;
+  };
+  records: TahfidzSurahRecord[];
 }
 
 export interface IcpProfileData {
@@ -597,6 +627,18 @@ export function useRegisterExtracurricular() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['student-extracurriculars'] });
     },
+  });
+}
+
+export function useStudentTahfidz(enabled = true) {
+  return useQuery({
+    queryKey: ['student-tahfidz'],
+    queryFn: async () => {
+      const res = await apiClient.get<ApiResponse<TahfidzOverviewData>>('/me/program/tahfidz');
+      return res.data.data;
+    },
+    enabled,
+    staleTime: 1000 * 60 * 2,
   });
 }
 

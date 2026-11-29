@@ -52,6 +52,7 @@ import {
 import { useTeacherClasses } from '@/lib/use-teacher-data';
 import { PermissionGate } from '@/components/shared/permission-gate';
 import { ConfirmDialog } from '@/components/shared/confirm-dialog';
+import { TahfidzAssessmentPanel } from '@/features/portal/guru/tahfidz-assessment-panel';
 import { toast } from '@/components/ui/toast';
 import { cn } from '@/lib/utils';
 
@@ -104,7 +105,7 @@ type TargetFormValues = z.infer<typeof targetFormSchema>;
 type GradingFormValues = z.infer<typeof gradingFormSchema>;
 
 export default function TeacherProgramKhususPage() {
-  const [activeTab, setActiveTab] = useState<'materi' | 'tugas' | 'target'>('materi');
+  const [activeTab, setActiveTab] = useState<'materi' | 'tugas' | 'target' | 'tahfidz'>('materi');
   const [selectedProgram, setSelectedProgram] = useState<string>('all');
   const [searchQuery, setSearchQuery] = useState<string>('');
 
@@ -501,6 +502,17 @@ export default function TeacherProgramKhususPage() {
             )}
           >
             <Target className="w-3.5 h-3.5" /> Target Capaian
+          </button>
+          <button
+            onClick={() => setActiveTab('tahfidz')}
+            className={cn(
+              'px-3.5 py-1.5 rounded-md transition-all inline-flex items-center gap-1.5 cursor-pointer',
+              activeTab === 'tahfidz'
+                ? 'bg-white text-emerald-900 shadow-2xs font-extrabold'
+                : 'text-slate-600 hover:text-slate-900'
+            )}
+          >
+            <Award className="w-3.5 h-3.5" /> Penilaian Tahfidz
           </button>
         </div>
 
@@ -978,6 +990,11 @@ export default function TeacherProgramKhususPage() {
           </div>
         </div>
       )}
+
+      {/* =====================================================================
+          TAB 4: PENILAIAN TAHFIDZ PER SURAH & PROGRES HAFALAN
+          ===================================================================== */}
+      {activeTab === 'tahfidz' && <TahfidzAssessmentPanel searchQuery={searchQuery} />}
 
       {/* =====================================================================
           DRAWER / MODAL: TELAAH SUBMISSION TUGAS

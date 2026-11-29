@@ -1,6 +1,7 @@
 import React from 'react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import * as StudentDataHooks from '@/lib/use-student-data';
 import * as GuardianContext from '@/lib/guardian-context';
 import SiswaNilaiPage from '@/app/(portal)/portal/siswa/nilai/page';
@@ -122,7 +123,12 @@ describe('P1-17: Portal Rapor UI, 4-Level Kurikulum Merdeka Template, & Print Hy
       meta: { total: 1, page: 1, per_page: 20, total_pages: 1 },
     } as any);
 
-    render(<OrtuNilaiPage />);
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={queryClient}>
+        <OrtuNilaiPage />
+      </QueryClientProvider>
+    );
 
     const progressTab = screen.getByRole('button', { name: /E-Progress Report/i });
     fireEvent.click(progressTab);

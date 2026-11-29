@@ -13,6 +13,7 @@ use App\Models\Semester;
 use App\Models\Student;
 use App\Models\StudentPoint;
 use App\Models\TeachingAssignment;
+use App\Services\ProgramKhususService;
 use App\Traits\ApiResponse;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -442,7 +443,7 @@ class MeChildController extends Controller
         foreach ($achievements as $ach) {
             $dateStr = $ach->achieved_at ? $ach->achieved_at->format('d M Y') : $ach->created_at->format('d M Y');
             $items->push([
-                'id' => 'ach-' . $ach->id,
+                'id' => 'ach-'.$ach->id,
                 'student_id' => $student->id,
                 'kind' => 'prestasi',
                 'title' => $ach->title,
@@ -458,7 +459,7 @@ class MeChildController extends Controller
             $isViolation = ($sp->pointType?->kind === 'pelanggaran');
             $dateStr = $sp->point_date ? $sp->point_date->format('d M Y') : $sp->created_at->format('d M Y');
             $items->push([
-                'id' => 'pt-' . $sp->id,
+                'id' => 'pt-'.$sp->id,
                 'student_id' => $student->id,
                 'kind' => $isViolation ? 'pelanggaran' : 'prestasi',
                 'title' => $sp->pointType?->name ?: ($isViolation ? 'Pelanggaran Kedisiplinan' : 'Apresiasi Karakter'),
@@ -489,5 +490,25 @@ class MeChildController extends Controller
             'achievementsCount' => $achievements->count(),
             'items' => $items->values()->all(),
         ]);
+    }
+
+    /**
+     * GET /api/v1/me/children/{child}/tahfidz
+     * Capaian hafalan per surah, target Juz, dan catatan pembina Tahfidz anak perwalian.
+     */
+    public function tahfidz(Request $request, string $child, ProgramKhususService $programService): JsonResponse
+    {
+        if ($err = $this->verifyAccess($request, $child)) {
+            return $err;
+        }
+
+        $student = Student::with(['activeClasses', 'programProfile'])->find($child);
+        if (! $student) {
+            return $this->errorResponse('Data anak tidak ditemukan.', 'NOT_FOUND', 404);
+        }
+
+        $data = $programService->getTahfidzOverviewForStudent($student, $request->query(), false);
+
+        return $this->successResponse($data);
     }
 }

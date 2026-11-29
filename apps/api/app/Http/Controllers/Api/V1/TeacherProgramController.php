@@ -7,9 +7,12 @@ use App\Http\Requests\Program\GradeProgramSubmissionRequest;
 use App\Http\Requests\Program\StoreProgramMaterialRequest;
 use App\Http\Requests\Program\StoreProgramTargetRequest;
 use App\Http\Requests\Program\StoreProgramTaskRequest;
+use App\Http\Requests\Program\StoreTahfidzRecordRequest;
 use App\Http\Requests\Program\UpdateProgramMaterialRequest;
 use App\Http\Requests\Program\UpdateProgramTargetRequest;
 use App\Http\Requests\Program\UpdateProgramTaskRequest;
+use App\Http\Requests\Program\UpdateTahfidzRecordRequest;
+use App\Http\Requests\Program\UpsertTahfidzProfileRequest;
 use App\Services\ProgramKhususService;
 use App\Traits\ApiResponse;
 use Illuminate\Http\JsonResponse;
@@ -290,6 +293,100 @@ class TeacherProgramController extends Controller
             report($e);
 
             return $this->errorResponse('Terjadi kesalahan saat menyimpan penilaian tugas.', 'INTERNAL_ERROR', 500);
+        }
+    }
+
+    // =========================================================================
+    // PENILAIAN TAHFIDZ PER SURAH & PROGRES HAFALAN
+    // =========================================================================
+
+    public function tahfidzStudents(Request $request): JsonResponse
+    {
+        try {
+            $students = $this->service->listTahfidzStudentsForTeacher($request->user(), $request->query());
+
+            return $this->successResponse($students);
+        } catch (HttpException $e) {
+            return $this->handleHttpException($e);
+        } catch (Throwable $e) {
+            report($e);
+
+            return $this->errorResponse('Terjadi kesalahan saat memuat daftar siswa Tahfidz.', 'INTERNAL_ERROR', 500);
+        }
+    }
+
+    public function indexTahfidzRecords(Request $request): JsonResponse
+    {
+        try {
+            $paginator = $this->service->listTahfidzRecordsForTeacher($request->user(), $request->query());
+
+            return $this->paginatedResponse($paginator);
+        } catch (HttpException $e) {
+            return $this->handleHttpException($e);
+        } catch (Throwable $e) {
+            report($e);
+
+            return $this->errorResponse('Terjadi kesalahan saat memuat penilaian Tahfidz.', 'INTERNAL_ERROR', 500);
+        }
+    }
+
+    public function storeTahfidzRecord(StoreTahfidzRecordRequest $request): JsonResponse
+    {
+        try {
+            $record = $this->service->createTahfidzRecord($request->user(), $request->validated(), $request);
+
+            return $this->successResponse($record, 201, ['message' => 'Penilaian hafalan surah berhasil disimpan.']);
+        } catch (HttpException $e) {
+            return $this->handleHttpException($e);
+        } catch (Throwable $e) {
+            report($e);
+
+            return $this->errorResponse('Terjadi kesalahan saat menyimpan penilaian Tahfidz.', 'INTERNAL_ERROR', 500);
+        }
+    }
+
+    public function updateTahfidzRecord(UpdateTahfidzRecordRequest $request, string $id): JsonResponse
+    {
+        try {
+            $record = $this->service->updateTahfidzRecord($request->user(), $id, $request->validated(), $request);
+
+            return $this->successResponse($record, 200, ['message' => 'Penilaian hafalan surah berhasil diperbarui.']);
+        } catch (HttpException $e) {
+            return $this->handleHttpException($e);
+        } catch (Throwable $e) {
+            report($e);
+
+            return $this->errorResponse('Terjadi kesalahan saat memperbarui penilaian Tahfidz.', 'INTERNAL_ERROR', 500);
+        }
+    }
+
+    public function destroyTahfidzRecord(Request $request, string $id): JsonResponse
+    {
+        try {
+            $this->service->deleteTahfidzRecord($request->user(), $id, $request);
+
+            return $this->successResponse(['id' => $id], 200, ['message' => 'Penilaian hafalan surah berhasil dihapus.']);
+        } catch (HttpException $e) {
+            return $this->handleHttpException($e);
+        } catch (Throwable $e) {
+            report($e);
+
+            return $this->errorResponse('Terjadi kesalahan saat menghapus penilaian Tahfidz.', 'INTERNAL_ERROR', 500);
+        }
+    }
+
+    public function upsertTahfidzProfile(UpsertTahfidzProfileRequest $request, string $studentId): JsonResponse
+    {
+        try {
+            $meta = $this->service->upsertTahfidzProfile($request->user(), $studentId, $request->validated(), $request);
+
+            return $this->successResponse($meta, 200, ['message' => 'Target & catatan progres Tahfidz berhasil disimpan.']);
+        } catch (HttpException $e) {
+            return $this->handleHttpException($e);
+        } catch (Throwable $e) {
+            report($e);
+
+            return $this->errorResponse('Terjadi kesalahan saat menyimpan ringkasan Tahfidz.', 'INTERNAL_ERROR', 500);
         }
     }
 
