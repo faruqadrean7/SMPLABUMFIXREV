@@ -1420,12 +1420,71 @@ class ProgramKhususService
             ->get();
 
         $isTahfidzStudent = $this->resolveEffectiveProgram($student) === 'tahfidz';
+        $student->loadMissing('programProfile');
+        $meta = $student->programProfile?->meta_data ?? [];
+
+        return $this->buildTahfidzSnapshot($records, $isTahfidzStudent, $meta);
+    }
+
+    /**
+     * Versi batch untuk generate rapor satu kelas.
+     *
+     * Sebelumnya snapshot Tahfidz dikompilasi per siswa sehingga menambah
+     * 4-5 query per siswa (N+1). Metode ini mengambil seluruh catatan dalam
+     * satu query, lalu memetakan hasilnya per student_id.
+     *
+     * @return array<string, array|null>  [student_id => snapshot]
+     */
+    public function compileSemesterTahfidzSnapshots($students, Semester $semester): array
+    {
+        $students = collect($students);
+
+        if ($students->isEmpty() || ! Schema::hasTable('tahfidz_records')) {
+            return [];
+        }
+
+        $studentIds = $students->pluck('id')->all();
+
+        $recordsByStudent = TahfidzRecord::with(['grader:id,username', 'grader.teacher:id,user_id,full_name'])
+            ->whereIn('student_id', $studentIds)
+            ->where(function ($q) use ($semester) {
+                $q->where('semester_id', $semester->id);
+                if ($semester->start_date && $semester->end_date) {
+                    $q->orWhere(function ($sub) use ($semester) {
+                        $sub->whereNull('semester_id')
+                            ->whereBetween('assessed_at', [$semester->start_date, $semester->end_date]);
+                    });
+                }
+            })
+            ->orderByDesc('assessed_at')
+            ->orderByDesc('created_at')
+            ->get()
+            ->groupBy('student_id');
+
+        $profiles = StudentProgramProfile::whereIn('student_id', $studentIds)
+            ->get()
+            ->keyBy('student_id');
+
+        $snapshots = [];
+        foreach ($students as $student) {
+            $snapshots[$student->id] = $this->buildTahfidzSnapshot(
+                $recordsByStudent->get($student->id, collect()),
+                $this->resolveEffectiveProgram($student) === 'tahfidz',
+                $profiles->get($student->id)?->meta_data ?? []
+            );
+        }
+
+        return $snapshots;
+    }
+
+    /**
+     * Penyusun snapshot dari data yang sudah dimuat (dipakai versi tunggal & batch).
+     */
+    protected function buildTahfidzSnapshot($records, bool $isTahfidzStudent, array $meta): ?array
+    {
         if (! $isTahfidzStudent && $records->isEmpty()) {
             return null;
         }
-
-        $student->loadMissing('programProfile');
-        $meta = $student->programProfile?->meta_data ?? [];
 
         // Seleksi per surah: prioritaskan penilaian 'tasmi' terbaru, fallback ke penilaian terbaru
         $perSurah = $records

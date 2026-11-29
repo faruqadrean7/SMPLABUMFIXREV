@@ -236,6 +236,10 @@ class ReportCardService
                 ->get()
                 ->keyBy('student_id');
 
+            // Snapshot Tahfidz dimuat sekali untuk seluruh siswa (cegah N+1)
+            $tahfidzByStudent = app(ProgramKhususService::class)
+                ->compileSemesterTahfidzSnapshots($students, $semester);
+
             foreach ($students as $student) {
                 $existingReport = $existingReports->get($student->id);
 
@@ -255,6 +259,7 @@ class ReportCardService
                     'extracurriculars' => $extracurricularsByStudent->get($student->id, collect()),
                     'latest_char_note' => $charNotesByStudent->get($student->id),
                     'attendance_aggregator' => $attendanceAggregator,
+                    'tahfidz' => $tahfidzByStudent[$student->id] ?? null,
                 ]);
 
                 $report = $existingReport ?? new ReportCard;
@@ -500,7 +505,10 @@ class ReportCardService
 
         $siteProfile = app(SiteSettingService::class)->getSiteProfile();
         $schoolName = $siteProfile['identity']['name'] ?? 'SMP Laboratorium UM';
-        $tahfidzSnapshot = app(ProgramKhususService::class)->compileSemesterTahfidzSnapshot($student, $semester);
+        // Pakai hasil batch bila tersedia; fallback ke kompilasi tunggal (mis. pratinjau 1 siswa)
+        $tahfidzSnapshot = array_key_exists('tahfidz', $preloaded)
+            ? $preloaded['tahfidz']
+            : app(ProgramKhususService::class)->compileSemesterTahfidzSnapshot($student, $semester);
 
         $snapshot = [
             'school_name' => $schoolName,
