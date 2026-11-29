@@ -12,10 +12,10 @@ use App\Models\Semester;
 use App\Models\TeachingMaterial;
 use App\Models\User;
 use App\Services\LmsService;
+use App\Services\Storage\FileStorageService;
 use App\Traits\ApiResponse;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\URL;
 use Illuminate\Support\Str;
 use Symfony\Component\HttpKernel\Exception\HttpException;
 
@@ -23,6 +23,13 @@ class TeacherLmsController extends Controller
 {
     use ApiResponse;
     use TeacherPortalContextTrait;
+
+    protected FileStorageService $fileStorageService;
+
+    public function __construct(?FileStorageService $fileStorageService = null)
+    {
+        $this->fileStorageService = $fileStorageService ?? app(FileStorageService::class);
+    }
 
     /**
      * GET /api/v1/me/teacher/materials
@@ -109,6 +116,9 @@ class TeacherLmsController extends Controller
             $ownedFile = File::find($fileId);
             if (! $ownedFile) {
                 return $this->errorResponse('Berkas materi tidak ditemukan.', 'VALIDATION_ERROR', 422);
+            }
+            if (! $user->hasRole('super_admin') && ! empty($ownedFile->school_id) && (string) $ownedFile->school_id !== (string) $user->school_id) {
+                return $this->errorResponse('Akses ditolak: Berkas berada di luar sekolah penugasan Anda.', 'FORBIDDEN', 403);
             }
             if ((string) $ownedFile->owner_id !== (string) $user->id && ! $user->hasRole(['super_admin', 'admin'])) {
                 return $this->errorResponse('Akses ditolak: Anda tidak memiliki hak pakai atas berkas ini.', 'FORBIDDEN', 403);
@@ -283,7 +293,8 @@ class TeacherLmsController extends Controller
             return $this->errorResponse('Akses ditolak: Profil guru tidak ditemukan.', 'FORBIDDEN', 403);
         }
 
-        $assignment = Assignment::where('id', $id)
+        $assignment = Assignment::with('class:id,school_id')
+            ->where('id', $id)
             ->where('teacher_id', $teacher->id)
             ->first();
 
@@ -291,11 +302,15 @@ class TeacherLmsController extends Controller
             return $this->errorResponse('Tugas tidak ditemukan atau bukan milik Anda.', 'FORBIDDEN', 403);
         }
 
+        $user = $request->user();
+        if (! $user->hasRole('super_admin') && ! empty($assignment->class?->school_id) && (string) $assignment->class->school_id !== (string) $user->school_id) {
+            return $this->errorResponse('Akses ditolak: Tugas berada di luar sekolah penugasan Anda.', 'FORBIDDEN', 403);
+        }
+
         $submissions = AssignmentSubmission::with(['student', 'file'])
             ->where('assignment_id', $id)
             ->get();
 
-        $user = $request->user();
         $dueAt = $assignment->due_at;
 
         $data = $submissions->map(function (AssignmentSubmission $sub) use ($assignment, $dueAt, $user) {
@@ -518,22 +533,16 @@ class TeacherLmsController extends Controller
     }
 
     /**
-     * Resolusi URL unduhan berkas (signed URL untuk berkas privat, URL storage untuk berkas publik).
+     * Resolusi URL unduhan berkas melalui FileStorageService::getFileUrl() agar otorisasi, TTL, dan school scope seragam.
      */
     protected function resolveFileDownloadUrl(File $file, ?User $user): ?string
     {
-        if ($file->visibility !== 'publik' && $file->visibility !== 'public') {
-            if (! $user) {
-                return null;
-            }
-
-            return URL::temporarySignedRoute(
-                'files.download.signed',
-                now()->addMinutes(5),
-                ['id' => $file->id, 'uid' => $user->id]
-            );
+        if (! $user && $file->visibility !== 'publik' && $file->visibility !== 'public') {
+            return null;
         }
 
-        return $file->url;
+        $payload = $this->fileStorageService->getFileUrl($file->id, $user, 300);
+
+        return $payload['url'] ?? null;
     }
 }

@@ -18,27 +18,51 @@ use Symfony\Component\HttpKernel\Exception\HttpException;
 class AcademicJournalService
 {
     /**
-     * BE-ACD-02: List journals with filtering and scoping.
+     * Cek apakah pengguna adalah administrator akademik yang berwenang mengakses seluruh jurnal sekolahnya.
+     */
+    protected function isJournalAdmin(User $user): bool
+    {
+        return $user->hasRole(['super_admin', 'admin_tu', 'principal', 'curriculum'])
+            || $user->hasPermission('academic.schedule.manage');
+    }
+
+    /**
+     * BE-ACD-02: List journals with filtering and strict role/ownership scoping.
      */
     public function listJournals(array $filters, Request $request): LengthAwarePaginator
     {
-        /** @var User $currentUser */
+        /** @var User|null $currentUser */
         $currentUser = $request->user();
+        if (! $currentUser) {
+            throw new HttpException(401, 'Unauthenticated');
+        }
+
         $teacher = Teacher::where('user_id', $currentUser->id)->first();
-        $isAdmin = $currentUser->hasRole('super_admin')
-            || $currentUser->hasPermission('academic.schedule.manage')
-            || $currentUser->hasPermission('academic.journal.read');
+        $isAdmin = $this->isJournalAdmin($currentUser);
+
+        if (! $isAdmin && ! $teacher) {
+            throw new HttpException(403, 'Akses ditolak: Hanya guru atau administrator akademik yang berhak melihat daftar jurnal mengajar.');
+        }
 
         $query = Journal::with([
             'schedule.class',
             'schedule.subject',
             'schedule.timeSlot',
             'schedule.room',
-            'teacher.user',
+            'teacher:id,user_id,nip,full_name',
         ])->withCount('attendances');
 
-        // Scoping: Jika guru biasa tanpa permission global, batasi hanya jurnal miliknya
-        if (! $isAdmin && $teacher) {
+        if (! $currentUser->hasRole('super_admin')) {
+            if (! empty($currentUser->school_id)) {
+                $schoolId = $currentUser->school_id;
+                $query->whereHas('schedule.class', fn ($q) => $q->where('school_id', $schoolId));
+            } else {
+                $query->whereHas('schedule.class', fn ($q) => $q->whereNull('school_id'));
+            }
+        }
+
+        // Scoping: Guru hanya boleh melihat jurnal mengajar miliknya sendiri
+        if (! $isAdmin) {
             $query->where('teacher_id', $teacher->id);
         }
 
@@ -76,18 +100,38 @@ class AcademicJournalService
     }
 
     /**
-     * BE-ACD-02: Get journal detail with schedule and attendance records.
+     * BE-ACD-02: Get journal detail with schedule and attendance records (scoped by ownership).
      */
     public function getJournal(string $id, Request $request): Journal
     {
-        return Journal::with([
+        /** @var User|null $currentUser */
+        $currentUser = $request->user();
+        if (! $currentUser) {
+            throw new HttpException(401, 'Unauthenticated');
+        }
+
+        $journal = Journal::with([
             'schedule.class',
             'schedule.subject',
             'schedule.timeSlot',
             'schedule.room',
-            'teacher.user',
-            'attendances.student.user',
+            'schedule.teacher:id,school_id',
+            'teacher:id,user_id,school_id,nip,full_name',
+            'attendances.student:id,user_id,nis,nisn,full_name',
         ])->findOrFail($id);
+
+        $this->assertJournalSchoolScope($currentUser, $journal->schedule, $journal->teacher);
+
+        if ($this->isJournalAdmin($currentUser)) {
+            return $journal;
+        }
+
+        $teacher = Teacher::where('user_id', $currentUser->id)->first();
+        if (! $teacher || (string) $journal->teacher_id !== (string) $teacher->id) {
+            throw new HttpException(403, 'Akses ditolak: Anda hanya dapat melihat detail jurnal mengajar milik Anda sendiri.');
+        }
+
+        return $journal;
     }
 
     /**
@@ -100,9 +144,10 @@ class AcademicJournalService
         $teacher = Teacher::where('user_id', $currentUser->id)->first();
         $isAdmin = $currentUser->hasRole('super_admin') || $currentUser->hasPermission('academic.schedule.manage');
 
-        $schedule = Schedule::with(['class'])->findOrFail($data['schedule_id']);
+        $schedule = Schedule::with(['class', 'subject', 'teacher'])->findOrFail($data['schedule_id']);
+        $this->assertJournalSchoolScope($currentUser, $schedule, $teacher);
 
-        // 1. Otorisasi: Hanya guru penugas atau admin
+        // 1. Otorisasi: Hanya guru penugas atau admin (pada sekolah yang sama)
         if (! $isAdmin && (! $teacher || $teacher->id !== $schedule->teacher_id)) {
             throw new HttpException(403, 'Hanya guru penugas jadwal ini yang berhak mengisi jurnal mengajar.');
         }
@@ -158,7 +203,8 @@ class AcademicJournalService
         $teacher = Teacher::where('user_id', $currentUser->id)->first();
         $isAdmin = $currentUser->hasRole('super_admin') || $currentUser->hasPermission('academic.schedule.manage');
 
-        $journal = Journal::with(['schedule.class'])->findOrFail($id);
+        $journal = Journal::with(['schedule.class', 'schedule.subject', 'schedule.teacher', 'teacher'])->findOrFail($id);
+        $this->assertJournalSchoolScope($currentUser, $journal->schedule, $journal->teacher);
 
         // 1. Otorisasi kepemilikan
         if (! $isAdmin && (! $teacher || $teacher->id !== $journal->teacher_id)) {
@@ -224,7 +270,8 @@ class AcademicJournalService
         $teacher = Teacher::where('user_id', $currentUser->id)->first();
         $isAdmin = $currentUser->hasRole('super_admin') || $currentUser->hasPermission('academic.schedule.manage');
 
-        $journal = Journal::with(['schedule.class'])->findOrFail($id);
+        $journal = Journal::with(['schedule.class', 'schedule.subject', 'schedule.teacher', 'teacher'])->findOrFail($id);
+        $this->assertJournalSchoolScope($currentUser, $journal->schedule, $journal->teacher);
 
         if (! $isAdmin && (! $teacher || $teacher->id !== $journal->teacher_id)) {
             throw new HttpException(403, 'Hanya guru pembuat/penugas jurnal ini yang dapat menghapus jurnal.');
@@ -255,6 +302,32 @@ class AcademicJournalService
                 $request
             );
         });
+    }
+
+    protected function assertJournalSchoolScope(User $user, ?Schedule $schedule, ?Teacher $teacher = null): void
+    {
+        if ($user->hasRole('super_admin')) {
+            return;
+        }
+
+        if ($schedule) {
+            $schedule->loadMissing(['class:id,school_id', 'subject:id,school_id', 'teacher:id,school_id']);
+        }
+
+        $schoolIds = array_values(array_unique(array_filter([
+            $schedule?->class?->school_id,
+            $schedule?->subject?->school_id,
+            $schedule?->teacher?->school_id,
+            $teacher?->school_id,
+        ], fn ($v) => ! empty($v))));
+
+        if (count($schoolIds) > 1) {
+            throw new HttpException(403, 'Akses ditolak: Relasi sekolah pada jadwal/jurnal mengajar tidak konsisten.');
+        }
+
+        if (! empty($schoolIds) && (string) $user->school_id !== (string) $schoolIds[0]) {
+            throw new HttpException(403, 'Akses ditolak: Jurnal mengajar berada di luar sekolah penugasan Anda.');
+        }
     }
 
     /**

@@ -246,6 +246,7 @@ class CbtOperationalAndSecurityAuditTest extends TestCase
         $startRes = $this->actingAs($this->studentUser, 'sanctum')
             ->postJson("/api/v1/exams/{$this->exam->id}/start-session", ['token' => 'ABC123']);
         $startRes->assertStatus(200);
+        $lockToken = $startRes->json('data.session_lock_token');
 
         $payload = [
             'question_id' => $this->qPg->id,
@@ -255,11 +256,13 @@ class CbtOperationalAndSecurityAuditTest extends TestCase
 
         // Kirim request pertama
         $res1 = $this->actingAs($this->studentUser, 'sanctum')
+            ->withHeaders(['X-Exam-Session-Token' => $lockToken])
             ->postJson("/api/v1/exams/{$this->exam->id}/save-answer", $payload);
         $res1->assertStatus(200)->assertJsonPath('data.is_saved', true);
 
         // Kirim request identik kedua (simulasi network retry)
         $res2 = $this->actingAs($this->studentUser, 'sanctum')
+            ->withHeaders(['X-Exam-Session-Token' => $lockToken])
             ->postJson("/api/v1/exams/{$this->exam->id}/save-answer", $payload);
         $res2->assertStatus(200)->assertJsonPath('data.is_saved', true);
 
@@ -351,16 +354,19 @@ class CbtOperationalAndSecurityAuditTest extends TestCase
      */
     public function test_be_cbt_19_double_finish_request_is_handled_idempotently_without_race_condition(): void
     {
-        $this->actingAs($this->studentUser, 'sanctum')
+        $startRes = $this->actingAs($this->studentUser, 'sanctum')
             ->postJson("/api/v1/exams/{$this->exam->id}/start-session", ['token' => 'ABC123']);
+        $lockToken = $startRes->json('data.session_lock_token');
 
         $res1 = $this->actingAs($this->studentUser, 'sanctum')
+            ->withHeaders(['X-Exam-Session-Token' => $lockToken])
             ->postJson("/api/v1/exams/{$this->exam->id}/finish-session");
         $res1->assertStatus(200)
             ->assertJsonPath('data.status', 'selesai');
 
         // Request submit kedua
         $res2 = $this->actingAs($this->studentUser, 'sanctum')
+            ->withHeaders(['X-Exam-Session-Token' => $lockToken])
             ->postJson("/api/v1/exams/{$this->exam->id}/finish-session");
         $res2->assertStatus(200)
             ->assertJsonPath('data.status', 'selesai')
@@ -425,10 +431,12 @@ class CbtOperationalAndSecurityAuditTest extends TestCase
      */
     public function test_be_cbt_19_session_questions_endpoint_strictly_masks_answer_keys(): void
     {
-        $this->actingAs($this->studentUser, 'sanctum')
+        $startRes = $this->actingAs($this->studentUser, 'sanctum')
             ->postJson("/api/v1/exams/{$this->exam->id}/start-session", ['token' => 'ABC123']);
+        $lockToken = $startRes->json('data.session_lock_token');
 
         $response = $this->actingAs($this->studentUser, 'sanctum')
+            ->withHeaders(['X-Exam-Session-Token' => $lockToken])
             ->getJson("/api/v1/exams/{$this->exam->id}/session-questions");
 
         $response->assertStatus(200);

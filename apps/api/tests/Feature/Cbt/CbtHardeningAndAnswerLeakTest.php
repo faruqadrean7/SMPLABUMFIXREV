@@ -195,9 +195,11 @@ class CbtHardeningAndAnswerLeakTest extends TestCase
         $startRes = $this->actingAs($studentUser, 'sanctum')
             ->postJson("/api/v1/exams/{$exam->id}/start-session", ['token' => 'WHTLST']);
         $startRes->assertStatus(200);
+        $lockToken = $startRes->json('data.session_lock_token');
 
         // Ambil butir soal
         $questionsRes = $this->actingAs($studentUser, 'sanctum')
+            ->withHeaders(['X-Exam-Session-Token' => $lockToken])
             ->getJson("/api/v1/exams/{$exam->id}/session-questions");
         $questionsRes->assertStatus(200);
 
@@ -268,9 +270,12 @@ class CbtHardeningAndAnswerLeakTest extends TestCase
         ]);
         $resStart->assertStatus(200);
         $this->assertNoAnswerLeak($resStart->json());
+        $lockToken = $resStart->json('data.session_lock_token');
 
         // 5. Endpoint: GET /api/v1/exams/{id}/session-questions (Mencakup ke-20 soal demo)
-        $resQuestions = $this->actingAs($studentUser, 'sanctum')->getJson("/api/v1/exams/{$exam->id}/session-questions");
+        $resQuestions = $this->actingAs($studentUser, 'sanctum')
+            ->withHeaders(['X-Exam-Session-Token' => $lockToken])
+            ->getJson("/api/v1/exams/{$exam->id}/session-questions");
         $resQuestions->assertStatus(200);
         $questionsPayload = $resQuestions->json();
         $this->assertNoAnswerLeak($questionsPayload);
@@ -282,18 +287,22 @@ class CbtHardeningAndAnswerLeakTest extends TestCase
         $firstOpt = $targetQ['options'][0] ?? null;
         $this->assertNotNull($firstOpt);
 
-        $resSave = $this->actingAs($studentUser, 'sanctum')->postJson("/api/v1/exams/{$exam->id}/save-answer", [
-            'question_id' => $targetQ['question_id'],
-            'answer' => ['selected_option_id' => $firstOpt['id']],
-        ]);
+        $resSave = $this->actingAs($studentUser, 'sanctum')
+            ->withHeaders(['X-Exam-Session-Token' => $lockToken])
+            ->postJson("/api/v1/exams/{$exam->id}/save-answer", [
+                'question_id' => $targetQ['question_id'],
+                'answer' => ['selected_option_id' => $firstOpt['id']],
+            ]);
         $resSave->assertStatus(200);
         $this->assertNoAnswerLeak($resSave->json());
 
         // 7. Endpoint: POST /api/v1/exams/{id}/log-violation
-        $resViolation = $this->actingAs($studentUser, 'sanctum')->postJson("/api/v1/exams/{$exam->id}/log-violation", [
-            'violation_type' => 'tab_switch',
-            'details' => ['screen' => 'blur'],
-        ]);
+        $resViolation = $this->actingAs($studentUser, 'sanctum')
+            ->withHeaders(['X-Exam-Session-Token' => $lockToken])
+            ->postJson("/api/v1/exams/{$exam->id}/log-violation", [
+                'violation_type' => 'tab_switch',
+                'details' => ['screen' => 'blur'],
+            ]);
         $resViolation->assertStatus(200);
         $this->assertNoAnswerLeak($resViolation->json());
 

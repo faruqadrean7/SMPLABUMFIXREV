@@ -8,6 +8,7 @@ use App\Models\ApplicantDocument;
 use App\Models\Assignment;
 use App\Models\AssignmentSubmission;
 use App\Models\AuditLog;
+use App\Models\ClassStudent;
 use App\Models\File;
 use App\Models\Guardian;
 use App\Models\LearningMaterial;
@@ -20,6 +21,7 @@ use App\Models\ProgramTask;
 use App\Models\ProgramTaskSubmission;
 use App\Models\ProgressReport;
 use App\Models\ReportCard;
+use App\Models\Schedule;
 use App\Models\SchoolClass;
 use App\Models\StaffAttendance;
 use App\Models\Student;
@@ -32,6 +34,7 @@ use App\Models\Ticket;
 use App\Models\TicketEvent;
 use App\Models\Trip;
 use App\Models\User;
+use App\Services\ProgramKhususService;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
@@ -292,7 +295,7 @@ class FileStorageService
         $ttlSeconds = max(30, min($ttlSeconds, 300));
         $file = File::findOrFail($id);
 
-        if ($file->visibility === 'privat') {
+        if ($file->visibility !== 'publik' && $file->visibility !== 'public') {
             if (! $user) {
                 throw new HttpException(401, 'Unauthenticated');
             }
@@ -309,7 +312,7 @@ class FileStorageService
             return [
                 'id' => $file->id,
                 'url' => $signedUrl,
-                'visibility' => 'privat',
+                'visibility' => $file->visibility,
                 'mime_type' => $file->mime_type,
                 'size_bytes' => $file->size_bytes,
                 'expires_at' => Carbon::now()->addSeconds($ttlSeconds)->toIso8601String(),
@@ -323,7 +326,7 @@ class FileStorageService
         return [
             'id' => $file->id,
             'url' => $publicUrl,
-            'visibility' => 'publik',
+            'visibility' => $file->visibility,
             'mime_type' => $file->mime_type,
             'size_bytes' => $file->size_bytes,
             'expires_at' => null,
@@ -395,15 +398,30 @@ class FileStorageService
     {
         // BE-GUEST-04: Berkas lampiran pengaduan bersifat SANGAT SENSITIF
         if ($file->owner_type === 'complaint' || $file->owner_type === 'complaint_pending') {
-            if ($user->hasRole(['super_admin', 'principal', 'counselor']) || $user->hasPermission('complaint.read') || $user->hasPermission('complaint.manage')) {
+            if ($user->hasRole('super_admin')) {
+                return;
+            }
+            if (($user->hasRole(['principal', 'counselor']) || $user->hasPermission('complaint.read') || $user->hasPermission('complaint.manage'))
+                && $this->matchesUserSchool($user, $file->school_id)) {
                 return;
             }
             throw new HttpException(403, 'Akses ditolak: Anda tidak memiliki wewenang untuk mengakses lampiran pengaduan ini.');
         }
 
-        // 1. Super Admin / Admin TU / Principal / File Manager
-        if ($user->hasRole(['super_admin', 'admin', 'principal']) || $user->hasPermission('file.manage')) {
+        if ($user->hasRole('super_admin')) {
             return;
+        }
+
+        if (! $this->matchesUserSchool($user, $file->school_id)) {
+            throw new HttpException(403, 'Akses ditolak: Berkas berada di luar sekolah penugasan Anda.');
+        }
+
+        // 1. Admin TU / Principal / File Manager (dibatasi pada school_id pengguna & relasi entitas)
+        if ($user->hasRole(['admin', 'principal']) || $user->hasPermission('file.manage')) {
+            if ($this->linkedEntitiesMatchUserSchool($file, $user)) {
+                return;
+            }
+            throw new HttpException(403, 'Akses ditolak: Relasi berkas berada di luar sekolah penugasan Anda.');
         }
 
         // 2. Pemilik berkas langsung
@@ -489,6 +507,10 @@ class FileStorageService
         if ($studentId) {
             $student = Student::find($studentId);
             if ($student) {
+                if (! $this->matchesUserSchool($user, $student->school_id)) {
+                    throw new HttpException(403, 'Akses ditolak: Berkas siswa berada di luar sekolah penugasan Anda.');
+                }
+
                 // a. Siswa pemilik berkas
                 if ($user->hasRole('student') && (string) $student->user_id === (string) $user->id) {
                     return;
@@ -504,7 +526,7 @@ class FileStorageService
                 }
 
                 // c. Guru & Wali Kelas: Hanya dapat mengakses bila mengajar atau menjadi wali kelas siswa bersangkutan (Anti-IDOR)
-                if ($user->hasRole(['teacher', 'homeroom'])) {
+                if ($user->hasRole(['teacher', 'homeroom']) || $user->teacher()->exists()) {
                     $teacher = Teacher::where('user_id', $user->id)->first();
                     if ($teacher) {
                         $studentClassIds = $student->classes()->pluck('classes.id');
@@ -522,7 +544,7 @@ class FileStorageService
                     throw new HttpException(403, 'Akses ditolak: Anda tidak memiliki wewenang untuk mengakses lampiran siswa di luar kelas wewenang Anda.');
                 }
 
-                // d. Guru BK (counselor) memiliki akses konseling seluruh siswa
+                // d. Guru BK (counselor) memiliki akses konseling seluruh siswa di sekolahnya
                 if ($user->hasRole('counselor')) {
                     return;
                 }
@@ -531,19 +553,9 @@ class FileStorageService
             }
         }
 
-        // 8. Berkas materi/tugas/pengumuman akademik (hanya civitas/staf terkait, bukan wildcard umum)
-        if (
-            LearningMaterial::where('file_id', $file->id)->exists()
-            || TeachingMaterial::where('file_id', $file->id)->exists()
-            || Assignment::where('file_id', $file->id)->exists()
-            || ProgramMaterial::where('file_id', $file->id)->exists()
-            || ProgramTask::where('file_id', $file->id)->exists()
-            || Announcement::where('attachment_file_id', $file->id)->exists()
-            || Trip::where('guide_file_id', $file->id)->exists()
-        ) {
-            if ($user->hasRole(['teacher', 'homeroom', 'counselor', 'student', 'guardian', 'admin_tu', 'student_affairs'])) {
-                return;
-            }
+        // 8. Berkas materi/tugas/pengumuman akademik (diperiksa eksplisit per entitas, kelas, program, dan sekolah)
+        if ($this->canAccessAcademicOrProgramFile($file, $user)) {
+            return;
         }
 
         // 9. Berkas operasional spesifik per modul (Sarpras/Tiket, Perpustakaan, Humas/MoU)
@@ -592,5 +604,371 @@ class FileStorageService
 
         // Deny-by-default: akses ditolak jika tidak memenuhi salah satu aturan eksplisit di atas
         throw new HttpException(403, 'Akses ditolak: Anda tidak memiliki wewenang untuk mengakses berkas ini.');
+    }
+
+    /**
+     * Memeriksa otorisasi file akademik/program/pengumuman secara ketat per entitas & cakupan pengguna.
+     */
+    protected function canAccessAcademicOrProgramFile(File $file, User $user): bool
+    {
+        if (! $this->matchesUserSchool($user, $file->school_id)) {
+            return false;
+        }
+
+        $teacher = Teacher::where('user_id', $user->id)->first();
+        $student = Student::where('user_id', $user->id)->first();
+        $guardian = Guardian::where('user_id', $user->id)->first();
+        $childIds = $guardian ? $guardian->students()->pluck('students.id')->all() : [];
+        $isAcademicAdmin = $user->hasRole(['super_admin', 'admin', 'admin_tu', 'admin_kurikulum', 'curriculum', 'principal'])
+            || $user->hasPermission('academic.schedule.manage');
+
+        $learningMaterials = LearningMaterial::with('class:id,school_id,homeroom_teacher_id')
+            ->where('file_id', $file->id)
+            ->get();
+        foreach ($learningMaterials as $material) {
+            if ($this->canAccessClassBoundAcademicItem($user, $material->class, $material->teacher_id, $teacher, $student, $childIds, $isAcademicAdmin)) {
+                return true;
+            }
+        }
+
+        $assignments = Assignment::with('class:id,school_id,homeroom_teacher_id')
+            ->where('file_id', $file->id)
+            ->get();
+        foreach ($assignments as $assignment) {
+            if ($this->canAccessClassBoundAcademicItem($user, $assignment->class, $assignment->teacher_id, $teacher, $student, $childIds, $isAcademicAdmin)) {
+                return true;
+            }
+        }
+
+        $isProgramAdmin = $isAcademicAdmin || $user->hasPermission('program.manage');
+        foreach (ProgramMaterial::where('file_id', $file->id)->get() as $programMaterial) {
+            if ($this->canAccessProgramResource($user, $programMaterial, $teacher, $student, $guardian, $isProgramAdmin)) {
+                return true;
+            }
+        }
+
+        foreach (ProgramTask::where('file_id', $file->id)->get() as $programTask) {
+            if ($this->canAccessProgramResource($user, $programTask, $teacher, $student, $guardian, $isProgramAdmin)) {
+                return true;
+            }
+        }
+
+        $teachingMaterials = TeachingMaterial::with('uploader:id,school_id')
+            ->where('file_id', $file->id)
+            ->get();
+        if ($teachingMaterials->isNotEmpty()) {
+            $isCivitas = $user->hasRole([
+                'super_admin', 'admin', 'admin_tu', 'admin_kurikulum', 'curriculum', 'principal',
+                'teacher', 'homeroom', 'counselor', 'student', 'guardian', 'student_affairs',
+            ]);
+            if ($isCivitas) {
+                foreach ($teachingMaterials as $teachingMaterial) {
+                    if ($this->matchesUserSchool($user, $teachingMaterial->uploader?->school_id)) {
+                        return true;
+                    }
+                }
+            }
+        }
+
+        $announcements = Announcement::where('attachment_file_id', $file->id)->get();
+        foreach ($announcements as $announcement) {
+            if ($this->canAccessAnnouncementAttachment($user, $announcement, $teacher, $student, $guardian)) {
+                return true;
+            }
+        }
+
+        $trips = Trip::where('guide_file_id', $file->id)->get();
+        if ($trips->isNotEmpty()) {
+            $isCivitas = $user->hasRole([
+                'super_admin', 'admin', 'admin_tu', 'admin_kurikulum', 'curriculum', 'principal',
+                'teacher', 'homeroom', 'counselor', 'student', 'guardian', 'student_affairs',
+            ]);
+            if ($isCivitas) {
+                foreach ($trips as $trip) {
+                    if ($this->matchesUserSchool($user, $trip->school_id)) {
+                        return true;
+                    }
+                }
+            }
+        }
+
+        return false;
+    }
+
+    protected function matchesUserSchool(User $user, ?string $entitySchoolId): bool
+    {
+        if ($user->hasRole('super_admin')) {
+            return true;
+        }
+
+        if (! empty($entitySchoolId) && (string) $user->school_id !== (string) $entitySchoolId) {
+            return false;
+        }
+
+        return true;
+    }
+
+    /**
+     * Memastikan entitas terkait (jika file->school_id kosong atau tidak konsisten) tetap sesuai school_id pengguna.
+     */
+    protected function linkedEntitiesMatchUserSchool(File $file, User $user): bool
+    {
+        if ($user->hasRole('super_admin')) {
+            return true;
+        }
+
+        foreach (LearningMaterial::with('class:id,school_id')->where('file_id', $file->id)->get() as $material) {
+            if (! $this->matchesUserSchool($user, $material->class?->school_id)) {
+                return false;
+            }
+        }
+
+        foreach (Assignment::with('class:id,school_id')->where('file_id', $file->id)->get() as $assignment) {
+            if (! $this->matchesUserSchool($user, $assignment->class?->school_id)) {
+                return false;
+            }
+        }
+
+        foreach (TeachingMaterial::with('uploader:id,school_id')->where('file_id', $file->id)->get() as $tm) {
+            if (! $this->matchesUserSchool($user, $tm->uploader?->school_id)) {
+                return false;
+            }
+        }
+
+        foreach (ProgramMaterial::where('file_id', $file->id)->get() as $pm) {
+            if (! $this->matchesUserSchool($user, $pm->school_id)) {
+                return false;
+            }
+        }
+
+        foreach (ProgramTask::where('file_id', $file->id)->get() as $pt) {
+            if (! $this->matchesUserSchool($user, $pt->school_id)) {
+                return false;
+            }
+        }
+
+        foreach (Announcement::where('attachment_file_id', $file->id)->get() as $ann) {
+            if (! $this->matchesUserSchool($user, $ann->school_id)) {
+                return false;
+            }
+        }
+
+        foreach (Trip::where('guide_file_id', $file->id)->get() as $trip) {
+            if (! $this->matchesUserSchool($user, $trip->school_id)) {
+                return false;
+            }
+        }
+
+        $studentId = AssignmentSubmission::where('file_id', $file->id)->value('student_id')
+            ?? LeaveRequest::where('attachment_file_id', $file->id)->value('student_id')
+            ?? ReportCard::where('file_id', $file->id)->value('student_id');
+        if ($studentId) {
+            $studentSchoolId = Student::where('id', $studentId)->value('school_id');
+            if (! $this->matchesUserSchool($user, $studentSchoolId)) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    protected function canTeacherAccessClass(Teacher $teacher, SchoolClass $class): bool
+    {
+        if ((string) $class->homeroom_teacher_id === (string) $teacher->id) {
+            return true;
+        }
+
+        return TeachingAssignment::where('teacher_id', $teacher->id)->where('class_id', $class->id)->exists()
+            || Schedule::where('teacher_id', $teacher->id)->where('class_id', $class->id)->exists();
+    }
+
+    protected function canAccessClassBoundAcademicItem(
+        User $user,
+        ?SchoolClass $class,
+        ?string $ownerTeacherId,
+        ?Teacher $teacher,
+        ?Student $student,
+        array $childIds,
+        bool $isAcademicAdmin
+    ): bool {
+        if (! $this->matchesUserSchool($user, $class?->school_id)) {
+            return false;
+        }
+
+        if ($isAcademicAdmin) {
+            return true;
+        }
+
+        if ($teacher) {
+            if ($ownerTeacherId !== null && (string) $ownerTeacherId === (string) $teacher->id) {
+                return true;
+            }
+            if ($class && $this->canTeacherAccessClass($teacher, $class)) {
+                return true;
+            }
+        }
+
+        if ($class && $student) {
+            if (ClassStudent::where('class_id', $class->id)->where('student_id', $student->id)->whereNull('left_at')->exists()) {
+                return true;
+            }
+        }
+
+        if ($class && ! empty($childIds)) {
+            if (ClassStudent::where('class_id', $class->id)->whereIn('student_id', $childIds)->whereNull('left_at')->exists()) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    protected function canAccessProgramResource(
+        User $user,
+        ProgramMaterial|ProgramTask $resource,
+        ?Teacher $teacher,
+        ?Student $student,
+        ?Guardian $guardian,
+        bool $isProgramAdmin
+    ): bool {
+        if (! $this->matchesUserSchool($user, $resource->school_id)) {
+            return false;
+        }
+
+        if ($isProgramAdmin || (string) $resource->created_by === (string) $user->id) {
+            return true;
+        }
+
+        if ($teacher) {
+            if (! empty($resource->class_id)) {
+                $class = SchoolClass::find($resource->class_id);
+                if ($class && $this->canTeacherAccessClass($teacher, $class)) {
+                    return true;
+                }
+            } else {
+                $homeroomIds = SchoolClass::where('homeroom_teacher_id', $teacher->id)->pluck('id')->all();
+                $teachingIds = TeachingAssignment::where('teacher_id', $teacher->id)->pluck('class_id')->all();
+                $allClassIds = array_values(array_unique(array_merge($homeroomIds, $teachingIds)));
+                if (! empty($allClassIds) && SchoolClass::whereIn('id', $allClassIds)->where('program_type', $resource->program_type)->exists()) {
+                    return true;
+                }
+            }
+        }
+
+        $programService = app(ProgramKhususService::class);
+        $checkStudent = function (Student $candidate) use ($resource, $programService): bool {
+            if ($programService->resolveEffectiveProgram($candidate) !== $resource->program_type) {
+                return false;
+            }
+            if ($resource->target_scope === 'all') {
+                return true;
+            }
+            if ($resource->target_scope === 'student') {
+                return (string) $resource->assigned_student_id === (string) $candidate->id;
+            }
+            if ($resource->target_scope === 'class' && ! empty($resource->class_id)) {
+                return ClassStudent::where('class_id', $resource->class_id)
+                    ->where('student_id', $candidate->id)
+                    ->whereNull('left_at')
+                    ->exists();
+            }
+
+            return false;
+        };
+
+        if ($student && $checkStudent($student)) {
+            return true;
+        }
+
+        if ($guardian) {
+            foreach ($guardian->students as $child) {
+                if ($checkStudent($child)) {
+                    return true;
+                }
+            }
+        }
+
+        return false;
+    }
+
+    protected function canAccessAnnouncementAttachment(
+        User $user,
+        Announcement $announcement,
+        ?Teacher $teacher,
+        ?Student $student,
+        ?Guardian $guardian
+    ): bool {
+        if (! $this->matchesUserSchool($user, $announcement->school_id)) {
+            return false;
+        }
+
+        if ((string) $announcement->author_id === (string) $user->id
+            || $user->hasRole(['super_admin', 'admin', 'admin_tu', 'principal', 'kepala_sekolah', 'student_affairs'])) {
+            return true;
+        }
+
+        $isCivitas = $user->hasRole([
+            'teacher', 'homeroom', 'counselor', 'student', 'guardian', 'curriculum', 'admin_kurikulum',
+        ]);
+        if (! $isCivitas) {
+            return false;
+        }
+
+        $now = Carbon::now();
+        if (($announcement->publish_at && $announcement->publish_at->gt($now))
+            || ($announcement->expires_at && $announcement->expires_at->lt($now))) {
+            return false;
+        }
+
+        if ($announcement->target_type === 'semua') {
+            return true;
+        }
+
+        $targetIds = array_map('strval', (array) ($announcement->target_ids ?? []));
+        if (empty($targetIds)) {
+            return false;
+        }
+
+        if ($announcement->target_type === 'role') {
+            $userRoles = $user->roles()->pluck('code')->map(fn ($r) => (string) $r)->all();
+
+            return ! empty(array_intersect($targetIds, $userRoles));
+        }
+
+        $classIds = [];
+        $studentIds = [];
+        if ($student) {
+            $studentIds[] = $student->id;
+        }
+        if ($guardian) {
+            $studentIds = array_merge($studentIds, $guardian->students()->pluck('students.id')->all());
+        }
+        if (! empty($studentIds)) {
+            $classIds = array_merge(
+                $classIds,
+                ClassStudent::whereIn('student_id', $studentIds)->whereNull('left_at')->pluck('class_id')->all()
+            );
+        }
+        if ($teacher) {
+            $classIds = array_merge(
+                $classIds,
+                SchoolClass::where('homeroom_teacher_id', $teacher->id)->pluck('id')->all(),
+                TeachingAssignment::where('teacher_id', $teacher->id)->pluck('class_id')->all(),
+                Schedule::where('teacher_id', $teacher->id)->pluck('class_id')->all()
+            );
+        }
+        $classIds = array_values(array_unique(array_map('strval', $classIds)));
+
+        if ($announcement->target_type === 'kelas') {
+            return ! empty(array_intersect($targetIds, $classIds));
+        }
+
+        if ($announcement->target_type === 'tingkat' && ! empty($classIds)) {
+            $gradeLevelIds = SchoolClass::whereIn('id', $classIds)->pluck('grade_level_id')->filter()->map(fn ($g) => (string) $g)->all();
+
+            return ! empty(array_intersect($targetIds, $gradeLevelIds));
+        }
+
+        return false;
     }
 }

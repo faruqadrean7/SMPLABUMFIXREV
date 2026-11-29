@@ -288,40 +288,51 @@ class Batch5EIntegratedSimulationTest extends TestCase
             ->postJson("/api/v1/exams/{$exam->id}/start-session", ['token' => 'LAB5E3']);
         $startRes->assertOk();
         $sessionId = $startRes->json('data.session_id');
+        $lockToken = $startRes->json('data.session_lock_token');
 
         // 2. Verifikasi kunci jawaban tidak bocor pada sesi pertanyaan
         $questRes = $this->actingAs($this->studentUser)
+            ->withHeaders(['X-Exam-Session-Token' => $lockToken])
             ->getJson("/api/v1/exams/{$exam->id}/session-questions");
         $questRes->assertOk();
         $this->assertStringNotContainsString('"is_correct"', $questRes->content());
 
         // 3. Autosave jawaban
         // Jawaban Q1 (Benar: opt1B)
-        $this->actingAs($this->studentUser)->postJson("/api/v1/exams/{$exam->id}/save-answer", [
-            'question_id' => $q1->id,
-            'answer' => ['selected_option_id' => $opt1B->id],
-        ])->assertOk();
+        $this->actingAs($this->studentUser)
+            ->withHeaders(['X-Exam-Session-Token' => $lockToken])
+            ->postJson("/api/v1/exams/{$exam->id}/save-answer", [
+                'question_id' => $q1->id,
+                'answer' => ['selected_option_id' => $opt1B->id],
+            ])->assertOk();
 
         // Jawaban Q2 (Benar: opt2A & opt2B)
-        $this->actingAs($this->studentUser)->postJson("/api/v1/exams/{$exam->id}/save-answer", [
-            'question_id' => $q2->id,
-            'answer' => ['selected_option_ids' => [$opt2A->id, $opt2B->id]],
-        ])->assertOk();
+        $this->actingAs($this->studentUser)
+            ->withHeaders(['X-Exam-Session-Token' => $lockToken])
+            ->postJson("/api/v1/exams/{$exam->id}/save-answer", [
+                'question_id' => $q2->id,
+                'answer' => ['selected_option_ids' => [$opt2A->id, $opt2B->id]],
+            ])->assertOk();
 
         // Jawaban Q3 (Benar: opt3A)
-        $this->actingAs($this->studentUser)->postJson("/api/v1/exams/{$exam->id}/save-answer", [
-            'question_id' => $q3->id,
-            'answer' => ['selected_option_id' => $opt3A->id],
-        ])->assertOk();
+        $this->actingAs($this->studentUser)
+            ->withHeaders(['X-Exam-Session-Token' => $lockToken])
+            ->postJson("/api/v1/exams/{$exam->id}/save-answer", [
+                'question_id' => $q3->id,
+                'answer' => ['selected_option_id' => $opt3A->id],
+            ])->assertOk();
 
         // Jawaban Q4 (Esai / Uraian)
-        $this->actingAs($this->studentUser)->postJson("/api/v1/exams/{$exam->id}/save-answer", [
-            'question_id' => $q4->id,
-            'answer' => ['essay_text' => 'Pada segitiga siku-siku berlaku c^2 = a^2 + b^2. Contoh sisi 3 dan 4 menghasilkan sisi miring 5.'],
-        ])->assertOk();
+        $this->actingAs($this->studentUser)
+            ->withHeaders(['X-Exam-Session-Token' => $lockToken])
+            ->postJson("/api/v1/exams/{$exam->id}/save-answer", [
+                'question_id' => $q4->id,
+                'answer' => ['essay_text' => 'Pada segitiga siku-siku berlaku c^2 = a^2 + b^2. Contoh sisi 3 dan 4 menghasilkan sisi miring 5.'],
+            ])->assertOk();
 
         // 4. Siswa Submit (Finish Session)
         $finishRes = $this->actingAs($this->studentUser)
+            ->withHeaders(['X-Exam-Session-Token' => $lockToken])
             ->postJson("/api/v1/exams/{$exam->id}/finish-session");
         $finishRes->assertOk();
 

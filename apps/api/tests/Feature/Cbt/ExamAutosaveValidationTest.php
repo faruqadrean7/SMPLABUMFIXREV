@@ -152,12 +152,14 @@ class ExamAutosaveValidationTest extends TestCase
             'started_at' => Carbon::now()->subMinutes(10),
             'deadline_at' => Carbon::now()->addMinutes(50),
             'seed' => 'seedautosave',
+            'session_lock_token' => 'tok_autosave_123',
         ]);
     }
 
     public function test_p2_sec_data_01_save_answer_succeeds_for_valid_exam_question(): void
     {
         $response = $this->actingAs($this->studentUser, 'sanctum')
+            ->withHeaders(['X-Exam-Session-Token' => 'tok_autosave_123'])
             ->postJson("/api/v1/exams/{$this->exam->id}/save-answer", [
                 'question_id' => $this->validQuestion->id,
                 'answer' => 'A',

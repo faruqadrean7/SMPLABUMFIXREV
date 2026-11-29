@@ -652,11 +652,14 @@ class ApiIntegrationReadinessTest extends TestCase
             ->assertJsonPath('data.status', 'mengerjakan');
 
         $sessionId = $startRes->json('data.session_id');
+        $lockToken = $startRes->json('data.session_lock_token');
         $this->assertNotEmpty($sessionId);
 
         // 3. Siswa memuat butir soal (Verifikasi kunci jawaban disanitasi)
-        $qRes = $this->withHeader('Authorization', "Bearer {$studentToken}")
-            ->getJson("/api/v1/exams/{$exam->id}/session-questions");
+        $qRes = $this->withHeaders([
+            'Authorization' => "Bearer {$studentToken}",
+            'X-Exam-Session-Token' => $lockToken,
+        ])->getJson("/api/v1/exams/{$exam->id}/session-questions");
         $qRes->assertStatus(200)
             ->assertJsonPath('data.total_questions', 1);
 
@@ -664,38 +667,46 @@ class ApiIntegrationReadinessTest extends TestCase
         $this->assertArrayNotHasKey('is_correct', $firstOption);
 
         // 4. Autosave jawaban
-        $saveRes = $this->withHeader('Authorization', "Bearer {$studentToken}")
-            ->postJson("/api/v1/exams/{$exam->id}/save-answer", [
-                'question_id' => $question->id,
-                'answer' => 'A',
-                'is_flagged' => false,
-            ]);
+        $saveRes = $this->withHeaders([
+            'Authorization' => "Bearer {$studentToken}",
+            'X-Exam-Session-Token' => $lockToken,
+        ])->postJson("/api/v1/exams/{$exam->id}/save-answer", [
+            'question_id' => $question->id,
+            'answer' => 'A',
+            'is_flagged' => false,
+        ]);
         $saveRes->assertStatus(200)
             ->assertJsonPath('data.is_saved', true);
 
         // 5. Heartbeat browser / anti-cheat
-        $hbRes = $this->withHeader('Authorization', "Bearer {$studentToken}")
-            ->postJson("/api/v1/exam-sessions/{$sessionId}/heartbeat", [
-                'screen_state' => 'fullscreen',
-                'active_tab' => true,
-                'battery_level' => 90,
-                'client_timestamp' => now()->toIso8601String(),
-            ]);
+        $hbRes = $this->withHeaders([
+            'Authorization' => "Bearer {$studentToken}",
+            'X-Exam-Session-Token' => $lockToken,
+        ])->postJson("/api/v1/exam-sessions/{$sessionId}/heartbeat", [
+            'screen_state' => 'fullscreen',
+            'active_tab' => true,
+            'battery_level' => 90,
+            'client_timestamp' => now()->toIso8601String(),
+        ]);
         $hbRes->assertStatus(200)
             ->assertJsonPath('data.status', 'mengerjakan');
 
         // 6. Submit akhir sesi ujian
-        $finishRes = $this->withHeader('Authorization', "Bearer {$studentToken}")
-            ->postJson("/api/v1/exams/{$exam->id}/finish-session");
+        $finishRes = $this->withHeaders([
+            'Authorization' => "Bearer {$studentToken}",
+            'X-Exam-Session-Token' => $lockToken,
+        ])->postJson("/api/v1/exams/{$exam->id}/finish-session");
         $finishRes->assertStatus(200)
             ->assertJsonPath('data.status', 'selesai');
 
         // 7. Percobaan autosave setelah submit ditolak (422)
-        $postFinishSave = $this->withHeader('Authorization', "Bearer {$studentToken}")
-            ->postJson("/api/v1/exams/{$exam->id}/save-answer", [
-                'question_id' => $question->id,
-                'answer' => 'B',
-            ]);
+        $postFinishSave = $this->withHeaders([
+            'Authorization' => "Bearer {$studentToken}",
+            'X-Exam-Session-Token' => $lockToken,
+        ])->postJson("/api/v1/exams/{$exam->id}/save-answer", [
+            'question_id' => $question->id,
+            'answer' => 'B',
+        ]);
         $postFinishSave->assertStatus(422)
             ->assertJsonPath('error.code', 'BUSINESS_RULE_VIOLATION');
     }

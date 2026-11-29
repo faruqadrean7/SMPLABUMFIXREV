@@ -250,6 +250,7 @@ class ExamTimingTest extends TestCase
                 'token' => 'TOKENCBT',
             ]);
         $res1->assertStatus(200);
+        $lockToken = $res1->json('data.session_lock_token');
 
         $session = ExamSession::where('exam_id', $this->exam->id)->where('student_id', $this->student->id)->firstOrFail();
         $initialStartedAt = $session->started_at;
@@ -257,6 +258,7 @@ class ExamTimingTest extends TestCase
 
         // 2. Simpan jawaban soal
         $this->actingAs($this->studentUser, 'sanctum')
+            ->withHeaders(['X-Exam-Session-Token' => $lockToken])
             ->postJson("/api/v1/exams/{$this->exam->id}/save-answer", [
                 'question_id' => $this->question->id,
                 'answer' => ['opt' => 'A'],
@@ -267,8 +269,9 @@ class ExamTimingTest extends TestCase
         // Simulasikan waktu berlalu 15 menit
         Carbon::setTestNow(Carbon::now()->addMinutes(15));
 
-        // 3. Resume sesi (panggil start-session lagi)
+        // 3. Resume sesi (panggil start-session lagi dengan lock token yang sama)
         $res2 = $this->actingAs($this->studentUser, 'sanctum')
+            ->withHeaders(['X-Exam-Session-Token' => $lockToken])
             ->postJson("/api/v1/exams/{$this->exam->id}/start-session", [
                 'token' => 'TOKENCBT',
             ]);
@@ -331,18 +334,21 @@ class ExamTimingTest extends TestCase
             'ends_at' => Carbon::now()->addMinutes(60),
             'deadline_at' => Carbon::now()->addMinutes(60),
             'seed' => 'seedidempotentfinish',
+            'session_lock_token' => 'tok_timing_finish',
         ]);
 
         $this->app['auth']->forgetGuards();
 
         // Submit 1
         $res1 = $this->actingAs($this->studentUser, 'sanctum')
+            ->withHeaders(['X-Exam-Session-Token' => 'tok_timing_finish'])
             ->postJson("/api/v1/exams/{$this->exam->id}/finish-session");
         $res1->assertStatus(200)
             ->assertJsonPath('data.status', 'selesai');
 
         // Submit 2 (idempoten)
         $res2 = $this->actingAs($this->studentUser, 'sanctum')
+            ->withHeaders(['X-Exam-Session-Token' => 'tok_timing_finish'])
             ->postJson("/api/v1/exams/{$this->exam->id}/finish-session");
         $res2->assertStatus(200)
             ->assertJsonPath('data.status', 'selesai');
@@ -362,11 +368,13 @@ class ExamTimingTest extends TestCase
             'ends_at' => Carbon::now()->subSeconds(3),
             'deadline_at' => Carbon::now()->subSeconds(3),
             'seed' => 'seedboundary',
+            'session_lock_token' => 'tok_timing_grace',
         ]);
 
         $this->app['auth']->forgetGuards();
 
         $res1 = $this->actingAs($this->studentUser, 'sanctum')
+            ->withHeaders(['X-Exam-Session-Token' => 'tok_timing_grace'])
             ->postJson("/api/v1/exams/{$this->exam->id}/save-answer", [
                 'question_id' => $this->question->id,
                 'answer' => ['opt' => 'A'],
@@ -377,6 +385,7 @@ class ExamTimingTest extends TestCase
         $session->update(['ends_at' => Carbon::now()->subSeconds(7)]);
 
         $res2 = $this->actingAs($this->studentUser, 'sanctum')
+            ->withHeaders(['X-Exam-Session-Token' => 'tok_timing_grace'])
             ->postJson("/api/v1/exams/{$this->exam->id}/save-answer", [
                 'question_id' => $this->question->id,
                 'answer' => ['opt' => 'B'],
@@ -399,6 +408,7 @@ class ExamTimingTest extends TestCase
             'ends_at' => Carbon::now()->addMinutes(80),
             'deadline_at' => Carbon::now()->addMinutes(80),
             'seed' => 'seedoutoforder',
+            'session_lock_token' => 'tok_timing_ooo',
         ]);
 
         $this->app['auth']->forgetGuards();
@@ -408,6 +418,7 @@ class ExamTimingTest extends TestCase
 
         // 1. Jawaban baru (Option B, t=newer) tiba LEBIH DULU
         $resNewer = $this->actingAs($this->studentUser, 'sanctum')
+            ->withHeaders(['X-Exam-Session-Token' => 'tok_timing_ooo'])
             ->postJson("/api/v1/exams/{$this->exam->id}/save-answer", [
                 'question_id' => $this->question->id,
                 'answer' => ['opt' => 'B'],
@@ -420,6 +431,7 @@ class ExamTimingTest extends TestCase
 
         // 2. Jawaban lama (Option A, t=older) tiba BELAKANGAN karena delay network/retry
         $resOlder = $this->actingAs($this->studentUser, 'sanctum')
+            ->withHeaders(['X-Exam-Session-Token' => 'tok_timing_ooo'])
             ->postJson("/api/v1/exams/{$this->exam->id}/save-answer", [
                 'question_id' => $this->question->id,
                 'answer' => ['opt' => 'A'],
@@ -446,6 +458,7 @@ class ExamTimingTest extends TestCase
             'ends_at' => Carbon::now()->addMinutes(80),
             'deadline_at' => Carbon::now()->addMinutes(80),
             'seed' => 'seedrepeated',
+            'session_lock_token' => 'tok_timing_rep',
         ]);
 
         $this->app['auth']->forgetGuards();
@@ -458,11 +471,13 @@ class ExamTimingTest extends TestCase
 
         // Kirim request pertama
         $res1 = $this->actingAs($this->studentUser, 'sanctum')
+            ->withHeaders(['X-Exam-Session-Token' => 'tok_timing_rep'])
             ->postJson("/api/v1/exams/{$this->exam->id}/save-answer", $payload);
         $res1->assertStatus(200);
 
         // Kirim request kedua persis sama
         $res2 = $this->actingAs($this->studentUser, 'sanctum')
+            ->withHeaders(['X-Exam-Session-Token' => 'tok_timing_rep'])
             ->postJson("/api/v1/exams/{$this->exam->id}/save-answer", $payload);
         $res2->assertStatus(200);
 
@@ -608,6 +623,7 @@ class ExamTimingTest extends TestCase
             'ends_at' => Carbon::now()->addMinutes(75),
             'deadline_at' => Carbon::now()->addMinutes(75),
             'seed' => 'seedclamping',
+            'session_lock_token' => 'tok_timing_clamp',
         ]);
 
         $this->app['auth']->forgetGuards();
@@ -615,6 +631,7 @@ class ExamTimingTest extends TestCase
         // 1. Client mengirim timestamp jauh di masa depan (2 jam ke depan)
         $futureTs = Carbon::now()->addHours(2)->toIso8601String();
         $resFuture = $this->actingAs($this->studentUser, 'sanctum')
+            ->withHeaders(['X-Exam-Session-Token' => 'tok_timing_clamp'])
             ->postJson("/api/v1/exams/{$this->exam->id}/save-answer", [
                 'question_id' => $this->question->id,
                 'answer' => ['opt' => 'A'],
@@ -634,6 +651,7 @@ class ExamTimingTest extends TestCase
         // 2. Client mengirim timestamp purba (sebelum ujian dimulai)
         $ancientTs = Carbon::now()->subYears(5)->toIso8601String();
         $resPast = $this->actingAs($this->studentUser, 'sanctum')
+            ->withHeaders(['X-Exam-Session-Token' => 'tok_timing_clamp'])
             ->postJson("/api/v1/exams/{$this->exam->id}/save-answer", [
                 'question_id' => $this->question->id,
                 'answer' => ['opt' => 'B'],
@@ -658,6 +676,7 @@ class ExamTimingTest extends TestCase
             'ends_at' => Carbon::now()->addMinutes(70),
             'deadline_at' => Carbon::now()->addMinutes(70),
             'seed' => 'seedidempotency',
+            'session_lock_token' => 'tok_timing_idem',
         ]);
 
         $this->app['auth']->forgetGuards();
@@ -667,6 +686,7 @@ class ExamTimingTest extends TestCase
 
         // Jawaban baru dikirim pada T2
         $res1 = $this->actingAs($this->studentUser, 'sanctum')
+            ->withHeaders(['X-Exam-Session-Token' => 'tok_timing_idem'])
             ->postJson("/api/v1/exams/{$this->exam->id}/save-answer", [
                 'question_id' => $this->question->id,
                 'answer' => ['opt' => 'B'],
@@ -679,6 +699,7 @@ class ExamTimingTest extends TestCase
 
         // Retry identik dengan jawaban dan flag sama -> idempotent match (is_stale false)
         $resRetry = $this->actingAs($this->studentUser, 'sanctum')
+            ->withHeaders(['X-Exam-Session-Token' => 'tok_timing_idem'])
             ->postJson("/api/v1/exams/{$this->exam->id}/save-answer", [
                 'question_id' => $this->question->id,
                 'answer' => ['opt' => 'B'],
@@ -692,6 +713,7 @@ class ExamTimingTest extends TestCase
 
         // Paket lama yang terlambat di jaringan (dijawab pada T1) tiba kemudian -> harus ditolak sebagai stale
         $resStale = $this->actingAs($this->studentUser, 'sanctum')
+            ->withHeaders(['X-Exam-Session-Token' => 'tok_timing_idem'])
             ->postJson("/api/v1/exams/{$this->exam->id}/save-answer", [
                 'question_id' => $this->question->id,
                 'answer' => ['opt' => 'A'],

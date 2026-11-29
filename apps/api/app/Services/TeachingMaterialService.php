@@ -4,6 +4,8 @@ namespace App\Services;
 
 use App\Models\AuditLog;
 use App\Models\File;
+use App\Models\GradeLevel;
+use App\Models\Subject;
 use App\Models\TeachingMaterial;
 use App\Models\User;
 use App\Support\PaginationHelper;
@@ -15,13 +17,26 @@ use Symfony\Component\HttpKernel\Exception\HttpException;
 class TeachingMaterialService
 {
     /**
-     * BE-ACD-06: Mengambil daftar perangkat ajar dengan filter & paginasi.
+     * BE-ACD-06: Mengambil daftar perangkat ajar dengan filter, paginasi, & scope civitas/sekolah.
      */
     public function listTeachingMaterials(array $filters, Request $request): LengthAwarePaginator
     {
-        $query = TeachingMaterial::with(['gradeLevel', 'subject', 'uploader', 'file', 'versions.file'])
+        /** @var User|null $currentUser */
+        $currentUser = $request->user();
+        $this->authorizeCivitasRead($currentUser);
+
+        $query = TeachingMaterial::with(['gradeLevel', 'subject', 'uploader:id,username,school_id', 'file', 'versions.file'])
             ->whereNull('parent_id') // Hanya tampilkan berkas utama/induk di daftar direktori
             ->orderBy('created_at', 'desc');
+
+        if (! $currentUser->hasRole('super_admin')) {
+            if (! empty($currentUser->school_id)) {
+                $schoolId = $currentUser->school_id;
+                $query->whereHas('uploader', fn ($q) => $q->where('school_id', $schoolId));
+            } else {
+                $query->whereHas('uploader', fn ($q) => $q->whereNull('school_id'));
+            }
+        }
 
         if (! empty($filters['search'])) {
             $search = $filters['search'];
@@ -60,6 +75,21 @@ class TeachingMaterialService
         /** @var User|null $currentUser */
         $currentUser = $request->user();
         $this->authorizeManageOrTeach($currentUser);
+
+        if (! $currentUser->hasRole('super_admin')) {
+            if (! empty($data['subject_id'])) {
+                $subject = Subject::findOrFail($data['subject_id']);
+                if (! empty($subject->school_id) && (string) $currentUser->school_id !== (string) $subject->school_id) {
+                    throw new HttpException(403, 'Akses ditolak: Mata pelajaran berada di luar sekolah penugasan Anda.');
+                }
+            }
+            if (! empty($data['grade_level_id'])) {
+                $gradeLevel = GradeLevel::findOrFail($data['grade_level_id']);
+                if (! empty($gradeLevel->school_id) && (string) $currentUser->school_id !== (string) $gradeLevel->school_id) {
+                    throw new HttpException(403, 'Akses ditolak: Tingkat kelas berada di luar sekolah penugasan Anda.');
+                }
+            }
+        }
 
         $fileId = $data['file_id'] ?? null;
 
@@ -119,19 +149,28 @@ class TeachingMaterialService
     }
 
     /**
-     * BE-ACD-06: Mengambil detail perangkat ajar beserta versi riwayatnya.
+     * BE-ACD-06: Mengambil detail perangkat ajar beserta versi riwayatnya (scoped civitas/sekolah).
      */
-    public function getTeachingMaterialDetail(string $id): TeachingMaterial
+    public function getTeachingMaterialDetail(string $id, ?Request $request = null): TeachingMaterial
     {
-        return TeachingMaterial::with([
-            'gradeLevel',
-            'subject',
-            'uploader',
+        $currentUser = $request?->user();
+        if ($request !== null) {
+            $this->authorizeCivitasRead($currentUser);
+        }
+
+        $material = TeachingMaterial::with([
+            'gradeLevel:id,name,sort_order,school_id',
+            'subject:id,code,name,school_id',
+            'uploader:id,username,school_id',
             'file',
-            'parent',
+            'parent.uploader:id,username,school_id',
             'versions.file',
-            'versions.uploader',
+            'versions.uploader:id,username,school_id',
         ])->findOrFail($id);
+
+        $this->assertMaterialSameSchool($currentUser, $material);
+
+        return $material;
     }
 
     /**
@@ -143,8 +182,20 @@ class TeachingMaterialService
         $currentUser = $request->user();
         $this->authorizeManageOrTeach($currentUser);
 
-        $original = TeachingMaterial::findOrFail($id);
+        $original = TeachingMaterial::with([
+            'gradeLevel:id,school_id',
+            'subject:id,school_id',
+            'uploader:id,school_id',
+            'file:id,school_id',
+            'parent.uploader:id,school_id',
+        ])->findOrFail($id);
+
+        $this->assertMaterialSameSchool($currentUser, $original);
+
         $rootParent = $original->parent_id !== null ? $original->parent : $original;
+        if ($rootParent) {
+            $this->assertMaterialSameSchool($currentUser, $rootParent);
+        }
 
         if (! $this->isAcademicAdmin($currentUser) && $rootParent->uploaded_by !== $currentUser->id) {
             throw new HttpException(403, 'Anda hanya dapat mengunggah revisi untuk perangkat ajar milik Anda sendiri.');
@@ -221,9 +272,17 @@ class TeachingMaterialService
         $currentUser = $request->user();
         $this->authorizeManageOrTeach($currentUser);
 
-        $material = TeachingMaterial::findOrFail($id);
+        $material = TeachingMaterial::with([
+            'gradeLevel:id,school_id',
+            'subject:id,school_id',
+            'uploader:id,school_id',
+            'file:id,school_id',
+            'parent.uploader:id,school_id',
+        ])->findOrFail($id);
 
-        // Otorisasi: hanya pemilik (uploader) atau admin yang berhak menghapus
+        $this->assertMaterialSameSchool($currentUser, $material);
+
+        // Otorisasi: hanya pemilik (uploader) atau admin pada sekolah yang sama yang berhak menghapus
         if (! $this->isAcademicAdmin($currentUser) && $material->uploaded_by !== $currentUser->id) {
             throw new HttpException(403, 'Anda tidak memiliki hak akses untuk menghapus perangkat ajar ini.');
         }
@@ -288,15 +347,77 @@ class TeachingMaterialService
     }
 
     /**
-     * P0-09: Cegah IDOR penyematan file_id privat milik pengguna lain pada perangkat ajar.
+     * P0-09: Memastikan hanya civitas sekolah aktif (bukan tamu/eksternal) yang dapat membaca daftar/detail perangkat ajar.
      */
-    protected function authorizeFileAttachmentOwnership(string $fileId, User $user): void
+    protected function authorizeCivitasRead(?User $user): void
     {
+        if (! $user) {
+            throw new HttpException(401, 'Unauthenticated');
+        }
+
         if ($this->isAcademicAdmin($user)) {
             return;
         }
 
+        $isCivitas = $user->teacher()->exists()
+            || $user->student()->exists()
+            || $user->guardian()->exists()
+            || $user->hasRole(['teacher', 'guru', 'homeroom', 'wali_kelas', 'student', 'siswa', 'guardian', 'ortu', 'counselor', 'guru_bk'])
+            || $user->hasPermission('academic.journal.write')
+            || $user->hasPermission('academic.assignment.manage')
+            || $user->hasPermission('academic.material.manage');
+
+        if (! $isCivitas) {
+            throw new HttpException(403, 'Akses ditolak: Anda tidak berwenang mengakses direktori perangkat ajar.');
+        }
+    }
+
+    protected function assertMaterialSameSchool(?User $user, TeachingMaterial $material): void
+    {
+        if (! $user || $user->hasRole('super_admin')) {
+            return;
+        }
+
+        $material->loadMissing([
+            'uploader:id,school_id',
+            'subject:id,school_id',
+            'gradeLevel:id,school_id',
+            'file:id,school_id',
+            'parent.uploader:id,school_id',
+        ]);
+
+        $schoolIds = array_values(array_unique(array_filter([
+            $material->uploader?->school_id,
+            $material->subject?->school_id,
+            $material->gradeLevel?->school_id,
+            $material->file?->school_id,
+            $material->parent?->uploader?->school_id,
+        ], fn ($v) => ! empty($v))));
+
+        if (count($schoolIds) > 1) {
+            throw new HttpException(403, 'Akses ditolak: Relasi sekolah pada perangkat ajar tidak konsisten.');
+        }
+
+        if (! empty($schoolIds) && (string) $user->school_id !== (string) $schoolIds[0]) {
+            throw new HttpException(403, 'Akses ditolak: Perangkat ajar berada di luar sekolah Anda.');
+        }
+    }
+
+    /**
+     * P0-09: Cegah IDOR penyematan file_id privat milik pengguna lain atau lintas sekolah pada perangkat ajar.
+     */
+    protected function authorizeFileAttachmentOwnership(string $fileId, User $user): void
+    {
         $file = File::findOrFail($fileId);
+
+        if (! $user->hasRole('super_admin') && ! empty($file->school_id) && (string) $file->school_id !== (string) $user->school_id) {
+            throw new HttpException(403, 'Akses ditolak: Berkas berada di luar sekolah penugasan Anda.');
+        }
+
+        if ($this->isAcademicAdmin($user)) {
+            return;
+        }
+
         if ((string) $file->owner_id !== (string) $user->id) {
             throw new HttpException(403, 'Akses ditolak: Anda tidak berwenang melampirkan berkas milik pengguna lain.');
         }

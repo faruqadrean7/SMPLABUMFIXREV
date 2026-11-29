@@ -195,10 +195,12 @@ class CbtLoadSimulationTest extends TestCase
                 $failedRequests++;
             }
             $sessionId = $startRes->json('data.session_id');
+            $lockToken = $startRes->json('data.session_lock_token');
 
             // 2. session-questions
             $t0 = microtime(true);
             $qRes = $this->actingAs($user, 'sanctum')
+                ->withHeaders(['X-Exam-Session-Token' => $lockToken])
                 ->getJson("/api/v1/exams/{$this->exam->id}/session-questions");
             $t1 = microtime(true);
             $latencies[] = ($t1 - $t0) * 1000;
@@ -214,6 +216,7 @@ class CbtLoadSimulationTest extends TestCase
 
                 $t0 = microtime(true);
                 $saveRes = $this->actingAs($user, 'sanctum')
+                    ->withHeaders(['X-Exam-Session-Token' => $lockToken])
                     ->postJson("/api/v1/exams/{$this->exam->id}/save-answer", [
                         'question_id' => $q->id,
                         'answer' => ['selected_option_id' => $correctOpt->id],
@@ -230,6 +233,7 @@ class CbtLoadSimulationTest extends TestCase
             // 4. heartbeat
             $t0 = microtime(true);
             $hbRes = $this->actingAs($user, 'sanctum')
+                ->withHeaders(['X-Exam-Session-Token' => $lockToken])
                 ->postJson("/api/v1/exam-sessions/{$sessionId}/heartbeat", [
                     'screen_state' => 'fullscreen',
                     'active_tab' => true,
@@ -244,6 +248,7 @@ class CbtLoadSimulationTest extends TestCase
             // 5. finish-session
             $t0 = microtime(true);
             $finRes = $this->actingAs($user, 'sanctum')
+                ->withHeaders(['X-Exam-Session-Token' => $lockToken])
                 ->postJson("/api/v1/exams/{$this->exam->id}/finish-session");
             $t1 = microtime(true);
             $latencies[] = ($t1 - $t0) * 1000;

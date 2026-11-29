@@ -492,4 +492,62 @@ class JournalTest extends TestCase
                 'method' => 'Ceramah',
             ])->assertStatus(403);
     }
+
+    public function test_batch2_journal_idor_blocks_student_other_teacher_and_guest_on_read_and_detail(): void
+    {
+        $journal = Journal::create([
+            'schedule_id' => $this->schedule1->id,
+            'teacher_id' => $this->teacher1->id,
+            'session_date' => Carbon::now()->format('Y-m-d'),
+            'topic' => 'Materi Rahasia Evaluasi',
+            'method' => 'Diskusi',
+        ]);
+
+        // 1. Guru lain tidak boleh melihat detail jurnal teacher1 (403) dan daftar jurnalnya kosong
+        $teacher2Token = $this->teacher2User->createToken('test')->plainTextToken;
+        $this->withHeader('Authorization', "Bearer {$teacher2Token}")
+            ->getJson("/api/v1/journals/{$journal->id}")
+            ->assertStatus(403);
+
+        $teacher2List = $this->withHeader('Authorization', "Bearer {$teacher2Token}")
+            ->getJson('/api/v1/journals')
+            ->assertStatus(200);
+        $this->assertCount(0, $teacher2List->json('data'));
+
+        // 2. Siswa tidak boleh mengakses list maupun detail jurnal guru (403)
+        $studentRole = Role::firstOrCreate(['code' => 'student'], ['name' => 'Siswa']);
+        $studentUser = User::create([
+            'username' => 'siswa_idor_jurnal',
+            'email' => 'siswa.jurnal@sekolah.sch.id',
+            'password_hash' => Hash::make('secret'),
+            'status' => 'active',
+        ]);
+        $studentUser->roles()->attach($studentRole->id);
+        $studentToken = $studentUser->createToken('test')->plainTextToken;
+
+        $this->app['auth']->forgetGuards();
+        $this->withHeader('Authorization', "Bearer {$studentToken}")
+            ->getJson('/api/v1/journals')
+            ->assertStatus(403);
+
+        $this->withHeader('Authorization', "Bearer {$studentToken}")
+            ->getJson("/api/v1/journals/{$journal->id}")
+            ->assertStatus(403);
+
+        // 3. Wali murid / guest juga ditolak 403
+        $guardianRole = Role::firstOrCreate(['code' => 'guardian'], ['name' => 'Wali Murid']);
+        $guardianUser = User::create([
+            'username' => 'ortu_idor_jurnal',
+            'email' => 'ortu.jurnal@sekolah.sch.id',
+            'password_hash' => Hash::make('secret'),
+            'status' => 'active',
+        ]);
+        $guardianUser->roles()->attach($guardianRole->id);
+        $guardianToken = $guardianUser->createToken('test')->plainTextToken;
+
+        $this->app['auth']->forgetGuards();
+        $this->withHeader('Authorization', "Bearer {$guardianToken}")
+            ->getJson("/api/v1/journals/{$journal->id}")
+            ->assertStatus(403);
+    }
 }

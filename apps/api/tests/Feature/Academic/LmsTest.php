@@ -6,9 +6,11 @@ use App\Models\AcademicYear;
 use App\Models\Assignment;
 use App\Models\AssignmentSubmission;
 use App\Models\ClassStudent;
+use App\Models\File;
 use App\Models\Grade;
 use App\Models\GradeComponent;
 use App\Models\GradeLevel;
+use App\Models\GradePeriod;
 use App\Models\Guardian;
 use App\Models\LearningMaterial;
 use App\Models\Role;
@@ -17,6 +19,7 @@ use App\Models\Semester;
 use App\Models\Student;
 use App\Models\Subject;
 use App\Models\Teacher;
+use App\Models\TeachingAssignment;
 use App\Models\User;
 use Carbon\Carbon;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -457,7 +460,7 @@ class LmsTest extends TestCase
 
         // Nilai tugas wajib masuk ke periode TERBUKA yang dibaca buku nilai,
         // bukan periode bulan kalender berjalan (bug: nilai tidak pernah muncul di buku nilai).
-        $periodeTerbuka = \App\Models\GradePeriod::where('semester_id', $this->gradeComponent->semester_id)
+        $periodeTerbuka = GradePeriod::where('semester_id', $this->gradeComponent->semester_id)
             ->where('status', 'open')
             ->orderBy('month')
             ->first();
@@ -734,5 +737,183 @@ class LmsTest extends TestCase
             ->assertJsonPath('data.status', 'dinilai')
             ->assertJsonPath('data.is_late', true)
             ->assertJsonPath('data.submission_timing', 'terlambat');
+    }
+
+    public function test_batch2_lms_file_ownership_teacher_class_and_guardian_scoping(): void
+    {
+        $teacher1File = File::create([
+            'owner_id' => $this->teacher1User->id,
+            'owner_type' => 'User',
+            'bucket' => 'learning-materials',
+            'object_key' => 'learning-materials/private-teacher1.pdf',
+            'mime_type' => 'application/pdf',
+            'size_bytes' => 1024,
+            'visibility' => 'privat',
+            'checksum' => hash('sha256', 'private-teacher1'),
+        ]);
+
+        $assignment = Assignment::create([
+            'class_id' => $this->classA->id,
+            'subject_id' => $this->subjectMath->id,
+            'teacher_id' => $this->teacher1->id,
+            'title' => 'Tugas Uji File IDOR',
+            'due_at' => Carbon::now()->addDays(2),
+            'grade_component_id' => $this->gradeComponent->id,
+        ]);
+
+        $classBMaterial = LearningMaterial::create([
+            'class_id' => $this->classB->id,
+            'subject_id' => $this->subjectMath->id,
+            'teacher_id' => $this->teacher2->id,
+            'title' => 'Materi Rahasia Kelas B',
+        ]);
+
+        // 1. Siswa tidak boleh melampirkan file_id milik guru pada submitAssignment
+        $tokenStudent1 = $this->student1User->createToken('test')->plainTextToken;
+        $submitRes = $this->withHeader('Authorization', "Bearer {$tokenStudent1}")
+            ->postJson("/api/v1/assignments/{$assignment->id}/submissions", [
+                'file_id' => $teacher1File->id,
+                'notes' => 'Mencoba lampirkan file orang lain',
+            ]);
+        $submitRes->assertStatus(403);
+
+        // 2. Guru 2 tidak boleh menautkan file milik Guru 1 ke materi kelas B
+        $this->app['auth']->forgetGuards();
+        $tokenTeacher2 = $this->teacher2User->createToken('test')->plainTextToken;
+        $attachRes = $this->withHeader('Authorization', "Bearer {$tokenTeacher2}")
+            ->postJson('/api/v1/materials', [
+                'class_id' => $this->classB->id,
+                'subject_id' => $this->subjectMath->id,
+                'title' => 'Materi Curi File Guru 1',
+                'file_id' => $teacher1File->id,
+            ]);
+        $attachRes->assertStatus(403);
+
+        // 3. Guru 2 tidak boleh membuat materi di kelas A yang bukan kelas binaannya
+        $this->app['auth']->forgetGuards();
+        $crossClassRes = $this->withHeader('Authorization', "Bearer {$tokenTeacher2}")
+            ->postJson('/api/v1/materials', [
+                'class_id' => $this->classA->id,
+                'subject_id' => $this->subjectMath->id,
+                'title' => 'Materi Ilegal di Kelas A',
+            ]);
+        $crossClassRes->assertStatus(403);
+
+        // 4. Wali murid tidak boleh melihat detail materi kelas B (anaknya hanya di kelas A)
+        $this->app['auth']->forgetGuards();
+        $tokenGuardian = $this->guardianUser->createToken('test')->plainTextToken;
+        $guardianDetailRes = $this->withHeader('Authorization', "Bearer {$tokenGuardian}")
+            ->getJson("/api/v1/materials/{$classBMaterial->id}");
+        $guardianDetailRes->assertStatus(403);
+
+        // 5. Batch 2 (Fase 2C): Siswa & wali murid ditolak 403 pada without-grade-component, guru 200
+        $this->app['auth']->forgetGuards();
+        $this->withHeader('Authorization', "Bearer {$tokenStudent1}")
+            ->getJson('/api/v1/assignments/without-grade-component')
+            ->assertStatus(403);
+
+        $this->app['auth']->forgetGuards();
+        $this->withHeader('Authorization', "Bearer {$tokenGuardian}")
+            ->getJson('/api/v1/assignments/without-grade-component')
+            ->assertStatus(403);
+
+        $this->app['auth']->forgetGuards();
+        $this->withHeader('Authorization', "Bearer {$tokenTeacher2}")
+            ->getJson('/api/v1/assignments/without-grade-component')
+            ->assertStatus(200);
+    }
+
+    public function test_l1_subject_teacher_non_homeroom_is_scoped_to_assigned_subject_only_while_homeroom_keeps_class_access(): void
+    {
+        $roleTeacher = Role::where('code', 'teacher')->firstOrFail();
+
+        $subjectTeacherUser = User::create([
+            'username' => 'guru_mapel_non_walas',
+            'email' => 'mapel.nonwalas@sekolah.sch.id',
+            'password_hash' => Hash::make('password123'),
+            'status' => 'active',
+        ]);
+        $subjectTeacherUser->roles()->attach($roleTeacher->id);
+
+        $subjectTeacher = Teacher::create([
+            'user_id' => $subjectTeacherUser->id,
+            'nip' => '199103032018011005',
+            'full_name' => 'Rina Guru Mapel, S.Pd.',
+            'status' => 'tetap',
+        ]);
+
+        $subjectScience = Subject::create([
+            'code' => 'IPA-7',
+            'name' => 'Ilmu Pengetahuan Alam',
+            'subject_group' => 'umum',
+        ]);
+
+        // Guru Rina (BUKAN wali kelas VII-A) hanya ditugaskan mengampu Matematika di VII-A
+        TeachingAssignment::create([
+            'teacher_id' => $subjectTeacher->id,
+            'class_id' => $this->classA->id,
+            'subject_id' => $this->subjectMath->id,
+            'semester_id' => $this->semester1->id,
+        ]);
+
+        $componentScience = GradeComponent::create([
+            'subject_id' => $subjectScience->id,
+            'semester_id' => $this->semester1->id,
+            'class_id' => $this->classA->id,
+            'code' => 'TGS-IPA',
+            'name' => 'Tugas IPA',
+            'weight' => 20.0,
+        ]);
+
+        // 1. Guru Rina diizinkan membuat materi & tugas Matematika di VII-A -> 201
+        $tokenSubjectTeacher = $subjectTeacherUser->createToken('test')->plainTextToken;
+        $this->withHeader('Authorization', "Bearer {$tokenSubjectTeacher}")
+            ->postJson('/api/v1/materials', [
+                'class_id' => $this->classA->id,
+                'subject_id' => $this->subjectMath->id,
+                'title' => 'Materi Matematika Sah Guru Rina',
+            ])->assertStatus(201);
+
+        $this->withHeader('Authorization', "Bearer {$tokenSubjectTeacher}")
+            ->postJson('/api/v1/assignments', [
+                'class_id' => $this->classA->id,
+                'subject_id' => $this->subjectMath->id,
+                'title' => 'Tugas Matematika Sah Guru Rina',
+                'due_at' => Carbon::now()->addDays(2)->toDateTimeString(),
+                'grade_component_id' => $this->gradeComponent->id,
+            ])->assertStatus(201);
+
+        // 2. Guru Rina DITOLAK 403 membuat materi & tugas IPA di VII-A meskipun mengampu kelas VII-A
+        $this->withHeader('Authorization', "Bearer {$tokenSubjectTeacher}")
+            ->postJson('/api/v1/materials', [
+                'class_id' => $this->classA->id,
+                'subject_id' => $subjectScience->id,
+                'title' => 'Materi IPA Ilegal di Kelas VII-A',
+            ])->assertStatus(403);
+
+        $this->withHeader('Authorization', "Bearer {$tokenSubjectTeacher}")
+            ->postJson('/api/v1/assignments', [
+                'class_id' => $this->classA->id,
+                'subject_id' => $subjectScience->id,
+                'title' => 'Tugas IPA Ilegal di Kelas VII-A',
+                'due_at' => Carbon::now()->addDays(2)->toDateTimeString(),
+                'grade_component_id' => $componentScience->id,
+            ])->assertStatus(403);
+
+        // 3. Wali kelas VII-A (teacher1) tetap diizinkan membuat materi & membaca materi kelas perwaliannya
+        $this->app['auth']->forgetGuards();
+        $tokenWalas = $this->teacher1User->createToken('test')->plainTextToken;
+        $walasIpa = $this->withHeader('Authorization', "Bearer {$tokenWalas}")
+            ->postJson('/api/v1/materials', [
+                'class_id' => $this->classA->id,
+                'subject_id' => $subjectScience->id,
+                'title' => 'Materi IPA oleh Wali Kelas VII-A',
+            ])->assertStatus(201);
+
+        // 4. Guru Rina (hanya MTK) tidak boleh mengintip detail materi IPA di kelas VII-A
+        $this->app['auth']->forgetGuards();
+        $this->withHeader('Authorization', "Bearer {$tokenSubjectTeacher}")
+            ->getJson('/api/v1/materials/'.$walasIpa->json('data.id'))
+            ->assertStatus(403);
     }
 }

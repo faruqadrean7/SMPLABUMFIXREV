@@ -10,7 +10,9 @@ use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 use Tests\TestCase;
 
 class GuestSignatureTest extends TestCase
@@ -24,6 +26,8 @@ class GuestSignatureTest extends TestCase
     protected User $otherTeacher;
 
     protected Guest $guest;
+
+    protected string $signatureToken;
 
     protected function setUp(): void
     {
@@ -64,12 +68,15 @@ class GuestSignatureTest extends TestCase
         $this->otherTeacher->roles()->attach($roleTeacher->id);
 
         // Active guest
+        $this->signatureToken = Str::random(40);
         $this->guest = Guest::create([
             'full_name' => 'Bapak Hendra Gunawan',
             'institution' => 'Dinas Pendidikan Kota Malang',
             'phone' => '081234567890',
             'purpose' => 'Koordinasi Pengawasan Sekolah Ramah Anak',
             'target_user_id' => $this->targetTeacher->id,
+            'signature_token_hash' => hash('sha256', $this->signatureToken),
+            'signature_token_expires_at' => Carbon::now()->addHours(12),
             'check_in' => Carbon::now()->subMinutes(30),
         ]);
     }
@@ -82,6 +89,7 @@ class GuestSignatureTest extends TestCase
         $expectedHash = hash('sha256', $rawBytes);
 
         $response = $this->postJson("/api/v1/public/guests/{$this->guest->id}/signature", [
+            'signature_token' => $this->signatureToken,
             'signature_data' => $pngBase64,
         ]);
 
@@ -124,6 +132,7 @@ class GuestSignatureTest extends TestCase
         $expectedHash = hash('sha256', $fileBytes);
 
         $response = $this->postJson("/api/v1/public/guests/{$this->guest->id}/signature", [
+            'signature_token' => $this->signatureToken,
             'signature_file' => $fakeImage,
         ]);
 
@@ -158,6 +167,7 @@ class GuestSignatureTest extends TestCase
         $pngBase64 = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=';
 
         $response = $this->postJson("/api/v1/public/guests/{$this->guest->id}/signature", [
+            'signature_token' => $this->signatureToken,
             'signature_data' => $pngBase64,
         ]);
 
@@ -171,15 +181,24 @@ class GuestSignatureTest extends TestCase
 
         // First signature succeeds
         $first = $this->postJson("/api/v1/public/guests/{$this->guest->id}/signature", [
+            'signature_token' => $this->signatureToken,
             'signature_data' => $pngBase64,
         ]);
         $first->assertStatus(201);
 
-        // Attempting to overwrite existing signature fails
-        $second = $this->postJson("/api/v1/public/guests/{$this->guest->id}/signature", [
+        // Public replay / missing token -> 403 Forbidden
+        $secondPublic = $this->postJson("/api/v1/public/guests/{$this->guest->id}/signature", [
+            'signature_token' => $this->signatureToken,
             'signature_data' => $pngBase64,
         ]);
-        $second->assertStatus(422)
+        $secondPublic->assertStatus(403);
+
+        // Attempting to overwrite existing signature even as authorized staff fails 422
+        $secondStaff = $this->actingAs($this->adminUser, 'sanctum')
+            ->postJson("/api/v1/public/guests/{$this->guest->id}/signature", [
+                'signature_data' => $pngBase64,
+            ]);
+        $secondStaff->assertStatus(422)
             ->assertJsonPath('error.code', 'UNPROCESSABLE_ENTITY');
     }
 
@@ -192,6 +211,7 @@ class GuestSignatureTest extends TestCase
 
         // Corrupted base64: decoded empty -> 422 UNPROCESSABLE_ENTITY
         $response2 = $this->postJson("/api/v1/public/guests/{$this->guest->id}/signature", [
+            'signature_token' => $this->signatureToken,
             'signature_data' => 'not-a-valid-base64-string',
         ]);
         $response2->assertStatus(422)
@@ -202,8 +222,9 @@ class GuestSignatureTest extends TestCase
     {
         $pngBase64 = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=';
         $this->postJson("/api/v1/public/guests/{$this->guest->id}/signature", [
+            'signature_token' => $this->signatureToken,
             'signature_data' => $pngBase64,
-        ]);
+        ])->assertStatus(201);
 
         $token = $this->adminUser->createToken('test')->plainTextToken;
 
@@ -220,8 +241,9 @@ class GuestSignatureTest extends TestCase
     {
         $pngBase64 = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=';
         $this->postJson("/api/v1/public/guests/{$this->guest->id}/signature", [
+            'signature_token' => $this->signatureToken,
             'signature_data' => $pngBase64,
-        ]);
+        ])->assertStatus(201);
 
         $token = $this->targetTeacher->createToken('test')->plainTextToken;
 
@@ -236,8 +258,9 @@ class GuestSignatureTest extends TestCase
     {
         $pngBase64 = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=';
         $this->postJson("/api/v1/public/guests/{$this->guest->id}/signature", [
+            'signature_token' => $this->signatureToken,
             'signature_data' => $pngBase64,
-        ]);
+        ])->assertStatus(201);
 
         $token = $this->otherTeacher->createToken('test')->plainTextToken;
 
@@ -264,5 +287,113 @@ class GuestSignatureTest extends TestCase
 
         $response->assertStatus(404)
             ->assertJsonPath('error.code', 'NOT_FOUND');
+    }
+
+    public function test_batch2_guest_signature_fails_closed_after_cache_flush_and_over_12_hour_expiry(): void
+    {
+        $pngBase64 = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=';
+
+        // 1. Registrasi via endpoint publik menyimpan hash di DB (tidak bocor di JSON)
+        $reg1 = $this->postJson('/api/v1/public/guests', [
+            'full_name' => 'Tamu Uji Persisten 1',
+            'phone' => '081200001111',
+            'purpose' => 'Uji Cache Flush',
+            'target_user_id' => $this->targetTeacher->id,
+        ]);
+        $reg1->assertStatus(201);
+        $this->assertArrayNotHasKey('signature_token_hash', $reg1->json('data'));
+        $guest1Id = $reg1->json('data.id');
+        $guest1Token = $reg1->json('data.signature_token');
+
+        // Flush cache -> pengiriman TANPA token harus tetap ditolak 403 (fail-closed)
+        Cache::flush();
+        $this->postJson("/api/v1/public/guests/{$guest1Id}/signature", [
+            'signature_data' => $pngBase64,
+        ])->assertStatus(403);
+
+        // Pengiriman DENGAN token sah setelah cache flush -> tetap berhasil 201 dan langsung hanguskan token di DB
+        $this->postJson("/api/v1/public/guests/{$guest1Id}/signature", [
+            'signature_token' => $guest1Token,
+            'signature_data' => $pngBase64,
+        ])->assertStatus(201);
+
+        $guest1 = Guest::findOrFail($guest1Id);
+        $this->assertNull($guest1->signature_token_hash);
+
+        // Replay setelah dipakai -> 403
+        $this->postJson("/api/v1/public/guests/{$guest1Id}/signature", [
+            'signature_token' => $guest1Token,
+            'signature_data' => $pngBase64,
+        ])->assertStatus(403);
+
+        // 2. Registrasi tamu kedua -> kedaluwarsa > 12 jam ditolak 403 baik dengan maupun tanpa token
+        $reg2 = $this->postJson('/api/v1/public/guests', [
+            'full_name' => 'Tamu Uji Expired 12h',
+            'phone' => '081200002222',
+            'purpose' => 'Uji Kedaluwarsa',
+            'target_user_id' => $this->targetTeacher->id,
+        ])->assertStatus(201);
+
+        $guest2Id = $reg2->json('data.id');
+        $guest2Token = $reg2->json('data.signature_token');
+
+        $this->travel(721)->minutes();
+        Cache::flush();
+
+        $this->postJson("/api/v1/public/guests/{$guest2Id}/signature", [
+            'signature_data' => $pngBase64,
+        ])->assertStatus(403);
+
+        $this->postJson("/api/v1/public/guests/{$guest2Id}/signature", [
+            'signature_token' => $guest2Token,
+            'signature_data' => $pngBase64,
+        ])->assertStatus(403);
+    }
+
+    public function test_batch2_guest_signature_failed_transaction_keeps_token_state_consistent(): void
+    {
+        $initialHash = $this->guest->signature_token_hash;
+        $initialExpiresAt = $this->guest->signature_token_expires_at?->toIso8601String();
+
+        // 1. Payload tidak valid (SVG ditolak 422 di dalam transaksi) -> token tetap utuh & belum terhangus
+        $this->postJson("/api/v1/public/guests/{$this->guest->id}/signature", [
+            'signature_token' => $this->signatureToken,
+            'signature_data' => 'data:image/svg+xml;base64,'.base64_encode('<svg xmlns="http://www.w3.org/2000/svg"></svg>'),
+        ])->assertStatus(422);
+
+        $this->guest->refresh();
+        $this->assertSame($initialHash, $this->guest->signature_token_hash);
+        $this->assertSame($initialExpiresAt, $this->guest->signature_token_expires_at?->toIso8601String());
+        $this->assertNull($this->guest->signature_file_id);
+
+        // 2. Simulasi kegagalan DB saat File::creating di dalam transaksi -> rollback penuh
+        File::creating(function () {
+            throw new \RuntimeException('Simulated DB failure during guest file insert');
+        });
+
+        try {
+            $pngBase64 = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=';
+            $res = $this->postJson("/api/v1/public/guests/{$this->guest->id}/signature", [
+                'signature_token' => $this->signatureToken,
+                'signature_data' => $pngBase64,
+            ]);
+            $this->assertGreaterThanOrEqual(500, $res->getStatusCode());
+        } finally {
+            File::flushEventListeners();
+        }
+
+        $this->guest->refresh();
+        $this->assertSame($initialHash, $this->guest->signature_token_hash);
+        $this->assertNull($this->guest->signature_file_id);
+
+        // 3. Token masih sah untuk pengiriman berikutnya sampai benar-benar berhasil
+        $this->postJson("/api/v1/public/guests/{$this->guest->id}/signature", [
+            'signature_token' => $this->signatureToken,
+            'signature_data' => 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=',
+        ])->assertStatus(201);
+
+        $this->guest->refresh();
+        $this->assertNull($this->guest->signature_token_hash);
+        $this->assertNotNull($this->guest->signature_file_id);
     }
 }

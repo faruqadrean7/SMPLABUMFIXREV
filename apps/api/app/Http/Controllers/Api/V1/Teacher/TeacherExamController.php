@@ -11,19 +11,30 @@ use App\Models\Question;
 use App\Models\QuestionBank;
 use App\Models\QuestionOption;
 use App\Models\Room;
+use App\Models\SchoolClass;
 use App\Models\Student;
+use App\Models\Subject;
 use App\Models\TeachingAssignment;
+use App\Services\QuestionBankService;
 use App\Traits\ApiResponse;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use Symfony\Component\HttpKernel\Exception\HttpException;
 
 class TeacherExamController extends Controller
 {
     use ApiResponse;
     use TeacherPortalContextTrait;
+
+    protected QuestionBankService $questionBankService;
+
+    public function __construct(?QuestionBankService $questionBankService = null)
+    {
+        $this->questionBankService = $questionBankService ?? app(QuestionBankService::class);
+    }
 
     /**
      * GET /api/v1/me/teacher/exams
@@ -67,16 +78,28 @@ class TeacherExamController extends Controller
             return $this->errorResponse('Akses ditolak: Profil guru tidak ditemukan.', 'FORBIDDEN', 403);
         }
 
+        $user = $request->user();
         $taughtSubjectIds = TeachingAssignment::where('teacher_id', $teacher->id)->pluck('subject_id');
 
-        $banks = QuestionBank::with(['subject', 'gradeLevel'])
-            ->withCount('questions')
-            ->where(function ($q) use ($request, $taughtSubjectIds) {
-                $q->where('owner_id', $request->user()->id)
+        $query = QuestionBank::with(['subject', 'gradeLevel'])
+            ->withCount('questions');
+
+        if (! $user->hasRole('super_admin')) {
+            if (! empty($user->school_id)) {
+                $query->where(function ($q) use ($user) {
+                    $q->whereNull('school_id')->orWhere('school_id', $user->school_id);
+                });
+            } else {
+                $query->whereNull('school_id');
+            }
+
+            $query->where(function ($q) use ($user, $taughtSubjectIds) {
+                $q->where('owner_id', $user->id)
                     ->orWhereIn('subject_id', $taughtSubjectIds);
-            })
-            ->latest()
-            ->get();
+            });
+        }
+
+        $banks = $query->latest()->get();
 
         return $this->successResponse($banks);
     }
@@ -97,15 +120,27 @@ class TeacherExamController extends Controller
             'grade_level_id' => 'nullable|uuid',
         ]);
 
-        if (! $this->verifySubjectAccess($teacher, $validated['subject_id'])) {
-            return $this->errorResponse('Akses ditolak: Anda tidak ditugaskan mengampu mata pelajaran ini.', 'FORBIDDEN', 403);
+        $user = $request->user();
+        $subject = Subject::find($validated['subject_id']);
+        if (! $subject) {
+            return $this->errorResponse('Mata pelajaran tidak ditemukan.', 'NOT_FOUND', 404);
+        }
+
+        if (! $user->hasRole('super_admin')) {
+            if (! empty($subject->school_id) && (string) $user->school_id !== (string) $subject->school_id) {
+                return $this->errorResponse('Akses ditolak: Mata pelajaran berada di luar sekolah penugasan Anda.', 'FORBIDDEN', 403);
+            }
+
+            if (! $this->verifySubjectAccess($teacher, $validated['subject_id'])) {
+                return $this->errorResponse('Akses ditolak: Anda tidak ditugaskan mengampu mata pelajaran ini.', 'FORBIDDEN', 403);
+            }
         }
 
         $bank = QuestionBank::create([
-            'school_id' => $request->user()->school_id ?? '00000000-0000-0000-0000-000000000001',
+            'school_id' => $user->school_id ?? $subject->school_id ?? '00000000-0000-0000-0000-000000000001',
             'subject_id' => $validated['subject_id'],
             'grade_level_id' => $validated['grade_level_id'] ?? null,
-            'owner_id' => $request->user()->id,
+            'owner_id' => $user->id,
             'name' => $validated['name'],
         ]);
 
@@ -129,9 +164,10 @@ class TeacherExamController extends Controller
             return $this->errorResponse('Bank soal tidak ditemukan.', 'NOT_FOUND', 404);
         }
 
-        $taughtSubjectIds = TeachingAssignment::where('teacher_id', $teacher->id)->pluck('subject_id');
-        if ($bank->owner_id !== $request->user()->id && ! $taughtSubjectIds->contains($bank->subject_id)) {
-            return $this->errorResponse('Akses ditolak: Anda tidak memiliki wewenang pada bank soal ini.', 'FORBIDDEN', 403);
+        try {
+            $this->questionBankService->authorizeTeacherPortalBankAccess($bank, $request->user(), $teacher, false, false);
+        } catch (HttpException $e) {
+            return $this->errorResponse($e->getMessage(), 'FORBIDDEN', $e->getStatusCode());
         }
 
         return $this->successResponse($bank);
@@ -147,13 +183,15 @@ class TeacherExamController extends Controller
             return $this->errorResponse('Akses ditolak: Profil guru tidak ditemukan.', 'FORBIDDEN', 403);
         }
 
-        $bank = QuestionBank::find($id);
+        $bank = QuestionBank::with('subject')->find($id);
         if (! $bank) {
             return $this->errorResponse('Bank soal tidak ditemukan.', 'NOT_FOUND', 404);
         }
 
-        if ($bank->owner_id !== $request->user()->id) {
-            return $this->errorResponse('Akses ditolak: Anda bukan pemilik bank soal ini.', 'FORBIDDEN', 403);
+        try {
+            $this->questionBankService->authorizeTeacherPortalBankAccess($bank, $request->user(), $teacher, true, false);
+        } catch (HttpException $e) {
+            return $this->errorResponse($e->getMessage(), 'FORBIDDEN', $e->getStatusCode());
         }
 
         $validated = $request->validate([
@@ -176,13 +214,15 @@ class TeacherExamController extends Controller
             return $this->errorResponse('Akses ditolak: Profil guru tidak ditemukan.', 'FORBIDDEN', 403);
         }
 
-        $bank = QuestionBank::find($id);
+        $bank = QuestionBank::with('subject')->find($id);
         if (! $bank) {
             return $this->errorResponse('Bank soal tidak ditemukan.', 'NOT_FOUND', 404);
         }
 
-        if ($bank->owner_id !== $request->user()->id) {
-            return $this->errorResponse('Akses ditolak: Anda bukan pemilik bank soal ini.', 'FORBIDDEN', 403);
+        try {
+            $this->questionBankService->authorizeTeacherPortalBankAccess($bank, $request->user(), $teacher, true, false);
+        } catch (HttpException $e) {
+            return $this->errorResponse($e->getMessage(), 'FORBIDDEN', $e->getStatusCode());
         }
 
         $questionIds = $bank->questions()->pluck('id');
@@ -215,14 +255,15 @@ class TeacherExamController extends Controller
             return $this->errorResponse('Akses ditolak: Profil guru tidak ditemukan.', 'FORBIDDEN', 403);
         }
 
-        $bank = QuestionBank::find($id);
+        $bank = QuestionBank::with('subject')->find($id);
         if (! $bank) {
             return $this->errorResponse('Bank soal tidak ditemukan.', 'NOT_FOUND', 404);
         }
 
-        $taughtSubjectIds = TeachingAssignment::where('teacher_id', $teacher->id)->pluck('subject_id');
-        if ($bank->owner_id !== $request->user()->id && ! $taughtSubjectIds->contains($bank->subject_id)) {
-            return $this->errorResponse('Akses ditolak: Anda tidak memiliki wewenang pada bank soal ini.', 'FORBIDDEN', 403);
+        try {
+            $this->questionBankService->authorizeTeacherPortalBankAccess($bank, $request->user(), $teacher, true, true);
+        } catch (HttpException $e) {
+            return $this->errorResponse($e->getMessage(), 'FORBIDDEN', $e->getStatusCode());
         }
 
         $validated = $request->validate([
@@ -364,14 +405,15 @@ class TeacherExamController extends Controller
             return $this->errorResponse('Akses ditolak: Profil guru tidak ditemukan.', 'FORBIDDEN', 403);
         }
 
-        $question = Question::with(['bank', 'options'])->find($id);
+        $question = Question::with(['bank.subject', 'options'])->find($id);
         if (! $question || ! $question->bank) {
             return $this->errorResponse('Soal tidak ditemukan.', 'NOT_FOUND', 404);
         }
 
-        $taughtSubjectIds = TeachingAssignment::where('teacher_id', $teacher->id)->pluck('subject_id');
-        if ($question->bank->owner_id !== $request->user()->id && ! $taughtSubjectIds->contains($question->bank->subject_id)) {
-            return $this->errorResponse('Akses ditolak: Anda tidak memiliki wewenang untuk melihat soal ini.', 'FORBIDDEN', 403);
+        try {
+            $this->questionBankService->authorizeTeacherPortalBankAccess($question->bank, $request->user(), $teacher, false, false);
+        } catch (HttpException $e) {
+            return $this->errorResponse($e->getMessage(), 'FORBIDDEN', $e->getStatusCode());
         }
 
         return $this->successResponse($question);
@@ -387,13 +429,15 @@ class TeacherExamController extends Controller
             return $this->errorResponse('Akses ditolak: Profil guru tidak ditemukan.', 'FORBIDDEN', 403);
         }
 
-        $question = Question::with('bank')->find($id);
+        $question = Question::with('bank.subject')->find($id);
         if (! $question || ! $question->bank) {
             return $this->errorResponse('Soal tidak ditemukan.', 'NOT_FOUND', 404);
         }
 
-        if ($question->bank->owner_id !== $request->user()->id) {
-            return $this->errorResponse('Akses ditolak: Anda bukan pemilik bank soal ini.', 'FORBIDDEN', 403);
+        try {
+            $this->questionBankService->authorizeTeacherPortalBankAccess($question->bank, $request->user(), $teacher, true, false);
+        } catch (HttpException $e) {
+            return $this->errorResponse($e->getMessage(), 'FORBIDDEN', $e->getStatusCode());
         }
 
         $isUsedInActiveExam = ExamQuestion::where('question_id', $question->id)
@@ -453,13 +497,15 @@ class TeacherExamController extends Controller
             return $this->errorResponse('Akses ditolak: Profil guru tidak ditemukan.', 'FORBIDDEN', 403);
         }
 
-        $question = Question::with('bank')->find($id);
+        $question = Question::with('bank.subject')->find($id);
         if (! $question || ! $question->bank) {
             return $this->errorResponse('Soal tidak ditemukan.', 'NOT_FOUND', 404);
         }
 
-        if ($question->bank->owner_id !== $request->user()->id) {
-            return $this->errorResponse('Akses ditolak: Anda bukan pemilik bank soal ini.', 'FORBIDDEN', 403);
+        try {
+            $this->questionBankService->authorizeTeacherPortalBankAccess($question->bank, $request->user(), $teacher, true, false);
+        } catch (HttpException $e) {
+            return $this->errorResponse($e->getMessage(), 'FORBIDDEN', $e->getStatusCode());
         }
 
         $isUsedInActiveExam = ExamQuestion::where('question_id', $question->id)
@@ -503,26 +549,70 @@ class TeacherExamController extends Controller
             'exam_type' => 'nullable|string|in:formatif,sumatif,sts,sas,kuis',
         ]);
 
-        if (! $this->verifySubjectAccess($teacher, $validated['subject_id'])) {
-            return $this->errorResponse('Akses ditolak: Anda tidak ditugaskan mengampu mata pelajaran ini.', 'FORBIDDEN', 403);
+        $user = $request->user();
+        $isSuperAdmin = $user->hasRole('super_admin');
+
+        $subject = Subject::find($validated['subject_id']);
+        if (! $subject) {
+            return $this->errorResponse('Mata pelajaran tidak ditemukan.', 'NOT_FOUND', 404);
         }
 
-        foreach ($validated['class_ids'] as $classId) {
-            if (! $this->verifyClassAccess($teacher, $classId)) {
-                return $this->errorResponse("Akses ditolak: Anda tidak ditugaskan di kelas {$classId}.", 'FORBIDDEN', 403);
+        $classes = SchoolClass::whereIn('id', $validated['class_ids'])->get()->keyBy('id');
+        if ($classes->count() !== count(array_unique($validated['class_ids']))) {
+            return $this->errorResponse('Kelas yang dipilih tidak ditemukan.', 'NOT_FOUND', 404);
+        }
+
+        if (! $isSuperAdmin) {
+            if (! empty($subject->school_id) && (string) $user->school_id !== (string) $subject->school_id) {
+                return $this->errorResponse('Akses ditolak: Mata pelajaran berada di luar sekolah penugasan Anda.', 'FORBIDDEN', 403);
+            }
+
+            if (! empty($user->school_id) && ! empty($teacher->school_id) && (string) $user->school_id !== (string) $teacher->school_id) {
+                return $this->errorResponse('Akses ditolak: Profil guru tidak sesuai dengan sekolah Anda.', 'FORBIDDEN', 403);
+            }
+
+            $teachesSubject = TeachingAssignment::where('teacher_id', $teacher->id)
+                ->where('subject_id', $validated['subject_id'])
+                ->exists();
+            if (! $teachesSubject) {
+                return $this->errorResponse('Akses ditolak: Anda tidak ditugaskan mengampu mata pelajaran ini.', 'FORBIDDEN', 403);
+            }
+
+            foreach ($validated['class_ids'] as $classId) {
+                /** @var SchoolClass|null $targetClass */
+                $targetClass = $classes->get($classId);
+                if ($targetClass && ! empty($targetClass->school_id) && (string) $user->school_id !== (string) $targetClass->school_id) {
+                    return $this->errorResponse("Akses ditolak: Kelas {$classId} berada di luar sekolah penugasan Anda.", 'FORBIDDEN', 403);
+                }
+
+                if ($targetClass && ! empty($targetClass->school_id) && ! empty($subject->school_id) && (string) $targetClass->school_id !== (string) $subject->school_id) {
+                    return $this->errorResponse("Akses ditolak: Sekolah kelas {$classId} tidak konsisten dengan mata pelajaran.", 'FORBIDDEN', 403);
+                }
+
+                if (! $this->verifyClassAccess($teacher, $classId) || ! $this->verifySubjectAccess($teacher, $validated['subject_id'], $classId)) {
+                    return $this->errorResponse("Akses ditolak: Anda tidak ditugaskan di kelas {$classId}.", 'FORBIDDEN', 403);
+                }
             }
         }
 
-        $bank = QuestionBank::find($validated['bank_id']);
+        $bank = QuestionBank::with('subject')->find($validated['bank_id']);
         if (! $bank) {
             return $this->errorResponse('Bank soal tidak ditemukan.', 'NOT_FOUND', 404);
         }
 
-        $exam = DB::transaction(function () use ($validated, $bank, $request) {
+        try {
+            $this->questionBankService->authorizeTeacherPortalBankAccess($bank, $user, $teacher, true, true, $validated['subject_id']);
+        } catch (HttpException $e) {
+            return $this->errorResponse($e->getMessage(), 'FORBIDDEN', $e->getStatusCode());
+        }
+
+        $examSchoolId = $bank->school_id ?? $subject->school_id ?? $user->school_id ?? '00000000-0000-0000-0000-000000000001';
+
+        $exam = DB::transaction(function () use ($validated, $bank, $user, $examSchoolId) {
             $exam = Exam::create([
-                'school_id' => $request->user()->school_id ?? '00000000-0000-0000-0000-000000000001',
+                'school_id' => $examSchoolId,
                 'subject_id' => $validated['subject_id'],
-                'created_by' => $request->user()->id,
+                'created_by' => $user->id,
                 'title' => $validated['title'],
                 'exam_type' => $validated['exam_type'] ?? 'formatif',
                 'duration_min' => $validated['duration_min'],
@@ -545,12 +635,12 @@ class TeacherExamController extends Controller
                 ]);
             }
 
-            // Create initial exam room
-            $room = Room::first();
+            // Create initial exam room (scoped ke sekolah ujian)
+            $room = Room::where('school_id', $examSchoolId)->first();
             if (! $room) {
                 $room = Room::create([
-                    'school_id' => $request->user()->school_id ?? '00000000-0000-0000-0000-000000000001',
-                    'code' => 'LAB-CBT-DEFAULT',
+                    'school_id' => $examSchoolId,
+                    'code' => 'LAB-CBT-'.strtoupper(Str::random(6)),
                     'name' => 'Ruang CBT Utama',
                     'room_type' => 'laboratorium',
                     'capacity' => 40,
@@ -559,7 +649,7 @@ class TeacherExamController extends Controller
             $examRoom = ExamRoom::create([
                 'exam_id' => $exam->id,
                 'room_id' => $room->id,
-                'proctor_id' => $request->user()->id,
+                'proctor_id' => $user->id,
                 'session_no' => 1,
                 'token' => strtoupper(Str::random(6)),
                 'token_expires_at' => $exam->end_at,
@@ -596,12 +686,25 @@ class TeacherExamController extends Controller
             return $this->errorResponse('Akses ditolak: Profil guru tidak ditemukan.', 'FORBIDDEN', 403);
         }
 
+        $user = $request->user();
         $taughtSubjectIds = TeachingAssignment::where('teacher_id', $teacher->id)->pluck('subject_id');
 
         $query = Question::with(['bank.subject', 'options'])
-            ->whereHas('bank', function ($b) use ($request, $taughtSubjectIds) {
-                $b->where('owner_id', $request->user()->id)
-                    ->orWhereIn('subject_id', $taughtSubjectIds);
+            ->whereHas('bank', function ($b) use ($user, $taughtSubjectIds) {
+                if (! $user->hasRole('super_admin')) {
+                    if (! empty($user->school_id)) {
+                        $b->where(function ($sq) use ($user) {
+                            $sq->whereNull('school_id')->orWhere('school_id', $user->school_id);
+                        });
+                    } else {
+                        $b->whereNull('school_id');
+                    }
+
+                    $b->where(function ($subQ) use ($user, $taughtSubjectIds) {
+                        $subQ->where('owner_id', $user->id)
+                            ->orWhereIn('subject_id', $taughtSubjectIds);
+                    });
+                }
             });
 
         if ($request->filled('subject_id')) {
@@ -610,12 +713,22 @@ class TeacherExamController extends Controller
                 return $this->errorResponse('Format ID mata pelajaran tidak valid.', 'VALIDATION_ERROR', 422);
             }
 
-            // Verify teacher has access to this subject
-            $hasAccess = $taughtSubjectIds->contains($subjectId) ||
-                QuestionBank::where('subject_id', $subjectId)->where('owner_id', $request->user()->id)->exists();
+            if (! $user->hasRole('super_admin')) {
+                $subject = Subject::find($subjectId);
+                if ($subject && ! empty($subject->school_id) && (string) $user->school_id !== (string) $subject->school_id) {
+                    return $this->errorResponse('Akses ditolak: Mata pelajaran berada di luar sekolah penugasan Anda.', 'FORBIDDEN', 403);
+                }
 
-            if (! $hasAccess) {
-                return $this->errorResponse('Akses ditolak: Anda tidak memiliki wewenang untuk mata pelajaran ini.', 'FORBIDDEN', 403);
+                // Verify teacher has access to this subject
+                $hasAccess = $taughtSubjectIds->contains($subjectId) ||
+                    QuestionBank::where('subject_id', $subjectId)
+                        ->where('owner_id', $user->id)
+                        ->when(! empty($user->school_id), fn ($q) => $q->where('school_id', $user->school_id))
+                        ->exists();
+
+                if (! $hasAccess) {
+                    return $this->errorResponse('Akses ditolak: Anda tidak memiliki wewenang untuk mata pelajaran ini.', 'FORBIDDEN', 403);
+                }
             }
 
             $query->whereHas('bank', fn ($b) => $b->where('subject_id', $subjectId));
@@ -687,16 +800,25 @@ class TeacherExamController extends Controller
             'answer_key' => 'nullable',
         ]);
 
+        $user = $request->user();
         $bank = null;
         if (! empty($validated['bank_id'])) {
-            $bank = QuestionBank::find($validated['bank_id']);
+            $bank = QuestionBank::with('subject')->find($validated['bank_id']);
             if (! $bank) {
                 return $this->errorResponse('Bank soal tidak ditemukan.', 'NOT_FOUND', 404);
             }
 
-            $taughtSubjectIds = TeachingAssignment::where('teacher_id', $teacher->id)->pluck('subject_id');
-            if ($bank->owner_id !== $request->user()->id && ! $taughtSubjectIds->contains($bank->subject_id)) {
-                return $this->errorResponse('Akses ditolak: Anda tidak memiliki wewenang pada bank soal ini.', 'FORBIDDEN', 403);
+            try {
+                $this->questionBankService->authorizeTeacherPortalBankAccess(
+                    $bank,
+                    $user,
+                    $teacher,
+                    true,
+                    true,
+                    $validated['subject_id'] ?? null
+                );
+            } catch (HttpException $e) {
+                return $this->errorResponse($e->getMessage(), 'FORBIDDEN', $e->getStatusCode());
             }
         } else {
             $subjectId = $validated['subject_id'] ?? null;
@@ -704,18 +826,33 @@ class TeacherExamController extends Controller
                 return $this->errorResponse('Wajib menyertakan bank_id atau subject_id.', 'VALIDATION_ERROR', 422);
             }
 
-            if (! $this->verifySubjectAccess($teacher, $subjectId)) {
-                return $this->errorResponse('Akses ditolak: Anda tidak ditugaskan mengampu mata pelajaran ini.', 'FORBIDDEN', 403);
+            $subject = Subject::find($subjectId);
+            if (! $subject) {
+                return $this->errorResponse('Mata pelajaran tidak ditemukan.', 'NOT_FOUND', 404);
             }
 
+            if (! $user->hasRole('super_admin')) {
+                if (! empty($subject->school_id) && (string) $user->school_id !== (string) $subject->school_id) {
+                    return $this->errorResponse('Akses ditolak: Mata pelajaran berada di luar sekolah penugasan Anda.', 'FORBIDDEN', 403);
+                }
+
+                $teachesSubject = TeachingAssignment::where('teacher_id', $teacher->id)
+                    ->where('subject_id', $subjectId)
+                    ->exists();
+                if (! $teachesSubject) {
+                    return $this->errorResponse('Akses ditolak: Anda tidak ditugaskan mengampu mata pelajaran ini.', 'FORBIDDEN', 403);
+                }
+            }
+
+            $bankSchoolId = $user->school_id ?? $subject->school_id ?? '00000000-0000-0000-0000-000000000001';
             $bank = QuestionBank::firstOrCreate(
                 [
-                    'owner_id' => $request->user()->id,
+                    'owner_id' => $user->id,
                     'subject_id' => $subjectId,
+                    'school_id' => $bankSchoolId,
                 ],
                 [
                     'name' => 'Bank Soal Mandiri',
-                    'school_id' => $request->user()->school_id ?? '00000000-0000-0000-0000-000000000001',
                 ]
             );
         }

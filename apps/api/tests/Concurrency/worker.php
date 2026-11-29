@@ -7,6 +7,7 @@ use App\Models\Role;
 use App\Models\User;
 use App\Services\Finance\FinanceService;
 use App\Services\GradeRecorder;
+use App\Services\GuestService;
 use App\Services\PPDBEnrollmentService;
 use Illuminate\Contracts\Console\Kernel;
 use Illuminate\Http\Request;
@@ -206,6 +207,20 @@ try {
             'auto_value' => $grade->auto_value !== null ? (float) $grade->auto_value : null,
             'source' => $grade->source,
         ];
+    } elseif ($action === 'attach_guest_signature') {
+        /** @var GuestService $guestService */
+        $guestService = $app->make(GuestService::class);
+        $guestId = (string) $payload['guest_id'];
+        $reqData = [
+            'signature_token' => (string) ($payload['signature_token'] ?? ''),
+            'signature_data' => (string) $payload['signature_data'],
+        ];
+        $request = Request::create("/api/v1/public/guests/{$guestId}/signature", 'POST', $reqData);
+        if (! empty($payload['actor_id'])) {
+            $actor = User::findOrFail($payload['actor_id']);
+            $request->setUserResolver(fn () => $actor);
+        }
+        $result = $guestService->attachSignature($guestId, $reqData, $request);
     } else {
         throw new RuntimeException("Unknown concurrency worker action: {$action}");
     }

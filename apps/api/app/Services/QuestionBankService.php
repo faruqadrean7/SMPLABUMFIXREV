@@ -7,6 +7,7 @@ use App\Models\ExamQuestion;
 use App\Models\Question;
 use App\Models\QuestionBank;
 use App\Models\QuestionOption;
+use App\Models\Teacher;
 use App\Models\TeachingAssignment;
 use App\Models\User;
 use App\Support\PaginationHelper;
@@ -22,9 +23,15 @@ class QuestionBankService
      */
     public function listQuestionBanks(array $filters, Request $request): LengthAwarePaginator
     {
+        $currentUser = $request->user();
         $query = QuestionBank::with(['subject', 'gradeLevel', 'owner'])
             ->withCount('questions')
             ->orderBy('created_at', 'desc');
+
+        if ($currentUser) {
+            $this->assertCanAccessBankScope($currentUser);
+            $this->applyBankScopeToQuery($query, $currentUser);
+        }
 
         if (! empty($filters['subject_id'])) {
             $query->where('subject_id', $filters['subject_id']);
@@ -148,10 +155,16 @@ class QuestionBankService
     /**
      * BE-CBT-01: Daftar butir soal dengan filter komprehensif.
      */
-    public function listQuestions(array $filters): LengthAwarePaginator
+    public function listQuestions(array $filters, ?Request $request = null): LengthAwarePaginator
     {
+        $currentUser = $request?->user() ?? request()?->user();
         $query = Question::with(['bank.subject', 'options'])
             ->orderBy('created_at', 'desc');
+
+        if ($currentUser) {
+            $this->assertCanAccessBankScope($currentUser);
+            $query->whereHas('bank', fn ($b) => $this->applyBankScopeToQuery($b, $currentUser));
+        }
 
         if (! empty($filters['bank_id'])) {
             $query->where('bank_id', $filters['bank_id']);
@@ -204,6 +217,11 @@ class QuestionBankService
      */
     public function createQuestion(array $data, Request $request): Question
     {
+        $bank = QuestionBank::findOrFail($data['bank_id']);
+        if ($request->user()) {
+            $this->verifyBankAccess($bank, $request->user(), true);
+        }
+
         return DB::transaction(function () use ($data, $request) {
             $question = Question::create([
                 'bank_id' => $data['bank_id'],
@@ -268,6 +286,10 @@ class QuestionBankService
         $existing = Question::with(['options', 'bank'])->findOrFail($id);
         if ($request->user() && $existing->bank) {
             $this->verifyBankAccess($existing->bank, $request->user(), true);
+        }
+        if ($request->user() && ! empty($data['bank_id']) && (string) $data['bank_id'] !== (string) $existing->bank_id) {
+            $targetBank = QuestionBank::findOrFail($data['bank_id']);
+            $this->verifyBankAccess($targetBank, $request->user(), true);
         }
         $isUsedInExam = ExamQuestion::where('question_id', $id)->exists();
 
@@ -437,21 +459,138 @@ class QuestionBankService
         ];
     }
 
+    protected function isCbtAdmin(User $user): bool
+    {
+        return $user->hasRole(['admin', 'super_admin', 'admin_tu', 'admin_kurikulum', 'curriculum', 'principal', 'cbt_operator']);
+    }
+
+    protected function assertCanAccessBankScope(User $user): void
+    {
+        if ($this->isCbtAdmin($user) || $user->teacher) {
+            return;
+        }
+
+        throw new HttpException(403, 'Akses ditolak: Hanya guru atau administrator CBT yang dapat mengakses bank soal.');
+    }
+
+    protected function applyBankScopeToQuery($query, User $user): void
+    {
+        if (! $user->hasRole('super_admin')) {
+            if (! empty($user->school_id)) {
+                $query->where(function ($q) use ($user) {
+                    $q->whereNull('school_id')->orWhere('school_id', $user->school_id);
+                })->where(function ($q) use ($user) {
+                    $q->whereDoesntHave('subject')
+                        ->orWhereHas('subject', fn ($sq) => $sq->whereNull('school_id')->orWhere('school_id', $user->school_id));
+                });
+            } else {
+                $query->whereNull('school_id')
+                    ->where(function ($q) {
+                        $q->whereDoesntHave('subject')
+                            ->orWhereHas('subject', fn ($sq) => $sq->whereNull('school_id'));
+                    });
+            }
+        }
+
+        if ($this->isCbtAdmin($user)) {
+            return;
+        }
+
+        $teacherId = $user->teacher?->id;
+        $taughtSubjectIds = $teacherId
+            ? TeachingAssignment::where('teacher_id', $teacherId)->pluck('subject_id')->unique()->values()->all()
+            : [];
+
+        $query->where(function ($q) use ($user, $taughtSubjectIds) {
+            $q->where('owner_id', $user->id);
+            if (! empty($taughtSubjectIds)) {
+                $q->orWhereIn('subject_id', $taughtSubjectIds);
+            }
+        });
+    }
+
+    /**
+     * Memastikan konsistensi school_id bank soal, mata pelajaran, akun user, dan profil guru.
+     */
+    public function assertBankSchoolIntegrity(QuestionBank $bank, User $user, ?Teacher $teacher = null): void
+    {
+        if ($user->hasRole('super_admin')) {
+            return;
+        }
+
+        $bank->loadMissing('subject:id,school_id');
+
+        if (! empty($bank->school_id) && ! empty($bank->subject?->school_id) && (string) $bank->school_id !== (string) $bank->subject->school_id) {
+            throw new HttpException(403, 'Akses ditolak: Relasi sekolah antara bank soal dan mata pelajaran tidak konsisten.');
+        }
+
+        $effectiveSchoolId = $bank->school_id ?: $bank->subject?->school_id;
+
+        if (! empty($effectiveSchoolId) && (string) $user->school_id !== (string) $effectiveSchoolId) {
+            throw new HttpException(403, 'Akses ditolak: Bank soal berada di luar sekolah penugasan Anda.');
+        }
+
+        if ($teacher && ! empty($user->school_id) && ! empty($teacher->school_id) && (string) $user->school_id !== (string) $teacher->school_id) {
+            throw new HttpException(403, 'Akses ditolak: Profil guru tidak sesuai dengan sekolah penugasan Anda.');
+        }
+
+        if ($teacher && ! empty($effectiveSchoolId) && ! empty($teacher->school_id) && (string) $teacher->school_id !== (string) $effectiveSchoolId) {
+            throw new HttpException(403, 'Akses ditolak: Bank soal berada di luar sekolah profil guru Anda.');
+        }
+    }
+
+    /**
+     * Otorisasi terpusat untuk akses portal guru terhadap bank soal (menutup jalur tulis non-pemilik dan lintas sekolah).
+     */
+    public function authorizeTeacherPortalBankAccess(
+        QuestionBank $bank,
+        User $user,
+        Teacher $teacher,
+        bool $requireWriteOwnership = true,
+        bool $requireTeachingSubject = true,
+        ?string $expectedSubjectId = null
+    ): void {
+        if ($user->hasRole('super_admin')) {
+            return;
+        }
+
+        $this->assertBankSchoolIntegrity($bank, $user, $teacher);
+
+        if ($expectedSubjectId !== null && (string) $bank->subject_id !== (string) $expectedSubjectId) {
+            throw new HttpException(403, 'Akses ditolak: Bank soal tidak sesuai dengan mata pelajaran yang dipilih.');
+        }
+
+        $isOwner = (string) $bank->owner_id === (string) $user->id;
+        if ($requireWriteOwnership && ! $isOwner) {
+            throw new HttpException(403, 'Akses ditolak: Anda bukan pemilik bank soal ini.');
+        }
+
+        $teachesSubject = TeachingAssignment::where('teacher_id', $teacher->id)
+            ->where('subject_id', $bank->subject_id)
+            ->exists();
+
+        if ($requireTeachingSubject && ! $teachesSubject) {
+            throw new HttpException(403, 'Akses ditolak: Anda tidak memiliki penugasan mengajar untuk mata pelajaran bank soal ini.');
+        }
+
+        if (! $isOwner && ! $teachesSubject) {
+            throw new HttpException(403, 'Akses ditolak: Anda tidak memiliki wewenang pada bank soal ini.');
+        }
+    }
+
     /**
      * SEC-CBT-09: Verifikasi hak akses guru terhadap bank soal (pemilik atau pengampu mapel).
      */
     protected function verifyBankAccess(QuestionBank $bank, User $user, bool $requireWriteOwnership = false): void
     {
-        if (! $user->hasRole('super_admin') && ! empty($user->school_id) && ! empty($bank->school_id) && (string) $bank->school_id !== (string) $user->school_id) {
-            throw new HttpException(403, 'Akses ditolak: Bank soal berada di luar sekolah penugasan Anda.');
-        }
+        $this->assertBankSchoolIntegrity($bank, $user, $user->teacher);
 
         // P1-11: Hanya role administratif/operator CBT yang boleh akses global; cbt.exam.manage milik guru tidak bypass kepemilikan
-        if ($user->hasRole(['admin', 'super_admin', 'admin_tu', 'admin_kurikulum', 'principal', 'cbt_operator'])) {
+        if ($this->isCbtAdmin($user)) {
             return;
         }
 
-        if ($bank->owner_id === $user->id) {
+        if ((string) $bank->owner_id === (string) $user->id) {
             return;
         }
 

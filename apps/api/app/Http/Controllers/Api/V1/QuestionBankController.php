@@ -30,6 +30,10 @@ class QuestionBankController extends Controller
             $paginator = $this->service->listQuestionBanks($request->all(), $request);
 
             return $this->paginatedResponse($paginator);
+        } catch (HttpException $e) {
+            $code = $e->getStatusCode() === 403 ? 'FORBIDDEN' : 'BUSINESS_RULE_VIOLATION';
+
+            return $this->errorResponse($e->getMessage(), $code, $e->getStatusCode());
         } catch (Throwable $e) {
             report($e);
 
@@ -47,6 +51,10 @@ class QuestionBankController extends Controller
             $bank = $this->service->createQuestionBank($request->validated(), $request);
 
             return $this->successResponse($bank, 201);
+        } catch (HttpException $e) {
+            $code = $e->getStatusCode() === 403 ? 'FORBIDDEN' : 'BUSINESS_RULE_VIOLATION';
+
+            return $this->errorResponse($e->getMessage(), $code, $e->getStatusCode());
         } catch (Throwable $e) {
             report($e);
 

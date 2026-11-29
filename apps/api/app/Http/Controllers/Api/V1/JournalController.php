@@ -32,6 +32,14 @@ class JournalController extends Controller
             $paginator = $this->service->listJournals($request->validated(), $request);
 
             return $this->paginatedResponse($paginator);
+        } catch (HttpException $e) {
+            $code = match ($e->getStatusCode()) {
+                401 => 'UNAUTHENTICATED',
+                403 => 'FORBIDDEN',
+                default => 'HTTP_ERROR',
+            };
+
+            return $this->errorResponse($e->getMessage(), $code, $e->getStatusCode());
         } catch (Throwable $e) {
             report($e);
 
@@ -76,6 +84,14 @@ class JournalController extends Controller
             return $this->successResponse($journal);
         } catch (ModelNotFoundException) {
             return $this->errorResponse('Jurnal mengajar tidak ditemukan', 'NOT_FOUND', 404);
+        } catch (HttpException $e) {
+            $code = match ($e->getStatusCode()) {
+                401 => 'UNAUTHENTICATED',
+                403 => 'FORBIDDEN',
+                default => 'HTTP_ERROR',
+            };
+
+            return $this->errorResponse($e->getMessage(), $code, $e->getStatusCode());
         } catch (Throwable $e) {
             report($e);
 

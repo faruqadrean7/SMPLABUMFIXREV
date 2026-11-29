@@ -32,6 +32,10 @@ class TeachingMaterialController extends Controller
             $paginator = $this->service->listTeachingMaterials($request->validated(), $request);
 
             return $this->paginatedResponse($paginator);
+        } catch (HttpException $e) {
+            $code = $e->getStatusCode() === 403 ? 'FORBIDDEN' : 'HTTP_ERROR';
+
+            return $this->errorResponse($e->getMessage(), $code, $e->getStatusCode());
         } catch (Throwable $e) {
             report($e);
 
@@ -49,6 +53,8 @@ class TeachingMaterialController extends Controller
             $material = $this->service->createTeachingMaterial($request->validated(), $request);
 
             return $this->successResponse($material, 201);
+        } catch (ModelNotFoundException) {
+            return $this->errorResponse('Berkas perangkat ajar tidak ditemukan', 'NOT_FOUND', 404);
         } catch (HttpException $e) {
             $code = match ($e->getStatusCode()) {
                 403 => 'FORBIDDEN',
@@ -68,14 +74,18 @@ class TeachingMaterialController extends Controller
      * BE-ACD-06: Detail perangkat ajar beserta versi.
      * GET /api/v1/teaching-materials/{id}
      */
-    public function show(string $id): JsonResponse
+    public function show(string $id, Request $request): JsonResponse
     {
         try {
-            $material = $this->service->getTeachingMaterialDetail($id);
+            $material = $this->service->getTeachingMaterialDetail($id, $request);
 
             return $this->successResponse($material);
         } catch (ModelNotFoundException) {
             return $this->errorResponse('Perangkat ajar tidak ditemukan', 'NOT_FOUND', 404);
+        } catch (HttpException $e) {
+            $code = $e->getStatusCode() === 403 ? 'FORBIDDEN' : 'HTTP_ERROR';
+
+            return $this->errorResponse($e->getMessage(), $code, $e->getStatusCode());
         } catch (Throwable $e) {
             report($e);
 

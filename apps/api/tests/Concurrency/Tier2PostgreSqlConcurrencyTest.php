@@ -4,11 +4,14 @@ namespace Tests\Concurrency;
 
 use App\Models\AcademicYear;
 use App\Models\Applicant;
+use App\Models\AuditLog;
 use App\Models\FeeType;
+use App\Models\File;
 use App\Models\Grade;
 use App\Models\GradeComponent;
 use App\Models\GradeHistory;
 use App\Models\GradePeriod;
+use App\Models\Guest;
 use App\Models\Invoice;
 use App\Models\Payment;
 use App\Models\PPDBReRegistration;
@@ -21,9 +24,13 @@ use App\Models\Student;
 use App\Models\Subject;
 use App\Models\User;
 use App\Services\GradeRecorder;
+use App\Services\GuestService;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
+use Symfony\Component\HttpKernel\Exception\HttpException;
 use Tests\TestCase;
 
 /**
@@ -83,6 +90,9 @@ class Tier2PostgreSqlConcurrencyTest extends TestCase
 
     /** @var list<string> */
     private array $createdSubjectIds = [];
+
+    /** @var list<string> */
+    private array $createdGuestIds = [];
 
     protected function setUp(): void
     {
@@ -262,6 +272,28 @@ class Tier2PostgreSqlConcurrencyTest extends TestCase
                     DB::table('notifications')->whereIn('user_id', $uniqueUserIds)->delete();
                     DB::table('user_roles')->whereIn('user_id', $uniqueUserIds)->delete();
                     DB::table('users')->whereIn('id', $uniqueUserIds)->delete();
+                }
+
+                if (! empty($this->createdGuestIds)) {
+                    $sigFileIds = DB::table('guests')
+                        ->whereIn('id', $this->createdGuestIds)
+                        ->whereNotNull('signature_file_id')
+                        ->pluck('signature_file_id')
+                        ->all();
+
+                    if (! empty($sigFileIds)) {
+                        $objectKeys = DB::table('files')->whereIn('id', $sigFileIds)->pluck('object_key')->all();
+                        foreach ($objectKeys as $objKey) {
+                            Storage::disk('local')->delete((string) $objKey);
+                        }
+                    }
+
+                    DB::table('audit_logs')->where('entity', 'Guest')->whereIn('entity_id', $this->createdGuestIds)->delete();
+                    DB::table('guests')->whereIn('id', $this->createdGuestIds)->delete();
+
+                    if (! empty($sigFileIds)) {
+                        DB::table('files')->whereIn('id', $sigFileIds)->delete();
+                    }
                 }
 
                 if (! empty($this->createdRoleCodes)) {
@@ -932,5 +964,87 @@ class Tier2PostgreSqlConcurrencyTest extends TestCase
         $this->assertEquals(92.0, (float) $gradeB->auto_value);
         $this->assertSame(GradeRecorder::SOURCE_CBT, $gradeB->source);
         $this->assertSame(3, GradeHistory::where('grade_id', $gradeB->id)->count());
+    }
+
+    /**
+     * Batch 2 (Task 4): Dua transaksi PostgreSQL paralel pada GuestService::attachSignature()
+     * dengan lockForUpdate() hanya boleh meloloskan tepat 1 pemenang, langsung menghanguskan
+     * signature_token_hash, dan menolak request kedua serta replay berikutnya.
+     */
+    public function test_batch2_conc_guest_signature_allows_only_single_winner_under_parallel_pg_lock(): void
+    {
+        $rawToken = Str::random(40);
+        $guest = Guest::create([
+            'school_id' => $this->school->id,
+            'target_user_id' => $this->admin->id,
+            'full_name' => 'Tamu Uji Konkurensi PG',
+            'phone' => '081299998888',
+            'purpose' => 'Verifikasi row lock tanda tangan PostgreSQL',
+            'signature_token_hash' => hash('sha256', $rawToken),
+            'signature_token_expires_at' => now()->addHours(12),
+            'check_in' => now()->subMinutes(5),
+        ]);
+        $this->createdGuestIds[] = $guest->id;
+
+        $pngBase64 = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=';
+
+        $res = $this->runParallelWorkers([
+            [
+                'action' => 'attach_guest_signature',
+                'guest_id' => $guest->id,
+                'signature_token' => $rawToken,
+                'signature_data' => $pngBase64,
+            ],
+            [
+                'action' => 'attach_guest_signature',
+                'guest_id' => $guest->id,
+                'signature_token' => $rawToken,
+                'signature_data' => $pngBase64,
+            ],
+        ]);
+
+        // Pastikan benar-benar dieksekusi di 2 sesi koneksi PostgreSQL terpisah
+        $this->assertDistinctPgPids($res, 2);
+
+        $ok = array_values(array_filter($res, fn ($r) => ($r['ok'] ?? false) === true));
+        $failed = array_values(array_filter($res, fn ($r) => ($r['ok'] ?? false) === false));
+
+        $this->assertCount(
+            1,
+            $ok,
+            'Tepat 1 request paralel attachSignature yang boleh berhasil. Hasil: '.json_encode($res)
+        );
+        $this->assertCount(1, $failed);
+        $this->assertSame('Symfony\Component\HttpKernel\Exception\HttpException', $failed[0]['type'] ?? null);
+
+        $guest->refresh();
+        $this->assertNotNull($guest->signature_file_id);
+        $this->assertNotNull($guest->signature_hash);
+        $this->assertNull($guest->signature_token_hash);
+        $this->assertNull($guest->signature_token_expires_at);
+
+        $this->assertSame(1, File::where('owner_type', 'Guest')->where('owner_id', $guest->id)->count());
+        $this->assertSame(
+            1,
+            AuditLog::where('entity', 'Guest')->where('entity_id', $guest->id)->where('action', 'guest.signature_attached')->count()
+        );
+
+        // Token yang sama tidak dapat dipakai ulang setelah signature tersimpan
+        /** @var GuestService $guestService */
+        $guestService = app(GuestService::class);
+        $replayRequest = Request::create("/api/v1/public/guests/{$guest->id}/signature", 'POST', [
+            'signature_token' => $rawToken,
+            'signature_data' => $pngBase64,
+        ]);
+
+        try {
+            $guestService->attachSignature($guest->id, [
+                'signature_token' => $rawToken,
+                'signature_data' => $pngBase64,
+            ], $replayRequest);
+            $this->fail('Replay token setelah transaksi selesai seharusnya melempar HttpException 403.');
+        } catch (HttpException $e) {
+            $this->assertSame(403, $e->getStatusCode());
+        }
     }
 }

@@ -97,6 +97,10 @@ class CbtImportMtk01ExamFlowTest extends TestCase
         // 1) Mulai sesi dengan token
         $start = $svc->startOrResumeSession($exam->id, ['token' => $this->token], $req);
         $this->assertSame('mengerjakan', $start['status']);
+        $this->assertNotEmpty($start['session_lock_token']);
+
+        // Sertakan X-Exam-Session-Token hasil startOrResumeSession sesuai kontrak API & web client (Fase 2E)
+        $req->headers->set('X-Exam-Session-Token', (string) $start['session_lock_token']);
 
         // 2) Soal yang diterima siswa: 26 butir, TANPA kunci
         $payload = $svc->getSessionQuestions($exam->id, $req);

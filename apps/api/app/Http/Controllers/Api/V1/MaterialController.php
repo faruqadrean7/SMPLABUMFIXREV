@@ -31,6 +31,8 @@ class MaterialController extends Controller
             $paginator = $this->service->listMaterials($request->all(), $request);
 
             return $this->paginatedResponse($paginator);
+        } catch (HttpException $e) {
+            return $this->errorResponse($e->getMessage(), 'FORBIDDEN', $e->getStatusCode());
         } catch (Throwable $e) {
             report($e);
 
@@ -48,6 +50,8 @@ class MaterialController extends Controller
             $material = $this->service->createMaterial($request->validated(), $request);
 
             return $this->successResponse($material, 201);
+        } catch (ModelNotFoundException) {
+            return $this->errorResponse('Kelas atau berkas lampiran tidak ditemukan', 'NOT_FOUND', 404);
         } catch (HttpException $e) {
             $code = match ($e->getStatusCode()) {
                 403 => 'FORBIDDEN',

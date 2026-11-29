@@ -357,4 +357,109 @@ class TeacherLmsAndHomeroomTier2BTest extends TestCase
             ]);
         $idorRes->assertStatus(403);
     }
+
+    public function test_l2_signed_url_delegates_to_file_storage_service_for_authorized_cross_class_cross_school_and_expired(): void
+    {
+        // Setup tugas + pengumpulan berkas privat oleh siswa kelas IX-T2B6
+        $assignment = Assignment::create([
+            'class_id' => $this->class->id,
+            'subject_id' => $this->subject->id,
+            'teacher_id' => $this->teacher->id,
+            'grade_component_id' => $this->component->id,
+            'title' => 'Tugas Uji L2 Signed URL',
+            'description' => 'Lampiran PDF siswa',
+            'due_at' => Carbon::now()->addDay(),
+            'max_score' => 100,
+        ]);
+
+        $pdfFile = UploadedFile::fake()->createWithContent(
+            'l2_submission.pdf',
+            "%PDF-1.4\n1 0 obj\n<< /Type /Catalog >>\nendobj\n%%EOF"
+        );
+
+        $this->actingAs($this->studentUser, 'sanctum')
+            ->post('/api/v1/me/tasks/'.$assignment->id.'/submit', [
+                'file' => $pdfFile,
+                'notes' => 'Pengumpulan L2',
+            ])
+            ->assertStatus(201);
+
+        // 1. Guru pemilik yang berhak melihat submissions & mengunduh via signed URL (TTL <= 300s) -> 200 OK
+        $this->app['auth']->forgetGuards();
+        $subsRes = $this->actingAs($this->teacherUser, 'sanctum')
+            ->getJson("/api/v1/me/teacher/assignments/{$assignment->id}/submissions")
+            ->assertOk();
+
+        $fileId = $subsRes->json('data.0.file.id');
+        $downloadUrl = $subsRes->json('data.0.file.download_url');
+        $this->assertNotEmpty($fileId);
+        $this->assertNotEmpty($downloadUrl);
+
+        $parsedPath = parse_url($downloadUrl, PHP_URL_PATH).'?'.parse_url($downloadUrl, PHP_URL_QUERY);
+        $this->get($parsedPath)->assertOk();
+
+        // 2. Guru lintas kelas di sekolah yang sama -> ditolak 403 di submissions & GET /files/{id}/url
+        $roleTeacher = Role::where('code', 'teacher')->firstOrFail();
+        $otherClassTeacherUser = User::create([
+            'school_id' => $this->school->id,
+            'username' => 'guru_lintas_kelas_l2',
+            'email' => 'guru_lintas_kelas_l2@test.local',
+            'password_hash' => Hash::make('Password123!'),
+            'status' => 'active',
+        ]);
+        $otherClassTeacherUser->roles()->attach($roleTeacher->id);
+        Teacher::create([
+            'school_id' => $this->school->id,
+            'user_id' => $otherClassTeacherUser->id,
+            'nip' => '198702022026011077',
+            'full_name' => 'Guru Lintas Kelas L2',
+            'status' => 'aktif',
+        ]);
+
+        $this->app['auth']->forgetGuards();
+        $this->actingAs($otherClassTeacherUser, 'sanctum')
+            ->getJson("/api/v1/me/teacher/assignments/{$assignment->id}/submissions")
+            ->assertStatus(403);
+
+        $this->actingAs($otherClassTeacherUser, 'sanctum')
+            ->getJson("/api/v1/files/{$fileId}/url")
+            ->assertStatus(403);
+
+        // 3. Guru lintas sekolah -> ditolak 403 di submissions & GET /files/{id}/url
+        $schoolB = School::create([
+            'name' => 'SMP Lab Sekolah B L2',
+            'npsn' => '20539988',
+            'address' => 'Jl. Sekolah B No. 2',
+            'phone' => '0341000099',
+            'email' => 'schoolb_l2@test.local',
+        ]);
+        $crossSchoolTeacherUser = User::create([
+            'school_id' => $schoolB->id,
+            'username' => 'guru_lintas_sekolah_l2',
+            'email' => 'guru_lintas_sekolah_l2@test.local',
+            'password_hash' => Hash::make('Password123!'),
+            'status' => 'active',
+        ]);
+        $crossSchoolTeacherUser->roles()->attach($roleTeacher->id);
+        Teacher::create([
+            'school_id' => $schoolB->id,
+            'user_id' => $crossSchoolTeacherUser->id,
+            'nip' => '198803032026011088',
+            'full_name' => 'Guru Lintas Sekolah L2',
+            'status' => 'aktif',
+        ]);
+
+        $this->app['auth']->forgetGuards();
+        $this->actingAs($crossSchoolTeacherUser, 'sanctum')
+            ->getJson("/api/v1/me/teacher/assignments/{$assignment->id}/submissions")
+            ->assertStatus(403);
+
+        $this->actingAs($crossSchoolTeacherUser, 'sanctum')
+            ->getJson("/api/v1/files/{$fileId}/url")
+            ->assertStatus(403);
+
+        // 4. Signed URL kedaluwarsa setelah melewati TTL 5 menit -> 403 Forbidden
+        $this->travel(6)->minutes();
+        $this->get($parsedPath)->assertStatus(403);
+    }
 }

@@ -30,9 +30,13 @@ class QuestionController extends Controller
     public function index(ListQuestionRequest $request): JsonResponse
     {
         try {
-            $paginator = $this->service->listQuestions($request->validated());
+            $paginator = $this->service->listQuestions($request->validated(), $request);
 
             return $this->paginatedResponse($paginator);
+        } catch (HttpException $e) {
+            $code = $e->getStatusCode() === 403 ? 'FORBIDDEN' : 'BUSINESS_RULE_VIOLATION';
+
+            return $this->errorResponse($e->getMessage(), $code, $e->getStatusCode());
         } catch (Throwable $e) {
             report($e);
 
@@ -50,6 +54,12 @@ class QuestionController extends Controller
             $question = $this->service->createQuestion($request->validated(), $request);
 
             return $this->successResponse($question, 201);
+        } catch (ModelNotFoundException) {
+            return $this->errorResponse('Bank soal tidak ditemukan.', 'NOT_FOUND', 404);
+        } catch (HttpException $e) {
+            $code = $e->getStatusCode() === 403 ? 'FORBIDDEN' : 'BUSINESS_RULE_VIOLATION';
+
+            return $this->errorResponse($e->getMessage(), $code, $e->getStatusCode());
         } catch (Throwable $e) {
             report($e);
 

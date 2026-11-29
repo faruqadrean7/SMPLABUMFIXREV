@@ -11,7 +11,6 @@ use App\Support\PaginationHelper;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
-use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
@@ -41,6 +40,19 @@ class GuestService
                 }
             }
 
+            // Validasi target_user_id berada pada sekolah yang sama bila school_id ditentukan
+            $targetUser = null;
+            if (! empty($data['target_user_id'])) {
+                $targetUser = User::find($data['target_user_id']);
+                $guestSchoolId = $data['school_id'] ?? null;
+                if ($targetUser && ! empty($guestSchoolId) && ! empty($targetUser->school_id) && (string) $guestSchoolId !== (string) $targetUser->school_id) {
+                    throw new HttpException(422, 'Pengguna tujuan tidak berasal dari sekolah yang sama.');
+                }
+            }
+
+            $signatureToken = Str::random(40);
+            $now = Carbon::now();
+
             $guest = Guest::create([
                 'school_id' => $data['school_id'] ?? null,
                 'target_user_id' => $data['target_user_id'] ?? null,
@@ -49,36 +61,28 @@ class GuestService
                 'phone' => trim($data['phone']),
                 'purpose' => trim($data['purpose']),
                 'photo_file_id' => $photoFileId,
-                'check_in' => Carbon::now(),
+                'signature_token_hash' => hash('sha256', $signatureToken),
+                'signature_token_expires_at' => $now->copy()->addHours(12),
+                'check_in' => $now,
             ]);
 
-            $signatureToken = Str::random(40);
-            Cache::put(
-                "guest_signature_token:{$guest->id}",
-                hash('sha256', $signatureToken),
-                Carbon::now()->addHours(12)
-            );
-
             // Memicu notifikasi instan ke pihak tujuan jika target_user_id ditentukan
-            if (! empty($guest->target_user_id)) {
-                $targetUser = User::find($guest->target_user_id);
-                if ($targetUser) {
-                    $instansiText = $guest->institution ? " ({$guest->institution})" : '';
-                    Notification::create([
-                        'user_id' => $targetUser->id,
-                        'notif_type' => 'guest.arrival',
-                        'title' => 'Pemberitahuan Kedatangan Tamu',
-                        'body' => "Tamu atas nama {$guest->full_name}{$instansiText} telah tiba di resepsionis untuk keperluan: {$guest->purpose}.",
-                        'data' => [
-                            'guest_id' => $guest->id,
-                            'full_name' => $guest->full_name,
-                            'institution' => $guest->institution,
-                            'phone' => $guest->phone,
-                            'purpose' => $guest->purpose,
-                            'check_in' => $guest->check_in->toIso8601String(),
-                        ],
-                    ]);
-                }
+            if ($targetUser) {
+                $instansiText = $guest->institution ? " ({$guest->institution})" : '';
+                Notification::create([
+                    'user_id' => $targetUser->id,
+                    'notif_type' => 'guest.arrival',
+                    'title' => 'Pemberitahuan Kedatangan Tamu',
+                    'body' => "Tamu atas nama {$guest->full_name}{$instansiText} telah tiba di resepsionis untuk keperluan: {$guest->purpose}.",
+                    'data' => [
+                        'guest_id' => $guest->id,
+                        'full_name' => $guest->full_name,
+                        'institution' => $guest->institution,
+                        'phone' => $guest->phone,
+                        'purpose' => $guest->purpose,
+                        'check_in' => $guest->check_in->toIso8601String(),
+                    ],
+                ]);
             }
 
             // Audit log
@@ -119,10 +123,14 @@ class GuestService
         $query = Guest::with(['targetUser', 'photoFile']);
 
         // Multi-tenant school isolation
-        if (! empty($currentUser->school_id)) {
-            $query->where(function ($q) use ($currentUser) {
-                $q->where('school_id', $currentUser->school_id)->orWhereNull('school_id');
-            });
+        if (! $currentUser->hasRole('super_admin')) {
+            if (! empty($currentUser->school_id)) {
+                $query->where(function ($q) use ($currentUser) {
+                    $q->where('school_id', $currentUser->school_id)->orWhereNull('school_id');
+                });
+            } else {
+                $query->whereNull('school_id');
+            }
         }
 
         // Filter search (nama, instansi, nomor telepon, keperluan)
@@ -172,7 +180,7 @@ class GuestService
 
         $guest = Guest::with(['targetUser', 'photoFile'])->findOrFail($id);
 
-        if (! empty($currentUser->school_id) && ! empty($guest->school_id) && $guest->school_id !== $currentUser->school_id) {
+        if (! $currentUser->hasRole('super_admin') && ! empty($guest->school_id) && (string) $guest->school_id !== (string) $currentUser->school_id) {
             throw new HttpException(403, 'Anda tidak memiliki hak akses untuk melihat data kunjungan tamu ini');
         }
 
@@ -196,7 +204,7 @@ class GuestService
 
         $guest = Guest::with(['targetUser', 'photoFile'])->findOrFail($id);
 
-        if (! empty($currentUser->school_id) && ! empty($guest->school_id) && $guest->school_id !== $currentUser->school_id) {
+        if (! $currentUser->hasRole('super_admin') && ! empty($guest->school_id) && (string) $guest->school_id !== (string) $currentUser->school_id) {
             throw new HttpException(403, 'Akses ditolak: Data kunjungan tamu berada di luar sekolah penugasan Anda.');
         }
 
@@ -208,6 +216,8 @@ class GuestService
         return DB::transaction(function () use ($guest, $currentUser, $request) {
             $oldData = $guest->toArray();
             $guest->check_out = Carbon::now();
+            $guest->signature_token_hash = null;
+            $guest->signature_token_expires_at = null;
             $guest->save();
 
             $this->logAudit(
@@ -229,69 +239,68 @@ class GuestService
      */
     public function attachSignature(string $id, array $data, Request $request): array
     {
-        $guest = Guest::findOrFail($id);
-
         $currentUser = $request->user();
-        if ($currentUser && ! empty($currentUser->school_id) && ! empty($guest->school_id) && $guest->school_id !== $currentUser->school_id) {
-            throw new HttpException(403, 'Akses ditolak: Data kunjungan tamu berada di luar sekolah penugasan Anda.');
-        }
+        $isAuthorizedStaff = $currentUser
+            && ($currentUser->hasRole(['super_admin', 'admin', 'admin_tu']) || $currentUser->hasPermission('guest.book.manage'));
+        $providedToken = trim((string) ($data['signature_token'] ?? $request->header('X-Guest-Signature-Token', '')));
 
-        // P1-31: Verifikasi one-time signature_token bila sesi kunjungan diterbitkan via registrasi publik
-        $tokenCacheKey = "guest_signature_token:{$guest->id}";
-        $expectedTokenHash = Cache::get($tokenCacheKey);
-        $providedToken = (string) ($data['signature_token'] ?? $request->header('X-Guest-Signature-Token', ''));
+        return DB::transaction(function () use ($id, $data, $currentUser, $isAuthorizedStaff, $providedToken, $request) {
+            $guest = Guest::where('id', $id)->lockForUpdate()->firstOrFail();
 
-        if ($expectedTokenHash !== null) {
-            if ($providedToken === '' || ! hash_equals((string) $expectedTokenHash, hash('sha256', $providedToken))) {
-                throw new HttpException(403, 'Akses ditolak: Token sesi tanda tangan tamu tidak valid atau telah digunakan.');
+            if ($currentUser && ! $currentUser->hasRole('super_admin') && ! empty($currentUser->school_id) && ! empty($guest->school_id) && (string) $guest->school_id !== (string) $currentUser->school_id) {
+                throw new HttpException(403, 'Akses ditolak: Data kunjungan tamu berada di luar sekolah penugasan Anda.');
             }
-        } elseif ($providedToken !== '') {
-            throw new HttpException(403, 'Akses ditolak: Token sesi tanda tangan tamu tidak dikenali.');
-        }
 
-        if ($guest->check_out !== null) {
-            throw new HttpException(422, 'Tamu sudah melakukan checkout, tidak dapat menambahkan tanda tangan.');
-        }
-
-        if ($guest->signature_file_id !== null) {
-            throw new HttpException(422, 'Kunjungan tamu ini sudah memiliki tanda tangan digital yang tercatat.');
-        }
-
-        $binary = null;
-
-        if ($request->hasFile('signature_file')) {
-            $uploaded = $request->file('signature_file');
-            $binary = file_get_contents($uploaded->getRealPath());
-        } elseif (! empty($data['signature_data'])) {
-            $raw = trim($data['signature_data']);
-            if (preg_match('/^data:image\/([a-zA-Z0-9+.-]+);base64,/', $raw, $matches)) {
-                if (strtolower($matches[1]) === 'svg+xml') {
-                    throw new HttpException(422, 'Format gambar SVG dilarang untuk tanda tangan digital.');
+            // Batch 2 (Fase 2D): Verifikasi fail-closed token tanda tangan persisten di DB
+            $hasPersistedToken = ! empty($guest->signature_token_hash);
+            if ($hasPersistedToken || ! $isAuthorizedStaff) {
+                $isExpired = ! $guest->signature_token_expires_at || Carbon::now()->gt($guest->signature_token_expires_at);
+                if (! $hasPersistedToken || $providedToken === '' || $isExpired || ! hash_equals((string) $guest->signature_token_hash, hash('sha256', $providedToken))) {
+                    throw new HttpException(403, 'Akses ditolak: Token sesi tanda tangan tamu tidak valid, kedaluwarsa, atau telah digunakan.');
                 }
-                $raw = substr($raw, strpos($raw, ',') + 1);
             }
-            $binary = base64_decode($raw, true);
-        }
 
-        if (empty($binary)) {
-            throw new HttpException(422, 'Format berkas atau data canvas tanda tangan tidak valid.');
-        }
+            if ($guest->check_out !== null) {
+                throw new HttpException(422, 'Tamu sudah melakukan checkout, tidak dapat menambahkan tanda tangan.');
+            }
 
-        if (strlen($binary) > self::SIGNATURE_MAX_BYTES) {
-            throw new HttpException(422, 'Ukuran data tanda tangan melebihi batas maksimal 500 KB.');
-        }
+            if ($guest->signature_file_id !== null) {
+                throw new HttpException(422, 'Kunjungan tamu ini sudah memiliki tanda tangan digital yang tercatat.');
+            }
 
-        // P1-31: Verifikasi magic bytes asli via finfo (tolak HTML/SVG/payload non-gambar)
-        $finfo = new \finfo(FILEINFO_MIME_TYPE);
-        $detectedMime = (string) $finfo->buffer($binary);
-        if (! in_array($detectedMime, self::ALLOWED_SIGNATURE_MIMES, true)) {
-            throw new HttpException(422, 'Berkas tanda tangan wajib berupa citra raster sah (PNG, JPEG, atau WEBP).');
-        }
-        $mimeType = $detectedMime;
+            $binary = null;
 
-        $hash = hash('sha256', $binary);
+            if ($request->hasFile('signature_file')) {
+                $uploaded = $request->file('signature_file');
+                $binary = file_get_contents($uploaded->getRealPath());
+            } elseif (! empty($data['signature_data'])) {
+                $raw = trim($data['signature_data']);
+                if (preg_match('/^data:image\/([a-zA-Z0-9+.-]+);base64,/', $raw, $matches)) {
+                    if (strtolower($matches[1]) === 'svg+xml') {
+                        throw new HttpException(422, 'Format gambar SVG dilarang untuk tanda tangan digital.');
+                    }
+                    $raw = substr($raw, strpos($raw, ',') + 1);
+                }
+                $binary = base64_decode($raw, true);
+            }
 
-        return DB::transaction(function () use ($guest, $binary, $mimeType, $hash, $request, $tokenCacheKey, $expectedTokenHash) {
+            if (empty($binary)) {
+                throw new HttpException(422, 'Format berkas atau data canvas tanda tangan tidak valid.');
+            }
+
+            if (strlen($binary) > self::SIGNATURE_MAX_BYTES) {
+                throw new HttpException(422, 'Ukuran data tanda tangan melebihi batas maksimal 500 KB.');
+            }
+
+            // P1-31: Verifikasi magic bytes asli via finfo (tolak HTML/SVG/payload non-gambar)
+            $finfo = new \finfo(FILEINFO_MIME_TYPE);
+            $detectedMime = (string) $finfo->buffer($binary);
+            if (! in_array($detectedMime, self::ALLOWED_SIGNATURE_MIMES, true)) {
+                throw new HttpException(422, 'Berkas tanda tangan wajib berupa citra raster sah (PNG, JPEG, atau WEBP).');
+            }
+            $mimeType = $detectedMime;
+            $hash = hash('sha256', $binary);
+
             $ext = match ($mimeType) {
                 'image/jpeg' => 'jpg',
                 'image/webp' => 'webp',
@@ -315,11 +324,9 @@ class GuestService
             $guest->update([
                 'signature_file_id' => $fileRecord->id,
                 'signature_hash' => $hash,
+                'signature_token_hash' => null,
+                'signature_token_expires_at' => null,
             ]);
-
-            if ($expectedTokenHash !== null) {
-                Cache::forget($tokenCacheKey);
-            }
 
             $this->logAudit(
                 $request->user()?->id,
@@ -355,7 +362,7 @@ class GuestService
 
         $guest = Guest::with(['signatureFile'])->findOrFail($id);
 
-        if (! empty($currentUser->school_id) && ! empty($guest->school_id) && $guest->school_id !== $currentUser->school_id) {
+        if (! $currentUser->hasRole('super_admin') && ! empty($guest->school_id) && (string) $guest->school_id !== (string) $currentUser->school_id) {
             throw new HttpException(403, 'Anda tidak memiliki hak akses untuk melihat tanda tangan kunjungan tamu ini');
         }
 

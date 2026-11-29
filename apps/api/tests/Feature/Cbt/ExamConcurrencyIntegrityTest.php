@@ -150,11 +150,14 @@ class ExamConcurrencyIntegrityTest extends TestCase
         $res1->assertStatus(200);
 
         $sessionId1 = $res1->json('data.session_id');
+        $lockToken = $res1->json('data.session_lock_token');
         $this->assertNotNull($sessionId1);
 
-        // Panggilan kedua start session (simulasi reconnect / paralel call)
-        $res2 = $this->withHeaders(['Authorization' => "Bearer {$token}"])
-            ->postJson("/api/v1/exams/{$this->exam->id}/start-session", ['token' => 'FIS123']);
+        // Panggilan kedua start session (simulasi reconnect dengan lock token yang sama)
+        $res2 = $this->withHeaders([
+            'Authorization' => "Bearer {$token}",
+            'X-Exam-Session-Token' => $lockToken,
+        ])->postJson("/api/v1/exams/{$this->exam->id}/start-session", ['token' => 'FIS123']);
         $res2->assertStatus(200);
 
         $sessionId2 = $res2->json('data.session_id');
@@ -172,23 +175,28 @@ class ExamConcurrencyIntegrityTest extends TestCase
         $startRes = $this->withHeaders(['Authorization' => "Bearer {$token}"])
             ->postJson("/api/v1/exams/{$this->exam->id}/start-session", ['token' => 'FIS123']);
         $startRes->assertStatus(200);
+        $lockToken = $startRes->json('data.session_lock_token');
 
         // Panggilan autosave pertama (jawaban A)
-        $save1 = $this->withHeaders(['Authorization' => "Bearer {$token}"])
-            ->postJson("/api/v1/exams/{$this->exam->id}/save-answer", [
-                'question_id' => $this->question->id,
-                'answer' => 'A',
-                'is_flagged' => false,
-            ]);
+        $save1 = $this->withHeaders([
+            'Authorization' => "Bearer {$token}",
+            'X-Exam-Session-Token' => $lockToken,
+        ])->postJson("/api/v1/exams/{$this->exam->id}/save-answer", [
+            'question_id' => $this->question->id,
+            'answer' => 'A',
+            'is_flagged' => false,
+        ]);
         $save1->assertStatus(200);
 
         // Panggilan autosave kedua secara cepat (ganti ke jawaban B)
-        $save2 = $this->withHeaders(['Authorization' => "Bearer {$token}"])
-            ->postJson("/api/v1/exams/{$this->exam->id}/save-answer", [
-                'question_id' => $this->question->id,
-                'answer' => 'B',
-                'is_flagged' => true,
-            ]);
+        $save2 = $this->withHeaders([
+            'Authorization' => "Bearer {$token}",
+            'X-Exam-Session-Token' => $lockToken,
+        ])->postJson("/api/v1/exams/{$this->exam->id}/save-answer", [
+            'question_id' => $this->question->id,
+            'answer' => 'B',
+            'is_flagged' => true,
+        ]);
         $save2->assertStatus(200);
 
         // Verifikasi database: tepat 1 baris jawaban dan nilainya terupdate ke 'B'
@@ -202,13 +210,16 @@ class ExamConcurrencyIntegrityTest extends TestCase
     {
         $token = $this->studentUser->createToken('test')->plainTextToken;
 
-        $this->withHeaders(['Authorization' => "Bearer {$token}"])
-            ->postJson("/api/v1/exams/{$this->exam->id}/start-session", ['token' => 'FIS123'])
-            ->assertStatus(200);
+        $startRes = $this->withHeaders(['Authorization' => "Bearer {$token}"])
+            ->postJson("/api/v1/exams/{$this->exam->id}/start-session", ['token' => 'FIS123']);
+        $startRes->assertStatus(200);
+        $lockToken = $startRes->json('data.session_lock_token');
 
         // Submit pertama
-        $submit1 = $this->withHeaders(['Authorization' => "Bearer {$token}"])
-            ->postJson("/api/v1/exams/{$this->exam->id}/finish-session");
+        $submit1 = $this->withHeaders([
+            'Authorization' => "Bearer {$token}",
+            'X-Exam-Session-Token' => $lockToken,
+        ])->postJson("/api/v1/exams/{$this->exam->id}/finish-session");
         $submit1->assertStatus(200)
             ->assertJsonPath('data.status', 'selesai')
             ->assertJsonPath('data.message', 'Ujian berhasil diselesaikan.');
@@ -216,8 +227,10 @@ class ExamConcurrencyIntegrityTest extends TestCase
         $submittedAt1 = $submit1->json('data.submitted_at');
 
         // Submit kedua (panggilan ganda paralel)
-        $submit2 = $this->withHeaders(['Authorization' => "Bearer {$token}"])
-            ->postJson("/api/v1/exams/{$this->exam->id}/finish-session");
+        $submit2 = $this->withHeaders([
+            'Authorization' => "Bearer {$token}",
+            'X-Exam-Session-Token' => $lockToken,
+        ])->postJson("/api/v1/exams/{$this->exam->id}/finish-session");
         $submit2->assertStatus(200)
             ->assertJsonPath('data.status', 'selesai')
             ->assertJsonPath('data.message', 'Ujian sudah diselesaikan sebelumnya.');
@@ -260,27 +273,32 @@ class ExamConcurrencyIntegrityTest extends TestCase
     {
         $token = $this->studentUser->createToken('test')->plainTextToken;
 
-        $this->withHeaders(['Authorization' => "Bearer {$token}"])
+        $startRes = $this->withHeaders(['Authorization' => "Bearer {$token}"])
             ->postJson("/api/v1/exams/{$this->exam->id}/start-session", ['token' => 'FIS123'])
             ->assertStatus(200);
+        $lockToken = $startRes->json('data.session_lock_token');
 
         // Simulasi autosave berulang di dalam transaksi database aktif
         // Memastikan tidak ada UniqueConstraintViolationException atau kegagalan transaksi
-        DB::transaction(function () use ($token) {
-            $save1 = $this->withHeaders(['Authorization' => "Bearer {$token}"])
-                ->postJson("/api/v1/exams/{$this->exam->id}/save-answer", [
-                    'question_id' => $this->question->id,
-                    'answer' => ['option_id' => 'opt_1', 'note' => 'initial answer'],
-                    'is_flagged' => true,
-                ]);
+        DB::transaction(function () use ($token, $lockToken) {
+            $save1 = $this->withHeaders([
+                'Authorization' => "Bearer {$token}",
+                'X-Exam-Session-Token' => $lockToken,
+            ])->postJson("/api/v1/exams/{$this->exam->id}/save-answer", [
+                'question_id' => $this->question->id,
+                'answer' => ['option_id' => 'opt_1', 'note' => 'initial answer'],
+                'is_flagged' => true,
+            ]);
             $save1->assertStatus(200);
 
-            $save2 = $this->withHeaders(['Authorization' => "Bearer {$token}"])
-                ->postJson("/api/v1/exams/{$this->exam->id}/save-answer", [
-                    'question_id' => $this->question->id,
-                    'answer' => ['option_id' => 'opt_2', 'note' => 'revised answer'],
-                    'is_flagged' => false,
-                ]);
+            $save2 = $this->withHeaders([
+                'Authorization' => "Bearer {$token}",
+                'X-Exam-Session-Token' => $lockToken,
+            ])->postJson("/api/v1/exams/{$this->exam->id}/save-answer", [
+                'question_id' => $this->question->id,
+                'answer' => ['option_id' => 'opt_2', 'note' => 'revised answer'],
+                'is_flagged' => false,
+            ]);
             $save2->assertStatus(200);
         });
 
@@ -294,17 +312,20 @@ class ExamConcurrencyIntegrityTest extends TestCase
     {
         $token = $this->studentUser->createToken('test')->plainTextToken;
 
-        $this->withHeaders(['Authorization' => "Bearer {$token}"])
+        $startRes = $this->withHeaders(['Authorization' => "Bearer {$token}"])
             ->postJson("/api/v1/exams/{$this->exam->id}/start-session", ['token' => 'FIS123'])
             ->assertStatus(200);
+        $lockToken = $startRes->json('data.session_lock_token');
 
         // Insert awal
-        $res1 = $this->withHeaders(['Authorization' => "Bearer {$token}"])
-            ->postJson("/api/v1/exams/{$this->exam->id}/save-answer", [
-                'question_id' => $this->question->id,
-                'answer' => 'First attempt',
-                'is_flagged' => false,
-            ]);
+        $res1 = $this->withHeaders([
+            'Authorization' => "Bearer {$token}",
+            'X-Exam-Session-Token' => $lockToken,
+        ])->postJson("/api/v1/exams/{$this->exam->id}/save-answer", [
+            'question_id' => $this->question->id,
+            'answer' => 'First attempt',
+            'is_flagged' => false,
+        ]);
         $res1->assertStatus(200);
 
         $initialRecord = ExamAnswer::where('question_id', $this->question->id)->firstOrFail();
@@ -312,12 +333,14 @@ class ExamConcurrencyIntegrityTest extends TestCase
         $initialCreatedAt = $initialRecord->created_at?->toIso8601String();
 
         // Update dengan JSON array kompleks
-        $res2 = $this->withHeaders(['Authorization' => "Bearer {$token}"])
-            ->postJson("/api/v1/exams/{$this->exam->id}/save-answer", [
-                'question_id' => $this->question->id,
-                'answer' => ['pairs' => [['left' => '1', 'right' => 'A'], ['left' => '2', 'right' => 'B']]],
-                'is_flagged' => true,
-            ]);
+        $res2 = $this->withHeaders([
+            'Authorization' => "Bearer {$token}",
+            'X-Exam-Session-Token' => $lockToken,
+        ])->postJson("/api/v1/exams/{$this->exam->id}/save-answer", [
+            'question_id' => $this->question->id,
+            'answer' => ['pairs' => [['left' => '1', 'right' => 'A'], ['left' => '2', 'right' => 'B']]],
+            'is_flagged' => true,
+        ]);
         $res2->assertStatus(200);
 
         $updatedRecord = ExamAnswer::where('question_id', $this->question->id)->firstOrFail();

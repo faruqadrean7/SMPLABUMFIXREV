@@ -247,6 +247,7 @@ class Tier2b4CbtNplus1CronTest extends TestCase
             'ends_at' => Carbon::now()->addMinutes(55),
             'deadline_at' => Carbon::now()->addMinutes(55),
             'seed' => 'seed_t2b4_1',
+            'session_lock_token' => 'tok_t2b4_s1',
             'violation_count' => 0,
             'blur_count' => 0,
             'ip_address' => '127.0.0.1',
@@ -255,6 +256,7 @@ class Tier2b4CbtNplus1CronTest extends TestCase
 
         // 1. Autosave dalam transaksi + lockForUpdate()
         $saveRes = $this->actingAs($studentUser1, 'sanctum')
+            ->withHeaders(['X-Exam-Session-Token' => 'tok_t2b4_s1'])
             ->postJson("/api/v1/exams/{$exam->id}/save-answer", [
                 'question_id' => $question->id,
                 'answer' => 'A',
@@ -269,6 +271,7 @@ class Tier2b4CbtNplus1CronTest extends TestCase
             ], [
                 'REMOTE_ADDR' => '127.0.0.1',
                 'User-Agent' => 'PHPUnit-T2B4',
+                'X-Exam-Session-Token' => 'tok_t2b4_s1',
             ]);
         $hbRes->assertStatus(200)
             ->assertJsonPath('data.blur_count', 1)
@@ -276,6 +279,7 @@ class Tier2b4CbtNplus1CronTest extends TestCase
 
         // 3. Log violation bertipe blur juga menaikkan blur_count & violation_count
         $violRes = $this->actingAs($studentUser1, 'sanctum')
+            ->withHeaders(['X-Exam-Session-Token' => 'tok_t2b4_s1'])
             ->postJson("/api/v1/exams/{$exam->id}/log-violation", [
                 'violation_type' => 'blur',
             ]);
@@ -305,6 +309,7 @@ class Tier2b4CbtNplus1CronTest extends TestCase
             'ends_at' => Carbon::now()->addMinutes(55),
             'deadline_at' => Carbon::now()->addMinutes(55),
             'seed' => 'seed_t2b4_2',
+            'session_lock_token' => 'tok_t2b4_s2',
             'violation_count' => 4,
             'blur_count' => 0,
         ]);
@@ -318,6 +323,7 @@ class Tier2b4CbtNplus1CronTest extends TestCase
         ]);
 
         $dqRes = $this->actingAs($studentUser2, 'sanctum')
+            ->withHeaders(['X-Exam-Session-Token' => 'tok_t2b4_s2'])
             ->postJson("/api/v1/exams/{$exam->id}/log-violation", [
                 'violation_type' => 'tab_switch',
             ]);

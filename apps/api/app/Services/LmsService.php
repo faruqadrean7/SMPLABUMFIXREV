@@ -11,8 +11,12 @@ use App\Models\GradePeriod;
 use App\Models\Guardian;
 use App\Models\LearningMaterial;
 use App\Models\Notification;
+use App\Models\Schedule;
+use App\Models\SchoolClass;
 use App\Models\Student;
+use App\Models\Subject;
 use App\Models\Teacher;
+use App\Models\TeachingAssignment;
 use App\Models\User;
 use App\Support\PaginationHelper;
 use Carbon\Carbon;
@@ -37,21 +41,38 @@ class LmsService
         $currentUser = $request->user();
         $student = Student::where('user_id', $currentUser->id)->first();
         $guardian = Guardian::where('user_id', $currentUser->id)->first();
+        $teacher = Teacher::where('user_id', $currentUser->id)->first();
         $isAdmin = $this->checkIsAdmin($currentUser);
 
         $query = LearningMaterial::with(['class', 'subject', 'teacher', 'file'])
             ->orderBy('created_at', 'desc');
 
+        if (! $currentUser->hasRole('super_admin')) {
+            if (! empty($currentUser->school_id)) {
+                $query->whereHas('class', fn ($q) => $q->where('school_id', $currentUser->school_id));
+            } else {
+                $query->whereHas('class', fn ($q) => $q->whereNull('school_id'));
+            }
+        }
+
         if (! $isAdmin) {
             if ($student) {
-                // Siswa hanya melihat materi pada kelas-kelas yang diikutinya
-                $studentClassIds = ClassStudent::where('student_id', $student->id)->pluck('class_id');
+                // Siswa hanya melihat materi pada kelas-kelas aktif yang diikutinya
+                $studentClassIds = ClassStudent::where('student_id', $student->id)
+                    ->whereNull('left_at')
+                    ->pluck('class_id');
                 $query->whereIn('class_id', $studentClassIds);
             } elseif ($guardian) {
-                // Wali murid melihat materi kelas anak-anaknya
+                // Wali murid melihat materi kelas aktif anak-anaknya
                 $childIds = $guardian->students()->pluck('students.id');
-                $childClassIds = ClassStudent::whereIn('student_id', $childIds)->pluck('class_id');
+                $childClassIds = ClassStudent::whereIn('student_id', $childIds)
+                    ->whereNull('left_at')
+                    ->pluck('class_id');
                 $query->whereIn('class_id', $childClassIds);
+            } elseif ($teacher) {
+                $this->applyTeacherSubjectClassScope($query, $teacher);
+            } else {
+                throw new HttpException(403, 'Anda tidak memiliki hak akses untuk melihat materi pembelajaran.');
             }
         }
 
@@ -94,7 +115,17 @@ class LmsService
             throw new HttpException(403, 'Hanya guru atau administrator yang dapat mengunggah materi pembelajaran.');
         }
 
-        $teacherId = $teacher ? $teacher->id : Teacher::first()?->id;
+        $class = SchoolClass::findOrFail($data['class_id']);
+        $subject = Subject::findOrFail($data['subject_id']);
+        $this->assertLearningRecordSchoolScope($currentUser, $class, $subject, $teacher);
+        if (! $isAdmin && $teacher) {
+            $this->authorizeTeacherClassAccess($teacher, $class, (string) $subject->id);
+        }
+
+        $teacherId = $teacher
+            ? $teacher->id
+            : ((! empty($currentUser->school_id) ? Teacher::where('school_id', $currentUser->school_id)->first()?->id : null)
+                ?? Teacher::first()?->id);
 
         $fileId = $data['file_id'] ?? null;
         if ($request->hasFile('file')) {
@@ -103,6 +134,7 @@ class LmsService
             $checksum = hash_file('sha256', $uploaded->getRealPath());
 
             $fileRecord = File::create([
+                'school_id' => $currentUser->school_id,
                 'owner_id' => $currentUser->id,
                 'owner_type' => 'User',
                 'bucket' => 'learning-materials',
@@ -114,6 +146,8 @@ class LmsService
             ]);
 
             $fileId = $fileRecord->id;
+        } elseif (! empty($fileId)) {
+            $this->authorizeFileAttachmentOwnership((string) $fileId, $currentUser);
         }
 
         return DB::transaction(function () use ($data, $teacherId, $fileId, $currentUser, $request) {
@@ -148,16 +182,37 @@ class LmsService
         /** @var User $currentUser */
         $currentUser = $request->user();
         $student = Student::where('user_id', $currentUser->id)->first();
+        $guardian = Guardian::where('user_id', $currentUser->id)->first();
+        $teacher = Teacher::where('user_id', $currentUser->id)->first();
         $isAdmin = $this->checkIsAdmin($currentUser);
 
         $material = LearningMaterial::with(['class', 'subject', 'teacher', 'file'])->findOrFail($id);
+        $this->assertLearningRecordSchoolScope($currentUser, $material->class, $material->subject, $material->teacher);
 
-        if (! $isAdmin && $student) {
-            $isEnrolled = ClassStudent::where('class_id', $material->class_id)
-                ->where('student_id', $student->id)
-                ->exists();
-            if (! $isEnrolled) {
-                throw new HttpException(403, 'Anda tidak terdaftar pada kelas materi pembelajaran ini.');
+        if (! $isAdmin) {
+            if ($student) {
+                $isEnrolled = ClassStudent::where('class_id', $material->class_id)
+                    ->where('student_id', $student->id)
+                    ->whereNull('left_at')
+                    ->exists();
+                if (! $isEnrolled) {
+                    throw new HttpException(403, 'Anda tidak terdaftar pada kelas materi pembelajaran ini.');
+                }
+            } elseif ($guardian) {
+                $childIds = $guardian->students()->pluck('students.id');
+                $isChildEnrolled = ClassStudent::where('class_id', $material->class_id)
+                    ->whereIn('student_id', $childIds)
+                    ->whereNull('left_at')
+                    ->exists();
+                if (! $isChildEnrolled) {
+                    throw new HttpException(403, 'Materi pembelajaran ini bukan milik kelas anak asuh Anda.');
+                }
+            } elseif ($teacher) {
+                if (! $this->teacherCanAccessClassAndSubject($teacher, (string) $material->class_id, (string) $material->subject_id, (string) $material->teacher_id)) {
+                    throw new HttpException(403, 'Anda tidak memiliki hak akses ke materi pembelajaran kelas ini.');
+                }
+            } else {
+                throw new HttpException(403, 'Anda tidak memiliki hak akses ke materi pembelajaran ini.');
             }
         }
 
@@ -171,7 +226,8 @@ class LmsService
     {
         /** @var User $currentUser */
         $currentUser = $request->user();
-        $material = LearningMaterial::findOrFail($id);
+        $material = LearningMaterial::with(['class:id,school_id', 'subject:id,school_id', 'teacher:id,school_id'])->findOrFail($id);
+        $this->assertLearningRecordSchoolScope($currentUser, $material->class, $material->subject, $material->teacher);
         $teacher = Teacher::where('user_id', $currentUser->id)->first();
         $isAdmin = $this->checkIsAdmin($currentUser);
 
@@ -186,6 +242,7 @@ class LmsService
             $checksum = hash_file('sha256', $uploaded->getRealPath());
 
             $fileRecord = File::create([
+                'school_id' => $currentUser->school_id,
                 'owner_id' => $currentUser->id,
                 'owner_type' => 'User',
                 'bucket' => 'learning-materials',
@@ -198,6 +255,9 @@ class LmsService
 
             $fileId = $fileRecord->id;
         } elseif (array_key_exists('file_id', $data)) {
+            if (! empty($data['file_id']) && (string) $data['file_id'] !== (string) $material->file_id) {
+                $this->authorizeFileAttachmentOwnership((string) $data['file_id'], $currentUser);
+            }
             $fileId = $data['file_id'];
         }
 
@@ -234,7 +294,8 @@ class LmsService
     {
         /** @var User $currentUser */
         $currentUser = $request->user();
-        $material = LearningMaterial::findOrFail($id);
+        $material = LearningMaterial::with(['class:id,school_id', 'subject:id,school_id', 'teacher:id,school_id'])->findOrFail($id);
+        $this->assertLearningRecordSchoolScope($currentUser, $material->class, $material->subject, $material->teacher);
         $teacher = Teacher::where('user_id', $currentUser->id)->first();
         $isAdmin = $this->checkIsAdmin($currentUser);
 
@@ -274,20 +335,37 @@ class LmsService
         $currentUser = $request->user();
         $student = Student::where('user_id', $currentUser->id)->first();
         $guardian = Guardian::where('user_id', $currentUser->id)->first();
+        $teacher = Teacher::where('user_id', $currentUser->id)->first();
         $isAdmin = $this->checkIsAdmin($currentUser);
 
         $query = Assignment::with(['class', 'subject', 'teacher', 'file', 'gradeComponent'])
             ->withCount('submissions')
             ->orderBy('due_at', 'desc');
 
+        if (! $currentUser->hasRole('super_admin')) {
+            if (! empty($currentUser->school_id)) {
+                $query->whereHas('class', fn ($q) => $q->where('school_id', $currentUser->school_id));
+            } else {
+                $query->whereHas('class', fn ($q) => $q->whereNull('school_id'));
+            }
+        }
+
         if (! $isAdmin) {
             if ($student) {
-                $studentClassIds = ClassStudent::where('student_id', $student->id)->pluck('class_id');
+                $studentClassIds = ClassStudent::where('student_id', $student->id)
+                    ->whereNull('left_at')
+                    ->pluck('class_id');
                 $query->whereIn('class_id', $studentClassIds);
             } elseif ($guardian) {
                 $childIds = $guardian->students()->pluck('students.id');
-                $childClassIds = ClassStudent::whereIn('student_id', $childIds)->pluck('class_id');
+                $childClassIds = ClassStudent::whereIn('student_id', $childIds)
+                    ->whereNull('left_at')
+                    ->pluck('class_id');
                 $query->whereIn('class_id', $childClassIds);
+            } elseif ($teacher) {
+                $this->applyTeacherSubjectClassScope($query, $teacher);
+            } else {
+                throw new HttpException(403, 'Anda tidak memiliki hak akses untuk melihat daftar tugas.');
             }
         }
 
@@ -344,7 +422,17 @@ class LmsService
             throw new HttpException(403, 'Hanya guru atau administrator yang dapat membuat tugas pembelajaran.');
         }
 
-        $teacherId = $teacher ? $teacher->id : Teacher::first()?->id;
+        $class = SchoolClass::findOrFail($data['class_id']);
+        $subject = Subject::findOrFail($data['subject_id']);
+        $this->assertLearningRecordSchoolScope($currentUser, $class, $subject, $teacher);
+        if (! $isAdmin && $teacher) {
+            $this->authorizeTeacherClassAccess($teacher, $class, (string) $subject->id);
+        }
+
+        $teacherId = $teacher
+            ? $teacher->id
+            : ((! empty($currentUser->school_id) ? Teacher::where('school_id', $currentUser->school_id)->first()?->id : null)
+                ?? Teacher::first()?->id);
 
         $fileId = $data['file_id'] ?? null;
         if ($request->hasFile('file')) {
@@ -353,6 +441,7 @@ class LmsService
             $checksum = hash_file('sha256', $uploaded->getRealPath());
 
             $fileRecord = File::create([
+                'school_id' => $currentUser->school_id,
                 'owner_id' => $currentUser->id,
                 'owner_type' => 'User',
                 'bucket' => 'assignments',
@@ -364,6 +453,8 @@ class LmsService
             ]);
 
             $fileId = $fileRecord->id;
+        } elseif (! empty($fileId)) {
+            $this->authorizeFileAttachmentOwnership((string) $fileId, $currentUser);
         }
 
         return DB::transaction(function () use ($data, $teacherId, $fileId, $currentUser, $request) {
@@ -401,26 +492,47 @@ class LmsService
         /** @var User $currentUser */
         $currentUser = $request->user();
         $student = Student::where('user_id', $currentUser->id)->first();
+        $guardian = Guardian::where('user_id', $currentUser->id)->first();
+        $teacher = Teacher::where('user_id', $currentUser->id)->first();
         $isAdmin = $this->checkIsAdmin($currentUser);
 
         $assignment = Assignment::with(['class', 'subject', 'teacher', 'file', 'gradeComponent'])
             ->withCount('submissions')
             ->findOrFail($id);
+        $this->assertLearningRecordSchoolScope($currentUser, $assignment->class, $assignment->subject, $assignment->teacher);
 
-        if (! $isAdmin && $student) {
-            $isEnrolled = ClassStudent::where('class_id', $assignment->class_id)
-                ->where('student_id', $student->id)
-                ->exists();
-            if (! $isEnrolled) {
-                throw new HttpException(403, 'Anda tidak terdaftar pada kelas tugas ini.');
+        if (! $isAdmin) {
+            if ($student) {
+                $isEnrolled = ClassStudent::where('class_id', $assignment->class_id)
+                    ->where('student_id', $student->id)
+                    ->whereNull('left_at')
+                    ->exists();
+                if (! $isEnrolled) {
+                    throw new HttpException(403, 'Anda tidak terdaftar pada kelas tugas ini.');
+                }
+
+                $mySubmission = AssignmentSubmission::with(['file'])
+                    ->where('assignment_id', $assignment->id)
+                    ->where('student_id', $student->id)
+                    ->first();
+
+                $assignment->setRelation('my_submission', $mySubmission);
+            } elseif ($guardian) {
+                $childIds = $guardian->students()->pluck('students.id');
+                $isChildEnrolled = ClassStudent::where('class_id', $assignment->class_id)
+                    ->whereIn('student_id', $childIds)
+                    ->whereNull('left_at')
+                    ->exists();
+                if (! $isChildEnrolled) {
+                    throw new HttpException(403, 'Tugas ini bukan milik kelas anak asuh Anda.');
+                }
+            } elseif ($teacher) {
+                if (! $this->teacherCanAccessClassAndSubject($teacher, (string) $assignment->class_id, (string) $assignment->subject_id, (string) $assignment->teacher_id)) {
+                    throw new HttpException(403, 'Anda tidak memiliki hak akses ke detail tugas kelas ini.');
+                }
+            } else {
+                throw new HttpException(403, 'Anda tidak memiliki hak akses ke detail tugas ini.');
             }
-
-            $mySubmission = AssignmentSubmission::with(['file'])
-                ->where('assignment_id', $assignment->id)
-                ->where('student_id', $student->id)
-                ->first();
-
-            $assignment->setRelation('my_submission', $mySubmission);
         }
 
         return $assignment;
@@ -433,7 +545,8 @@ class LmsService
     {
         /** @var User $currentUser */
         $currentUser = $request->user();
-        $assignment = Assignment::findOrFail($id);
+        $assignment = Assignment::with(['class:id,school_id', 'subject:id,school_id', 'teacher:id,school_id'])->findOrFail($id);
+        $this->assertLearningRecordSchoolScope($currentUser, $assignment->class, $assignment->subject, $assignment->teacher);
         $teacher = Teacher::where('user_id', $currentUser->id)->first();
         $isAdmin = $this->checkIsAdmin($currentUser);
 
@@ -448,6 +561,7 @@ class LmsService
             $checksum = hash_file('sha256', $uploaded->getRealPath());
 
             $fileRecord = File::create([
+                'school_id' => $currentUser->school_id,
                 'owner_id' => $currentUser->id,
                 'owner_type' => 'User',
                 'bucket' => 'assignments',
@@ -460,6 +574,9 @@ class LmsService
 
             $fileId = $fileRecord->id;
         } elseif (array_key_exists('file_id', $data)) {
+            if (! empty($data['file_id']) && (string) $data['file_id'] !== (string) $assignment->file_id) {
+                $this->authorizeFileAttachmentOwnership((string) $data['file_id'], $currentUser);
+            }
             $fileId = $data['file_id'];
         }
 
@@ -505,7 +622,8 @@ class LmsService
     {
         /** @var User $currentUser */
         $currentUser = $request->user();
-        $assignment = Assignment::findOrFail($id);
+        $assignment = Assignment::with(['class:id,school_id', 'subject:id,school_id', 'teacher:id,school_id'])->findOrFail($id);
+        $this->assertLearningRecordSchoolScope($currentUser, $assignment->class, $assignment->subject, $assignment->teacher);
         $teacher = Teacher::where('user_id', $currentUser->id)->first();
         $isAdmin = $this->checkIsAdmin($currentUser);
 
@@ -543,7 +661,8 @@ class LmsService
     {
         /** @var User $currentUser */
         $currentUser = $request->user();
-        $assignment = Assignment::findOrFail($assignmentId);
+        $assignment = Assignment::with(['class:id,school_id', 'subject:id,school_id', 'teacher:id,school_id'])->findOrFail($assignmentId);
+        $this->assertLearningRecordSchoolScope($currentUser, $assignment->class, $assignment->subject, $assignment->teacher);
         $student = Student::where('user_id', $currentUser->id)->first();
         $teacher = Teacher::where('user_id', $currentUser->id)->first();
         $isAdmin = $this->checkIsAdmin($currentUser);
@@ -582,7 +701,9 @@ class LmsService
             throw new HttpException(403, 'Hanya siswa terdaftar yang dapat mengumpulkan tugas.');
         }
 
-        $assignment = Assignment::findOrFail($assignmentId);
+        $assignment = Assignment::with(['class:id,school_id', 'subject:id,school_id'])->findOrFail($assignmentId);
+        $this->assertLearningRecordSchoolScope($currentUser, $assignment->class, $assignment->subject);
+        $this->assertSameSchool($currentUser, $student->school_id);
 
         // Verifikasi siswa benar-benar terdaftar aktif di kelas tugas ini
         $isEnrolled = ClassStudent::where('class_id', $assignment->class_id)
@@ -602,6 +723,7 @@ class LmsService
             $checksum = hash_file('sha256', $uploaded->getRealPath());
 
             $fileRecord = File::create([
+                'school_id' => $currentUser->school_id,
                 'owner_id' => $student->id,
                 'owner_type' => 'Student',
                 'bucket' => 'assignment-submissions',
@@ -613,6 +735,8 @@ class LmsService
             ]);
 
             $fileId = $fileRecord->id;
+        } elseif (! empty($fileId)) {
+            $this->authorizeFileAttachmentOwnership((string) $fileId, $currentUser, $student);
         }
 
         if (! $fileId && empty($data['drive_link']) && empty($data['notes']) && empty($data['file_name'])) {
@@ -692,7 +816,8 @@ class LmsService
     {
         /** @var User $currentUser */
         $currentUser = $request->user();
-        $assignment = Assignment::with(['gradeComponent'])->findOrFail($assignmentId);
+        $assignment = Assignment::with(['gradeComponent', 'class:id,school_id', 'subject:id,school_id', 'teacher:id,school_id'])->findOrFail($assignmentId);
+        $this->assertLearningRecordSchoolScope($currentUser, $assignment->class, $assignment->subject, $assignment->teacher);
         $teacher = Teacher::where('user_id', $currentUser->id)->first();
         $isAdmin = $this->checkIsAdmin($currentUser);
 
@@ -706,7 +831,8 @@ class LmsService
             throw new HttpException(422, 'Tugas ini belum ditautkan ke komponen nilai. Tautkan komponen terlebih dahulu sebelum menilai.');
         }
 
-        $submission = AssignmentSubmission::where('assignment_id', $assignment->id)->findOrFail($submissionId);
+        $submission = AssignmentSubmission::with('student:id,school_id')->where('assignment_id', $assignment->id)->findOrFail($submissionId);
+        $this->assertSameSchool($currentUser, $submission->student?->school_id);
 
         return DB::transaction(function () use ($submission, $assignment, $data, $currentUser, $request) {
             $oldData = $submission->toArray();
@@ -825,6 +951,156 @@ class LmsService
             || $user->hasRole('principal')
             || $user->hasPermission('academic.schedule.manage')
             || $user->roles()->where('code', 'like', 'admin%')->exists();
+    }
+
+    protected function assertSameSchool(User $user, ?string $recordSchoolId): void
+    {
+        if ($user->hasRole('super_admin')) {
+            return;
+        }
+
+        if (! empty($recordSchoolId) && (string) $user->school_id !== (string) $recordSchoolId) {
+            throw new HttpException(403, 'Akses ditolak: Data pembelajaran berada di luar sekolah Anda.');
+        }
+    }
+
+    protected function assertLearningRecordSchoolScope(
+        User $user,
+        ?SchoolClass $class,
+        ?Subject $subject = null,
+        ?Teacher $teacher = null
+    ): void {
+        if ($user->hasRole('super_admin')) {
+            return;
+        }
+
+        $schoolIds = array_values(array_unique(array_filter([
+            $class?->school_id,
+            $subject?->school_id,
+            $teacher?->school_id,
+        ], fn ($v) => ! empty($v))));
+
+        if (count($schoolIds) > 1) {
+            throw new HttpException(403, 'Akses ditolak: Relasi sekolah pada kelas, mata pelajaran, atau guru tidak konsisten.');
+        }
+
+        if (! empty($schoolIds)) {
+            $this->assertSameSchool($user, $schoolIds[0]);
+        }
+    }
+
+    protected function applyTeacherSubjectClassScope($query, Teacher $teacher): void
+    {
+        $homeroomClassIds = SchoolClass::where('homeroom_teacher_id', $teacher->id)->pluck('id')->all();
+        $teachingPairs = TeachingAssignment::where('teacher_id', $teacher->id)->get(['class_id', 'subject_id']);
+        $schedulePairs = Schedule::where('teacher_id', $teacher->id)->get(['class_id', 'subject_id']);
+        $allPairs = $teachingPairs->concat($schedulePairs);
+
+        $query->where(function ($q) use ($teacher, $homeroomClassIds, $allPairs) {
+            $q->where('teacher_id', $teacher->id);
+            if (! empty($homeroomClassIds)) {
+                $q->orWhereIn('class_id', $homeroomClassIds);
+            }
+            foreach ($allPairs as $pair) {
+                $q->orWhere(function ($pq) use ($pair) {
+                    $pq->where('class_id', $pair->class_id)
+                        ->where('subject_id', $pair->subject_id);
+                });
+            }
+        });
+    }
+
+    protected function teacherCanAccessClassAndSubject(
+        Teacher $teacher,
+        string $classId,
+        string $subjectId,
+        ?string $ownerTeacherId = null
+    ): bool {
+        if ($ownerTeacherId !== null && (string) $teacher->id === (string) $ownerTeacherId) {
+            return true;
+        }
+
+        if (SchoolClass::where('id', $classId)->where('homeroom_teacher_id', $teacher->id)->exists()) {
+            return true;
+        }
+
+        return TeachingAssignment::where('teacher_id', $teacher->id)
+            ->where('class_id', $classId)
+            ->where('subject_id', $subjectId)
+            ->exists()
+            || Schedule::where('teacher_id', $teacher->id)
+                ->where('class_id', $classId)
+                ->where('subject_id', $subjectId)
+                ->exists();
+    }
+
+    /**
+     * Daftar ID kelas yang diajar atau diwalikelasi oleh guru.
+     *
+     * @return array<int, string>
+     */
+    protected function getTeacherAccessibleClassIds(Teacher $teacher): array
+    {
+        $homeroomIds = SchoolClass::where('homeroom_teacher_id', $teacher->id)->pluck('id')->all();
+        $teachingIds = TeachingAssignment::where('teacher_id', $teacher->id)->pluck('class_id')->all();
+        $scheduleIds = Schedule::where('teacher_id', $teacher->id)->pluck('class_id')->all();
+
+        return array_values(array_unique(array_map('strval', array_merge($homeroomIds, $teachingIds, $scheduleIds))));
+    }
+
+    protected function authorizeTeacherClassAccess(Teacher $teacher, SchoolClass $class, ?string $subjectId = null): void
+    {
+        // Wali kelas berhak penuh pada kelas perwaliannya
+        if ((string) $class->homeroom_teacher_id === (string) $teacher->id) {
+            return;
+        }
+
+        if (! empty($subjectId)) {
+            $teachesSubjectInClass = TeachingAssignment::where('teacher_id', $teacher->id)
+                ->where('class_id', $class->id)
+                ->where('subject_id', $subjectId)
+                ->exists()
+                || Schedule::where('teacher_id', $teacher->id)
+                    ->where('class_id', $class->id)
+                    ->where('subject_id', $subjectId)
+                    ->exists();
+
+            if (! $teachesSubjectInClass) {
+                throw new HttpException(403, 'Anda tidak ditugaskan mengampu mata pelajaran ini pada kelas tersebut.');
+            }
+
+            return;
+        }
+
+        $teachesInClass = TeachingAssignment::where('teacher_id', $teacher->id)
+            ->where('class_id', $class->id)
+            ->exists()
+            || Schedule::where('teacher_id', $teacher->id)
+                ->where('class_id', $class->id)
+                ->exists();
+
+        if (! $teachesInClass) {
+            throw new HttpException(403, 'Anda tidak terdaftar sebagai pengajar atau wali kelas pada kelas ini.');
+        }
+    }
+
+    protected function authorizeFileAttachmentOwnership(string $fileId, User $user, ?Student $student = null): void
+    {
+        $file = File::findOrFail($fileId);
+        $this->assertSameSchool($user, $file->school_id);
+
+        if ($this->checkIsAdmin($user)) {
+            return;
+        }
+
+        $allowedOwnerIds = [(string) $user->id];
+        if ($student) {
+            $allowedOwnerIds[] = (string) $student->id;
+        }
+
+        if (! in_array((string) $file->owner_id, $allowedOwnerIds, true)) {
+            throw new HttpException(403, 'Akses ditolak: Anda hanya dapat menautkan berkas milik Anda sendiri.');
+        }
     }
 
     /**

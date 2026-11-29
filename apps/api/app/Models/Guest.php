@@ -22,13 +22,20 @@ class Guest extends Model
         'photo_file_id',
         'signature_file_id',
         'signature_hash',
+        'signature_token_hash',
+        'signature_token_expires_at',
         'check_in',
         'check_out',
+    ];
+
+    protected $hidden = [
+        'signature_token_hash',
     ];
 
     protected $casts = [
         'check_in' => 'datetime',
         'check_out' => 'datetime',
+        'signature_token_expires_at' => 'datetime',
     ];
 
     public function targetUser(): BelongsTo

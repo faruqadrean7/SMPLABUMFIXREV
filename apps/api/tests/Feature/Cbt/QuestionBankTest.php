@@ -547,4 +547,60 @@ class QuestionBankTest extends TestCase
             ->getJson("/api/v1/questions?bank_id={$this->bank->id}");
         $responseQuestionList->assertStatus(403);
     }
+
+    /**
+     * Batch 2 (Fase 2C): Guru B tidak melihat bank/soal milik Guru A dan ditolak 403 saat membuat soal ke bank Guru A.
+     */
+    public function test_batch2_other_teacher_cannot_list_or_create_questions_into_foreign_bank(): void
+    {
+        Question::create([
+            'bank_id' => $this->bank->id,
+            'question_type' => 'pg',
+            'body' => ['content' => 'Soal Rahasia Bank Guru A'],
+            'cognitive_level' => 'MOTS',
+            'difficulty' => 3,
+        ]);
+
+        $roleTeacher = Role::where('code', 'teacher')->firstOrFail();
+        $otherTeacherUser = User::create([
+            'username' => 'guru_cbt_other',
+            'email' => 'guru.other@sekolah.sch.id',
+            'password_hash' => Hash::make('password123'),
+            'status' => 'active',
+        ]);
+        $otherTeacherUser->roles()->attach($roleTeacher->id);
+        Teacher::create([
+            'user_id' => $otherTeacherUser->id,
+            'nip' => '198902022015011009',
+            'full_name' => 'Budi Santoso, S.Pd',
+            'status' => 'active',
+        ]);
+
+        // 1. Daftar bank soal guru B tidak memuat bank milik guru A
+        $resBanks = $this->actingAs($otherTeacherUser, 'sanctum')
+            ->getJson('/api/v1/question-banks');
+        $resBanks->assertStatus(200);
+        $this->assertNotContains($this->bank->id, collect($resBanks->json('data'))->pluck('id')->all());
+
+        // 2. Daftar soal guru B tidak memuat soal dari bank milik guru A
+        $this->app['auth']->forgetGuards();
+        $resQuestions = $this->actingAs($otherTeacherUser, 'sanctum')
+            ->getJson("/api/v1/questions?bank_id={$this->bank->id}");
+        $resQuestions->assertStatus(200)
+            ->assertJsonCount(0, 'data');
+
+        // 3. Guru B ditolak 403 saat POST /api/v1/questions ke bank_id milik guru A
+        $this->app['auth']->forgetGuards();
+        $resCreate = $this->actingAs($otherTeacherUser, 'sanctum')
+            ->postJson('/api/v1/questions', [
+                'bank_id' => $this->bank->id,
+                'question_type' => 'pg',
+                'body' => ['content' => 'Injeksi soal ke bank guru lain'],
+                'options' => [
+                    ['label' => 'A', 'body' => ['content' => 'Opsi A'], 'is_correct' => true],
+                    ['label' => 'B', 'body' => ['content' => 'Opsi B'], 'is_correct' => false],
+                ],
+            ]);
+        $resCreate->assertStatus(403);
+    }
 }

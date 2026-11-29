@@ -219,5 +219,25 @@ class TeachingMaterialAuthorizationTest extends TestCase
             ->getJson("/api/v1/teaching-materials/{$materialId}")
             ->assertStatus(200)
             ->assertJsonPath('data.id', $materialId);
+
+        // Tamu / eksternal non-civitas ditolak membaca direktori maupun detail perangkat ajar
+        $guestRole = Role::firstOrCreate(['code' => 'guest'], ['name' => 'Tamu']);
+        $guestUser = User::create([
+            'username' => 'tamu_tm_block',
+            'email' => 'tamu.tm@sekolah.sch.id',
+            'password_hash' => bcrypt('password123'),
+            'status' => 'active',
+        ]);
+        $guestUser->roles()->attach($guestRole->id);
+
+        $this->app['auth']->forgetGuards();
+        $this->actingAs($guestUser, 'sanctum')
+            ->getJson('/api/v1/teaching-materials')
+            ->assertStatus(403);
+
+        $this->app['auth']->forgetGuards();
+        $this->actingAs($guestUser, 'sanctum')
+            ->getJson("/api/v1/teaching-materials/{$materialId}")
+            ->assertStatus(403);
     }
 }

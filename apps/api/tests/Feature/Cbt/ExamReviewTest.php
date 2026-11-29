@@ -393,9 +393,11 @@ class ExamReviewTest extends TestCase
             'started_at' => Carbon::now(),
             'deadline_at' => Carbon::now()->addMinutes(45),
             'seed' => Str::random(16),
+            'session_lock_token' => 'tok_review_leak_123',
         ]);
 
         $response = $this->actingAs($this->studentUser1)
+            ->withHeaders(['X-Exam-Session-Token' => 'tok_review_leak_123'])
             ->getJson("/api/v1/exams/{$this->examAfterSubmit->id}/session-questions");
 
         $response->assertStatus(200);

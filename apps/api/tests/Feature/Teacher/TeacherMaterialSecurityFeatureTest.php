@@ -16,6 +16,7 @@ use Database\Seeders\TeacherDemoSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Facades\URL;
 use Tests\TestCase;
 
 class TeacherMaterialSecurityFeatureTest extends TestCase
@@ -193,9 +194,23 @@ class TeacherMaterialSecurityFeatureTest extends TestCase
         $tamperedRes->assertStatus(403);
 
         // C. Expired Signed URL -> 403 Forbidden
-        $expiredUrlData = $storageService->getFileUrl($fileId, $this->userMtk, -60);
-        $expiredRes = $this->get($expiredUrlData['url']);
+        $expiredUrl = URL::temporarySignedRoute(
+            'files.download.signed',
+            now()->subSeconds(60),
+            ['id' => $fileId, 'uid' => $this->userMtk->id]
+        );
+        $expiredRes = $this->get($expiredUrl);
         $expiredRes->assertStatus(403);
+
+        // D. Batch 2: Siswa kelas 7-A boleh mendapat signed URL, siswa kelas lain (7-B) dan user lain ditolak 403
+        $sameClassRes = $this->actingAs($this->userStudent7A, 'sanctum')
+            ->getJson("/api/v1/files/{$fileId}/url");
+        $sameClassRes->assertStatus(200);
+
+        $this->app['auth']->forgetGuards();
+        $otherClassRes = $this->actingAs($this->userStudent7B, 'sanctum')
+            ->getJson("/api/v1/files/{$fileId}/url");
+        $otherClassRes->assertStatus(403);
     }
 
     /**

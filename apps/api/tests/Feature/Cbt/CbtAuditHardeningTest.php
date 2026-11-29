@@ -194,13 +194,15 @@ class CbtAuditHardeningTest extends TestCase
         $examRoom = ExamRoom::create(['exam_id' => $exam->id, 'room_id' => $this->room1->id, 'session_no' => 1, 'token' => 'SEC001']);
         ExamParticipant::create(['exam_id' => $exam->id, 'student_id' => $this->student1->id, 'exam_room_id' => $examRoom->id]);
 
-        $this->actingAs($this->studentUser1, 'sanctum')
+        $start = $this->actingAs($this->studentUser1, 'sanctum')
             ->postJson("/api/v1/exams/{$exam->id}/start-session", ['token' => 'SEC001'])
             ->assertStatus(200);
+        $lockToken = $start->json('data.session_lock_token');
 
         // Eksploitasi: kirim ID opsi benar yang sama 10 kali (hanya 1 dari 2 opsi benar yang dipilih)
         $duplicatedIds = array_fill(0, 10, $optA->id);
         $this->actingAs($this->studentUser1, 'sanctum')
+            ->withHeaders(['X-Exam-Session-Token' => $lockToken])
             ->postJson("/api/v1/exams/{$exam->id}/save-answer", [
                 'question_id' => $qPgk->id,
                 'answer' => ['selected_option_ids' => $duplicatedIds],
@@ -208,6 +210,7 @@ class CbtAuditHardeningTest extends TestCase
             ->assertStatus(200);
 
         $this->actingAs($this->studentUser1, 'sanctum')
+            ->withHeaders(['X-Exam-Session-Token' => $lockToken])
             ->postJson("/api/v1/exams/{$exam->id}/finish-session")
             ->assertStatus(200);
 
@@ -246,12 +249,14 @@ class CbtAuditHardeningTest extends TestCase
         $examRoom = ExamRoom::create(['exam_id' => $exam->id, 'room_id' => $this->room1->id, 'session_no' => 1, 'token' => 'PKGA01']);
         ExamParticipant::create(['exam_id' => $exam->id, 'student_id' => $this->student1->id, 'exam_room_id' => $examRoom->id, 'package_code' => 'A']);
 
-        $this->actingAs($this->studentUser1, 'sanctum')
+        $start = $this->actingAs($this->studentUser1, 'sanctum')
             ->postJson("/api/v1/exams/{$exam->id}/start-session", ['token' => 'PKGA01'])
             ->assertStatus(200);
+        $lockToken = $start->json('data.session_lock_token');
 
         // Coba kirim jawaban untuk soal Paket B -> harus ditolak 422
         $this->actingAs($this->studentUser1, 'sanctum')
+            ->withHeaders(['X-Exam-Session-Token' => $lockToken])
             ->postJson("/api/v1/exams/{$exam->id}/save-answer", [
                 'question_id' => $qPkgB->id,
                 'answer' => ['selected_option_id' => $optB1->id],
@@ -260,6 +265,7 @@ class CbtAuditHardeningTest extends TestCase
 
         // Jawab soal Paket A dengan benar -> skor akhir harus 100.00 (bukan 50.00)
         $this->actingAs($this->studentUser1, 'sanctum')
+            ->withHeaders(['X-Exam-Session-Token' => $lockToken])
             ->postJson("/api/v1/exams/{$exam->id}/save-answer", [
                 'question_id' => $qPkgA->id,
                 'answer' => ['selected_option_id' => $optA1->id],
@@ -267,6 +273,7 @@ class CbtAuditHardeningTest extends TestCase
             ->assertStatus(200);
 
         $this->actingAs($this->studentUser1, 'sanctum')
+            ->withHeaders(['X-Exam-Session-Token' => $lockToken])
             ->postJson("/api/v1/exams/{$exam->id}/finish-session")
             ->assertStatus(200);
 
@@ -566,12 +573,14 @@ class CbtAuditHardeningTest extends TestCase
         $er = ExamRoom::create(['exam_id' => $exam->id, 'room_id' => $this->room1->id, 'session_no' => 1, 'token' => 'PH3001']);
         ExamParticipant::create(['exam_id' => $exam->id, 'student_id' => $this->student1->id, 'exam_room_id' => $er->id]);
 
-        $this->actingAs($this->studentUser1, 'sanctum')
+        $start = $this->actingAs($this->studentUser1, 'sanctum')
             ->postJson("/api/v1/exams/{$exam->id}/start-session", ['token' => 'PH3001'])
             ->assertStatus(200);
+        $lockToken = $start->json('data.session_lock_token');
 
         // Jawab dengan nilai dalam rentang toleransi (3,15) & isi esai
         $this->actingAs($this->studentUser1, 'sanctum')
+            ->withHeaders(['X-Exam-Session-Token' => $lockToken])
             ->postJson("/api/v1/exams/{$exam->id}/save-answer", [
                 'question_id' => $qIsianMulti->id,
                 'answer' => ['text' => '3,15'],
@@ -579,6 +588,7 @@ class CbtAuditHardeningTest extends TestCase
             ->assertStatus(200);
 
         $this->actingAs($this->studentUser1, 'sanctum')
+            ->withHeaders(['X-Exam-Session-Token' => $lockToken])
             ->postJson("/api/v1/exams/{$exam->id}/save-answer", [
                 'question_id' => $qEssay->id,
                 'answer' => ['text' => 'a^2 + b^2 = c^2'],
@@ -586,6 +596,7 @@ class CbtAuditHardeningTest extends TestCase
             ->assertStatus(200);
 
         $this->actingAs($this->studentUser1, 'sanctum')
+            ->withHeaders(['X-Exam-Session-Token' => $lockToken])
             ->postJson("/api/v1/exams/{$exam->id}/finish-session")
             ->assertStatus(200);
 
@@ -616,5 +627,90 @@ class CbtAuditHardeningTest extends TestCase
         $this->assertEquals(100.0, (float) $resAfter->json('data.results.0.total_score'));
         $this->assertEquals('final', $resAfter->json('data.results.0.grading_status'));
         $this->assertEquals(0, $resAfter->json('data.results.0.ungraded_essays_count'));
+    }
+
+    /**
+     * Batch 2 (Fase 2E): Menutup 4 celah bypass penguncian perangkat CBT:
+     * 1) start-session tanpa device_fingerprint tetap memblokir resume/endpoint tanpa lock token,
+     * 2) spoofing X-Device-Fingerprint tanpa X-Exam-Session-Token tetap ditolak 403,
+     * 3) jendela null pasca unlock/reset menolak endpoint langsung hingga start-session baru dijalankan,
+     * 4) log-violation wajib menyertakan X-Exam-Session-Token yang sah.
+     */
+    public function test_batch2_cbt_lock_blocks_null_fingerprint_spoofing_unlock_window_and_violation_bypass(): void
+    {
+        $q = Question::create(['bank_id' => $this->bankA->id, 'question_type' => 'pg', 'body' => ['content' => 'Soal Batch 2 CBT'], 'weight' => 10.0, 'status' => 'aktif']);
+        QuestionOption::create(['question_id' => $q->id, 'label' => 'A', 'body' => ['text' => 'Benar'], 'is_correct' => true]);
+
+        $exam = Exam::create([
+            'subject_id' => $this->subject->id,
+            'created_by' => $this->adminUser->id,
+            'title' => 'Ujian Batch 2 Lock Strict',
+            'exam_type' => 'harian',
+            'duration_min' => 60,
+            'start_at' => Carbon::now()->subMinutes(5),
+            'end_at' => Carbon::now()->addHour(),
+            'status' => 'berlangsung',
+        ]);
+        ExamQuestion::create(['exam_id' => $exam->id, 'question_id' => $q->id, 'sort_order' => 1]);
+        $er = ExamRoom::create(['exam_id' => $exam->id, 'room_id' => $this->room1->id, 'proctor_id' => $this->teacherA->id, 'session_no' => 1, 'token' => 'B2LCK1']);
+        ExamParticipant::create(['exam_id' => $exam->id, 'student_id' => $this->student1->id, 'exam_room_id' => $er->id]);
+
+        // 1. Start tanpa device_fingerprint
+        $startNoFp = $this->actingAs($this->studentUser1, 'sanctum')
+            ->postJson("/api/v1/exams/{$exam->id}/start-session", ['token' => 'B2LCK1']);
+        $startNoFp->assertStatus(200);
+        $lockToken1 = $startNoFp->json('data.session_lock_token');
+        $sessionId = $startNoFp->json('data.session_id');
+
+        // Akses tanpa X-Exam-Session-Token maupun resume start-session tanpa token ditolak 403
+        $this->actingAs($this->studentUser1, 'sanctum')
+            ->postJson("/api/v1/exams/{$exam->id}/start-session", ['token' => 'B2LCK1'])
+            ->assertStatus(403);
+
+        $this->actingAs($this->studentUser1, 'sanctum')
+            ->getJson("/api/v1/exams/{$exam->id}/session-questions")
+            ->assertStatus(403);
+
+        // 4. log-violation tanpa X-Exam-Session-Token ditolak 403
+        $this->actingAs($this->studentUser1, 'sanctum')
+            ->postJson("/api/v1/exams/{$exam->id}/log-violation", ['violation_type' => 'tab_switch'])
+            ->assertStatus(403);
+
+        // 3. Proktor unlock -> jendela session_lock_token === null menolak endpoint sampai start-session ulang
+        $this->flushHeaders();
+        $this->actingAs($this->teacherA, 'sanctum')
+            ->postJson("/api/v1/exam-sessions/{$sessionId}/manage", [
+                'action' => 'unlock',
+                'reason' => 'Ganti perangkat',
+            ])->assertStatus(200);
+
+        $this->actingAs($this->studentUser1, 'sanctum')
+            ->withHeaders(['X-Exam-Session-Token' => $lockToken1])
+            ->getJson("/api/v1/exams/{$exam->id}/session-questions")
+            ->assertStatus(403);
+
+        $this->flushHeaders();
+        $startFp = $this->actingAs($this->studentUser1, 'sanctum')
+            ->postJson("/api/v1/exams/{$exam->id}/start-session", [
+                'token' => 'B2LCK1',
+                'device_fingerprint' => 'known-fp-pc2',
+            ])->assertStatus(200);
+        $lockToken2 = $startFp->json('data.session_lock_token');
+        $this->assertNotEquals($lockToken1, $lockToken2);
+
+        // 2. Spoofing X-Device-Fingerprint yang cocok TANPA X-Exam-Session-Token tetap ditolak 403
+        $this->actingAs($this->studentUser1, 'sanctum')
+            ->withHeaders(['X-Device-Fingerprint' => 'known-fp-pc2'])
+            ->getJson("/api/v1/exams/{$exam->id}/session-questions")
+            ->assertStatus(403);
+
+        // Pemegang lockToken2 + fingerprint cocok -> 200 OK
+        $this->actingAs($this->studentUser1, 'sanctum')
+            ->withHeaders([
+                'X-Exam-Session-Token' => $lockToken2,
+                'X-Device-Fingerprint' => 'known-fp-pc2',
+            ])
+            ->getJson("/api/v1/exams/{$exam->id}/session-questions")
+            ->assertStatus(200);
     }
 }

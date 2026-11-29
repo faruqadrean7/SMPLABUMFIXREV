@@ -343,13 +343,15 @@ class ExamExecutionTest extends TestCase
         $this->app['auth']->forgetGuards();
 
         // 1. Mulai sesi
-        $this->actingAs($this->studentUser1, 'sanctum')
+        $startRes = $this->actingAs($this->studentUser1, 'sanctum')
             ->postJson("/api/v1/exams/{$this->exam->id}/start-session", [
                 'token' => 'SECRET',
             ]);
+        $lockToken = $startRes->json('data.session_lock_token');
 
         // 2. Ambil butir soal
         $response = $this->actingAs($this->studentUser1, 'sanctum')
+            ->withHeaders(['X-Exam-Session-Token' => $lockToken])
             ->getJson("/api/v1/exams/{$this->exam->id}/session-questions");
 
         $response->assertStatus(200)
@@ -387,13 +389,15 @@ class ExamExecutionTest extends TestCase
         $this->app['auth']->forgetGuards();
 
         // Mulai sesi
-        $this->actingAs($this->studentUser1, 'sanctum')
+        $startRes = $this->actingAs($this->studentUser1, 'sanctum')
             ->postJson("/api/v1/exams/{$this->exam->id}/start-session", [
                 'token' => 'SECRET',
             ]);
+        $lockToken = $startRes->json('data.session_lock_token');
 
         // Autosave soal PG
         $response1 = $this->actingAs($this->studentUser1, 'sanctum')
+            ->withHeaders(['X-Exam-Session-Token' => $lockToken])
             ->postJson("/api/v1/exams/{$this->exam->id}/save-answer", [
                 'question_id' => $this->questionPg->id,
                 'answer' => ['selected_option_id' => 'opt_mitokondria_123'],
@@ -406,6 +410,7 @@ class ExamExecutionTest extends TestCase
 
         // Update autosave soal yang sama (idempoten / rewrite jawaban)
         $response2 = $this->actingAs($this->studentUser1, 'sanctum')
+            ->withHeaders(['X-Exam-Session-Token' => $lockToken])
             ->postJson("/api/v1/exams/{$this->exam->id}/save-answer", [
                 'question_id' => $this->questionPg->id,
                 'answer' => ['selected_option_id' => 'opt_mitokondria_new'],
@@ -463,12 +468,14 @@ class ExamExecutionTest extends TestCase
             'started_at' => Carbon::now(),
             'deadline_at' => Carbon::now()->addMinutes(50),
             'seed' => 'seedanticheat',
+            'session_lock_token' => 'tok_anticheat_123',
         ]);
 
         $this->app['auth']->forgetGuards();
 
         // Pelanggaran 1 (blur tab)
         $res1 = $this->actingAs($this->studentUser1, 'sanctum')
+            ->withHeaders(['X-Exam-Session-Token' => 'tok_anticheat_123'])
             ->postJson("/api/v1/exams/{$this->exam->id}/log-violation", [
                 'violation_type' => 'tab_switch',
             ]);
@@ -476,6 +483,7 @@ class ExamExecutionTest extends TestCase
 
         // Pelanggaran 2
         $res2 = $this->actingAs($this->studentUser1, 'sanctum')
+            ->withHeaders(['X-Exam-Session-Token' => 'tok_anticheat_123'])
             ->postJson("/api/v1/exams/{$this->exam->id}/log-violation", [
                 'violation_type' => 'fullscreen_exit',
             ]);
@@ -483,6 +491,7 @@ class ExamExecutionTest extends TestCase
 
         // Pelanggaran 3 (mencapai batas toleransi)
         $res3 = $this->actingAs($this->studentUser1, 'sanctum')
+            ->withHeaders(['X-Exam-Session-Token' => 'tok_anticheat_123'])
             ->postJson("/api/v1/exams/{$this->exam->id}/log-violation", [
                 'violation_type' => 'blur',
             ]);
@@ -548,11 +557,13 @@ class ExamExecutionTest extends TestCase
             'started_at' => Carbon::now()->subMinutes(40),
             'deadline_at' => Carbon::now()->addMinutes(20),
             'seed' => 'seedfinish',
+            'session_lock_token' => 'tok_finish_123',
         ]);
 
         $this->app['auth']->forgetGuards();
 
         $response = $this->actingAs($this->studentUser1, 'sanctum')
+            ->withHeaders(['X-Exam-Session-Token' => 'tok_finish_123'])
             ->postJson("/api/v1/exams/{$this->exam->id}/finish-session");
 
         $response->assertStatus(200)

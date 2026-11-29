@@ -462,6 +462,20 @@ export default function StudentCbtPlayerPage() {
           // Sesi belum dimulai: aktifkan dialog token darurat agar alur tidak terputus
           setTokenModalOpen(true);
           setLoadError(null);
+        } else if (err?.response?.status === 403 || err?.code === 'FORBIDDEN') {
+          const msg = String(err?.message || '');
+          if (msg.toLowerCase().includes('sedang terkunci')) {
+            setIsLocked(true);
+            setLockedReason(msg);
+            setLoadError(null);
+          } else {
+            cbtSessionLock.setLockToken(examId, null);
+            setTokenModalError(
+              msg || 'Token perangkat sesi ujian hilang atau baru dibuka pengawas. Masukkan token ruang resmi untuk melanjutkan.'
+            );
+            setTokenModalOpen(true);
+            setLoadError(null);
+          }
         } else {
           setLoadError(err?.message || 'Gagal memuat butir soal ujian. Pastikan token telah dimasukkan.');
         }

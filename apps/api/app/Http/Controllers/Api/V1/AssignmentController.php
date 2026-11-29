@@ -7,6 +7,9 @@ use App\Http\Requests\Academic\GradeSubmissionRequest;
 use App\Http\Requests\Academic\StoreAssignmentRequest;
 use App\Http\Requests\Academic\SubmitAssignmentRequest;
 use App\Http\Requests\Academic\UpdateAssignmentRequest;
+use App\Models\Assignment;
+use App\Models\GradeComponent;
+use App\Models\Teacher;
 use App\Services\LmsService;
 use App\Traits\ApiResponse;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
@@ -32,12 +35,30 @@ class AssignmentController extends Controller
     {
         try {
             $user = $request->user();
-            $query = \App\Models\Assignment::with(['class:id,name', 'subject:id,name,code'])
+            $isAdmin = $user && $user->hasRole(['admin', 'super_admin', 'admin_tu', 'admin_kurikulum', 'curriculum', 'principal']);
+            $teacher = $user ? Teacher::where('user_id', $user->id)->first() : null;
+
+            if (! $isAdmin && ! $teacher) {
+                return $this->errorResponse(
+                    'Hanya guru atau admin akademik yang dapat mengakses daftar tugas tanpa komponen nilai.',
+                    'FORBIDDEN',
+                    403
+                );
+            }
+
+            $query = Assignment::with(['class:id,name', 'subject:id,name,code'])
                 ->whereNull('grade_component_id');
 
+            if ($user && ! $user->hasRole('super_admin')) {
+                if (! empty($user->school_id)) {
+                    $query->whereHas('class', fn ($q) => $q->where('school_id', $user->school_id));
+                } else {
+                    $query->whereHas('class', fn ($q) => $q->whereNull('school_id'));
+                }
+            }
+
             // Guru hanya melihat tugasnya sendiri.
-            $teacher = \App\Models\Teacher::where('user_id', $user?->id)->first();
-            if ($teacher && ! $user->hasRole(['admin', 'super_admin'])) {
+            if (! $isAdmin && $teacher) {
                 $query->where('teacher_id', $teacher->id);
             }
 
@@ -73,8 +94,20 @@ class AssignmentController extends Controller
                 'grade_component_id' => ['required', 'uuid', 'exists:grade_components,id'],
             ]);
 
-            $assignment = \App\Models\Assignment::findOrFail($id);
-            $component = \App\Models\GradeComponent::findOrFail($validated['grade_component_id']);
+            $assignment = Assignment::with('class:id,school_id')->findOrFail($id);
+            $component = GradeComponent::findOrFail($validated['grade_component_id']);
+
+            $user = $request->user();
+            if ($user && ! $user->hasRole('super_admin')) {
+                $assignmentSchoolId = $assignment->class?->school_id;
+                if (! empty($assignmentSchoolId) && (string) $user->school_id !== (string) $assignmentSchoolId) {
+                    return $this->errorResponse(
+                        'Akses ditolak: Tugas berada di luar sekolah penugasan Anda.',
+                        'FORBIDDEN',
+                        403
+                    );
+                }
+            }
 
             // Komponen harus milik kelas & mapel yang sama dengan tugas.
             if ($component->class_id !== $assignment->class_id || $component->subject_id !== $assignment->subject_id) {
@@ -85,8 +118,7 @@ class AssignmentController extends Controller
                 );
             }
 
-            $user = $request->user();
-            $teacher = \App\Models\Teacher::where('user_id', $user?->id)->first();
+            $teacher = Teacher::where('user_id', $user?->id)->first();
             $isAdmin = $user && $user->hasRole(['admin', 'super_admin']);
 
             if (! $isAdmin && (! $teacher || $teacher->id !== $assignment->teacher_id)) {
@@ -125,6 +157,8 @@ class AssignmentController extends Controller
             $paginator = $this->service->listAssignments($request->all(), $request);
 
             return $this->paginatedResponse($paginator);
+        } catch (HttpException $e) {
+            return $this->errorResponse($e->getMessage(), 'FORBIDDEN', $e->getStatusCode());
         } catch (Throwable $e) {
             report($e);
 
@@ -142,6 +176,8 @@ class AssignmentController extends Controller
             $assignment = $this->service->createAssignment($request->validated(), $request);
 
             return $this->successResponse($assignment, 201);
+        } catch (ModelNotFoundException) {
+            return $this->errorResponse('Kelas atau berkas lampiran tidak ditemukan', 'NOT_FOUND', 404);
         } catch (HttpException $e) {
             $code = match ($e->getStatusCode()) {
                 403 => 'FORBIDDEN',

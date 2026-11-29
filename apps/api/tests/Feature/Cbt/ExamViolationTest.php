@@ -209,6 +209,7 @@ class ExamViolationTest extends TestCase
             'ends_at' => Carbon::now()->addMinutes(80),
             'deadline_at' => Carbon::now()->addMinutes(80),
             'seed' => 'seedviolation',
+            'session_lock_token' => 'tok_gap07_123',
             'violation_count' => 0,
         ]);
 
@@ -216,6 +217,7 @@ class ExamViolationTest extends TestCase
 
         // Pelanggaran 1 & 2 -> warning
         $res1 = $this->actingAs($this->studentUser, 'sanctum')
+            ->withHeaders(['X-Exam-Session-Token' => 'tok_gap07_123'])
             ->postJson("/api/v1/exams/{$this->exam->id}/log-violation", [
                 'violation_type' => 'tab_switch',
             ]);
@@ -225,6 +227,7 @@ class ExamViolationTest extends TestCase
             ->assertJsonPath('data.session_status', 'mengerjakan');
 
         $res2 = $this->actingAs($this->studentUser, 'sanctum')
+            ->withHeaders(['X-Exam-Session-Token' => 'tok_gap07_123'])
             ->postJson("/api/v1/exams/{$this->exam->id}/violations", [
                 'violation_type' => 'window_blur',
             ]);
@@ -234,6 +237,7 @@ class ExamViolationTest extends TestCase
 
         // Pelanggaran 3 -> threshold mengunci sesi (locked)
         $res3 = $this->actingAs($this->studentUser, 'sanctum')
+            ->withHeaders(['X-Exam-Session-Token' => 'tok_gap07_123'])
             ->postJson("/api/v1/exams/{$this->exam->id}/log-violation", [
                 'violation_type' => 'fullscreen_exit',
             ]);
@@ -252,10 +256,12 @@ class ExamViolationTest extends TestCase
 
         // Pelanggaran 4 -> warning
         $this->actingAs($this->studentUser, 'sanctum')
+            ->withHeaders(['X-Exam-Session-Token' => 'tok_gap07_123'])
             ->postJson("/api/v1/exams/{$this->exam->id}/log-violation", ['violation_type' => 'tab_switch']);
 
         // Pelanggaran 5 -> diskualifikasi / auto-submit
         $res5 = $this->actingAs($this->studentUser, 'sanctum')
+            ->withHeaders(['X-Exam-Session-Token' => 'tok_gap07_123'])
             ->postJson("/api/v1/exams/{$this->exam->id}/log-violation", ['violation_type' => 'tab_switch']);
         $res5->assertStatus(200)
             ->assertJsonPath('data.violation_count', 5)

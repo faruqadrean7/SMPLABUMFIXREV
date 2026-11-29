@@ -70,10 +70,12 @@ class CbtStudentE2EFlowTest extends TestCase
             ->assertJsonPath('data.status', 'mengerjakan');
 
         $sessionId = $startRes->json('data.session_id');
+        $lockToken = $startRes->json('data.session_lock_token');
         $this->assertNotNull($sessionId);
 
         // 3. GET /api/v1/exams/{id}/session-questions
         $questionsRes = $this->actingAs($this->studentUser)
+            ->withHeaders(['X-Exam-Session-Token' => $lockToken])
             ->getJson("/api/v1/exams/{$this->exam->id}/session-questions");
 
         $questionsRes->assertOk()
@@ -85,6 +87,7 @@ class CbtStudentE2EFlowTest extends TestCase
 
         // 4. POST /api/v1/exams/{id}/save-answer berulang (autosave)
         $saveRes1 = $this->actingAs($this->studentUser)
+            ->withHeaders(['X-Exam-Session-Token' => $lockToken])
             ->postJson("/api/v1/exams/{$this->exam->id}/save-answer", [
                 'question_id' => $firstQuestionId,
                 'answer' => ['selected_option_id' => 'dummy-choice'],
@@ -97,6 +100,7 @@ class CbtStudentE2EFlowTest extends TestCase
 
         // 5. POST /api/v1/exams/{id}/log-violation (anti-cheat detection)
         $violationRes = $this->actingAs($this->studentUser)
+            ->withHeaders(['X-Exam-Session-Token' => $lockToken])
             ->postJson("/api/v1/exams/{$this->exam->id}/log-violation", [
                 'violation_type' => 'tab_switch',
                 'details' => ['reason' => 'User switched tabs during exam'],
@@ -108,6 +112,7 @@ class CbtStudentE2EFlowTest extends TestCase
 
         // 6. POST /api/v1/exams/{id}/finish-session
         $finishRes = $this->actingAs($this->studentUser)
+            ->withHeaders(['X-Exam-Session-Token' => $lockToken])
             ->postJson("/api/v1/exams/{$this->exam->id}/finish-session");
 
         $finishRes->assertOk()
@@ -124,13 +129,15 @@ class CbtStudentE2EFlowTest extends TestCase
      */
     public function test_session_questions_never_expose_correct_answers_or_keys(): void
     {
-        $this->actingAs($this->studentUser)
+        $startRes = $this->actingAs($this->studentUser)
             ->postJson("/api/v1/exams/{$this->exam->id}/start-session", [
                 'token' => $this->examRoom->token,
             ])
             ->assertOk();
+        $lockToken = $startRes->json('data.session_lock_token');
 
         $response = $this->actingAs($this->studentUser)
+            ->withHeaders(['X-Exam-Session-Token' => $lockToken])
             ->getJson("/api/v1/exams/{$this->exam->id}/session-questions")
             ->assertOk();
 
@@ -172,9 +179,11 @@ class CbtStudentE2EFlowTest extends TestCase
                 'token' => $this->examRoom->token,
             ])
             ->assertOk();
+        $lockToken = $startRes->json('data.session_lock_token');
 
         // Durasi 30 menit = 1800 detik
         $questionsRes = $this->actingAs($this->studentUser)
+            ->withHeaders(['X-Exam-Session-Token' => $lockToken])
             ->getJson("/api/v1/exams/{$this->exam->id}/session-questions")
             ->assertOk();
 
@@ -185,6 +194,7 @@ class CbtStudentE2EFlowTest extends TestCase
         Carbon::setTestNow('2026-10-22 08:10:00');
 
         $questionsRes2 = $this->actingAs($this->studentUser)
+            ->withHeaders(['X-Exam-Session-Token' => $lockToken])
             ->getJson("/api/v1/exams/{$this->exam->id}/session-questions")
             ->assertOk();
 
@@ -195,6 +205,7 @@ class CbtStudentE2EFlowTest extends TestCase
         $tamperedAnswerTime = Carbon::now()->addHours(5)->toIso8601String();
 
         $saveRes = $this->actingAs($this->studentUser)
+            ->withHeaders(['X-Exam-Session-Token' => $lockToken])
             ->postJson("/api/v1/exams/{$this->exam->id}/save-answer", [
                 'question_id' => $q->id,
                 'answer' => ['opt' => 'A'],
@@ -215,11 +226,12 @@ class CbtStudentE2EFlowTest extends TestCase
      */
     public function test_save_answer_idempotency_prevents_duplicate_records(): void
     {
-        $this->actingAs($this->studentUser)
+        $startRes = $this->actingAs($this->studentUser)
             ->postJson("/api/v1/exams/{$this->exam->id}/start-session", [
                 'token' => $this->examRoom->token,
             ])
             ->assertOk();
+        $lockToken = $startRes->json('data.session_lock_token');
 
         $q = $this->exam->questions->first()->question;
         $payload = [
@@ -230,11 +242,13 @@ class CbtStudentE2EFlowTest extends TestCase
 
         // Request 1
         $res1 = $this->actingAs($this->studentUser)
+            ->withHeaders(['X-Exam-Session-Token' => $lockToken])
             ->postJson("/api/v1/exams/{$this->exam->id}/save-answer", $payload)
             ->assertOk();
 
         // Request 2 (Identik)
         $res2 = $this->actingAs($this->studentUser)
+            ->withHeaders(['X-Exam-Session-Token' => $lockToken])
             ->postJson("/api/v1/exams/{$this->exam->id}/save-answer", $payload)
             ->assertOk();
 
@@ -258,14 +272,16 @@ class CbtStudentE2EFlowTest extends TestCase
      */
     public function test_finish_session_twice_does_not_duplicate_submission_or_score(): void
     {
-        $this->actingAs($this->studentUser)
+        $startRes = $this->actingAs($this->studentUser)
             ->postJson("/api/v1/exams/{$this->exam->id}/start-session", [
                 'token' => $this->examRoom->token,
             ])
             ->assertOk();
+        $lockToken = $startRes->json('data.session_lock_token');
 
         // Submit 1
         $res1 = $this->actingAs($this->studentUser)
+            ->withHeaders(['X-Exam-Session-Token' => $lockToken])
             ->postJson("/api/v1/exams/{$this->exam->id}/finish-session")
             ->assertOk();
 
@@ -273,6 +289,7 @@ class CbtStudentE2EFlowTest extends TestCase
 
         // Submit 2
         $res2 = $this->actingAs($this->studentUser)
+            ->withHeaders(['X-Exam-Session-Token' => $lockToken])
             ->postJson("/api/v1/exams/{$this->exam->id}/finish-session")
             ->assertOk();
 
@@ -422,11 +439,12 @@ class CbtStudentE2EFlowTest extends TestCase
      */
     public function test_violations_logged_in_db_and_visible_in_proctor_monitor(): void
     {
-        $this->actingAs($this->studentUser)
+        $startRes = $this->actingAs($this->studentUser)
             ->postJson("/api/v1/exams/{$this->exam->id}/start-session", [
                 'token' => $this->examRoom->token,
             ])
             ->assertOk();
+        $lockToken = $startRes->json('data.session_lock_token');
 
         $session = ExamSession::where('exam_id', $this->exam->id)
             ->where('student_id', $this->student->id)
@@ -434,6 +452,7 @@ class CbtStudentE2EFlowTest extends TestCase
 
         // Log 2 pelanggaran
         $this->actingAs($this->studentUser)
+            ->withHeaders(['X-Exam-Session-Token' => $lockToken])
             ->postJson("/api/v1/exams/{$this->exam->id}/log-violation", [
                 'violation_type' => 'tab_switch',
                 'details' => ['url' => 'https://google.com'],
@@ -441,6 +460,7 @@ class CbtStudentE2EFlowTest extends TestCase
             ->assertOk();
 
         $this->actingAs($this->studentUser)
+            ->withHeaders(['X-Exam-Session-Token' => $lockToken])
             ->postJson("/api/v1/exams/{$this->exam->id}/log-violation", [
                 'violation_type' => 'window_blur',
                 'details' => ['blur_time' => 3],
@@ -558,6 +578,12 @@ class CbtStudentE2EFlowTest extends TestCase
      */
     protected function submitAnswersForSession(ExamSession $session, string $mode): void
     {
+        $lockToken = $session->session_lock_token;
+        if (empty($lockToken)) {
+            $lockToken = 'tok_e2e_scoring_helper';
+            $session->update(['session_lock_token' => $lockToken]);
+        }
+
         $questions = Question::with('options')
             ->where('bank_id', $this->exam->questions->first()->question->bank_id)
             ->orderBy('cp_code')
@@ -583,6 +609,7 @@ class CbtStudentE2EFlowTest extends TestCase
 
             if ($answerPayload !== null) {
                 $this->actingAs($this->studentUser)
+                    ->withHeaders(['X-Exam-Session-Token' => $lockToken])
                     ->postJson("/api/v1/exams/{$this->exam->id}/save-answer", [
                         'question_id' => $q->id,
                         'answer' => $answerPayload,

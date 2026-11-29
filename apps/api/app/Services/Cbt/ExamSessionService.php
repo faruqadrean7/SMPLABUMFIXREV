@@ -146,13 +146,13 @@ class ExamSessionService
         } elseif ($session->status === 'terkunci') {
             throw new HttpException(403, 'Sesi ujian Anda sedang terkunci: '.($session->locked_reason ?? 'Pelanggaran anti-cheat atau aturan ujian').'. Hubungi pengawas ruang.');
         } elseif (! $session->wasRecentlyCreated && $session->status === 'mengerjakan') {
-            // SEC-CBT-07: Verifikasi penguncian perangkat tunggal pada resume sesi aktif (cek token DAN fingerprint/UA secara independen)
-            if (! empty($incomingLockToken)) {
-                if (! empty($session->session_lock_token) && ! hash_equals($session->session_lock_token, (string) $incomingLockToken)) {
+            // SEC-CBT-07 & Batch 2 (Fase 2E): Sesi aktif yang masih memegang session_lock_token wajib menyertakan token yang cocok
+            if (! empty($session->session_lock_token)) {
+                if (empty($incomingLockToken) || ! hash_equals((string) $session->session_lock_token, (string) $incomingLockToken)) {
                     $this->recordConcurrentDeviceViolation($session, $incomingFingerprint, $incomingUa, $request->ip());
                     throw new HttpException(403, 'Sesi ujian sedang aktif di perangkat lain. Hubungi pengawas ruang untuk membuka kunci sesi.');
                 }
-            } elseif (! empty($session->device_fingerprint)) {
+            } elseif (! empty($session->device_fingerprint) && empty($incomingLockToken)) {
                 $this->recordConcurrentDeviceViolation($session, $incomingFingerprint, $incomingUa, $request->ip());
                 throw new HttpException(403, 'Sesi ujian sedang aktif di perangkat lain. Hubungi pengawas ruang untuk membuka kunci sesi.');
             }
@@ -164,7 +164,7 @@ class ExamSessionService
                 throw new HttpException(403, 'Sesi ujian sedang aktif di perangkat atau peramban lain. Hubungi pengawas ruang untuk reset/buka kunci sesi.');
             }
 
-            // Pastikan sesi memiliki session_lock_token (mis. setelah dibuka kunci oleh proktor)
+            // Terbitkan session_lock_token baru bila kosong (mis. setelah dibuka kunci/reset oleh proktor via manageSession)
             $dirty = false;
             if (empty($session->session_lock_token)) {
                 $session->session_lock_token = Str::random(64);
@@ -408,9 +408,11 @@ class ExamSessionService
             ];
         }
 
+        $hasValidToken = ! empty($request->header('X-Exam-Session-Token')) || ! empty($request->input('session_lock_token'));
+
         return [
             'session_id' => $session->id,
-            'session_lock_token' => $session->session_lock_token,
+            'session_lock_token' => $hasValidToken ? $session->session_lock_token : null,
             'exam_id' => $exam->id,
             'title' => $exam->title,
             'status' => $session->status,
@@ -581,7 +583,7 @@ class ExamSessionService
         $user = $request->user();
         $student = $this->resolveStudentForUser($user);
 
-        return DB::transaction(function () use ($examId, $student, $data) {
+        return DB::transaction(function () use ($examId, $student, $data, $request) {
             $session = ExamSession::where('exam_id', $examId)
                 ->where('student_id', $student->id)
                 ->lockForUpdate()
@@ -598,6 +600,8 @@ class ExamSessionService
                     'server_time' => Carbon::now()->toIso8601String(),
                 ];
             }
+
+            $this->verifySessionDeviceLock($session, $request);
 
             $now = Carbon::now();
             $session->increment('violation_count');
@@ -1130,7 +1134,7 @@ class ExamSessionService
         $now = Carbon::now();
         $incomingIp = $request->ip();
         $incomingUa = (string) $request->userAgent();
-        $deviceFingerprint = $data['device_fingerprint'] ?? null;
+        $deviceFingerprint = $request->header('X-Device-Fingerprint') ?: ($data['device_fingerprint'] ?? null);
         $screenState = $data['screen_state'] ?? 'fullscreen';
         $activeTab = $data['active_tab'] ?? true;
 
@@ -1205,13 +1209,10 @@ class ExamSessionService
             $anomaliesDetected[] = 'blur';
         }
 
-        // Update session tracking
+        // Update session tracking (jangan timpa device_fingerprint dari null secara diam-diam di heartbeat)
         $session->last_heartbeat_at = $now;
         $session->ip_address = $incomingIp;
         $session->user_agent = substr($incomingUa, 0, 500);
-        if ($deviceFingerprint) {
-            $session->device_fingerprint = $deviceFingerprint;
-        }
         $session->save();
 
         $effectiveEndsAt = $session->ends_at ?? $session->deadline_at;
@@ -1487,7 +1488,8 @@ class ExamSessionService
     }
 
     /**
-     * SEC-CBT-07: Verifikasi penguncian sesi pada satu perangkat/peramban.
+     * SEC-CBT-07 & Batch 2 (Fase 2E): Verifikasi ketat penguncian sesi pada satu perangkat/peramban.
+     * Fail-closed: sesi wajib memiliki session_lock_token aktif yang cocok dengan header/input pemanggil.
      */
     protected function verifySessionDeviceLock(ExamSession $session, Request $request): void
     {
@@ -1496,27 +1498,22 @@ class ExamSessionService
             return;
         }
 
-        $incomingLockToken = $request->header('X-Exam-Session-Token');
-        $incomingFingerprint = $request->header('X-Device-Fingerprint') ?: $request->input('device_fingerprint');
+        $incomingLockToken = trim((string) ($request->header('X-Exam-Session-Token') ?: $request->input('session_lock_token', '')));
+        $incomingFingerprint = trim((string) ($request->header('X-Device-Fingerprint') ?: $request->input('device_fingerprint', '')));
 
-        if ($incomingLockToken !== null && $incomingLockToken !== '') {
-            if (! empty($session->session_lock_token) && ! hash_equals($session->session_lock_token, (string) $incomingLockToken)) {
-                $this->recordConcurrentDeviceViolation($session, $incomingFingerprint, (string) $request->userAgent(), $request->ip());
-                throw new HttpException(403, 'Sesi ujian terkunci pada perangkat lain. Hubungi pengawas ruang.');
-            }
+        if (empty($session->session_lock_token)) {
+            $this->recordConcurrentDeviceViolation($session, $incomingFingerprint ?: null, (string) $request->userAgent(), $request->ip());
+            throw new HttpException(403, 'Sesi ujian belum terkunci pada perangkat aktif atau baru dibuka pengawas. Mulai ulang sesi dengan token ruang resmi.');
         }
 
-        if ($incomingFingerprint !== null && $incomingFingerprint !== '') {
-            if (! empty($session->device_fingerprint) && $session->device_fingerprint !== (string) $incomingFingerprint) {
-                $this->recordConcurrentDeviceViolation($session, $incomingFingerprint, (string) $request->userAgent(), $request->ip());
-                throw new HttpException(403, 'Perangkat tidak cocok dengan sesi ujian aktif. Hubungi pengawas ruang.');
-            }
+        if ($incomingLockToken === '' || ! hash_equals((string) $session->session_lock_token, $incomingLockToken)) {
+            $this->recordConcurrentDeviceViolation($session, $incomingFingerprint ?: null, (string) $request->userAgent(), $request->ip());
+            throw new HttpException(403, 'Token kunci perangkat sesi ujian tidak valid atau hilang. Hubungi pengawas ruang.');
         }
 
-        // Jika sesi dimulai dari peramban yang mengikat device_fingerprint, tolak permintaan tanpa token kunci perangkat maupun fingerprint
-        if (! empty($session->device_fingerprint) && empty($incomingLockToken) && empty($incomingFingerprint)) {
-            $this->recordConcurrentDeviceViolation($session, null, (string) $request->userAgent(), $request->ip());
-            throw new HttpException(403, 'Token kunci perangkat sesi ujian tidak valid atau hilang.');
+        if ($incomingFingerprint !== '' && ! empty($session->device_fingerprint) && ! hash_equals((string) $session->device_fingerprint, $incomingFingerprint)) {
+            $this->recordConcurrentDeviceViolation($session, $incomingFingerprint, (string) $request->userAgent(), $request->ip());
+            throw new HttpException(403, 'Perangkat tidak cocok dengan sesi ujian aktif. Hubungi pengawas ruang.');
         }
     }
 

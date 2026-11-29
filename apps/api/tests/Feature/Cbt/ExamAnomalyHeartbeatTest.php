@@ -145,6 +145,8 @@ class ExamAnomalyHeartbeatTest extends TestCase
             'seed' => 'seed_ano_123',
             'ip_address' => '192.168.1.50',
             'user_agent' => 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/120.0',
+            'device_fingerprint' => 'fp_abc123',
+            'session_lock_token' => 'tok_heartbeat_test_123',
             'last_heartbeat_at' => Carbon::now()->subSeconds(30),
         ]);
     }
@@ -159,6 +161,7 @@ class ExamAnomalyHeartbeatTest extends TestCase
             ], [
                 'REMOTE_ADDR' => '192.168.1.50',
                 'User-Agent' => 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/120.0',
+                'X-Exam-Session-Token' => 'tok_heartbeat_test_123',
             ]);
 
         $response->assertStatus(200)
@@ -182,6 +185,7 @@ class ExamAnomalyHeartbeatTest extends TestCase
             ], [
                 'REMOTE_ADDR' => '10.0.0.99',
                 'User-Agent' => 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/120.0',
+                'X-Exam-Session-Token' => 'tok_heartbeat_test_123',
             ]);
 
         $response->assertStatus(200)
@@ -207,6 +211,7 @@ class ExamAnomalyHeartbeatTest extends TestCase
             ], [
                 'REMOTE_ADDR' => '192.168.1.50',
                 'User-Agent' => 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10.15; rv:109.0) Gecko/20100101 Firefox/115.0',
+                'X-Exam-Session-Token' => 'tok_heartbeat_test_123',
             ]);
 
         $response->assertStatus(200);
@@ -227,6 +232,7 @@ class ExamAnomalyHeartbeatTest extends TestCase
             ], [
                 'REMOTE_ADDR' => '192.168.1.50',
                 'User-Agent' => 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/120.0',
+                'X-Exam-Session-Token' => 'tok_heartbeat_test_123',
             ]);
 
         $response->assertStatus(200)
@@ -251,6 +257,7 @@ class ExamAnomalyHeartbeatTest extends TestCase
             ], [
                 'REMOTE_ADDR' => '192.168.1.50',
                 'User-Agent' => 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/120.0',
+                'X-Exam-Session-Token' => 'tok_heartbeat_test_123',
             ]);
 
         $response->assertStatus(200);
