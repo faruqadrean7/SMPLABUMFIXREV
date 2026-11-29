@@ -10,10 +10,15 @@ import {
   CalendarCheck,
   Menu,
   X,
+  LayoutDashboard,
+  Calendar,
+  CheckSquare,
+  FileSpreadsheet,
 } from 'lucide-react';
 import { useAuth } from '@/providers/auth-provider';
 import { RoleGuard } from '@/components/shared/role-guard';
 import { RoleSwitcher } from '@/components/shell/shared/role-switcher';
+import { MobileBottomNav } from '@/components/shell/shared/mobile-bottom-nav';
 import { NotificationBell } from '@/components/notifications/notification-bell';
 import { useActiveAcademicYearLabel } from '@/lib/use-active-academic-year';
 import { useStudentDashboard } from '@/lib/use-student-data';
@@ -93,6 +98,33 @@ export default function StudentLayout({ children }: { children: React.ReactNode 
     : 'SW';
 
   const navLinks = getStudentNavLinks(studentDash?.programType, studentDash?.programProfile);
+
+  const mobileNavItems = [
+    {
+      label: 'Beranda',
+      href: '/portal/siswa/dashboard',
+      icon: LayoutDashboard,
+      isActive: normalizedPathname === '/portal/siswa/dashboard',
+    },
+    {
+      label: 'Jadwal',
+      href: '/portal/siswa/jadwal',
+      icon: Calendar,
+      isActive: normalizedPathname === '/portal/siswa/jadwal' || normalizedPathname.startsWith('/portal/siswa/jadwal/'),
+    },
+    {
+      label: 'Tugas',
+      href: '/portal/siswa/tugas',
+      icon: CheckSquare,
+      isActive: normalizedPathname === '/portal/siswa/tugas' || normalizedPathname.startsWith('/portal/siswa/tugas/'),
+    },
+    {
+      label: 'Nilai',
+      href: '/portal/siswa/nilai',
+      icon: FileSpreadsheet,
+      isActive: normalizedPathname === '/portal/siswa/nilai' || normalizedPathname.startsWith('/portal/siswa/nilai/'),
+    },
+  ];
 
   return (
     <RoleGuard
@@ -267,7 +299,7 @@ export default function StudentLayout({ children }: { children: React.ReactNode 
         {/* ─── MAIN CONTENT VIEWPORT ─── */}
         <div className="flex-1 min-w-0 flex flex-col min-h-screen lg:ml-72">
           {/* Top Navbar Bar */}
-          <header className="h-16 border-b border-slate-200/90 bg-white flex items-center justify-between gap-2 px-3 sm:px-6 lg:px-8 sticky top-0 z-20 shadow-xs">
+          <header className="h-16 border-b border-slate-200/90 bg-white/95 backdrop-blur-md flex items-center justify-between gap-2 px-3 sm:px-6 lg:px-8 sticky top-0 z-20 shadow-xs">
             {/* Left: hamburger (mobile) + breadcrumb */}
             <div className="flex items-center gap-2 min-w-0">
               <button
@@ -279,6 +311,12 @@ export default function StudentLayout({ children }: { children: React.ReactNode 
               >
                 <Menu className="w-5 h-5" />
               </button>
+              <div className="flex sm:hidden items-center gap-1.5 min-w-0">
+                <span className="font-bold text-xs text-slate-900 truncate max-w-[8rem]">{studentName}</span>
+                <span className="px-1.5 py-0.5 rounded-md text-[10px] font-bold bg-indigo-50 text-indigo-800 border border-indigo-200 shrink-0">
+                  {studentClass}
+                </span>
+              </div>
               <div className="hidden sm:flex items-center gap-2 text-xs min-w-0">
                 <span className="font-medium text-slate-400 uppercase tracking-wider text-[11px]">Portal Siswa</span>
                 <span className="text-slate-300 font-light">/</span>
@@ -324,8 +362,16 @@ export default function StudentLayout({ children }: { children: React.ReactNode 
           </header>
 
           {/* Fluid Page Body Container */}
-          <main className="flex-1 w-full min-w-0 px-3 sm:px-6 xl:px-8 py-3 sm:py-4 xl:py-5">{children}</main>
+          <main className="flex-1 w-full min-w-0 px-3 sm:px-6 xl:px-8 py-3 sm:py-4 xl:py-5 pb-20 lg:pb-5">{children}</main>
         </div>
+
+        <MobileBottomNav
+          theme="siswa"
+          items={mobileNavItems}
+          onOpenMenu={() => setIsSidebarOpen(true)}
+          menuOpen={isSidebarOpen}
+          ariaLabel="Navigasi cepat portal siswa"
+        />
       </div>
     </RoleGuard>
   );

@@ -24,6 +24,7 @@ import { useAuth } from '@/providers/auth-provider';
 import { RoleGuard } from '@/components/shared/role-guard';
 import { SchoolLogo } from '@/components/brand/school-logo';
 import { RoleSwitcher } from '@/components/shell/shared/role-switcher';
+import { MobileBottomNav } from '@/components/shell/shared/mobile-bottom-nav';
 import { NotificationBell } from '@/components/notifications/notification-bell';
 import { useActiveAcademicYearLabel } from '@/lib/use-active-academic-year';
 
@@ -128,8 +129,36 @@ function GuardianShell({ children }: { children: React.ReactNode }) {
     },
   ];
 
+  const mobileNavItems = [
+    {
+      label: 'Beranda',
+      href: '/portal/ortu/dashboard',
+      icon: LayoutDashboard,
+      isActive: normalizedPathname === '/portal/ortu/dashboard',
+    },
+    {
+      label: 'Presensi',
+      href: '/portal/ortu/presensi',
+      icon: CalendarCheck,
+      isActive: normalizedPathname === '/portal/ortu/presensi' || normalizedPathname.startsWith('/portal/ortu/presensi/'),
+    },
+    {
+      label: 'Nilai',
+      href: '/portal/ortu/nilai',
+      icon: FileSpreadsheet,
+      isActive: normalizedPathname === '/portal/ortu/nilai' || normalizedPathname.startsWith('/portal/ortu/nilai/'),
+    },
+    {
+      label: 'Biaya',
+      href: '/portal/ortu/biaya',
+      icon: Receipt,
+      isActive: normalizedPathname === '/portal/ortu/biaya' || normalizedPathname.startsWith('/portal/ortu/biaya/'),
+      hasDot: activeChild.admin_fee_status === 'Menunggu Pembayaran',
+    },
+  ];
+
   return (
-    <div className="flex min-h-screen bg-slate-100 text-slate-900 font-sans">
+    <div className="portal-ortu ortu-bg flex min-h-screen text-slate-900 font-sans">
       {/* ─── OVERLAY DRAWER (mobile) ─── */}
       {isSidebarOpen && (
         <div
@@ -254,8 +283,8 @@ function GuardianShell({ children }: { children: React.ReactNode }) {
                 href={link.href}
                 className={`flex items-center justify-between px-3.5 py-2.5 rounded-xl text-sm transition-all ${
                   isActive
-                    ? 'bg-emerald-800 text-white font-semibold shadow-xs'
-                    : 'text-slate-600 hover:bg-slate-100/90 hover:text-slate-900 font-medium'
+                    ? 'ortu-hero text-white font-semibold shadow-sm'
+                    : 'text-slate-600 hover:bg-emerald-50/70 hover:text-emerald-900 font-medium'
                 }`}
               >
                 <div className="flex items-center gap-3 min-w-0">
@@ -313,7 +342,7 @@ function GuardianShell({ children }: { children: React.ReactNode }) {
       {/* ─── MAIN CONTENT AREA ─── */}
       <div className="flex-1 min-w-0 flex flex-col min-h-screen lg:ml-72">
         {/* Top Header Bar */}
-        <header className="h-16 border-b border-slate-200/90 bg-white flex items-center justify-between gap-2 px-3 sm:px-6 lg:px-8 sticky top-0 z-20 shadow-xs">
+        <header className="h-16 border-b border-slate-200/90 bg-white/95 backdrop-blur-md flex items-center justify-between gap-2 px-3 sm:px-6 lg:px-8 sticky top-0 z-20 shadow-xs">
           {/* Left: hamburger (mobile) + breadcrumb */}
           <div className="flex items-center gap-2 min-w-0">
             <button
@@ -325,6 +354,12 @@ function GuardianShell({ children }: { children: React.ReactNode }) {
             >
               <Menu className="w-5 h-5" />
             </button>
+            <div className="flex sm:hidden items-center gap-1.5 min-w-0">
+              <span className="font-bold text-xs text-slate-900 truncate max-w-[8.5rem]">{activeChild.name}</span>
+              <span className="px-1.5 py-0.5 rounded-md text-[10px] font-bold bg-emerald-50 text-emerald-800 border border-emerald-200 shrink-0">
+                {activeChild.class_name}
+              </span>
+            </div>
             <div className="hidden sm:flex items-center gap-2 text-xs min-w-0">
               <span className="font-medium text-slate-400 uppercase tracking-wider text-[11px]">Portal Orang Tua</span>
               <span className="text-slate-300 font-light">/</span>
@@ -336,7 +371,7 @@ function GuardianShell({ children }: { children: React.ReactNode }) {
           </div>
 
           {/* Right: Dynamic Academic Year Pill & Real Notifications */}
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-2 sm:gap-3 shrink-0">
             <div className="hidden sm:flex items-center gap-2 px-3 py-1.5 rounded-lg border border-slate-200 bg-slate-50 text-xs font-medium text-slate-600">
               <CalendarCheck className="w-3.5 h-3.5 text-slate-500" />
               <span>{academicYearLabel}</span>
@@ -344,7 +379,7 @@ function GuardianShell({ children }: { children: React.ReactNode }) {
 
             <NotificationBell portal="ortu" />
 
-            <div className="flex items-center gap-2.5 pl-3 border-l border-slate-200">
+            <div className="flex items-center gap-2.5 pl-2 sm:pl-3 border-l border-slate-200">
               {guardian.avatar_url ? (
                 <img
                   src={guardian.avatar_url}
@@ -365,8 +400,16 @@ function GuardianShell({ children }: { children: React.ReactNode }) {
         </header>
 
         {/* Fluid Page Body Container */}
-        <main className="flex-1 w-full min-w-0 px-3 sm:px-6 xl:px-8 py-3 sm:py-4 xl:py-5">{children}</main>
+        <main className="flex-1 w-full min-w-0 px-3 sm:px-6 xl:px-8 py-3 sm:py-4 xl:py-5 pb-20 lg:pb-5">{children}</main>
       </div>
+
+      <MobileBottomNav
+        theme="ortu"
+        items={mobileNavItems}
+        onOpenMenu={() => setIsSidebarOpen(true)}
+        menuOpen={isSidebarOpen}
+        ariaLabel="Navigasi cepat portal orang tua"
+      />
     </div>
   );
 }
