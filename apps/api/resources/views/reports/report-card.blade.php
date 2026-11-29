@@ -183,6 +183,71 @@
     {{ $homeroomNote }}
 </div>
 
+@php
+    $tahfidz = $snapshot['tahfidz'] ?? null;
+    $tahfidzSurahs = is_array($tahfidz['surahs'] ?? null) ? $tahfidz['surahs'] : [];
+@endphp
+
+@if(!empty($tahfidz))
+    <div class="section-title">D. Capaian Tahfidz Al-Qur'an (Program Khusus)</div>
+    <table class="data-table" style="margin-bottom: 6px;">
+        <tbody>
+            <tr>
+                <td style="width: 25%; background: #f8fafc;"><strong>Target Juz Semester</strong></td>
+                <td style="width: 25%;">{{ $tahfidz['target_juz'] ?? 0 }} Juz</td>
+                <td style="width: 25%; background: #f8fafc;"><strong>Capaian Juz Aktual</strong></td>
+                <td style="width: 25%;"><strong>{{ $tahfidz['current_juz'] ?? 0 }} Juz</strong> @if(!empty($tahfidz['last_tasmi_grade'])) ({{ $tahfidz['last_tasmi_grade'] }}) @endif</td>
+            </tr>
+        </tbody>
+    </table>
+    <table class="data-table">
+        <thead>
+            <tr>
+                <th style="width: 5%;" class="text-center">No</th>
+                <th style="width: 8%;" class="text-center">Juz</th>
+                <th style="width: 24%;">Nama Surah</th>
+                <th style="width: 11%;" class="text-center">Jenis</th>
+                <th style="width: 9%;" class="text-center">Nilai</th>
+                <th style="width: 15%;" class="text-center">Predikat</th>
+                <th style="width: 28%;">Catatan Progres Hafalan</th>
+            </tr>
+        </thead>
+        <tbody>
+            @forelse($tahfidzSurahs as $tIdx => $ts)
+                @php
+                    $tsScore = (float) ($ts['score'] ?? 0);
+                @endphp
+                <tr>
+                    <td class="text-center">{{ $tIdx + 1 }}</td>
+                    <td class="text-center">{{ $ts['juz_number'] ?? '-' }}</td>
+                    <td>
+                        <strong>{{ $ts['surah_name'] ?? '-' }}</strong>
+                        @if(!empty($ts['ayah_range']))
+                            <br><span style="font-size:7.5pt;color:#64748b;">Ayat: {{ $ts['ayah_range'] }}</span>
+                        @endif
+                    </td>
+                    <td class="text-center">{{ ucfirst((string) ($ts['assessment_type'] ?? 'setoran')) }}</td>
+                    <td class="text-center"><strong>{{ number_format($tsScore, 0) }}</strong></td>
+                    <td class="text-center">
+                        <span class="badge {{ $tsScore >= 75 ? 'badge-ok' : 'badge-warn' }}">{{ $ts['predicate'] ?? '-' }}</span>
+                    </td>
+                    <td>{{ $ts['progress_note'] ?: '-' }}</td>
+                </tr>
+            @empty
+                <tr>
+                    <td colspan="7" class="text-center">Belum ada penilaian surah Tahfidz pada semester ini.</td>
+                </tr>
+            @endforelse
+        </tbody>
+    </table>
+    @if(!empty($tahfidz['progress_note']))
+        <div class="note-box" style="margin-bottom: 10px;">
+            <strong>Catatan Pembina Tahfidz (Progres Hafalan):</strong><br>
+            {{ $tahfidz['progress_note'] }}
+        </div>
+    @endif
+@endif
+
 <table class="ttd-table">
     <tr>
         <td>

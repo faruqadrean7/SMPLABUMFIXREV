@@ -8,13 +8,18 @@ use App\Models\ProgramTarget;
 use App\Models\ProgramTask;
 use App\Models\ProgramTaskSubmission;
 use App\Models\SchoolClass;
+use App\Models\Semester;
 use App\Models\Student;
+use App\Models\StudentProgramProfile;
+use App\Models\TahfidzRecord;
 use App\Models\Teacher;
 use App\Models\TeachingAssignment;
 use App\Models\User;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 use Symfony\Component\HttpKernel\Exception\HttpException;
 
 class ProgramKhususService
@@ -1002,5 +1007,469 @@ class ProgramKhususService
         );
 
         return $submission->load(['student:id,full_name,nis', 'file', 'grader:id,username']);
+    }
+
+    // =========================================================================
+    // SECTION 3: PENILAIAN TAHFIDZ PER SURAH & PROGRES HAFALAN
+    // =========================================================================
+
+    /**
+     * Daftar siswa program Tahfidz dalam cakupan pembina/admin beserta ringkasan profil.
+     */
+    public function listTahfidzStudentsForTeacher(User $user, array $filters = []): array
+    {
+        $query = Student::with(['activeClasses:id,name,program_type', 'programProfile'])
+            ->where(function ($q) {
+                $q->where('program_type', 'tahfidz')
+                    ->orWhereHas('activeClasses', fn ($c) => $c->where('program_type', 'tahfidz'));
+            })
+            ->orderBy('full_name', 'asc');
+
+        $scope = $this->getTeacherProgramScope($user);
+        if ($scope !== null) {
+            if (empty($scope['class_ids'])) {
+                return [];
+            }
+            $query->whereHas('activeClasses', fn ($c) => $c->whereIn('classes.id', $scope['class_ids']));
+        }
+
+        if (! $user->hasRole('super_admin') && ! empty($user->school_id)) {
+            $query->where(function ($q) use ($user) {
+                $q->whereNull('school_id')->orWhere('school_id', $user->school_id);
+            });
+        }
+
+        if (! empty($filters['q'])) {
+            $op = DB::connection()->getDriverName() === 'pgsql' ? 'ilike' : 'like';
+            $kw = '%'.trim((string) $filters['q']).'%';
+            $query->where(function ($q) use ($op, $kw) {
+                $q->where('full_name', $op, $kw)->orWhere('nis', $op, $kw);
+            });
+        }
+
+        return $query->limit(200)->get()->map(function (Student $s) {
+            $activeClass = $s->activeClasses->first();
+
+            return [
+                'id' => $s->id,
+                'nis' => $s->nis,
+                'nisn' => $s->nisn,
+                'full_name' => $s->full_name,
+                'class_id' => $activeClass?->id,
+                'class_name' => $activeClass?->name ?? '-',
+                'program_type' => $this->resolveEffectiveProgram($s),
+                'profile' => $s->programProfile?->meta_data ?? [],
+            ];
+        })->values()->all();
+    }
+
+    /**
+     * Daftar riwayat penilaian Tahfidz per surah untuk pembina/admin (Anti-IDOR).
+     */
+    public function listTahfidzRecordsForTeacher(User $user, array $filters = []): LengthAwarePaginator
+    {
+        $query = TahfidzRecord::with(['student:id,full_name,nis,school_id', 'student.activeClasses:id,name', 'semester:id,name', 'grader:id,username', 'grader.teacher:id,user_id,full_name'])
+            ->orderByDesc('assessed_at')
+            ->orderByDesc('created_at');
+
+        $scope = $this->getTeacherProgramScope($user);
+        if ($scope !== null) {
+            if (empty($scope['class_ids'])) {
+                $query->whereRaw('1 = 0');
+            } else {
+                $query->whereHas('student.activeClasses', fn ($c) => $c->whereIn('classes.id', $scope['class_ids']));
+            }
+        }
+
+        if (! $user->hasRole('super_admin') && ! empty($user->school_id)) {
+            $query->where(function ($q) use ($user) {
+                $q->whereNull('school_id')->orWhere('school_id', $user->school_id);
+            });
+        }
+
+        if (! empty($filters['student_id'])) {
+            $query->where('student_id', $filters['student_id']);
+        }
+        if (! empty($filters['semester_id'])) {
+            $query->where('semester_id', $filters['semester_id']);
+        }
+        if (! empty($filters['juz_number'])) {
+            $query->where('juz_number', (int) $filters['juz_number']);
+        }
+        if (! empty($filters['assessment_type']) && $filters['assessment_type'] !== 'all') {
+            $query->where('assessment_type', $filters['assessment_type']);
+        }
+        if (! empty($filters['q'])) {
+            $op = DB::connection()->getDriverName() === 'pgsql' ? 'ilike' : 'like';
+            $kw = '%'.trim((string) $filters['q']).'%';
+            $query->where(function ($q) use ($op, $kw) {
+                $q->where('surah_name', $op, $kw)
+                    ->orWhere('progress_note', $op, $kw)
+                    ->orWhereHas('student', fn ($sq) => $sq->where('full_name', $op, $kw));
+            });
+        }
+
+        $perPage = min(max((int) ($filters['per_page'] ?? 20), 1), 100);
+
+        return $query->paginate($perPage);
+    }
+
+    /**
+     * Pembina/Admin: Tambah penilaian Tahfidz per surah + sinkronkan ringkasan profil siswa.
+     */
+    public function createTahfidzRecord(User $user, array $data, ?Request $request = null): TahfidzRecord
+    {
+        $student = Student::with('activeClasses')->findOrFail($data['student_id']);
+        $this->ensureUserCanManageProgram($user, 'tahfidz', null, $student->id);
+
+        if ($this->resolveEffectiveProgram($student) !== 'tahfidz') {
+            throw new HttpException(422, 'Siswa sasaran tidak terdaftar pada program Tahfidz Al-Qur\'an.');
+        }
+
+        $semesterId = $data['semester_id']
+            ?? Semester::where('is_active', true)->value('id')
+            ?? Semester::orderByDesc('start_date')->value('id');
+
+        $score = round((float) $data['score'], 2);
+        $predicate = TahfidzRecord::resolvePredicate($score);
+
+        $record = DB::transaction(function () use ($user, $student, $semesterId, $data, $score, $predicate) {
+            $created = TahfidzRecord::create([
+                'school_id' => $student->school_id ?? $user->school_id,
+                'student_id' => $student->id,
+                'semester_id' => $semesterId,
+                'graded_by' => $user->id,
+                'juz_number' => (int) $data['juz_number'],
+                'surah_number' => isset($data['surah_number']) ? (int) $data['surah_number'] : null,
+                'surah_name' => trim((string) $data['surah_name']),
+                'ayah_range' => isset($data['ayah_range']) ? trim((string) $data['ayah_range']) : null,
+                'assessment_type' => $data['assessment_type'],
+                'score' => $score,
+                'predicate' => $predicate,
+                'progress_note' => $data['progress_note'] ?? null,
+                'assessed_at' => $data['assessed_at'] ?? now()->toDateString(),
+            ]);
+
+            $this->syncStudentTahfidzProfileMeta($student, $user);
+
+            return $created;
+        });
+
+        app(AuditLogService::class)->record(
+            action: 'program.tahfidz.record.create',
+            entity: 'TahfidzRecord',
+            entityId: $record->id,
+            newValues: $record->only(['student_id', 'juz_number', 'surah_name', 'assessment_type', 'score', 'predicate']),
+            actor: $user,
+            request: $request,
+            isAuthoritative: true
+        );
+
+        return $record->load(['student:id,full_name,nis', 'semester:id,name', 'grader:id,username', 'grader.teacher:id,user_id,full_name']);
+    }
+
+    /**
+     * Pembina/Admin: Perbarui penilaian Tahfidz per surah.
+     */
+    public function updateTahfidzRecord(User $user, string $id, array $data, ?Request $request = null): TahfidzRecord
+    {
+        $record = TahfidzRecord::with('student.activeClasses')->findOrFail($id);
+        $this->assertRecordSchoolAccess($user, $record->school_id);
+        $this->ensureUserCanManageProgram($user, 'tahfidz', null, $record->student_id);
+
+        $oldValues = $record->only(['juz_number', 'surah_name', 'assessment_type', 'score', 'predicate', 'progress_note', 'assessed_at']);
+
+        DB::transaction(function () use ($record, $data, $user) {
+            if (array_key_exists('score', $data)) {
+                $data['score'] = round((float) $data['score'], 2);
+                $data['predicate'] = TahfidzRecord::resolvePredicate($data['score']);
+            }
+            if (array_key_exists('surah_name', $data)) {
+                $data['surah_name'] = trim((string) $data['surah_name']);
+            }
+
+            $record->update($data);
+            if ($record->student) {
+                $this->syncStudentTahfidzProfileMeta($record->student, $user);
+            }
+        });
+
+        app(AuditLogService::class)->record(
+            action: 'program.tahfidz.record.update',
+            entity: 'TahfidzRecord',
+            entityId: $record->id,
+            oldValues: $oldValues,
+            newValues: $record->only(['juz_number', 'surah_name', 'assessment_type', 'score', 'predicate', 'progress_note', 'assessed_at']),
+            actor: $user,
+            request: $request,
+            isAuthoritative: true
+        );
+
+        return $record->fresh(['student:id,full_name,nis', 'semester:id,name', 'grader:id,username', 'grader.teacher:id,user_id,full_name']);
+    }
+
+    /**
+     * Pembina/Admin: Hapus penilaian Tahfidz per surah (Soft Delete).
+     */
+    public function deleteTahfidzRecord(User $user, string $id, ?Request $request = null): bool
+    {
+        $record = TahfidzRecord::with('student')->findOrFail($id);
+        $this->assertRecordSchoolAccess($user, $record->school_id);
+        $this->ensureUserCanManageProgram($user, 'tahfidz', null, $record->student_id);
+
+        $oldValues = $record->only(['id', 'student_id', 'surah_name', 'score']);
+
+        DB::transaction(function () use ($record, $user) {
+            $student = $record->student;
+            $record->delete();
+            if ($student) {
+                $this->syncStudentTahfidzProfileMeta($student, $user);
+            }
+        });
+
+        app(AuditLogService::class)->record(
+            action: 'program.tahfidz.record.delete',
+            entity: 'TahfidzRecord',
+            entityId: $id,
+            oldValues: $oldValues,
+            actor: $user,
+            request: $request,
+            isAuthoritative: true
+        );
+
+        return true;
+    }
+
+    /**
+     * Pembina/Admin: Atur target juz semester dan catatan umum progres hafalan siswa Tahfidz.
+     */
+    public function upsertTahfidzProfile(User $user, string $studentId, array $data, ?Request $request = null): array
+    {
+        $student = Student::with('activeClasses')->findOrFail($studentId);
+        $this->ensureUserCanManageProgram($user, 'tahfidz', null, $student->id);
+
+        if ($this->resolveEffectiveProgram($student) !== 'tahfidz') {
+            throw new HttpException(422, 'Siswa sasaran tidak terdaftar pada program Tahfidz Al-Qur\'an.');
+        }
+
+        $profile = StudentProgramProfile::firstOrNew(['student_id' => $student->id]);
+        $oldMeta = $profile->meta_data ?? [];
+        $profile->program_type = 'tahfidz';
+
+        $meta = $oldMeta;
+        $meta['target_juz'] = (float) $data['target_juz'];
+        if (array_key_exists('current_juz', $data) && $data['current_juz'] !== null) {
+            $meta['current_juz'] = (float) $data['current_juz'];
+        }
+        if (array_key_exists('current_surah', $data) && $data['current_surah'] !== null) {
+            $meta['current_surah'] = trim((string) $data['current_surah']);
+        }
+        if (array_key_exists('last_tasmi_grade', $data) && $data['last_tasmi_grade'] !== null) {
+            $meta['last_tasmi_grade'] = trim((string) $data['last_tasmi_grade']);
+        }
+        if (array_key_exists('progress_summary', $data)) {
+            $meta['progress_summary'] = $data['progress_summary'];
+        }
+        $user->loadMissing('teacher');
+        $meta['tasmi_evaluator'] = $meta['tasmi_evaluator'] ?? ($user->teacher?->full_name ?? $user->username);
+        $profile->meta_data = $meta;
+        $profile->save();
+
+        app(AuditLogService::class)->record(
+            action: 'program.tahfidz.profile.upsert',
+            entity: 'StudentProgramProfile',
+            entityId: $profile->id,
+            oldValues: $oldMeta,
+            newValues: $meta,
+            actor: $user,
+            request: $request,
+            isAuthoritative: true
+        );
+
+        return $meta;
+    }
+
+    /**
+     * Sinkronkan ringkasan meta_data Tahfidz dari riwayat penilaian surah terbaru tanpa menghapus mutaba'ah & target_juz.
+     */
+    protected function syncStudentTahfidzProfileMeta(Student $student, ?User $fallbackUser = null): void
+    {
+        $profile = StudentProgramProfile::firstOrNew(['student_id' => $student->id]);
+        if (! $profile->exists) {
+            $profile->program_type = 'tahfidz';
+        }
+        $meta = is_array($profile->meta_data) ? $profile->meta_data : [];
+
+        $latestRecord = TahfidzRecord::with(['grader.teacher'])
+            ->where('student_id', $student->id)
+            ->orderByDesc('assessed_at')
+            ->orderByDesc('created_at')
+            ->first();
+
+        if (! $latestRecord) {
+            $profile->meta_data = $meta;
+            $profile->save();
+
+            return;
+        }
+
+        $latestTasmi = TahfidzRecord::with(['grader.teacher'])
+            ->where('student_id', $student->id)
+            ->where('assessment_type', 'tasmi')
+            ->orderByDesc('assessed_at')
+            ->orderByDesc('created_at')
+            ->first();
+
+        $maxJuz = (int) TahfidzRecord::where('student_id', $student->id)->max('juz_number');
+        $meta['current_juz'] = max((float) ($meta['current_juz'] ?? 0), (float) $maxJuz);
+        $meta['target_juz'] = $meta['target_juz'] ?? 5;
+        $meta['current_surah'] = $latestRecord->surah_name;
+        $gradeSource = $latestTasmi ?? $latestRecord;
+        $fallbackUser?->loadMissing('teacher');
+        $meta['last_tasmi_grade'] = $gradeSource->predicate;
+        $meta['last_tasmi_date'] = $gradeSource->assessed_at?->format('Y-m-d');
+        $meta['tasmi_evaluator'] = $gradeSource->grader?->teacher?->full_name
+            ?? $gradeSource->grader?->username
+            ?? $fallbackUser?->teacher?->full_name
+            ?? $fallbackUser?->username
+            ?? ($meta['tasmi_evaluator'] ?? null);
+
+        $profile->meta_data = $meta;
+        $profile->save();
+    }
+
+    /**
+     * Ringkasan & riwayat nilai Tahfidz per surah untuk Portal Siswa maupun Portal Orang Tua.
+     */
+    public function getTahfidzOverviewForStudent(Student $student, array $filters = [], bool $enforceProgram = true): array
+    {
+        if ($enforceProgram) {
+            $this->ensureStudentInProgram($student, 'tahfidz');
+        }
+
+        $student->loadMissing('programProfile');
+        $profileMeta = $student->programProfile?->meta_data ?? [];
+
+        $query = TahfidzRecord::with(['semester:id,name', 'grader:id,username', 'grader.teacher:id,user_id,full_name'])
+            ->where('student_id', $student->id)
+            ->orderByDesc('assessed_at')
+            ->orderByDesc('created_at');
+
+        if (! empty($filters['semester_id'])) {
+            $query->where('semester_id', $filters['semester_id']);
+        }
+        if (! empty($filters['juz_number'])) {
+            $query->where('juz_number', (int) $filters['juz_number']);
+        }
+
+        $records = $query->limit(100)->get();
+        $distinctSurahs = $records->map(fn ($r) => mb_strtolower(trim($r->surah_name)))->unique()->count();
+        $avgScore = $records->isNotEmpty() ? round((float) $records->avg('score'), 2) : null;
+
+        return [
+            'program_type' => $this->resolveEffectiveProgram($student),
+            'profile' => $profileMeta,
+            'stats' => [
+                'current_juz' => (float) ($profileMeta['current_juz'] ?? 0),
+                'target_juz' => (float) ($profileMeta['target_juz'] ?? 0),
+                'average_score' => $avgScore,
+                'total_records' => $records->count(),
+                'distinct_surahs' => $distinctSurahs,
+            ],
+            'records' => $records->map(fn (TahfidzRecord $r) => [
+                'id' => $r->id,
+                'semester_id' => $r->semester_id,
+                'semester_name' => $r->semester?->name,
+                'juz_number' => $r->juz_number,
+                'surah_number' => $r->surah_number,
+                'surah_name' => $r->surah_name,
+                'ayah_range' => $r->ayah_range,
+                'assessment_type' => $r->assessment_type,
+                'score' => $r->score,
+                'predicate' => $r->predicate,
+                'progress_note' => $r->progress_note,
+                'assessed_at' => $r->assessed_at?->format('Y-m-d'),
+                'grader_name' => $r->grader?->teacher?->full_name ?? $r->grader?->username ?? '-',
+            ])->values()->all(),
+        ];
+    }
+
+    /**
+     * Kompilasi snapshot Tahfidz per surah untuk E-Rapor Semester (`ReportCardService`).
+     * Aturan: Semua surah semester berjalan masuk; bila 1 surah dinilai >1x, prioritaskan Tasmi' terbaru lalu setoran terbaru.
+     */
+    public function compileSemesterTahfidzSnapshot(Student $student, Semester $semester): ?array
+    {
+        if (! Schema::hasTable('tahfidz_records')) {
+            return null;
+        }
+
+        $records = TahfidzRecord::with(['grader:id,username', 'grader.teacher:id,user_id,full_name'])
+            ->where('student_id', $student->id)
+            ->where(function ($q) use ($semester) {
+                $q->where('semester_id', $semester->id);
+                if ($semester->start_date && $semester->end_date) {
+                    $q->orWhere(function ($sub) use ($semester) {
+                        $sub->whereNull('semester_id')
+                            ->whereBetween('assessed_at', [$semester->start_date, $semester->end_date]);
+                    });
+                }
+            })
+            ->orderByDesc('assessed_at')
+            ->orderByDesc('created_at')
+            ->get();
+
+        $isTahfidzStudent = $this->resolveEffectiveProgram($student) === 'tahfidz';
+        if (! $isTahfidzStudent && $records->isEmpty()) {
+            return null;
+        }
+
+        $student->loadMissing('programProfile');
+        $meta = $student->programProfile?->meta_data ?? [];
+
+        // Seleksi per surah: prioritaskan penilaian 'tasmi' terbaru, fallback ke penilaian terbaru
+        $perSurah = $records
+            ->groupBy(fn (TahfidzRecord $r) => mb_strtolower(trim($r->surah_name)))
+            ->map(function ($group) {
+                /** @var TahfidzRecord $selected */
+                $selected = $group->firstWhere('assessment_type', 'tasmi') ?? $group->first();
+
+                return [
+                    'id' => $selected->id,
+                    'juz_number' => $selected->juz_number,
+                    'surah_number' => $selected->surah_number,
+                    'surah_name' => $selected->surah_name,
+                    'ayah_range' => $selected->ayah_range,
+                    'assessment_type' => $selected->assessment_type,
+                    'score' => (float) $selected->score,
+                    'predicate' => $selected->predicate,
+                    'progress_note' => $selected->progress_note,
+                    'assessed_at' => $selected->assessed_at?->format('Y-m-d'),
+                    'grader_name' => $selected->grader?->teacher?->full_name ?? $selected->grader?->username ?? '-',
+                ];
+            })
+            ->sortBy([
+                ['juz_number', 'asc'],
+                ['surah_number', 'asc'],
+                ['surah_name', 'asc'],
+            ])
+            ->values()
+            ->all();
+
+        $avgScore = count($perSurah) > 0
+            ? round(collect($perSurah)->avg('score'), 2)
+            : null;
+
+        return [
+            'target_juz' => (float) ($meta['target_juz'] ?? 0),
+            'current_juz' => (float) ($meta['current_juz'] ?? 0),
+            'last_tasmi_grade' => $meta['last_tasmi_grade'] ?? null,
+            'tasmi_evaluator' => $meta['tasmi_evaluator'] ?? null,
+            'progress_note' => $meta['progress_summary']
+                ?? ($records->first()?->progress_note ?: 'Menunjukkan progres hafalan dan adab halaqah yang baik.'),
+            'average_score' => $avgScore,
+            'total_surahs' => count($perSurah),
+            'surahs' => $perSurah,
+        ];
     }
 }

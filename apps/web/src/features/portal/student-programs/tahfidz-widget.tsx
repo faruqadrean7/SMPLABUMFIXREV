@@ -41,6 +41,8 @@ export function TahfidzWidget({ profile }: TahfidzWidgetProps) {
   const submitMutabaahMutation = useSubmitMutabaah();
   const [sholatCount, setSholatCount] = useState<number>(mutabaah?.sholat_fardhu ?? 0);
   const [tilawahCount, setTilawahCount] = useState<number>(mutabaah?.tilawah_pages ?? 0);
+  const [dhuhaDone, setDhuhaDone] = useState<boolean>(Boolean(mutabaah?.dhuha));
+  const [tahajudDone, setTahajudDone] = useState<boolean>(Boolean(mutabaah?.tahajud));
   const [savedSuccess, setSavedSuccess] = useState(false);
 
   const handleSaveMutabaah = async () => {
@@ -48,8 +50,8 @@ export function TahfidzWidget({ profile }: TahfidzWidgetProps) {
       await submitMutabaahMutation.mutateAsync({
         sholat_fardhu: sholatCount,
         tilawah_pages: tilawahCount,
-        dhuha: mutabaah?.dhuha ?? false,
-        tahajud: mutabaah?.tahajud ?? false,
+        dhuha: dhuhaDone,
+        tahajud: tahajudDone,
       });
       setSavedSuccess(true);
       setTimeout(() => setSavedSuccess(false), 3000);
@@ -190,14 +192,68 @@ export function TahfidzWidget({ profile }: TahfidzWidgetProps) {
                   </span>
                   <Flame className="w-3.5 h-3.5 text-amber-500" />
                 </div>
-                <div className="mt-2 space-y-1.5 text-xs">
-                  <div className="flex items-center justify-between">
+                <div className="mt-2 space-y-2 text-xs">
+                  <div className="flex items-center justify-between gap-2">
                     <span className="text-slate-600">Sholat Fardhu:</span>
-                    <span className="font-bold text-slate-900">{sholatCount}/5 Waktu</span>
+                    <div className="inline-flex items-center gap-1">
+                      <button
+                        type="button"
+                        aria-label="Kurangi Sholat Fardhu"
+                        onClick={() => setSholatCount((v) => Math.max(0, v - 1))}
+                        className="w-5 h-5 rounded border border-slate-300 bg-white font-bold text-slate-700 hover:bg-slate-100 cursor-pointer"
+                      >
+                        -
+                      </button>
+                      <span className="font-bold text-slate-900 min-w-[42px] text-center">
+                        {sholatCount}/5
+                      </span>
+                      <button
+                        type="button"
+                        aria-label="Tambah Sholat Fardhu"
+                        onClick={() => setSholatCount((v) => Math.min(5, v + 1))}
+                        className="w-5 h-5 rounded border border-slate-300 bg-white font-bold text-slate-700 hover:bg-slate-100 cursor-pointer"
+                      >
+                        +
+                      </button>
+                    </div>
                   </div>
-                  <div className="flex items-center justify-between">
-                    <span className="text-slate-600">Tilawah:</span>
-                    <span className="font-bold text-slate-900">{tilawahCount} Halaman</span>
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-slate-600">Tilawah (hlm):</span>
+                    <input
+                      type="number"
+                      min={0}
+                      max={100}
+                      aria-label="Halaman Tilawah"
+                      value={tilawahCount}
+                      onChange={(e) =>
+                        setTilawahCount(Math.min(100, Math.max(0, Number(e.target.value) || 0)))
+                      }
+                      className="w-16 px-1.5 py-0.5 rounded border border-slate-300 bg-white text-right font-bold text-slate-900"
+                    />
+                  </div>
+                  <div className="flex items-center gap-1.5 pt-0.5">
+                    <button
+                      type="button"
+                      onClick={() => setDhuhaDone((v) => !v)}
+                      className={`flex-1 py-0.5 px-1.5 rounded text-[10px] font-bold border cursor-pointer ${
+                        dhuhaDone
+                          ? 'bg-emerald-100 text-emerald-900 border-emerald-300'
+                          : 'bg-white text-slate-600 border-slate-200'
+                      }`}
+                    >
+                      Dhuha {dhuhaDone ? '✓' : ''}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setTahajudDone((v) => !v)}
+                      className={`flex-1 py-0.5 px-1.5 rounded text-[10px] font-bold border cursor-pointer ${
+                        tahajudDone
+                          ? 'bg-emerald-100 text-emerald-900 border-emerald-300'
+                          : 'bg-white text-slate-600 border-slate-200'
+                      }`}
+                    >
+                      Tahajud {tahajudDone ? '✓' : ''}
+                    </button>
                   </div>
                 </div>
               </div>
