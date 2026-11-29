@@ -128,8 +128,8 @@ export function resolveUserDestination(roles: unknown): PortalDestination {
     return 'kepsek';
   }
 
-  // 4. Guru Mata Pelajaran & Wali Kelas -> Portal Guru
-  if (safeRoles.some((r) => r === 'teacher' || r === 'homeroom')) {
+  // 4. Guru Mata Pelajaran, Guru Khusus Tahfidz & Wali Kelas -> Portal Guru
+  if (safeRoles.some((r) => r === 'teacher' || r === 'homeroom' || r === 'tahfidz_teacher')) {
     const hasExecutiveRole = safeRoles.some(
       (r) => r === 'super_admin' || r === 'principal' || r === 'vice_principal'
     );
@@ -222,7 +222,7 @@ export function getAccessiblePortals(roles: unknown): Array<{
   }> = [];
 
   const hasAdmin = safeRoles.some((r) => ADMIN_SHELL_ROLES.includes(r as RoleCode));
-  const hasTeacher = safeRoles.some((r) => r === 'teacher' || r === 'homeroom');
+  const hasTeacher = safeRoles.some((r) => r === 'teacher' || r === 'homeroom' || r === 'tahfidz_teacher');
   const hasStaff = safeRoles.some((r) => r === 'facility_staff' || r === 'librarian' || r === 'admin_tu');
   const hasStudent = safeRoles.includes('student');
   const hasGuardian = safeRoles.includes('guardian');
@@ -399,7 +399,7 @@ export function getPortalRoleOptions(roles: unknown): Array<{
     });
   }
 
-  if (isSuperAdmin || safeRoles.some((r) => r === 'teacher' || r === 'homeroom')) {
+  if (isSuperAdmin || safeRoles.some((r) => r === 'teacher' || r === 'homeroom' || r === 'tahfidz_teacher')) {
     result.push({
       portal: 'guru',
       label: 'Portal Guru',
@@ -437,5 +437,35 @@ export function getPortalRoleOptions(roles: unknown): Array<{
   }
 
   return result;
+}
+
+/**
+ * Cek apakah pengguna berwenang mengelola penilaian Tahfidz (Guru Khusus Tahfidz / Administrator).
+ */
+export function canManageTahfidz(user: User | null | undefined): boolean {
+  if (!user) return false;
+  const safeRoles = sanitizeRoles(user.roles);
+  if (
+    safeRoles.some((r) =>
+      [
+        'super_admin',
+        'admin_tu',
+        'principal',
+        'admin_kurikulum',
+        'kurikulum',
+        'tahfidz_teacher',
+      ].includes(r)
+    )
+  ) {
+    return true;
+  }
+  if (Array.isArray(user.permissions) && user.permissions.includes('tahfidz.manage')) {
+    return true;
+  }
+  if (user.profile?.isTahfidzTeacher === true) {
+    return true;
+  }
+  const position = String(user.profile?.position || '').toLowerCase();
+  return position.includes('tahfidz');
 }
 

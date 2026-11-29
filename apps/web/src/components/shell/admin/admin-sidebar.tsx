@@ -310,7 +310,7 @@ export function AdminSidebar({
             </div>
             <ExternalLink className="h-3 w-3 text-blue-300/70" />
           </Link>
-          {user?.roles?.some((r) => r === 'teacher' || r === 'homeroom') && (
+          {user?.roles?.some((r) => r === 'teacher' || r === 'homeroom' || r === 'tahfidz_teacher') && (
             <Link
               href="/portal/guru"
               onClick={onClose}

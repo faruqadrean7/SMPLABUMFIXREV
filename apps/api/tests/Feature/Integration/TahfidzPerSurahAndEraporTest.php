@@ -19,6 +19,7 @@ use App\Models\StudentProgramProfile;
 use App\Models\Subject;
 use App\Models\TahfidzRecord;
 use App\Models\Teacher;
+use App\Models\TeachingAssignment;
 use App\Models\User;
 use Carbon\Carbon;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -62,14 +63,22 @@ class TahfidzPerSurahAndEraporTest extends TestCase
         $roleAdmin = Role::firstOrCreate(['code' => 'super_admin'], ['name' => 'Super Admin', 'is_system' => true]);
         $rolePrincipal = Role::firstOrCreate(['code' => 'principal'], ['name' => 'Kepala Sekolah', 'is_system' => true]);
         $roleTeacher = Role::firstOrCreate(['code' => 'teacher'], ['name' => 'Guru', 'is_system' => true]);
+        $roleTahfidzTeacher = Role::firstOrCreate(['code' => 'tahfidz_teacher'], ['name' => 'Guru Khusus Tahfidz', 'is_system' => true]);
         $roleStudent = Role::firstOrCreate(['code' => 'student'], ['name' => 'Siswa', 'is_system' => true]);
         $roleGuardian = Role::firstOrCreate(['code' => 'guardian'], ['name' => 'Wali Murid', 'is_system' => true]);
 
-        foreach (['academic.report.generate', 'academic.grade.read', 'academic.grade.write', 'program.manage'] as $code) {
+        foreach (['academic.report.generate', 'academic.grade.read', 'academic.grade.write', 'program.manage', 'tahfidz.manage'] as $code) {
             $perm = Permission::firstOrCreate(['code' => $code], ['description' => $code]);
             $roleAdmin->permissions()->syncWithoutDetaching([$perm->id]);
             if (in_array($code, ['academic.report.generate', 'academic.grade.read'], true)) {
                 $rolePrincipal->permissions()->syncWithoutDetaching([$perm->id]);
+            }
+            if ($code === 'program.manage') {
+                // Buktikan bahwa permission program.manage milik guru umum TIDAK membuka akses nilai Tahfidz
+                $roleTeacher->permissions()->syncWithoutDetaching([$perm->id]);
+            }
+            if ($code === 'tahfidz.manage') {
+                $roleTahfidzTeacher->permissions()->syncWithoutDetaching([$perm->id]);
             }
         }
 
@@ -95,11 +104,12 @@ class TahfidzPerSurahAndEraporTest extends TestCase
             'password_hash' => Hash::make('Password123!'),
             'status' => 'active',
         ]);
-        $this->tahfidzTeacherUser->roles()->attach($roleTeacher->id);
+        $this->tahfidzTeacherUser->roles()->attach([$roleTeacher->id, $roleTahfidzTeacher->id]);
         $tahfidzTeacher = Teacher::create([
             'user_id' => $this->tahfidzTeacherUser->id,
             'nip' => '198801012019011001',
             'full_name' => 'Ust. Ahmad Fauzi, Lc',
+            'position' => 'Guru Tahfidz',
             'status' => 'active',
         ]);
 
@@ -113,7 +123,8 @@ class TahfidzPerSurahAndEraporTest extends TestCase
         $outsiderTeacher = Teacher::create([
             'user_id' => $this->outsiderTeacherUser->id,
             'nip' => '198801012019011002',
-            'full_name' => 'Guru Kelas Lain',
+            'full_name' => 'Guru Matematika Umum',
+            'position' => 'Guru Mata Pelajaran',
             'status' => 'active',
         ]);
 
@@ -230,6 +241,21 @@ class TahfidzPerSurahAndEraporTest extends TestCase
             'phone' => '081234560001',
         ]);
         $guardian->students()->attach($this->tahfidzStudent->id, ['relationship' => 'father', 'is_primary' => true]);
+
+        // Guru Matematika umum walau mengajar PAI/Matematika di kelas Tahfidz DAN punya program.manage
+        // tetap BUKAN Guru Khusus Tahfidz
+        $mathSubject = Subject::create([
+            'code' => 'MTK-07',
+            'name' => 'Matematika',
+            'subject_group' => 'Kelompok A',
+            'kktp' => 75.0,
+        ]);
+        TeachingAssignment::create([
+            'teacher_id' => $outsiderTeacher->id,
+            'class_id' => $this->tahfidzClass->id,
+            'subject_id' => $mathSubject->id,
+            'semester_id' => $this->semester->id,
+        ]);
 
         // Tambah 1 nilai mapel agar E-Rapor Semester dapat digenerate
         $subject = Subject::create([

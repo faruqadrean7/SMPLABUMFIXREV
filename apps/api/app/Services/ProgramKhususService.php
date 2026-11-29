@@ -1014,10 +1014,71 @@ class ProgramKhususService
     // =========================================================================
 
     /**
-     * Daftar siswa program Tahfidz dalam cakupan pembina/admin beserta ringkasan profil.
+     * Pastikan hanya Guru Khusus Tahfidz (pengampu mapel TAHFIDZ / jabatan Guru Tahfidz / role tahfidz_teacher)
+     * atau Administrator sekolah yang berwenang mengelola penilaian Tahfidz (Anti-IDOR).
+     * Mengembalikan daftar class_id binaan bila akses berbasis pengampu mapel TAHFIDZ, atau null untuk akses penuh.
+     *
+     * @return array<int, string>|null
+     */
+    protected function assertCanManageTahfidzAssessments(User $user, ?string $studentId = null): ?array
+    {
+        $user->loadMissing(['roles', 'teacher']);
+
+        if ($studentId !== null) {
+            $targetStudent = Student::with('activeClasses')->find($studentId);
+            if (! $targetStudent) {
+                throw new HttpException(404, 'Data siswa sasaran tidak ditemukan.');
+            }
+            if (! $user->hasRole('super_admin') && ! empty($user->school_id) && ! empty($targetStudent->school_id) && (string) $targetStudent->school_id !== (string) $user->school_id) {
+                throw new HttpException(403, 'Akses ditolak: Siswa sasaran berada di luar sekolah penugasan Anda.');
+            }
+        }
+
+        // 1. Admin / PJ / pemilik permission khusus tahfidz.manage / posisi Guru Tahfidz -> akses penuh Tahfidz sekolahnya
+        $isGlobalTahfidzManager = $user->hasRole(['super_admin', 'admin', 'admin_tu', 'admin_kurikulum', 'kurikulum', 'principal', 'tahfidz_teacher', 'guru_tahfidz'])
+            || $user->hasPermission('tahfidz.manage');
+
+        $teacher = $user->teacher;
+        if (! $isGlobalTahfidzManager && $teacher && str_contains(mb_strtolower((string) $teacher->position), 'tahfidz')) {
+            $isGlobalTahfidzManager = true;
+        }
+
+        if ($isGlobalTahfidzManager) {
+            return null;
+        }
+
+        // 2. Guru pengampu mata pelajaran berkode TAHFIDZ pada rombel binaan -> dibatasi hanya rombel tempat ia mengajar TAHFIDZ
+        if ($teacher) {
+            $tahfidzClassIds = TeachingAssignment::where('teacher_id', $teacher->id)
+                ->whereHas('subject', fn ($q) => $q->where('code', 'like', 'TAHFIDZ%'))
+                ->pluck('class_id')
+                ->filter()
+                ->unique()
+                ->values()
+                ->all();
+
+            if (! empty($tahfidzClassIds)) {
+                if ($studentId !== null) {
+                    $studentClassIds = $targetStudent->activeClasses->pluck('id')->filter()->all();
+                    if (empty(array_intersect($studentClassIds, $tahfidzClassIds))) {
+                        throw new HttpException(403, 'Akses ditolak: Siswa berada di luar kelas pengampuan Tahfidz Anda.');
+                    }
+                }
+
+                return $tahfidzClassIds;
+            }
+        }
+
+        throw new HttpException(403, 'Akses ditolak: Penilaian Tahfidz hanya dapat dikelola oleh Guru Khusus Tahfidz atau Administrator.');
+    }
+
+    /**
+     * Daftar siswa program Tahfidz dalam cakupan Guru Khusus Tahfidz/admin beserta ringkasan profil.
      */
     public function listTahfidzStudentsForTeacher(User $user, array $filters = []): array
     {
+        $allowedClassIds = $this->assertCanManageTahfidzAssessments($user);
+
         $query = Student::with(['activeClasses:id,name,program_type', 'programProfile'])
             ->where(function ($q) {
                 $q->where('program_type', 'tahfidz')
@@ -1025,12 +1086,8 @@ class ProgramKhususService
             })
             ->orderBy('full_name', 'asc');
 
-        $scope = $this->getTeacherProgramScope($user);
-        if ($scope !== null) {
-            if (empty($scope['class_ids'])) {
-                return [];
-            }
-            $query->whereHas('activeClasses', fn ($c) => $c->whereIn('classes.id', $scope['class_ids']));
+        if ($allowedClassIds !== null) {
+            $query->whereHas('activeClasses', fn ($c) => $c->whereIn('classes.id', $allowedClassIds));
         }
 
         if (! $user->hasRole('super_admin') && ! empty($user->school_id)) {
@@ -1064,21 +1121,18 @@ class ProgramKhususService
     }
 
     /**
-     * Daftar riwayat penilaian Tahfidz per surah untuk pembina/admin (Anti-IDOR).
+     * Daftar riwayat penilaian Tahfidz per surah untuk Guru Khusus Tahfidz/admin (Anti-IDOR).
      */
     public function listTahfidzRecordsForTeacher(User $user, array $filters = []): LengthAwarePaginator
     {
+        $allowedClassIds = $this->assertCanManageTahfidzAssessments($user);
+
         $query = TahfidzRecord::with(['student:id,full_name,nis,school_id', 'student.activeClasses:id,name', 'semester:id,name', 'grader:id,username', 'grader.teacher:id,user_id,full_name'])
             ->orderByDesc('assessed_at')
             ->orderByDesc('created_at');
 
-        $scope = $this->getTeacherProgramScope($user);
-        if ($scope !== null) {
-            if (empty($scope['class_ids'])) {
-                $query->whereRaw('1 = 0');
-            } else {
-                $query->whereHas('student.activeClasses', fn ($c) => $c->whereIn('classes.id', $scope['class_ids']));
-            }
+        if ($allowedClassIds !== null) {
+            $query->whereHas('student.activeClasses', fn ($c) => $c->whereIn('classes.id', $allowedClassIds));
         }
 
         if (! $user->hasRole('super_admin') && ! empty($user->school_id)) {
@@ -1120,7 +1174,7 @@ class ProgramKhususService
     public function createTahfidzRecord(User $user, array $data, ?Request $request = null): TahfidzRecord
     {
         $student = Student::with('activeClasses')->findOrFail($data['student_id']);
-        $this->ensureUserCanManageProgram($user, 'tahfidz', null, $student->id);
+        $this->assertCanManageTahfidzAssessments($user, $student->id);
 
         if ($this->resolveEffectiveProgram($student) !== 'tahfidz') {
             throw new HttpException(422, 'Siswa sasaran tidak terdaftar pada program Tahfidz Al-Qur\'an.');
@@ -1175,7 +1229,7 @@ class ProgramKhususService
     {
         $record = TahfidzRecord::with('student.activeClasses')->findOrFail($id);
         $this->assertRecordSchoolAccess($user, $record->school_id);
-        $this->ensureUserCanManageProgram($user, 'tahfidz', null, $record->student_id);
+        $this->assertCanManageTahfidzAssessments($user, $record->student_id);
 
         $oldValues = $record->only(['juz_number', 'surah_name', 'assessment_type', 'score', 'predicate', 'progress_note', 'assessed_at']);
 
@@ -1215,7 +1269,7 @@ class ProgramKhususService
     {
         $record = TahfidzRecord::with('student')->findOrFail($id);
         $this->assertRecordSchoolAccess($user, $record->school_id);
-        $this->ensureUserCanManageProgram($user, 'tahfidz', null, $record->student_id);
+        $this->assertCanManageTahfidzAssessments($user, $record->student_id);
 
         $oldValues = $record->only(['id', 'student_id', 'surah_name', 'score']);
 
@@ -1246,7 +1300,7 @@ class ProgramKhususService
     public function upsertTahfidzProfile(User $user, string $studentId, array $data, ?Request $request = null): array
     {
         $student = Student::with('activeClasses')->findOrFail($studentId);
-        $this->ensureUserCanManageProgram($user, 'tahfidz', null, $student->id);
+        $this->assertCanManageTahfidzAssessments($user, $student->id);
 
         if ($this->resolveEffectiveProgram($student) !== 'tahfidz') {
             throw new HttpException(422, 'Siswa sasaran tidak terdaftar pada program Tahfidz Al-Qur\'an.');
@@ -1433,7 +1487,7 @@ class ProgramKhususService
      * 4-5 query per siswa (N+1). Metode ini mengambil seluruh catatan dalam
      * satu query, lalu memetakan hasilnya per student_id.
      *
-     * @return array<string, array|null>  [student_id => snapshot]
+     * @return array<string, array|null> [student_id => snapshot]
      */
     public function compileSemesterTahfidzSnapshots($students, Semester $semester): array
     {

@@ -11,6 +11,7 @@ import StudentHafalanPage from '@/app/(portal)/portal/siswa/hafalan/page';
 import OrtuNilaiPage from '@/app/(portal)/portal/ortu/nilai/page';
 import { TahfidzAssessmentPanel } from '@/features/portal/guru/tahfidz-assessment-panel';
 import { ReportCardModal } from '@/features/academic/report-cards/report-card-modal';
+import { canManageTahfidz } from '@/lib/rbac/evaluator';
 
 function renderWithQuery(ui: React.ReactElement) {
   const client = new QueryClient({
@@ -271,5 +272,39 @@ describe('Tahfidz Per Surah, Mutabaah Controls, Portal Siswa/Ortu, & E-Rapor Int
     expect(screen.getByText('An-Naba')).toBeTruthy();
     expect(screen.getByText('Lancar mutqin.')).toBeTruthy();
     expect(screen.getByText(/Konsisten murajaah setiap pagi/i)).toBeTruthy();
+  });
+
+  it('canManageTahfidz mengizinkan Guru Khusus Tahfidz/Admin dan menolak guru reguler meski punya program.manage', () => {
+    expect(
+      canManageTahfidz({
+        roles: ['teacher'],
+        permissions: ['program.manage', 'academic.grade.write'],
+        profile: { type: 'teacher', position: 'Guru Matematika' },
+      } as any)
+    ).toBe(false);
+
+    expect(
+      canManageTahfidz({
+        roles: ['teacher', 'tahfidz_teacher'],
+        permissions: ['program.manage', 'tahfidz.manage'],
+        profile: { type: 'teacher', position: 'Guru Tahfidz', isTahfidzTeacher: true },
+      } as any)
+    ).toBe(true);
+
+    expect(
+      canManageTahfidz({
+        roles: ['teacher'],
+        permissions: [],
+        profile: { type: 'teacher', isTahfidzTeacher: true },
+      } as any)
+    ).toBe(true);
+
+    expect(
+      canManageTahfidz({
+        roles: ['super_admin'],
+        permissions: [],
+        profile: {},
+      } as any)
+    ).toBe(true);
   });
 });

@@ -55,6 +55,8 @@ import { ConfirmDialog } from '@/components/shared/confirm-dialog';
 import { TahfidzAssessmentPanel } from '@/features/portal/guru/tahfidz-assessment-panel';
 import { toast } from '@/components/ui/toast';
 import { cn } from '@/lib/utils';
+import { useAuth } from '@/providers/auth-provider';
+import { canManageTahfidz } from '@/lib/rbac/evaluator';
 
 // =========================================================================
 // ZOD SCHEMAS
@@ -105,6 +107,8 @@ type TargetFormValues = z.infer<typeof targetFormSchema>;
 type GradingFormValues = z.infer<typeof gradingFormSchema>;
 
 export default function TeacherProgramKhususPage() {
+  const { user } = useAuth();
+  const allowTahfidzGrading = canManageTahfidz(user);
   const [activeTab, setActiveTab] = useState<'materi' | 'tugas' | 'target' | 'tahfidz'>('materi');
   const [selectedProgram, setSelectedProgram] = useState<string>('all');
   const [searchQuery, setSearchQuery] = useState<string>('');
@@ -503,17 +507,19 @@ export default function TeacherProgramKhususPage() {
           >
             <Target className="w-3.5 h-3.5" /> Target Capaian
           </button>
-          <button
-            onClick={() => setActiveTab('tahfidz')}
-            className={cn(
-              'px-3.5 py-1.5 rounded-md transition-all inline-flex items-center gap-1.5 cursor-pointer',
-              activeTab === 'tahfidz'
-                ? 'bg-white text-emerald-900 shadow-2xs font-extrabold'
-                : 'text-slate-600 hover:text-slate-900'
-            )}
-          >
-            <Award className="w-3.5 h-3.5" /> Penilaian Tahfidz
-          </button>
+          {allowTahfidzGrading && (
+            <button
+              onClick={() => setActiveTab('tahfidz')}
+              className={cn(
+                'px-3.5 py-1.5 rounded-md transition-all inline-flex items-center gap-1.5 cursor-pointer',
+                activeTab === 'tahfidz'
+                  ? 'bg-white text-emerald-900 shadow-2xs font-extrabold'
+                  : 'text-slate-600 hover:text-slate-900'
+              )}
+            >
+              <Award className="w-3.5 h-3.5" /> Penilaian Tahfidz
+            </button>
+          )}
         </div>
 
         <div className="relative w-full sm:w-64">
@@ -992,9 +998,11 @@ export default function TeacherProgramKhususPage() {
       )}
 
       {/* =====================================================================
-          TAB 4: PENILAIAN TAHFIDZ PER SURAH & PROGRES HAFALAN
+          TAB 4: PENILAIAN TAHFIDZ PER SURAH & PROGRES HAFALAN (KHUSUS GURU TAHFIDZ / ADMIN)
           ===================================================================== */}
-      {activeTab === 'tahfidz' && <TahfidzAssessmentPanel searchQuery={searchQuery} />}
+      {activeTab === 'tahfidz' && allowTahfidzGrading && (
+        <TahfidzAssessmentPanel searchQuery={searchQuery} />
+      )}
 
       {/* =====================================================================
           DRAWER / MODAL: TELAAH SUBMISSION TUGAS
