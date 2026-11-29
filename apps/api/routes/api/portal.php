@@ -170,6 +170,10 @@ Route::middleware('auth:sanctum')->group(function () {
         // Submissions & Penilaian
         Route::get('/tasks/{id}/submissions', [TeacherProgramController::class, 'taskSubmissions']);
         Route::patch('/submissions/{id}', [TeacherProgramController::class, 'gradeSubmission']);
+
+        // Rapor Program Khusus (Tahfidz Bulanan/Semester & Inklusi Khusus)
+        Route::get('/students/{studentId}/report', [TeacherProgramController::class, 'showStudentReport']);
+        Route::put('/students/{studentId}/report', [TeacherProgramController::class, 'upsertStudentReport']);
     });
 });
 

@@ -39,6 +39,7 @@ export default function StudentPpiPage() {
     room: profile?.gpk?.room || profile?.gpk_room || '-',
   };
   const milestones = profile?.ppi_milestones ?? [];
+  const specialReports = Array.isArray(profile?.special_reports) ? profile.special_reports : [];
 
   return (
     <div className="flex flex-col gap-4 text-slate-900">
@@ -127,6 +128,53 @@ export default function StudentPpiPage() {
             </div>
           )}
         </div>
+      </div>
+
+      {/* Rapor Khusus Inklusi (PPI) */}
+      <div className="p-4 rounded-xl bg-white border border-purple-200 space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 className="text-sm font-extrabold text-purple-950">Rapor Khusus Inklusi (PPI)</h2>
+            <p className="text-[11px] text-slate-500">
+              Mata pelajaran mengikuti kelas reguler; penilaian perkembangan khusus dicatat oleh GPK pada rapor ini.
+            </p>
+          </div>
+          <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-purple-100 text-purple-900">
+            {specialReports.length} Laporan
+          </span>
+        </div>
+        {specialReports.length === 0 ? (
+          <p className="text-xs text-slate-500 p-4 border border-dashed border-slate-200 rounded-lg text-center">
+            Belum ada Rapor Khusus Inklusi yang diterbitkan oleh Guru Pendamping Khusus.
+          </p>
+        ) : (
+          <div className="space-y-3">
+            {specialReports.slice().reverse().map((r: any, idx: number) => (
+              <div key={r.id ?? idx} className="p-3.5 rounded-lg bg-purple-50/40 border border-purple-100 text-xs space-y-2">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="font-bold text-slate-900 text-sm">{r.title || r.period}</span>
+                  <span className="text-[11px] font-semibold text-purple-800">{r.period}</span>
+                </div>
+                {r.summary && <p className="text-slate-700 leading-relaxed">{r.summary}</p>}
+                {Array.isArray(r.domains) && r.domains.length > 0 && (
+                  <div className="grid grid-cols-1 md:grid-cols-3 gap-2">
+                    {r.domains.map((d: any, dIdx: number) => (
+                      <div key={dIdx} className="p-2.5 rounded-lg bg-white border border-purple-100">
+                        <p className="font-bold text-purple-950">{d.domain}</p>
+                        {d.level && <p className="text-[11px] font-semibold text-purple-700 mt-0.5">{d.level}</p>}
+                        {d.notes && <p className="text-[11px] text-slate-600 mt-1">{d.notes}</p>}
+                      </div>
+                    ))}
+                  </div>
+                )}
+                <div className="flex flex-wrap items-center justify-between gap-2 pt-1 text-[11px] text-slate-500">
+                  <span>Pendamping GPK: {r.evaluator || gpk.name}</span>
+                  {r.recommendation && <span className="text-purple-900 font-medium">Rekomendasi: {r.recommendation}</span>}
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
       </div>
 
       {/* Program Tasks Section */}

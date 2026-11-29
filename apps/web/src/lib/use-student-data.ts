@@ -8,6 +8,23 @@ import { StudentPointsData, StudentExtracurricularsData } from '@/types/student'
 
 export type StudentProgramType = 'reguler' | 'tahfidz' | 'icp' | 'inklusi';
 
+export interface TahfidzReportItem {
+  id: string;
+  report_kind: 'monthly' | 'semester' | string;
+  period: string;
+  title?: string;
+  juz_achieved?: number;
+  surah_range?: string;
+  tajwid_score?: number;
+  fluency_score?: number;
+  score?: number;
+  grade?: string;
+  evaluator?: string;
+  summary?: string;
+  recommendation?: string;
+  issued_at?: string;
+}
+
 export interface TahfidzProfileData {
   target_juz?: number;
   current_juz?: number;
@@ -22,11 +39,23 @@ export interface TahfidzProfileData {
     tahajud: boolean;
     updated_at?: string;
   };
+  monthly_reports?: TahfidzReportItem[];
+  semester_reports?: TahfidzReportItem[];
+}
+
+export interface IcpSpecialSubjectItem {
+  subject: string;
+  checkpoint_score?: number | null;
+  target_score?: number | null;
+  status?: string | null;
+  academic_score?: number | null;
+  letter_grade?: string | null;
 }
 
 export interface IcpProfileData {
   cambridge_candidate_id?: string;
   checkpoint_readiness?: Record<string, { score: number; target?: number; status: string }>;
+  special_subjects?: IcpSpecialSubjectItem[];
   vocab_of_day?: {
     word: string;
     phonetic?: string;
@@ -38,6 +67,22 @@ export interface IcpProfileData {
     date: string;
     type: string;
   }>;
+}
+
+export interface InklusiSpecialReportItem {
+  id: string;
+  report_kind?: string;
+  period: string;
+  title?: string;
+  evaluator?: string;
+  summary?: string;
+  domains?: Array<{
+    domain: string;
+    level?: string;
+    notes?: string;
+  }>;
+  recommendation?: string;
+  issued_at?: string;
 }
 
 export interface InklusiProfileData {
@@ -57,6 +102,7 @@ export interface InklusiProfileData {
     timestamp?: string;
     note?: string;
   };
+  special_reports?: InklusiSpecialReportItem[];
 }
 
 export interface RegulerProfileData {
@@ -136,6 +182,8 @@ export interface StudentGradeItem {
   finalScore: number;
   letterGrade: string;
   isPassed: boolean;
+  isSpecialProgramSubject?: boolean;
+  programTag?: string | null;
 }
 
 export interface StudentTaskItem {

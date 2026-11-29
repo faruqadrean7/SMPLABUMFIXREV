@@ -44,6 +44,7 @@ import {
   useUpdateProgramTarget,
   useDeleteProgramTarget,
   useGradeProgramSubmission,
+  useUpsertProgramReport,
   TeacherProgramMaterialItem,
   TeacherProgramTaskItem,
   TeacherProgramTargetItem,
@@ -98,13 +99,30 @@ const gradingFormSchema = z.object({
   status: z.enum(['dinilai', 'perlu_revisi']),
 });
 
+const reportFormSchema = z.object({
+  student_id: z.string().trim().min(1, 'ID Siswa wajib diisi'),
+  program_type: z.enum(['tahfidz', 'inklusi']),
+  report_kind: z.enum(['monthly', 'semester', 'special']),
+  period: z.string().trim().min(2, 'Periode rapor wajib diisi').max(100),
+  title: z.string().trim().optional(),
+  evaluator: z.string().trim().optional(),
+  grade: z.string().trim().optional(),
+  juz_achieved: z.coerce.number().min(0).max(30).optional().or(z.literal('')),
+  surah_range: z.string().trim().optional(),
+  tajwid_score: z.coerce.number().min(0).max(100).optional().or(z.literal('')),
+  fluency_score: z.coerce.number().min(0).max(100).optional().or(z.literal('')),
+  summary: z.string().trim().optional(),
+  recommendation: z.string().trim().optional(),
+});
+
 type MaterialFormValues = z.infer<typeof materialFormSchema>;
 type TaskFormValues = z.infer<typeof taskFormSchema>;
 type TargetFormValues = z.infer<typeof targetFormSchema>;
 type GradingFormValues = z.infer<typeof gradingFormSchema>;
+type ReportFormValues = z.infer<typeof reportFormSchema>;
 
 export default function TeacherProgramKhususPage() {
-  const [activeTab, setActiveTab] = useState<'materi' | 'tugas' | 'target'>('materi');
+  const [activeTab, setActiveTab] = useState<'materi' | 'tugas' | 'target' | 'rapor'>('materi');
   const [selectedProgram, setSelectedProgram] = useState<string>('all');
   const [searchQuery, setSearchQuery] = useState<string>('');
 
@@ -165,6 +183,7 @@ export default function TeacherProgramKhususPage() {
   const deleteTargetMutation = useDeleteProgramTarget();
 
   const gradeSubmissionMutation = useGradeProgramSubmission();
+  const upsertReportMutation = useUpsertProgramReport();
 
   // Form Hooks
   const materialForm = useForm<MaterialFormValues>({
@@ -212,6 +231,26 @@ export default function TeacherProgramKhususPage() {
       status: 'dinilai',
     },
   });
+
+  const reportForm = useForm<ReportFormValues>({
+    resolver: zodResolver(reportFormSchema),
+    defaultValues: {
+      student_id: '',
+      program_type: 'tahfidz',
+      report_kind: 'monthly',
+      period: 'November 2026',
+      title: '',
+      evaluator: '',
+      grade: 'A',
+      juz_achieved: '',
+      surah_range: '',
+      tajwid_score: '',
+      fluency_score: '',
+      summary: '',
+      recommendation: '',
+    },
+  });
+  const watchedReportProgram = reportForm.watch('program_type');
 
   // Modal handlers
   const handleOpenMaterialModal = (material?: TeacherProgramMaterialItem) => {
@@ -424,6 +463,35 @@ export default function TeacherProgramKhususPage() {
     }
   };
 
+  const onSubmitReport = async (data: ReportFormValues) => {
+    try {
+      await upsertReportMutation.mutateAsync({
+        student_id: data.student_id,
+        program_type: data.program_type,
+        report_kind: data.program_type === 'inklusi' ? 'special' : data.report_kind,
+        period: data.period,
+        title: data.title || undefined,
+        evaluator: data.evaluator || undefined,
+        grade: data.grade || undefined,
+        juz_achieved: data.juz_achieved === '' ? undefined : Number(data.juz_achieved),
+        surah_range: data.surah_range || undefined,
+        tajwid_score: data.tajwid_score === '' ? undefined : Number(data.tajwid_score),
+        fluency_score: data.fluency_score === '' ? undefined : Number(data.fluency_score),
+        summary: data.summary || undefined,
+        recommendation: data.recommendation || undefined,
+      });
+      toast.success('Rapor program khusus siswa berhasil disimpan.');
+      reportForm.reset({
+        ...reportForm.getValues(),
+        title: '',
+        summary: '',
+        recommendation: '',
+      });
+    } catch (err: any) {
+      toast.error(err?.message || 'Gagal menyimpan rapor program khusus siswa.');
+    }
+  };
+
   return (
     <div className="flex flex-col gap-4 text-slate-900 pb-12">
       {/* Page Header */}
@@ -501,6 +569,17 @@ export default function TeacherProgramKhususPage() {
             )}
           >
             <Target className="w-3.5 h-3.5" /> Target Capaian
+          </button>
+          <button
+            onClick={() => setActiveTab('rapor')}
+            className={cn(
+              'px-3.5 py-1.5 rounded-md transition-all inline-flex items-center gap-1.5 cursor-pointer',
+              activeTab === 'rapor'
+                ? 'bg-white text-blue-900 shadow-2xs font-extrabold'
+                : 'text-slate-600 hover:text-slate-900'
+            )}
+          >
+            <Award className="w-3.5 h-3.5" /> Rapor Program
           </button>
         </div>
 
@@ -976,6 +1055,180 @@ export default function TeacherProgramKhususPage() {
               </div>
             )}
           </div>
+        </div>
+      )}
+
+      {/* =====================================================================
+          TAB 4: RAPOR PROGRAM KHUSUS (TAHFIDZ & INKLUSI)
+          ===================================================================== */}
+      {activeTab === 'rapor' && (
+        <div className="bg-white border border-slate-200 rounded-xl p-5 shadow-xs space-y-4">
+          <div className="border-b border-slate-100 pb-3">
+            <h2 className="text-sm font-extrabold text-slate-900">
+              Input Rapor Program Khusus (Tahfidz &amp; Inklusi)
+            </h2>
+            <p className="text-[11px] text-slate-500">
+              Terbitkan Rapor Bulanan / Rapor Akhir Semester untuk program Tahfidz, atau Rapor Khusus Perkembangan Individu (PPI) untuk program Inklusi.
+            </p>
+          </div>
+
+          <PermissionGate
+            permission="program.manage"
+            fallback={
+              <p className="text-xs text-slate-500 py-4">
+                Anda tidak memiliki izin untuk menerbitkan atau mengubah rapor program khusus.
+              </p>
+            }
+          >
+            <form onSubmit={reportForm.handleSubmit(onSubmitReport)} className="grid grid-cols-1 md:grid-cols-2 gap-3.5 text-xs">
+              <div>
+                <label className="block font-bold text-slate-700 mb-1">ID Siswa (UUID) *</label>
+                <input
+                  type="text"
+                  placeholder="Contoh: 01a19f45-0000-0000-0000-000000000001"
+                  {...reportForm.register('student_id')}
+                  className="w-full px-3 py-2 rounded-lg border border-slate-200 text-slate-900"
+                />
+                {reportForm.formState.errors.student_id && (
+                  <p className="text-[11px] text-rose-600 mt-1">{reportForm.formState.errors.student_id.message}</p>
+                )}
+              </div>
+
+              <div className="grid grid-cols-2 gap-2.5">
+                <div>
+                  <label className="block font-bold text-slate-700 mb-1">Program *</label>
+                  <select
+                    {...reportForm.register('program_type')}
+                    onChange={(e) => {
+                      const val = e.target.value as 'tahfidz' | 'inklusi';
+                      reportForm.setValue('program_type', val);
+                      reportForm.setValue('report_kind', val === 'inklusi' ? 'special' : 'monthly');
+                    }}
+                    className="w-full px-3 py-2 rounded-lg border border-slate-200 text-slate-900 bg-white"
+                  >
+                    <option value="tahfidz">Tahfidz</option>
+                    <option value="inklusi">Inklusi (PPI)</option>
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block font-bold text-slate-700 mb-1">Jenis Rapor *</label>
+                  <select
+                    {...reportForm.register('report_kind')}
+                    className="w-full px-3 py-2 rounded-lg border border-slate-200 text-slate-900 bg-white"
+                  >
+                    {watchedReportProgram === 'tahfidz' ? (
+                      <>
+                        <option value="monthly">Rapor Bulanan</option>
+                        <option value="semester">Rapor Akhir Semester</option>
+                      </>
+                    ) : (
+                      <option value="special">Rapor Khusus Inklusi</option>
+                    )}
+                  </select>
+                </div>
+              </div>
+
+              <div>
+                <label className="block font-bold text-slate-700 mb-1">Periode *</label>
+                <input
+                  type="text"
+                  placeholder="Contoh: November 2026 atau Semester Ganjil 2026/2027"
+                  {...reportForm.register('period')}
+                  className="w-full px-3 py-2 rounded-lg border border-slate-200 text-slate-900"
+                />
+              </div>
+
+              <div>
+                <label className="block font-bold text-slate-700 mb-1">Judul Rapor (Opsional)</label>
+                <input
+                  type="text"
+                  placeholder="Contoh: Rapor Bulanan Tahfidz November 2026"
+                  {...reportForm.register('title')}
+                  className="w-full px-3 py-2 rounded-lg border border-slate-200 text-slate-900"
+                />
+              </div>
+
+              {watchedReportProgram === 'tahfidz' && (
+                <>
+                  <div>
+                    <label className="block font-bold text-slate-700 mb-1">Rentang Surah</label>
+                    <input
+                      type="text"
+                      placeholder="Contoh: An-Naba s.d. Abasa"
+                      {...reportForm.register('surah_range')}
+                      className="w-full px-3 py-2 rounded-lg border border-slate-200 text-slate-900"
+                    />
+                  </div>
+                  <div className="grid grid-cols-3 gap-2">
+                    <div>
+                      <label className="block font-bold text-slate-700 mb-1">Juz</label>
+                      <input type="number" step="0.5" {...reportForm.register('juz_achieved')} className="w-full px-2.5 py-2 rounded-lg border border-slate-200" />
+                    </div>
+                    <div>
+                      <label className="block font-bold text-slate-700 mb-1">Tajwid</label>
+                      <input type="number" {...reportForm.register('tajwid_score')} className="w-full px-2.5 py-2 rounded-lg border border-slate-200" />
+                    </div>
+                    <div>
+                      <label className="block font-bold text-slate-700 mb-1">Kelancaran</label>
+                      <input type="number" {...reportForm.register('fluency_score')} className="w-full px-2.5 py-2 rounded-lg border border-slate-200" />
+                    </div>
+                  </div>
+                </>
+              )}
+
+              <div>
+                <label className="block font-bold text-slate-700 mb-1">Penguji / Pembina / GPK</label>
+                <input
+                  type="text"
+                  placeholder="Nama Ustadz/Ustadzah atau GPK"
+                  {...reportForm.register('evaluator')}
+                  className="w-full px-3 py-2 rounded-lg border border-slate-200 text-slate-900"
+                />
+              </div>
+
+              <div>
+                <label className="block font-bold text-slate-700 mb-1">Predikat / Nilai Singkat</label>
+                <input
+                  type="text"
+                  placeholder="Contoh: A / B / Berkembang Baik"
+                  {...reportForm.register('grade')}
+                  className="w-full px-3 py-2 rounded-lg border border-slate-200 text-slate-900"
+                />
+              </div>
+
+              <div className="md:col-span-2">
+                <label className="block font-bold text-slate-700 mb-1">Ringkasan Evaluasi &amp; Perkembangan</label>
+                <textarea
+                  rows={2}
+                  placeholder="Catatan capaian perkembangan siswa pada periode ini..."
+                  {...reportForm.register('summary')}
+                  className="w-full px-3 py-2 rounded-lg border border-slate-200 text-slate-900"
+                />
+              </div>
+
+              <div className="md:col-span-2">
+                <label className="block font-bold text-slate-700 mb-1">Rekomendasi Tindak Lanjut</label>
+                <input
+                  type="text"
+                  placeholder="Rekomendasi pembinaan atau pendampingan berikutnya..."
+                  {...reportForm.register('recommendation')}
+                  className="w-full px-3 py-2 rounded-lg border border-slate-200 text-slate-900"
+                />
+              </div>
+
+              <div className="md:col-span-2 flex justify-end pt-2">
+                <button
+                  type="submit"
+                  disabled={upsertReportMutation.isPending}
+                  className="px-4 py-2 rounded-lg bg-blue-900 hover:bg-blue-950 text-white font-bold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                >
+                  <Send className="w-3.5 h-3.5" />
+                  {upsertReportMutation.isPending ? 'Menyimpan...' : 'Simpan Rapor Program'}
+                </button>
+              </div>
+            </form>
+          </PermissionGate>
         </div>
       )}
 

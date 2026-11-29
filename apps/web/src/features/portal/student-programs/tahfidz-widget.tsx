@@ -22,7 +22,7 @@ interface TahfidzWidgetProps {
 }
 
 export function TahfidzWidget({ profile }: TahfidzWidgetProps) {
-  const [activeTab, setActiveTab] = useState<'ringkasan' | 'materi' | 'tugas' | 'target'>(
+  const [activeTab, setActiveTab] = useState<'ringkasan' | 'rapor' | 'materi' | 'tugas' | 'target'>(
     'ringkasan'
   );
 
@@ -34,6 +34,8 @@ export function TahfidzWidget({ profile }: TahfidzWidgetProps) {
   const lastGrade = profile?.last_tasmi_grade ?? null;
   const evaluator = profile?.tasmi_evaluator ?? null;
   const mutabaah = profile?.mutabaah_today;
+  const monthlyReports = Array.isArray(profile?.monthly_reports) ? profile.monthly_reports : [];
+  const semesterReports = Array.isArray(profile?.semester_reports) ? profile.semester_reports : [];
 
   const percentage =
     targetJuz > 0 ? Math.min(100, Math.round((currentJuz / targetJuz) * 100)) : 0;
@@ -87,6 +89,16 @@ export function TahfidzWidget({ profile }: TahfidzWidgetProps) {
             }`}
           >
             Ringkasan
+          </button>
+          <button
+            onClick={() => setActiveTab('rapor')}
+            className={`px-2.5 py-1 rounded-md transition-colors cursor-pointer flex items-center gap-1 ${
+              activeTab === 'rapor'
+                ? 'bg-emerald-800 text-white shadow-2xs'
+                : 'text-emerald-900 hover:bg-emerald-100/70'
+            }`}
+          >
+            <FileText className="w-3 h-3" /> Rapor
           </button>
           <button
             onClick={() => setActiveTab('materi')}
@@ -214,6 +226,76 @@ export function TahfidzWidget({ profile }: TahfidzWidgetProps) {
                     : 'Update Mutabaah'}
                 </button>
               </div>
+            </div>
+          </div>
+        )}
+
+        {activeTab === 'rapor' && (
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+            <div className="p-3.5 rounded-xl bg-emerald-50/60 border border-emerald-200/80">
+              <div className="flex items-center justify-between mb-2">
+                <span className="text-[11px] font-bold text-emerald-900 uppercase tracking-wide">
+                  Rapor Bulanan Tahfidz
+                </span>
+                <span className="text-[10px] font-semibold text-emerald-800">
+                  {monthlyReports.length} Periode
+                </span>
+              </div>
+              {monthlyReports.length === 0 ? (
+                <p className="text-xs text-slate-500 py-3">Belum ada rapor bulanan yang diterbitkan pembina.</p>
+              ) : (
+                <div className="space-y-2">
+                  {monthlyReports.slice(-2).reverse().map((r: any, idx: number) => (
+                    <div key={r.id ?? idx} className="p-2.5 rounded-lg bg-white border border-emerald-100 text-xs">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="font-bold text-slate-900">{r.period}</span>
+                        {r.grade && (
+                          <span className="px-2 py-0.5 rounded bg-emerald-100 text-emerald-900 font-bold text-[10px]">
+                            Predikat {r.grade}
+                          </span>
+                        )}
+                      </div>
+                      <p className="text-[11px] text-slate-600 mt-1">
+                        {r.surah_range || '-'}{typeof r.juz_achieved === 'number' ? ` · ${r.juz_achieved} Juz` : ''}
+                      </p>
+                      {r.summary && <p className="text-[11px] text-slate-500 mt-1 line-clamp-2">{r.summary}</p>}
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200">
+              <div className="flex items-center justify-between mb-2">
+                <span className="text-[11px] font-bold text-slate-700 uppercase tracking-wide">
+                  Rapor Akhir Semester Tahfidz
+                </span>
+                <span className="text-[10px] font-semibold text-slate-500">
+                  {semesterReports.length} Semester
+                </span>
+              </div>
+              {semesterReports.length === 0 ? (
+                <p className="text-xs text-slate-500 py-3">Belum ada rapor akhir semester yang diterbitkan pembina.</p>
+              ) : (
+                <div className="space-y-2">
+                  {semesterReports.slice(-2).reverse().map((r: any, idx: number) => (
+                    <div key={r.id ?? idx} className="p-2.5 rounded-lg bg-white border border-slate-200 text-xs">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="font-bold text-slate-900">{r.period}</span>
+                        {(r.grade || typeof r.score === 'number') && (
+                          <span className="px-2 py-0.5 rounded bg-emerald-800 text-white font-bold text-[10px]">
+                            {typeof r.score === 'number' ? `${r.score}` : ''}{r.grade ? ` (${r.grade})` : ''}
+                          </span>
+                        )}
+                      </div>
+                      <p className="text-[11px] text-slate-600 mt-1">
+                        Tajwid: {r.tajwid_score ?? '-'} · Kelancaran: {r.fluency_score ?? '-'}
+                      </p>
+                      {r.summary && <p className="text-[11px] text-slate-500 mt-1 line-clamp-2">{r.summary}</p>}
+                    </div>
+                  ))}
+                </div>
+              )}
             </div>
           </div>
         )}

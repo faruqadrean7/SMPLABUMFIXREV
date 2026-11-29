@@ -502,4 +502,90 @@ class TeacherProgramKhususTest extends TestCase
             ->assertOk();
         $this->assertCount(0, $targetRes->json('data'));
     }
+
+    public function test_be_prog_02_teacher_can_upsert_tahfidz_and_inklusi_reports_with_audit_and_scope(): void
+    {
+        $teacherTahfidz = $this->createTeacher('TahfidzRpt');
+        $teacherOther = $this->createTeacher('OtherRpt');
+
+        $classTahfidz = $this->createClassWithProgram('VII-Tahfidz-Rpt', 'tahfidz', $teacherTahfidz['teacher']);
+        $studentTahfidz = $this->createStudentInClass($classTahfidz, 'tahfidz');
+
+        $classInklusi = $this->createClassWithProgram('VII-Inklusi-Rpt', 'inklusi', $teacherTahfidz['teacher']);
+        $studentInklusi = $this->createStudentInClass($classInklusi, 'inklusi');
+
+        // 1. Tahfidz bulanan
+        $monthlyRes = $this->actingAs($teacherTahfidz['user'])
+            ->putJson("/api/v1/program/students/{$studentTahfidz['student']->id}/report", [
+                'program_type' => 'tahfidz',
+                'report_kind' => 'monthly',
+                'period' => 'November 2026',
+                'juz_achieved' => 2,
+                'surah_range' => 'An-Naba s.d. Abasa',
+                'tajwid_score' => 90,
+                'fluency_score' => 92,
+                'grade' => 'A',
+                'summary' => 'Setoran konsisten dan tajwid baik.',
+            ]);
+        $monthlyRes->assertOk();
+
+        // 2. Tahfidz semester
+        $semesterRes = $this->actingAs($teacherTahfidz['user'])
+            ->putJson("/api/v1/program/students/{$studentTahfidz['student']->id}/report", [
+                'program_type' => 'tahfidz',
+                'report_kind' => 'semester',
+                'period' => 'Semester Ganjil 2026/2027',
+                'juz_achieved' => 3,
+                'score' => 91.5,
+                'grade' => 'A',
+                'summary' => 'Lulus target hafalan semester ganjil.',
+            ]);
+        $semesterRes->assertOk();
+
+        // 3. Inklusi rapor khusus
+        $inklusiRes = $this->actingAs($teacherTahfidz['user'])
+            ->putJson("/api/v1/program/students/{$studentInklusi['student']->id}/report", [
+                'program_type' => 'inklusi',
+                'report_kind' => 'special',
+                'period' => 'Semester Ganjil 2026/2027',
+                'title' => 'Rapor Khusus PPI Semester Ganjil',
+                'evaluator' => 'Ibu Retno GPK',
+                'summary' => 'Mandiri dalam aktivitas kelas adaptif.',
+                'domains' => [
+                    ['domain' => 'Akademik Adaptif', 'level' => 'Berkembang Baik'],
+                ],
+                'recommendation' => 'Lanjutkan pendampingan visual bertahap.',
+            ]);
+        $inklusiRes->assertOk();
+
+        // 4. Verifikasi audit log tercatat & GET report mengembalikan data
+        $this->assertDatabaseHas('audit_logs', [
+            'action' => 'program.report.upsert',
+            'actor_id' => $teacherTahfidz['user']->id,
+        ]);
+
+        $this->actingAs($teacherTahfidz['user'])
+            ->getJson("/api/v1/program/students/{$studentTahfidz['student']->id}/report")
+            ->assertOk()
+            ->assertJsonCount(1, 'data.monthly_reports')
+            ->assertJsonCount(1, 'data.semester_reports');
+
+        // 5. Mismatch program_type & report_kind -> 422
+        $this->actingAs($teacherTahfidz['user'])
+            ->putJson("/api/v1/program/students/{$studentInklusi['student']->id}/report", [
+                'program_type' => 'inklusi',
+                'report_kind' => 'monthly',
+                'period' => 'November 2026',
+            ])
+            ->assertStatus(422);
+
+        // 6. Guru lain di luar kelas binaan -> 403
+        $this->actingAs($teacherOther['user'])
+            ->putJson("/api/v1/program/students/{$studentTahfidz['student']->id}/report", [
+                'program_type' => 'tahfidz',
+                'report_kind' => 'monthly',
+                'period' => 'November 2026',
+            ])
+            ->assertStatus(403);
+    }
 }

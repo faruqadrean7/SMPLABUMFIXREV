@@ -38,6 +38,8 @@ export default function StudentHafalanPage() {
   const lastGrade = profile?.last_tasmi_grade ?? '-';
   const evaluator = profile?.tasmi_evaluator ?? '-';
   const percentage = targetJuz > 0 ? Math.min(100, Math.round((currentJuz / targetJuz) * 100)) : 0;
+  const monthlyReports = Array.isArray(profile?.monthly_reports) ? profile.monthly_reports : [];
+  const semesterReports = Array.isArray(profile?.semester_reports) ? profile.semester_reports : [];
 
   return (
     <div className="flex flex-col gap-4 text-slate-900">
@@ -92,6 +94,91 @@ export default function StudentHafalanPage() {
             <span className="text-sm font-bold text-slate-900">{evaluator}</span>
           </div>
           <p className="text-xs text-slate-500 mt-2">Halaqah harian: 06:45 - 07:15 WIB</p>
+        </div>
+      </div>
+
+      {/* Rapor Bulanan & Rapor Akhir Semester Tahfidz */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+        <div className="p-4 rounded-xl bg-white border border-emerald-200 space-y-3">
+          <div className="flex items-center justify-between">
+            <div>
+              <h2 className="text-sm font-extrabold text-emerald-950">Rapor Bulanan Tahfidz</h2>
+              <p className="text-[11px] text-slate-500">Rekap capaian hafalan, tajwid, dan kelancaran per bulan</p>
+            </div>
+            <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-emerald-100 text-emerald-900">
+              {monthlyReports.length} Periode
+            </span>
+          </div>
+          {monthlyReports.length === 0 ? (
+            <p className="text-xs text-slate-500 p-4 border border-dashed border-slate-200 rounded-lg text-center">
+              Belum ada rapor bulanan yang diterbitkan pembina tahfidz.
+            </p>
+          ) : (
+            <div className="space-y-2.5">
+              {monthlyReports.slice().reverse().map((r: any, idx: number) => (
+                <div key={r.id ?? idx} className="p-3 rounded-lg bg-emerald-50/50 border border-emerald-100 text-xs space-y-1">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-bold text-slate-900">{r.title || r.period}</span>
+                    {r.grade && (
+                      <span className="px-2 py-0.5 rounded bg-emerald-800 text-white text-[10px] font-bold">
+                        Predikat {r.grade}
+                      </span>
+                    )}
+                  </div>
+                  <p className="text-slate-700">
+                    Periode: <strong>{r.period}</strong> · Surah: {r.surah_range || '-'}
+                    {typeof r.juz_achieved === 'number' ? ` · ${r.juz_achieved} Juz` : ''}
+                  </p>
+                  <p className="text-[11px] text-slate-600">
+                    Tajwid: {r.tajwid_score ?? '-'} · Kelancaran: {r.fluency_score ?? '-'} · Penguji: {r.evaluator || '-'}
+                  </p>
+                  {r.summary && <p className="text-[11px] text-slate-600 pt-1">{r.summary}</p>}
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+
+        <div className="p-4 rounded-xl bg-white border border-slate-200 space-y-3">
+          <div className="flex items-center justify-between">
+            <div>
+              <h2 className="text-sm font-extrabold text-slate-900">Rapor Akhir Semester Tahfidz</h2>
+              <p className="text-[11px] text-slate-500">Evaluasi akhir semester capaian juz dan mutqin</p>
+            </div>
+            <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-slate-100 text-slate-800">
+              {semesterReports.length} Semester
+            </span>
+          </div>
+          {semesterReports.length === 0 ? (
+            <p className="text-xs text-slate-500 p-4 border border-dashed border-slate-200 rounded-lg text-center">
+              Belum ada rapor akhir semester yang diterbitkan pembina tahfidz.
+            </p>
+          ) : (
+            <div className="space-y-2.5">
+              {semesterReports.slice().reverse().map((r: any, idx: number) => (
+                <div key={r.id ?? idx} className="p-3 rounded-lg bg-slate-50 border border-slate-200 text-xs space-y-1">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-bold text-slate-900">{r.title || r.period}</span>
+                    {(r.grade || typeof r.score === 'number') && (
+                      <span className="px-2 py-0.5 rounded bg-emerald-800 text-white text-[10px] font-bold">
+                        {typeof r.score === 'number' ? `Nilai ${r.score}` : ''}{r.grade ? ` (${r.grade})` : ''}
+                      </span>
+                    )}
+                  </div>
+                  <p className="text-slate-700">
+                    Periode: <strong>{r.period}</strong> · Surah: {r.surah_range || '-'}
+                  </p>
+                  <p className="text-[11px] text-slate-600">
+                    Tajwid: {r.tajwid_score ?? '-'} · Kelancaran: {r.fluency_score ?? '-'} · Penguji: {r.evaluator || '-'}
+                  </p>
+                  {r.summary && <p className="text-[11px] text-slate-600 pt-1">{r.summary}</p>}
+                  {r.recommendation && (
+                    <p className="text-[11px] text-emerald-800 font-medium">Rekomendasi: {r.recommendation}</p>
+                  )}
+                </div>
+              ))}
+            </div>
+          )}
         </div>
       </div>
 

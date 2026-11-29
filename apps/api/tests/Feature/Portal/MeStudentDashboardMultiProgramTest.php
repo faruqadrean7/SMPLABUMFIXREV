@@ -4,11 +4,16 @@ namespace Tests\Feature\Portal;
 
 use App\Models\AcademicYear;
 use App\Models\ClassStudent;
+use App\Models\Grade;
+use App\Models\GradeComponent;
 use App\Models\GradeLevel;
+use App\Models\GradePeriod;
 use App\Models\Role;
 use App\Models\SchoolClass;
+use App\Models\Semester;
 use App\Models\Student;
 use App\Models\StudentProgramProfile;
+use App\Models\Subject;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Hash;
@@ -305,5 +310,97 @@ class MeStudentDashboardMultiProgramTest extends TestCase
 
         $this->postJson('/api/v1/me/program/mutabaah', ['sholat_fardhu' => 5])
             ->assertStatus(401);
+    }
+
+    public function test_icp_student_dashboard_and_grades_highlight_special_subjects(): void
+    {
+        [$user, $student] = $this->createStudentWithProgram('icp', [
+            'cambridge_candidate_id' => 'CAM-TEST-01',
+            'checkpoint_readiness' => [
+                'English' => ['score' => 5.5, 'status' => 'Siap ujian'],
+                'Mathematics' => ['score' => 5.0, 'status' => 'Siap ujian'],
+                'Science' => ['score' => 4.5, 'status' => 'Latihan intensif'],
+            ],
+        ]);
+
+        $class = $student->classes()->firstOrFail();
+        $semester = Semester::create([
+            'academic_year_id' => $this->academicYear->id,
+            'name' => 'Ganjil',
+            'start_date' => '2024-07-15',
+            'end_date' => '2024-12-20',
+            'is_active' => true,
+        ]);
+
+        $eng = Subject::create(['code' => 'ICP-ENG', 'name' => 'English', 'subject_group' => 'khusus']);
+        $sbk = Subject::create(['code' => 'SBK', 'name' => 'Seni Budaya', 'subject_group' => 'wajib']);
+
+        $engComp = GradeComponent::create(['class_id' => $class->id, 'subject_id' => $eng->id, 'semester_id' => $semester->id, 'code' => 'TGS', 'name' => 'Tugas', 'weight' => 100]);
+        $sbkComp = GradeComponent::create(['class_id' => $class->id, 'subject_id' => $sbk->id, 'semester_id' => $semester->id, 'code' => 'TGS', 'name' => 'Tugas', 'weight' => 100]);
+        $period = GradePeriod::create(['semester_id' => $semester->id, 'month' => 11, 'status' => 'open']);
+
+        Grade::create(['student_id' => $student->id, 'component_id' => $engComp->id, 'period_id' => $period->id, 'value' => 92]);
+        Grade::create(['student_id' => $student->id, 'component_id' => $sbkComp->id, 'period_id' => $period->id, 'value' => 84]);
+
+        $dashRes = $this->actingAs($user, 'sanctum')->getJson('/api/v1/me/student-dashboard')->assertOk();
+        $dashRes->assertJsonCount(3, 'data.programProfile.special_subjects')
+            ->assertJsonPath('data.programProfile.special_subjects.0.subject', 'English')
+            ->assertJsonPath('data.programProfile.special_subjects.0.academic_score', 92)
+            ->assertJsonPath('data.programProfile.special_subjects.1.subject', 'Mathematics')
+            ->assertJsonPath('data.programProfile.special_subjects.2.subject', 'Science');
+
+        $gradesRes = $this->actingAs($user, 'sanctum')->getJson('/api/v1/me/grades')->assertOk();
+        $grades = collect($gradesRes->json('data'));
+        $this->assertTrue((bool) $grades->firstWhere('subjectCode', 'ICP-ENG')['isSpecialProgramSubject']);
+        $this->assertSame('ICP', $grades->firstWhere('subjectCode', 'ICP-ENG')['programTag']);
+        $this->assertFalse((bool) $grades->firstWhere('subjectCode', 'SBK')['isSpecialProgramSubject']);
+    }
+
+    public function test_tahfidz_and_inklusi_dashboards_expose_program_reports_and_reguler_computes_real_kktp(): void
+    {
+        [$tahfidzUser] = $this->createStudentWithProgram('tahfidz', [
+            'monthly_reports' => [['id' => 'm1', 'period' => 'November 2026', 'grade' => 'A']],
+            'semester_reports' => [['id' => 's1', 'period' => 'Ganjil 2026', 'score' => 90]],
+        ]);
+        $this->actingAs($tahfidzUser, 'sanctum')
+            ->getJson('/api/v1/me/student-dashboard')
+            ->assertOk()
+            ->assertJsonCount(1, 'data.programProfile.monthly_reports')
+            ->assertJsonCount(1, 'data.programProfile.semester_reports');
+
+        [$inklusiUser] = $this->createStudentWithProgram('inklusi', [
+            'special_reports' => [['id' => 'sp1', 'period' => 'Ganjil 2026', 'summary' => 'Mandiri']],
+        ]);
+        $this->actingAs($inklusiUser, 'sanctum')
+            ->getJson('/api/v1/me/student-dashboard')
+            ->assertOk()
+            ->assertJsonCount(1, 'data.programProfile.special_reports');
+
+        [$regUser, $regStudent] = $this->createStudentWithProgram('reguler');
+        // Without grades, kktp_summary must not be fabricated
+        $this->actingAs($regUser, 'sanctum')
+            ->getJson('/api/v1/me/student-dashboard')
+            ->assertOk()
+            ->assertJsonMissingPath('data.programProfile.kktp_summary');
+
+        $class = $regStudent->classes()->firstOrFail();
+        $semester = Semester::create([
+            'academic_year_id' => $this->academicYear->id,
+            'name' => 'Genap',
+            'start_date' => '2025-01-05',
+            'end_date' => '2025-06-20',
+            'is_active' => true,
+        ]);
+        $subj = Subject::create(['code' => 'IND', 'name' => 'Bahasa Indonesia', 'subject_group' => 'wajib']);
+        $comp = GradeComponent::create(['class_id' => $class->id, 'subject_id' => $subj->id, 'semester_id' => $semester->id, 'code' => 'TGS', 'name' => 'Tugas', 'weight' => 100]);
+        $period = GradePeriod::create(['semester_id' => $semester->id, 'month' => 2, 'status' => 'open']);
+        Grade::create(['student_id' => $regStudent->id, 'component_id' => $comp->id, 'period_id' => $period->id, 'value' => 88]);
+
+        $this->actingAs($regUser, 'sanctum')
+            ->getJson('/api/v1/me/student-dashboard')
+            ->assertOk()
+            ->assertJsonPath('data.programProfile.kktp_summary.total_subjects', 1)
+            ->assertJsonPath('data.programProfile.kktp_summary.tuntas_count', 1)
+            ->assertJsonPath('data.programProfile.kktp_summary.average_score', 88);
     }
 }

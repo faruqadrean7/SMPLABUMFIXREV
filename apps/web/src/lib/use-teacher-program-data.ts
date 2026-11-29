@@ -378,3 +378,40 @@ export function useGradeProgramSubmission() {
     },
   });
 }
+
+export interface UpsertProgramReportPayload {
+  student_id: string;
+  program_type: 'tahfidz' | 'inklusi';
+  report_kind: 'monthly' | 'semester' | 'special';
+  period: string;
+  title?: string;
+  summary?: string;
+  evaluator?: string;
+  grade?: string;
+  score?: number;
+  juz_achieved?: number;
+  surah_range?: string;
+  tajwid_score?: number;
+  fluency_score?: number;
+  domains?: Array<{ domain: string; level?: string; notes?: string }>;
+  recommendation?: string;
+  issued_at?: string;
+}
+
+export function useUpsertProgramReport() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (payload: UpsertProgramReportPayload) => {
+      const { student_id, ...body } = payload;
+      const res = await apiClient.put<ApiResponse<any>>(
+        `/program/students/${student_id}/report`,
+        body
+      );
+      return res.data.data;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['teacher-program-targets'] });
+      queryClient.invalidateQueries({ queryKey: ['student-dashboard'] });
+    },
+  });
+}

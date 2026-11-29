@@ -84,7 +84,11 @@ class MeStudentController extends Controller
             'reguler' => 'Siswa Program Reguler',
         ];
         $programBadge = $programBadges[$programType] ?? 'Siswa Program Reguler';
-        $programProfile = $student->programProfile?->meta_data ?? [];
+        $programProfile = is_array($student->programProfile?->meta_data)
+            ? $student->programProfile->meta_data
+            : [];
+
+        $programProfile = $this->enrichProgramProfile($student, $programType, $programProfile);
 
         // Presensi
         $totalAtt = Attendance::where('student_id', $student->id)->count();
@@ -303,6 +307,97 @@ class MeStudentController extends Controller
             return $this->errorResponse('Akses ditolak: Profil siswa tidak ditemukan.', 'FORBIDDEN', 403);
         }
 
+        $programType = $this->resolveProgramType($student);
+        $result = $this->computeSubjectGradeSummaries($student, $programType);
+
+        return $this->successResponse($result);
+    }
+
+    protected function isIcpSpecialSubject(?string $name, ?string $code): bool
+    {
+        $upperCode = strtoupper(trim((string) $code));
+        if (in_array($upperCode, ['ENG', 'ING', 'ICP-ENG', 'MAT', 'MTK', 'ICP-MAT', 'SCI', 'IPA', 'ICP-SCI'], true)) {
+            return true;
+        }
+
+        $lowerName = strtolower(trim((string) $name));
+        foreach (['english', 'bahasa inggris', 'mathematics', 'matematika', 'science', 'ipa'] as $needle) {
+            if ($lowerName !== '' && str_contains($lowerName, $needle)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * Memperkaya payload programProfile sesuai ketentuan program belajar siswa.
+     */
+    protected function enrichProgramProfile(Student $student, string $programType, array $profile): array
+    {
+        if ($programType === 'tahfidz') {
+            $profile['monthly_reports'] = array_values(is_array($profile['monthly_reports'] ?? null) ? $profile['monthly_reports'] : []);
+            $profile['semester_reports'] = array_values(is_array($profile['semester_reports'] ?? null) ? $profile['semester_reports'] : []);
+        } elseif ($programType === 'inklusi') {
+            $profile['special_reports'] = array_values(is_array($profile['special_reports'] ?? null) ? $profile['special_reports'] : []);
+        } elseif ($programType === 'icp') {
+            $gradeSummaries = $this->computeSubjectGradeSummaries($student, $programType);
+            $readiness = is_array($profile['checkpoint_readiness'] ?? null) ? $profile['checkpoint_readiness'] : [];
+            $existingSpecial = is_array($profile['special_subjects'] ?? null) ? $profile['special_subjects'] : [];
+
+            $bySubject = [];
+            foreach ($existingSpecial as $item) {
+                if (is_array($item) && ! empty($item['subject'])) {
+                    $bySubject[strtolower($item['subject'])] = $item;
+                }
+            }
+
+            $specialSubjects = [];
+            foreach (['English', 'Mathematics', 'Science'] as $subjName) {
+                $keyLower = strtolower($subjName);
+                $existing = $bySubject[$keyLower] ?? [];
+                $cp = $readiness[$subjName] ?? [];
+                $matchedGrade = collect($gradeSummaries)->first(function (array $g) use ($subjName) {
+                    $gName = strtolower((string) ($g['subjectName'] ?? ''));
+
+                    return match ($subjName) {
+                        'English' => str_contains($gName, 'english') || str_contains($gName, 'inggris'),
+                        'Mathematics' => str_contains($gName, 'math') || str_contains($gName, 'matematika'),
+                        'Science' => str_contains($gName, 'science') || str_contains($gName, 'ipa'),
+                        default => false,
+                    };
+                });
+
+                $specialSubjects[] = [
+                    'subject' => $subjName,
+                    'checkpoint_score' => $existing['checkpoint_score'] ?? ($cp['score'] ?? null),
+                    'target_score' => $existing['target_score'] ?? ($cp['target'] ?? 6.0),
+                    'status' => $existing['status'] ?? ($cp['status'] ?? null),
+                    'academic_score' => $existing['academic_score'] ?? ($matchedGrade['finalScore'] ?? null),
+                    'letter_grade' => $existing['letter_grade'] ?? ($matchedGrade['letterGrade'] ?? null),
+                ];
+            }
+            $profile['special_subjects'] = $specialSubjects;
+        } elseif ($programType === 'reguler' && empty($profile['kktp_summary'])) {
+            $gradeSummaries = $this->computeSubjectGradeSummaries($student, $programType);
+            $totalSubjects = count($gradeSummaries);
+            if ($totalSubjects > 0) {
+                $tuntasCount = count(array_filter($gradeSummaries, fn (array $g) => (bool) ($g['isPassed'] ?? false)));
+                $avgScore = round(array_sum(array_column($gradeSummaries, 'finalScore')) / $totalSubjects, 1);
+                $profile['kktp_summary'] = [
+                    'total_subjects' => $totalSubjects,
+                    'tuntas_count' => $tuntasCount,
+                    'remedial_count' => $totalSubjects - $tuntasCount,
+                    'average_score' => $avgScore,
+                ];
+            }
+        }
+
+        return $profile;
+    }
+
+    protected function computeSubjectGradeSummaries(Student $student, string $programType): array
+    {
         $student->loadMissing('classes');
         $classId = $student->classes->first()?->id;
 
@@ -345,6 +440,8 @@ class MeStudentController extends Controller
                 ? round($weighted / $totalWeight, 1)
                 : round((float) ($items->avg('value') ?? 0), 1);
 
+            $isSpecial = $programType === 'icp' && $this->isIcpSpecialSubject($subject?->name, $subject?->code);
+
             $result[] = [
                 'subjectId' => (string) $subjectId,
                 'subjectName' => $subject?->name ?? 'Mata Pelajaran',
@@ -360,12 +457,14 @@ class MeStudentController extends Controller
                 'letterGrade' => $finalScore >= 85 ? 'A' : ($finalScore >= 75 ? 'B' : ($finalScore >= 65 ? 'C' : 'D')),
                 'passingGrade' => $kktp,
                 'isPassed' => $finalScore >= $kktp,
+                'isSpecialProgramSubject' => $isSpecial,
+                'programTag' => $isSpecial ? 'ICP' : null,
             ];
         }
 
         usort($result, fn ($a, $b) => strcmp($a['subjectName'], $b['subjectName']));
 
-        return $this->successResponse($result);
+        return $result;
     }
 
     /**

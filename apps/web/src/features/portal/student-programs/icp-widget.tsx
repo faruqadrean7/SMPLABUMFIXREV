@@ -29,7 +29,21 @@ export function IcpWidget({ profile }: IcpWidgetProps) {
   // Anti-fabrikasi (AGENTS.md 6.2/9): tanpa data API, tampilkan state kosong jujur,
   // JANGAN mengarang skor checkpoint, kosakata, atau candidate ID.
   const readiness = profile?.checkpoint_readiness ?? null;
-  const hasReadiness = !!readiness && Object.keys(readiness).length > 0;
+  const specialSubjects = Array.isArray(profile?.special_subjects) && profile.special_subjects.length > 0
+    ? profile.special_subjects
+    : readiness
+    ? ['English', 'Mathematics', 'Science'].map((subject) => ({
+        subject,
+        checkpoint_score: readiness[subject]?.score ?? null,
+        target_score: readiness[subject]?.target ?? 6.0,
+        status: readiness[subject]?.status ?? null,
+        academic_score: null,
+        letter_grade: null,
+      }))
+    : [];
+  const hasSpecialSubjects = specialSubjects.some(
+    (s: any) => s.checkpoint_score !== null && s.checkpoint_score !== undefined || s.academic_score !== null && s.academic_score !== undefined
+  );
 
   const vocab = profile?.vocab_of_day ?? null;
 
@@ -111,27 +125,38 @@ export function IcpWidget({ profile }: IcpWidgetProps) {
       <div className="relative z-10 mt-3.5">
         {activeTab === 'ringkasan' && (
           <div className="grid grid-cols-1 md:grid-cols-12 gap-3.5">
-            {/* Checkpoint Scores */}
+            {/* Mapel Khusus ICP: English, Mathematics, Science */}
             <div className="md:col-span-7">
-              {hasReadiness ? (
+              <div className="flex items-center justify-between mb-2">
+                <span className="text-[10px] font-bold text-blue-900 uppercase tracking-wide">
+                  Mapel Khusus ICP (English, Mathematics, Science)
+                </span>
+                <span className="text-[10px] font-semibold text-slate-500">Cambridge Track</span>
+              </div>
+              {hasSpecialSubjects ? (
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-                  {Object.entries(readiness).map(([subject, data]: [string, any]) => (
+                  {specialSubjects.map((item: any) => (
                     <div
-                      key={subject}
+                      key={item.subject}
                       className="p-3 rounded-xl bg-blue-50/60 border border-blue-200/80 flex flex-col justify-between"
                     >
                       <div>
                         <span className="text-[10px] font-bold text-blue-900 uppercase tracking-wide">
-                          {subject}
+                          {item.subject}
                         </span>
                         <div className="mt-1.5 text-xl font-black text-slate-900">
-                          {data.score}
-                          <span className="text-[11px] text-slate-400 font-normal"> / 6.0</span>
+                          {item.checkpoint_score ?? '-'}
+                          <span className="text-[11px] text-slate-400 font-normal"> / {item.target_score ?? 6.0}</span>
                         </div>
+                        {typeof item.academic_score === 'number' && (
+                          <p className="text-[11px] text-slate-600 mt-0.5">
+                            Nilai Akademik: <strong>{item.academic_score}</strong> ({item.letter_grade ?? '-'})
+                          </p>
+                        )}
                       </div>
                       <div className="mt-2">
                         <span className="px-2 py-0.5 rounded-md text-[10px] font-bold bg-white text-blue-900 border border-blue-200 shadow-2xs">
-                          {data.status}
+                          {item.status ?? 'Aktif'}
                         </span>
                       </div>
                     </div>
@@ -139,7 +164,9 @@ export function IcpWidget({ profile }: IcpWidgetProps) {
                 </div>
               ) : (
                 <div className="h-full p-4 rounded-xl bg-blue-50/40 border border-dashed border-blue-200 flex items-center justify-center text-center">
-                  <p className="text-xs text-slate-500">Belum Ada Data Kesiapan Checkpoint</p>
+                  <p className="text-xs text-slate-500">
+                    Belum Ada Data Nilai Mapel Khusus ICP (English, Mathematics, Science)
+                  </p>
                 </div>
               )}
             </div>

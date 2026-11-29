@@ -9,12 +9,14 @@ use App\Models\ProgramTask;
 use App\Models\ProgramTaskSubmission;
 use App\Models\SchoolClass;
 use App\Models\Student;
+use App\Models\StudentProgramProfile;
 use App\Models\Teacher;
 use App\Models\TeachingAssignment;
 use App\Models\User;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Str;
 use Symfony\Component\HttpKernel\Exception\HttpException;
 
 class ProgramKhususService
@@ -1002,5 +1004,125 @@ class ProgramKhususService
         );
 
         return $submission->load(['student:id,full_name,nis', 'file', 'grader:id,username']);
+    }
+
+    // =========================================================================
+    // SECTION 3: RAPOR PROGRAM KHUSUS (TAHFIDZ BULANAN/SEMESTER & INKLUSI KHUSUS)
+    // =========================================================================
+
+    /**
+     * Guru/Admin: Ambil daftar rapor program khusus (Tahfidz bulanan/semester & Inklusi khusus) milik siswa.
+     */
+    public function getStudentProgramReport(User $user, string $studentId): array
+    {
+        $student = Student::with(['classes', 'programProfile'])->findOrFail($studentId);
+        $this->assertRecordSchoolAccess($user, $student->school_id);
+
+        $effectiveProgram = $this->resolveEffectiveProgram($student);
+        $this->ensureUserCanManageProgram($user, $effectiveProgram, null, $student->id);
+
+        $meta = is_array($student->programProfile?->meta_data) ? $student->programProfile->meta_data : [];
+
+        return [
+            'student_id' => $student->id,
+            'student_name' => $student->full_name,
+            'nis' => $student->nis,
+            'program_type' => $effectiveProgram,
+            'monthly_reports' => array_values($meta['monthly_reports'] ?? []),
+            'semester_reports' => array_values($meta['semester_reports'] ?? []),
+            'special_reports' => array_values($meta['special_reports'] ?? []),
+        ];
+    }
+
+    /**
+     * Guru/Admin: Simpan atau perbarui rapor program khusus siswa (Tahfidz / Inklusi).
+     */
+    public function upsertStudentProgramReport(User $user, string $studentId, array $data, ?Request $request = null): StudentProgramProfile
+    {
+        $student = Student::with(['classes', 'programProfile'])->findOrFail($studentId);
+        $this->assertRecordSchoolAccess($user, $student->school_id);
+
+        $programType = $data['program_type'];
+        $reportKind = $data['report_kind'];
+
+        if ($programType === 'tahfidz' && ! in_array($reportKind, ['monthly', 'semester'], true)) {
+            throw new HttpException(422, 'Program Tahfidz hanya mendukung rapor bulanan (monthly) atau akhir semester (semester).');
+        }
+
+        if ($programType === 'inklusi' && $reportKind !== 'special') {
+            throw new HttpException(422, 'Program Inklusi hanya mendukung rapor khusus (special).');
+        }
+
+        $this->ensureUserCanManageProgram($user, $programType, null, $student->id);
+
+        $profile = StudentProgramProfile::firstOrNew(['student_id' => $student->id]);
+        $oldMeta = is_array($profile->meta_data) ? $profile->meta_data : [];
+        $meta = $oldMeta;
+
+        $bucketKey = match ($reportKind) {
+            'monthly' => 'monthly_reports',
+            'semester' => 'semester_reports',
+            default => 'special_reports',
+        };
+
+        $existingList = is_array($meta[$bucketKey] ?? null) ? $meta[$bucketKey] : [];
+        $period = trim((string) $data['period']);
+
+        $existingEntry = collect($existingList)->first(
+            fn ($item) => is_array($item) && ($item['period'] ?? null) === $period
+        );
+
+        $entry = array_filter([
+            'id' => $existingEntry['id'] ?? (string) Str::uuid7(),
+            'report_kind' => $reportKind,
+            'period' => $period,
+            'title' => $data['title'] ?? ($existingEntry['title'] ?? null),
+            'summary' => $data['summary'] ?? ($existingEntry['summary'] ?? null),
+            'evaluator' => $data['evaluator'] ?? ($existingEntry['evaluator'] ?? $user->username),
+            'grade' => $data['grade'] ?? ($existingEntry['grade'] ?? null),
+            'score' => array_key_exists('score', $data) ? ($data['score'] !== null ? (float) $data['score'] : null) : ($existingEntry['score'] ?? null),
+            'juz_achieved' => array_key_exists('juz_achieved', $data) ? ($data['juz_achieved'] !== null ? (float) $data['juz_achieved'] : null) : ($existingEntry['juz_achieved'] ?? null),
+            'surah_range' => $data['surah_range'] ?? ($existingEntry['surah_range'] ?? null),
+            'tajwid_score' => array_key_exists('tajwid_score', $data) ? ($data['tajwid_score'] !== null ? (float) $data['tajwid_score'] : null) : ($existingEntry['tajwid_score'] ?? null),
+            'fluency_score' => array_key_exists('fluency_score', $data) ? ($data['fluency_score'] !== null ? (float) $data['fluency_score'] : null) : ($existingEntry['fluency_score'] ?? null),
+            'domains' => $data['domains'] ?? ($existingEntry['domains'] ?? null),
+            'recommendation' => $data['recommendation'] ?? ($existingEntry['recommendation'] ?? null),
+            'issued_at' => $data['issued_at'] ?? ($existingEntry['issued_at'] ?? now()->toDateString()),
+            'updated_at' => now()->toIso8601String(),
+            'updated_by' => $user->id,
+        ], fn ($v) => $v !== null);
+
+        $replaced = false;
+        $updatedList = [];
+        foreach ($existingList as $item) {
+            if (is_array($item) && ($item['period'] ?? null) === $period) {
+                $updatedList[] = $entry;
+                $replaced = true;
+            } else {
+                $updatedList[] = $item;
+            }
+        }
+        if (! $replaced) {
+            $updatedList[] = $entry;
+        }
+
+        $meta[$bucketKey] = array_values($updatedList);
+
+        $profile->program_type = $programType;
+        $profile->meta_data = $meta;
+        $profile->save();
+
+        app(AuditLogService::class)->record(
+            action: 'program.report.upsert',
+            entity: 'student_program_profiles',
+            entityId: $profile->id,
+            oldValues: [$bucketKey => $oldMeta[$bucketKey] ?? []],
+            newValues: ['student_id' => $student->id, 'program_type' => $programType, $bucketKey => $entry],
+            actor: $user,
+            request: $request,
+            isAuthoritative: true
+        );
+
+        return $profile->fresh();
     }
 }

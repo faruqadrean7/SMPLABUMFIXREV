@@ -34,7 +34,21 @@ export default function StudentCambridgePage() {
   const profile = studentDash?.programProfile as any;
   const candidateId = profile?.cambridge_candidate_id || '-';
   const readiness = profile?.checkpoint_readiness || {};
-  const readinessEntries = Object.entries(readiness);
+  const specialSubjects = Array.isArray(profile?.special_subjects) && profile.special_subjects.length > 0
+    ? profile.special_subjects
+    : ['English', 'Mathematics', 'Science'].map((subject) => ({
+        subject,
+        checkpoint_score: readiness[subject]?.score ?? null,
+        target_score: readiness[subject]?.target ?? 6.0,
+        status: readiness[subject]?.status ?? null,
+        academic_score: null,
+        letter_grade: null,
+      }));
+  const hasSpecialData = specialSubjects.some(
+    (s: any) =>
+      (s.checkpoint_score !== null && s.checkpoint_score !== undefined) ||
+      (s.academic_score !== null && s.academic_score !== undefined)
+  );
 
   return (
     <div className="flex flex-col gap-4 text-slate-900">
@@ -59,36 +73,49 @@ export default function StudentCambridgePage() {
         </Link>
       </div>
 
-      {/* Checkpoint Cards */}
-      {readinessEntries.length === 0 ? (
-        <div className="p-8 text-center rounded-xl bg-white border border-slate-200">
-          <Award className="w-8 h-8 text-slate-400 mx-auto mb-2 opacity-60" />
-          <p className="text-xs font-bold text-slate-700">Belum Ada Data Kesiapan Checkpoint</p>
-          <p className="text-[11px] text-slate-500 mt-1">
-            Data evaluasi kesiapan ujian Cambridge belum dimasukkan oleh tim kurikulum ICP.
-          </p>
+      {/* Mapel Khusus ICP (English, Mathematics, Science) & Checkpoint Cards */}
+      <div className="space-y-2">
+        <div className="flex items-center justify-between">
+          <h2 className="text-xs font-extrabold uppercase tracking-wide text-blue-950">
+            Mapel Khusus ICP (English, Mathematics, Science)
+          </h2>
+          <span className="text-[11px] font-semibold text-slate-500">Kurikulum Cambridge Checkpoint</span>
         </div>
-      ) : (
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-          {readinessEntries.map(([subject, data]: [string, any]) => (
-            <div key={subject} className="p-4 rounded-xl bg-white border border-slate-200 flex flex-col justify-between">
-              <div>
-                <span className="text-xs font-semibold text-blue-900 uppercase tracking-wide">
-                  Checkpoint {subject.toUpperCase()}
-                </span>
-                <div className="mt-2 text-2xl font-extrabold text-slate-900">
-                  Score: {data?.score ?? '-'} <span className="text-xs text-slate-400 font-normal">/ 6.0</span>
+        {!hasSpecialData ? (
+          <div className="p-8 text-center rounded-xl bg-white border border-slate-200">
+            <Award className="w-8 h-8 text-slate-400 mx-auto mb-2 opacity-60" />
+            <p className="text-xs font-bold text-slate-700">Belum Ada Data Mapel Khusus &amp; Kesiapan Checkpoint</p>
+            <p className="text-[11px] text-slate-500 mt-1">
+              Data evaluasi mapel English, Mathematics, dan Science belum dimasukkan oleh tim kurikulum ICP.
+            </p>
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+            {specialSubjects.map((item: any) => (
+              <div key={item.subject} className="p-4 rounded-xl bg-white border border-blue-200 flex flex-col justify-between">
+                <div>
+                  <span className="text-xs font-bold text-blue-900 uppercase tracking-wide">
+                    Mapel Khusus · {item.subject}
+                  </span>
+                  <div className="mt-2 text-2xl font-extrabold text-slate-900">
+                    Band: {item.checkpoint_score ?? '-'} <span className="text-xs text-slate-400 font-normal">/ {item.target_score ?? 6.0}</span>
+                  </div>
+                  {typeof item.academic_score === 'number' && (
+                    <p className="text-xs text-slate-600 mt-1">
+                      Nilai Akademik: <strong>{item.academic_score}</strong> ({item.letter_grade ?? '-'})
+                    </p>
+                  )}
+                </div>
+                <div className="mt-3">
+                  <span className="px-2.5 py-0.5 rounded-full text-xs font-bold bg-blue-50 text-blue-900 border border-blue-200">
+                    Status: {item.status ?? 'Aktif'}
+                  </span>
                 </div>
               </div>
-              <div className="mt-3">
-                <span className="px-2.5 py-0.5 rounded-full text-xs font-bold bg-blue-50 text-blue-900 border border-blue-200">
-                  Status: {data?.status ?? '-'}
-                </span>
-              </div>
-            </div>
-          ))}
-        </div>
-      )}
+            ))}
+          </div>
+        )}
+      </div>
 
       {/* Program Tasks Section */}
       <ProgramTasksCard

@@ -24,6 +24,7 @@ describe('GURU-PROG-01: Panel Kelola Program Khusus Guru Pembina', () => {
   const mockCreateTask = vi.fn();
   const mockCreateTarget = vi.fn();
   const mockGradeSubmission = vi.fn();
+  const mockUpsertReport = vi.fn();
 
   const userWithPermission: User = {
     id: 'user-guru-1',
@@ -206,6 +207,11 @@ describe('GURU-PROG-01: Panel Kelola Program Khusus Guru Pembina', () => {
 
     vi.spyOn(TeacherProgramDataModule, 'useGradeProgramSubmission').mockReturnValue({
       mutateAsync: mockGradeSubmission.mockResolvedValue({ id: 'sub-1', score: 95 }),
+      isPending: false,
+    } as any);
+
+    vi.spyOn(TeacherProgramDataModule, 'useUpsertProgramReport').mockReturnValue({
+      mutateAsync: mockUpsertReport.mockResolvedValue({ id: 'profile-1' }),
       isPending: false,
     } as any);
   });
@@ -419,5 +425,29 @@ describe('GURU-PROG-01: Panel Kelola Program Khusus Guru Pembina', () => {
     const targetTab = screen.getByRole('button', { name: /Target Capaian/i });
     fireEvent.click(targetTab);
     expect(screen.queryByRole('button', { name: /Tambah Target Siswa/i })).not.toBeInTheDocument();
+  });
+
+  it('GURU-PROG-02: Guru pembina dapat menerbitkan Rapor Program Tahfidz melalui tab Rapor Program', async () => {
+    render(<TeacherProgramKhususPage />);
+
+    const raporTab = screen.getByRole('button', { name: /Rapor Program/i });
+    fireEvent.click(raporTab);
+
+    const studentInput = screen.getByPlaceholderText(/Contoh: 01a19f45/i);
+    fireEvent.change(studentInput, { target: { value: '01a19f45-0000-0000-0000-000000000009' } });
+
+    const submitBtn = screen.getByRole('button', { name: /Simpan Rapor Program/i });
+    fireEvent.click(submitBtn);
+
+    await waitFor(() => {
+      expect(mockUpsertReport).toHaveBeenCalledWith(
+        expect.objectContaining({
+          student_id: '01a19f45-0000-0000-0000-000000000009',
+          program_type: 'tahfidz',
+          report_kind: 'monthly',
+          period: 'November 2026',
+        })
+      );
+    });
   });
 });

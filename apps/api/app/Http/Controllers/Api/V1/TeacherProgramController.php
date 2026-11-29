@@ -10,6 +10,7 @@ use App\Http\Requests\Program\StoreProgramTaskRequest;
 use App\Http\Requests\Program\UpdateProgramMaterialRequest;
 use App\Http\Requests\Program\UpdateProgramTargetRequest;
 use App\Http\Requests\Program\UpdateProgramTaskRequest;
+use App\Http\Requests\Program\UpsertProgramReportRequest;
 use App\Services\ProgramKhususService;
 use App\Traits\ApiResponse;
 use Illuminate\Http\JsonResponse;
@@ -290,6 +291,51 @@ class TeacherProgramController extends Controller
             report($e);
 
             return $this->errorResponse('Terjadi kesalahan saat menyimpan penilaian tugas.', 'INTERNAL_ERROR', 500);
+        }
+    }
+
+    // =========================================================================
+    // RAPOR PROGRAM KHUSUS (TAHFIDZ & INKLUSI)
+    // =========================================================================
+
+    /**
+     * GET /api/v1/program/students/{studentId}/report
+     */
+    public function showStudentReport(Request $request, string $studentId): JsonResponse
+    {
+        try {
+            $report = $this->service->getStudentProgramReport($request->user(), $studentId);
+
+            return $this->successResponse($report);
+        } catch (HttpException $e) {
+            return $this->handleHttpException($e);
+        } catch (Throwable $e) {
+            report($e);
+
+            return $this->errorResponse('Terjadi kesalahan saat memuat rapor program khusus siswa.', 'INTERNAL_ERROR', 500);
+        }
+    }
+
+    /**
+     * PUT /api/v1/program/students/{studentId}/report
+     */
+    public function upsertStudentReport(UpsertProgramReportRequest $request, string $studentId): JsonResponse
+    {
+        try {
+            $profile = $this->service->upsertStudentProgramReport(
+                $request->user(),
+                $studentId,
+                $request->validated(),
+                $request
+            );
+
+            return $this->successResponse($profile, 200, ['message' => 'Rapor program khusus siswa berhasil disimpan.']);
+        } catch (HttpException $e) {
+            return $this->handleHttpException($e);
+        } catch (Throwable $e) {
+            report($e);
+
+            return $this->errorResponse('Terjadi kesalahan saat menyimpan rapor program khusus siswa.', 'INTERNAL_ERROR', 500);
         }
     }
 
