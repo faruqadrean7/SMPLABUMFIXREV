@@ -6,6 +6,7 @@ import { usePathname } from 'next/navigation';
 import {
   BookOpen,
   CheckSquare,
+  ClipboardCheck,
   LayoutDashboard,
   LogOut,
   GraduationCap,
@@ -29,9 +30,11 @@ import {
 import { useAuth } from '@/providers/auth-provider';
 import { RoleGuard } from '@/components/shared/role-guard';
 import { RoleSwitcher } from '@/components/shell/shared/role-switcher';
+import { MobileBottomNav } from '@/components/shell/shared/mobile-bottom-nav';
 import { NotificationBell } from '@/components/notifications/notification-bell';
 import { useActiveAcademicYearLabel } from '@/lib/use-active-academic-year';
 import { useTeacherClasses, useTeacherSubjects } from '@/lib/use-teacher-data';
+import { SchoolLogo } from '@/components/brand/school-logo';
 
 interface NavLinkItem {
   name: string;
@@ -116,7 +119,7 @@ export default function TeacherLayout({ children }: { children: React.ReactNode 
       items: [
         { name: 'Ringkasan KBM', href: '/portal/guru/dashboard', icon: LayoutDashboard },
         { name: 'Jadwal Mengajar', href: '/portal/guru/jadwal', icon: Calendar },
-        { name: 'Presensi Kelas', href: '/portal/guru/presensi', icon: CheckSquare },
+        { name: 'Presensi Kelas', href: '/portal/guru/presensi', icon: ClipboardCheck },
         { name: 'Jurnal Mengajar', href: '/portal/guru/jurnal', icon: CalendarCheck },
         { name: 'Tugas & Penilaian', href: '/portal/guru/tugas', icon: CheckSquare },
         { name: 'Buku Nilai Ledger', href: '/portal/guru/nilai', icon: FileSpreadsheet },
@@ -151,6 +154,33 @@ export default function TeacherLayout({ children }: { children: React.ReactNode 
     },
   ];
 
+  const mobileNavItems = [
+    {
+      label: 'Beranda',
+      href: '/portal/guru/dashboard',
+      icon: LayoutDashboard,
+      isActive: normalizedPathname === '/portal/guru/dashboard',
+    },
+    {
+      label: 'Jadwal',
+      href: '/portal/guru/jadwal',
+      icon: Calendar,
+      isActive: normalizedPathname === '/portal/guru/jadwal' || normalizedPathname.startsWith('/portal/guru/jadwal/'),
+    },
+    {
+      label: 'Jurnal',
+      href: '/portal/guru/jurnal',
+      icon: CalendarCheck,
+      isActive: normalizedPathname === '/portal/guru/jurnal' || normalizedPathname.startsWith('/portal/guru/jurnal/'),
+    },
+    {
+      label: 'Nilai',
+      href: '/portal/guru/nilai',
+      icon: FileSpreadsheet,
+      isActive: normalizedPathname === '/portal/guru/nilai' || normalizedPathname.startsWith('/portal/guru/nilai/'),
+    },
+  ];
+
   return (
     <RoleGuard
       portal="guru"
@@ -158,7 +188,7 @@ export default function TeacherLayout({ children }: { children: React.ReactNode 
       deniedTitle="Akses Portal Guru Ditolak"
       deniedDescription="Halaman ini hanya dapat diakses oleh dewan guru, wali kelas, dan administrator SMP Laboratorium UM."
     >
-      <div className="flex min-h-screen bg-slate-100 text-slate-900 font-sans">
+      <div className="portal-guru guru-bg flex min-h-screen text-slate-900 font-sans">
         {/* ─── OVERLAY DRAWER (mobile) ─── */}
         {isSidebarOpen && (
           <div
@@ -177,9 +207,7 @@ export default function TeacherLayout({ children }: { children: React.ReactNode 
         >
           {/* Brand Header */}
           <div className="px-5 py-4 border-b border-slate-100 flex items-center gap-3 bg-white">
-            <div className="w-10 h-10 rounded-xl bg-blue-900 text-white flex items-center justify-center font-bold text-lg shrink-0 shadow-xs">
-              <School className="w-5 h-5 text-white" />
-            </div>
+            <SchoolLogo size={40} className="shadow-xs" />
             <div className="min-w-0 flex-1">
               <h1 className="font-extrabold text-sm text-slate-900 tracking-tight leading-tight">LABSCHOOL UM</h1>
               <p className="text-xs text-slate-500 font-medium truncate">Portal Pembelajaran Guru</p>
@@ -275,9 +303,9 @@ export default function TeacherLayout({ children }: { children: React.ReactNode 
         {/* ─── MAIN CONTENT AREA ─── */}
         <div className="flex-1 min-w-0 flex flex-col min-h-screen lg:ml-72">
           {/* Top Navbar */}
-          <header className="h-16 bg-white border-b border-slate-200/90 sticky top-0 z-20 flex items-center justify-between gap-2 px-3 sm:px-6 lg:px-8 shadow-xs">
+          <header className="h-16 bg-white/95 backdrop-blur-md border-b border-slate-200/90 sticky top-0 z-20 flex items-center justify-between gap-2 px-3 sm:px-6 lg:px-8 shadow-xs">
             {/* Left: hamburger (mobile) + dynamic teaching context */}
-            <div className="flex items-center gap-2.5 min-w-0">
+            <div className="flex items-center gap-2 min-w-0">
               <button
                 type="button"
                 onClick={() => setIsSidebarOpen(true)}
@@ -287,6 +315,14 @@ export default function TeacherLayout({ children }: { children: React.ReactNode 
               >
                 <Menu className="w-5 h-5" />
               </button>
+              <div className="flex sm:hidden items-center gap-1.5 min-w-0">
+                <span className="font-bold text-xs text-slate-900 truncate max-w-[8.5rem]">
+                  {teacherDisplayName.split(',')[0]}
+                </span>
+                <span className="px-1.5 py-0.5 rounded-md text-[10px] font-bold bg-blue-50 text-blue-900 border border-blue-200 shrink-0">
+                  {roleLabel}
+                </span>
+              </div>
               <div className="hidden sm:flex items-center gap-2 text-xs min-w-0">
                 <span className="font-medium text-slate-400 uppercase tracking-wider text-[11px]">
                   Portal Guru & LMS
@@ -310,7 +346,7 @@ export default function TeacherLayout({ children }: { children: React.ReactNode 
             </div>
 
             {/* Right Header Actions */}
-            <div className="flex items-center gap-2.5 sm:gap-3">
+            <div className="flex items-center gap-2 sm:gap-3 shrink-0">
               {/* Dynamic Academic Year Pill */}
               <div className="hidden sm:flex items-center gap-2 px-3 py-1.5 rounded-lg border border-slate-200 bg-slate-50 text-xs font-medium text-slate-600">
                 <CalendarCheck className="w-3.5 h-3.5 text-slate-500" />
@@ -327,7 +363,7 @@ export default function TeacherLayout({ children }: { children: React.ReactNode 
               <NotificationBell portal="guru" />
 
               {/* Avatar Pill */}
-              <div className="flex items-center gap-2.5 pl-3 border-l border-slate-200">
+              <div className="flex items-center gap-2.5 pl-2 sm:pl-3 border-l border-slate-200">
                 {avatarUrl ? (
                   <img
                     src={avatarUrl}
@@ -348,8 +384,16 @@ export default function TeacherLayout({ children }: { children: React.ReactNode 
           </header>
 
           {/* Fluid Page Body Container */}
-          <main className="flex-1 w-full min-w-0 px-3 sm:px-6 xl:px-8 py-3 sm:py-4 xl:py-5">{children}</main>
+          <main className="flex-1 w-full min-w-0 px-3 sm:px-6 xl:px-8 py-3 sm:py-4 xl:py-5 pb-20 lg:pb-5">{children}</main>
         </div>
+
+        <MobileBottomNav
+          theme="guru"
+          items={mobileNavItems}
+          onOpenMenu={() => setIsSidebarOpen(true)}
+          menuOpen={isSidebarOpen}
+          ariaLabel="Navigasi cepat portal guru"
+        />
       </div>
     </RoleGuard>
   );

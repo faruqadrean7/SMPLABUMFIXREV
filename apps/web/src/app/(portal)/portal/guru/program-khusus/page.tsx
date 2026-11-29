@@ -53,8 +53,11 @@ import {
 import { useTeacherClasses } from '@/lib/use-teacher-data';
 import { PermissionGate } from '@/components/shared/permission-gate';
 import { ConfirmDialog } from '@/components/shared/confirm-dialog';
+import { TahfidzAssessmentPanel } from '@/features/portal/guru/tahfidz-assessment-panel';
 import { toast } from '@/components/ui/toast';
 import { cn } from '@/lib/utils';
+import { useAuth } from '@/providers/auth-provider';
+import { canManageTahfidz } from '@/lib/rbac/evaluator';
 
 // =========================================================================
 // ZOD SCHEMAS
@@ -122,7 +125,9 @@ type GradingFormValues = z.infer<typeof gradingFormSchema>;
 type ReportFormValues = z.infer<typeof reportFormSchema>;
 
 export default function TeacherProgramKhususPage() {
-  const [activeTab, setActiveTab] = useState<'materi' | 'tugas' | 'target' | 'rapor'>('materi');
+  const { user } = useAuth();
+  const allowTahfidzGrading = canManageTahfidz(user);
+  const [activeTab, setActiveTab] = useState<'materi' | 'tugas' | 'target' | 'rapor' | 'tahfidz'>('materi');
   const [selectedProgram, setSelectedProgram] = useState<string>('all');
   const [searchQuery, setSearchQuery] = useState<string>('');
 
@@ -581,6 +586,19 @@ export default function TeacherProgramKhususPage() {
           >
             <Award className="w-3.5 h-3.5" /> Rapor Program
           </button>
+          {allowTahfidzGrading && (
+            <button
+              onClick={() => setActiveTab('tahfidz')}
+              className={cn(
+                'px-3.5 py-1.5 rounded-md transition-all inline-flex items-center gap-1.5 cursor-pointer',
+                activeTab === 'tahfidz'
+                  ? 'bg-white text-emerald-900 shadow-2xs font-extrabold'
+                  : 'text-slate-600 hover:text-slate-900'
+              )}
+            >
+              <Award className="w-3.5 h-3.5" /> Penilaian Tahfidz
+            </button>
+          )}
         </div>
 
         <div className="relative w-full sm:w-64">
@@ -1230,6 +1248,13 @@ export default function TeacherProgramKhususPage() {
             </form>
           </PermissionGate>
         </div>
+      )}
+
+      {/* =====================================================================
+          TAB 5: PENILAIAN TAHFIDZ PER SURAH & PROGRES HAFALAN (KHUSUS GURU TAHFIDZ / ADMIN)
+          ===================================================================== */}
+      {activeTab === 'tahfidz' && allowTahfidzGrading && (
+        <TahfidzAssessmentPanel searchQuery={searchQuery} />
       )}
 
       {/* =====================================================================

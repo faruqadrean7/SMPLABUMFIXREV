@@ -1,6 +1,7 @@
 import React, { Suspense } from 'react';
 import { Metadata } from 'next';
 import { AdminLoginForm } from '@/features/auth/admin-login-form';
+import { SchoolLogo } from '@/components/brand/school-logo';
 import { ShieldAlert } from 'lucide-react';
 
 export const metadata: Metadata = {
@@ -15,8 +16,8 @@ export default function SecretAdminGatePage() {
   return (
     <div className="min-h-screen bg-slate-900 flex flex-col justify-center py-12 sm:px-6 lg:px-8">
       <div className="sm:mx-auto sm:w-full sm:max-w-md text-center">
-        <div className="inline-flex h-14 w-14 items-center justify-center rounded-xl bg-slate-800 text-amber-400 border border-slate-700 shadow-lg mb-4">
-          <ShieldAlert className="h-8 w-8" />
+        <div className="mb-4 flex justify-center">
+          <SchoolLogo size={72} className="shadow-lg ring-2 ring-white/25" priority />
         </div>
         <h1 className="text-xl font-bold tracking-tight text-white">
           SISTLABUM Back-Office Gateway

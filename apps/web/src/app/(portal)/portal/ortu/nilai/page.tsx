@@ -3,15 +3,21 @@
 import React, { useState } from 'react';
 import { FileCheck2 } from 'lucide-react';
 import { useGuardian } from '@/lib/guardian-context';
+import { useChildTahfidz } from '@/lib/use-guardian-data';
 import { LoadingSpinner } from '@/components/shared/loading-spinner';
 import { ErrorState } from '@/components/shared/error-state';
 import { EmptyState } from '@/components/shared/empty-state';
 import { StudentReportPortalSection } from '@/components/shared/student-report-portal-section';
+import { TahfidzRecordsView } from '@/components/shared/tahfidz-records-view';
 
 export default function OrtuNilaiPage() {
-  const [activeTab, setActiveTab] = useState<'nilai' | 'progress' | 'semester'>('nilai');
+  const [activeTab, setActiveTab] = useState<'nilai' | 'progress' | 'semester' | 'tahfidz'>('nilai');
   const { guardian, activeChild, activeChildId, setActiveChildId, activeGrades, isLoading, isError, refetchAll } =
     useGuardian();
+  const childTahfidzQuery = useChildTahfidz(activeChildId);
+  const showTahfidzTab =
+    childTahfidzQuery?.data?.program_type === 'tahfidz' ||
+    (childTahfidzQuery?.data?.records?.length ?? 0) > 0;
   const children = guardian?.children ?? [];
   const grades = (activeGrades ?? []).filter((g) => typeof g.final_score === 'number');
 
@@ -53,6 +59,7 @@ export default function OrtuNilaiPage() {
           { key: 'nilai' as const, label: 'Nilai Mapel' },
           { key: 'progress' as const, label: 'E-Progress Report' },
           { key: 'semester' as const, label: 'E-Rapor Semester' },
+          ...(showTahfidzTab ? [{ key: 'tahfidz' as const, label: 'Capaian Tahfidz' }] : []),
         ].map((tab) => (
           <button
             key={tab.key}
@@ -126,6 +133,16 @@ export default function OrtuNilaiPage() {
 
         {activeTab === 'semester' && (
           <StudentReportPortalSection mode="semester" studentId={activeChildId || undefined} />
+        )}
+
+        {activeTab === 'tahfidz' && (
+          <TahfidzRecordsView
+            data={childTahfidzQuery?.data}
+            isLoading={Boolean(childTahfidzQuery?.isLoading)}
+            isError={Boolean(childTahfidzQuery?.isError)}
+            onRetry={() => childTahfidzQuery?.refetch?.()}
+            showSummaryBanner
+          />
         )}
       </div>
     </div>

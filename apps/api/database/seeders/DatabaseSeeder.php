@@ -2,12 +2,17 @@
 
 namespace Database\Seeders;
 
+use App\Models\GradeLevel;
 use App\Models\PaymentProviderSetting;
 use App\Models\Permission;
+use App\Models\PPDBRequirement;
+use App\Models\PPDBTrack;
+use App\Models\PPDBWave;
 use App\Models\Role;
 use App\Models\School;
 use App\Models\User;
 use Illuminate\Database\Seeder;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Hash;
 
 class DatabaseSeeder extends Seeder
@@ -32,9 +37,9 @@ class DatabaseSeeder extends Seeder
         );
 
         // 0.1 Canonical Grade Levels (SMP: VII, VIII, IX)
-        \App\Models\GradeLevel::firstOrCreate(['school_id' => $school->id, 'sort_order' => 7], ['name' => 'Kelas VII']);
-        \App\Models\GradeLevel::firstOrCreate(['school_id' => $school->id, 'sort_order' => 8], ['name' => 'Kelas VIII']);
-        \App\Models\GradeLevel::firstOrCreate(['school_id' => $school->id, 'sort_order' => 9], ['name' => 'Kelas IX']);
+        GradeLevel::firstOrCreate(['school_id' => $school->id, 'sort_order' => 7], ['name' => 'Kelas VII']);
+        GradeLevel::firstOrCreate(['school_id' => $school->id, 'sort_order' => 8], ['name' => 'Kelas VIII']);
+        GradeLevel::firstOrCreate(['school_id' => $school->id, 'sort_order' => 9], ['name' => 'Kelas IX']);
 
         // 1. Roles
         $rolesData = [
@@ -42,6 +47,7 @@ class DatabaseSeeder extends Seeder
             ['code' => 'admin_tu', 'name' => 'Admin Tata Usaha'],
             ['code' => 'principal', 'name' => 'Kepala Sekolah'],
             ['code' => 'teacher', 'name' => 'Guru Mata Pelajaran'],
+            ['code' => 'tahfidz_teacher', 'name' => 'Guru Khusus Tahfidz Al-Qur\'an'],
             ['code' => 'homeroom', 'name' => 'Wali Kelas'],
             ['code' => 'counselor', 'name' => 'Guru BK (Bimbingan Konseling)'],
             ['code' => 'facility_staff', 'name' => 'Staf Sarana & Prasarana'],
@@ -102,6 +108,7 @@ class DatabaseSeeder extends Seeder
             ['code' => 'academic.grade.write', 'description' => 'Menginput nilai'],
             ['code' => 'academic.report.generate', 'description' => 'Mencetak rapor'],
             ['code' => 'program.manage', 'description' => 'Mengelola materi, tugas, dan target program khusus'],
+            ['code' => 'tahfidz.manage', 'description' => 'Mengelola penilaian hafalan per surah dan progres Tahfidz'],
 
             // CBT
             ['code' => 'cbt.bank.write', 'description' => 'Mengelola bank soal'],
@@ -250,6 +257,20 @@ class DatabaseSeeder extends Seeder
             'student.point.read',
             'student.point.write',
             'program.manage',
+        ]);
+
+        // 3b. Guru Khusus Tahfidz Al-Qur'an (tahfidz_teacher)
+        $assignRolePermissions('tahfidz_teacher', [
+            'academic.schedule.read',
+            'academic.journal.read',
+            'academic.journal.write',
+            'academic.attendance.read',
+            'academic.attendance.write',
+            'academic.grade.read',
+            'academic.grade.write',
+            'student.point.read',
+            'program.manage',
+            'tahfidz.manage',
         ]);
 
         // 4. Wali Kelas (homeroom)
@@ -417,13 +438,13 @@ class DatabaseSeeder extends Seeder
         );
 
         // 5. Default Active PPDB Wave & SMP Tracks
-        $ppdbWave = \App\Models\PPDBWave::firstOrCreate(
+        $ppdbWave = PPDBWave::firstOrCreate(
             ['name' => 'Gelombang 1 Reguler & Prestasi 2026/2027'],
             [
                 'school_id' => $school->id,
-                'open_at' => \Illuminate\Support\Carbon::now()->subDays(5),
-                'close_at' => \Illuminate\Support\Carbon::now()->addDays(60),
-                'result_publish_at' => \Illuminate\Support\Carbon::now()->addDays(65),
+                'open_at' => Carbon::now()->subDays(5),
+                'close_at' => Carbon::now()->addDays(60),
+                'result_publish_at' => Carbon::now()->addDays(65),
                 'status' => 'aktif',
             ]
         );
@@ -456,7 +477,7 @@ class DatabaseSeeder extends Seeder
         ];
 
         foreach ($defaultTracks as $t) {
-            $track = \App\Models\PPDBTrack::firstOrCreate(
+            $track = PPDBTrack::firstOrCreate(
                 ['wave_id' => $ppdbWave->id, 'code' => $t['code']],
                 [
                     'name' => $t['name'],
@@ -474,7 +495,7 @@ class DatabaseSeeder extends Seeder
             ];
 
             foreach ($requirements as $r) {
-                \App\Models\PPDBRequirement::firstOrCreate(
+                PPDBRequirement::firstOrCreate(
                     ['track_id' => $track->id, 'document_type' => $r['document_type']],
                     [
                         'is_required' => $r['is_required'],

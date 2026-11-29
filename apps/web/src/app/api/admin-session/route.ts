@@ -70,10 +70,19 @@ export async function POST(request: NextRequest) {
     });
 
     return response;
-  } catch {
+  } catch (err) {
+    const isSecretConfigError =
+      err instanceof Error && err.message.includes('ADMIN_GATEWAY_SECRET');
     return NextResponse.json(
-      { error: { code: 'UPSTREAM_ERROR', message: 'Gagal memverifikasi sesi admin.' } },
-      { status: 502 }
+      {
+        error: {
+          code: isSecretConfigError ? 'CONFIGURATION_ERROR' : 'UPSTREAM_ERROR',
+          message: isSecretConfigError
+            ? 'Konfigurasi keamanan gerbang admin belum lengkap.'
+            : 'Gagal memverifikasi sesi admin.',
+        },
+      },
+      { status: isSecretConfigError ? 500 : 502 }
     );
   }
 }

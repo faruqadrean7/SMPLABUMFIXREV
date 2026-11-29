@@ -415,3 +415,181 @@ export function useUpsertProgramReport() {
     },
   });
 }
+
+// =========================================================================
+// TAHFIDZ PER SURAH & PROGRES HAFALAN
+// =========================================================================
+
+export interface TeacherTahfidzStudentItem {
+  id: string;
+  nis: string;
+  nisn?: string | null;
+  full_name: string;
+  class_id?: string | null;
+  class_name: string;
+  program_type: string;
+  profile: {
+    target_juz?: number;
+    current_juz?: number;
+    current_surah?: string | null;
+    last_tasmi_grade?: string | null;
+    progress_summary?: string | null;
+  };
+}
+
+export interface TeacherTahfidzRecordItem {
+  id: string;
+  student_id: string;
+  semester_id?: string | null;
+  juz_number: number;
+  surah_number?: number | null;
+  surah_name: string;
+  ayah_range?: string | null;
+  assessment_type: 'setoran' | 'murajaah' | 'tasmi' | string;
+  score: number;
+  predicate: string;
+  progress_note?: string | null;
+  assessed_at: string;
+  student?: {
+    id: string;
+    full_name: string;
+    nis: string;
+    active_classes?: Array<{ id: string; name: string }>;
+  } | null;
+  semester?: { id: string; name: string } | null;
+  grader?: { id: string; username: string; teacher?: { full_name?: string } | null } | null;
+}
+
+export function useTeacherTahfidzStudents(params?: { q?: string }) {
+  return useQuery({
+    queryKey: ['teacher-tahfidz-students', params],
+    queryFn: async () => {
+      const res = await apiClient.get<ApiResponse<TeacherTahfidzStudentItem[]>>('/program/tahfidz/students', {
+        params,
+      });
+      return res.data.data || [];
+    },
+    staleTime: 1000 * 60 * 2,
+  });
+}
+
+export function useTeacherTahfidzRecords(params?: {
+  student_id?: string;
+  juz_number?: number;
+  assessment_type?: string;
+  q?: string;
+  per_page?: number;
+}) {
+  return useQuery({
+    queryKey: ['teacher-tahfidz-records', params],
+    queryFn: async () => {
+      const res = await apiClient.get<ApiResponse<TeacherTahfidzRecordItem[]>>('/program/tahfidz/records', {
+        params,
+      });
+      return res.data;
+    },
+    staleTime: 1000 * 60 * 2,
+  });
+}
+
+export function useCreateTahfidzRecord() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (payload: {
+      student_id: string;
+      semester_id?: string;
+      juz_number: number;
+      surah_number?: number | null;
+      surah_name: string;
+      ayah_range?: string;
+      assessment_type: 'setoran' | 'murajaah' | 'tasmi';
+      score: number;
+      progress_note?: string;
+      assessed_at?: string;
+    }) => {
+      const res = await apiClient.post<ApiResponse<TeacherTahfidzRecordItem>>('/program/tahfidz/records', payload);
+      return res.data.data;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['teacher-tahfidz-records'] });
+      queryClient.invalidateQueries({ queryKey: ['teacher-tahfidz-students'] });
+      queryClient.invalidateQueries({ queryKey: ['student-tahfidz'] });
+      queryClient.invalidateQueries({ queryKey: ['child-tahfidz'] });
+    },
+  });
+}
+
+export function useUpdateTahfidzRecord() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({
+      id,
+      payload,
+    }: {
+      id: string;
+      payload: Partial<{
+        juz_number: number;
+        surah_number: number | null;
+        surah_name: string;
+        ayah_range: string;
+        assessment_type: 'setoran' | 'murajaah' | 'tasmi';
+        score: number;
+        progress_note: string;
+        assessed_at: string;
+      }>;
+    }) => {
+      const res = await apiClient.patch<ApiResponse<TeacherTahfidzRecordItem>>(
+        `/program/tahfidz/records/${id}`,
+        payload
+      );
+      return res.data.data;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['teacher-tahfidz-records'] });
+      queryClient.invalidateQueries({ queryKey: ['teacher-tahfidz-students'] });
+      queryClient.invalidateQueries({ queryKey: ['student-tahfidz'] });
+      queryClient.invalidateQueries({ queryKey: ['child-tahfidz'] });
+    },
+  });
+}
+
+export function useDeleteTahfidzRecord() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (id: string) => {
+      const res = await apiClient.delete<ApiResponse<any>>(`/program/tahfidz/records/${id}`);
+      return res.data.data;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['teacher-tahfidz-records'] });
+      queryClient.invalidateQueries({ queryKey: ['teacher-tahfidz-students'] });
+      queryClient.invalidateQueries({ queryKey: ['student-tahfidz'] });
+      queryClient.invalidateQueries({ queryKey: ['child-tahfidz'] });
+    },
+  });
+}
+
+export function useUpsertTahfidzProfile() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({
+      studentId,
+      payload,
+    }: {
+      studentId: string;
+      payload: {
+        target_juz: number;
+        current_juz?: number;
+        progress_summary?: string;
+      };
+    }) => {
+      const res = await apiClient.patch<ApiResponse<any>>(`/program/tahfidz/profiles/${studentId}`, payload);
+      return res.data.data;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['teacher-tahfidz-students'] });
+      queryClient.invalidateQueries({ queryKey: ['student-tahfidz'] });
+      queryClient.invalidateQueries({ queryKey: ['child-tahfidz'] });
+    },
+  });
+}

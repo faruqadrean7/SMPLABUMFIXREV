@@ -215,6 +215,28 @@ class User extends Authenticatable
         return $this->getProfileSummary();
     }
 
+    public function isTahfidzTeacher(): bool
+    {
+        if ($this->hasRole(['super_admin', 'admin', 'admin_tu', 'admin_kurikulum', 'kurikulum', 'principal', 'tahfidz_teacher', 'guru_tahfidz'])
+            || $this->hasPermission('tahfidz.manage')) {
+            return true;
+        }
+
+        $this->loadMissing('teacher');
+        $teacher = $this->teacher;
+        if (! $teacher) {
+            return false;
+        }
+
+        if (str_contains(mb_strtolower((string) $teacher->position), 'tahfidz')) {
+            return true;
+        }
+
+        return $teacher->teachingAssignments()
+            ->whereHas('subject', fn ($q) => $q->where('code', 'like', 'TAHFIDZ%'))
+            ->exists();
+    }
+
     public function getProfileSummary(): ?array
     {
         if ($this->relationLoaded('student') && $this->student) {
@@ -248,6 +270,7 @@ class User extends Authenticatable
                 'nuptk' => $this->teacher->nuptk,
                 'position' => $this->teacher->position,
                 'status' => $this->teacher->status,
+                'isTahfidzTeacher' => $this->isTahfidzTeacher(),
                 'photo_file_id' => $this->teacher->photo_file_id,
                 'photo_url' => $this->teacher->photoFile?->url,
                 'photoUrl' => $this->teacher->photoFile?->url,

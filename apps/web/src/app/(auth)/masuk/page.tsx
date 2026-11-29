@@ -6,6 +6,7 @@ import { useAuth } from '@/providers/auth-provider';
 import { LoginForm } from '@/features/auth/login-form';
 import { resolveUserDestination, getDestinationPath } from '@/lib/rbac/evaluator';
 import { School, Smartphone, ExternalLink, ShieldCheck } from 'lucide-react';
+import { SchoolLogo } from '@/components/brand/school-logo';
 import Link from 'next/link';
 
 function MasukContent() {
@@ -23,8 +24,8 @@ function MasukContent() {
   return (
     <div className="min-h-screen bg-slate-50 flex flex-col justify-center py-12 sm:px-6 lg:px-8">
       <div className="sm:mx-auto sm:w-full sm:max-w-md text-center">
-        <div className="inline-flex h-14 w-14 items-center justify-center rounded-xl bg-brand-blue text-white shadow-md mb-4">
-          <School className="h-8 w-8" />
+        <div className="mb-4 flex justify-center">
+          <SchoolLogo size={72} className="shadow-md" priority />
         </div>
         <h1 className="text-2xl font-bold tracking-tight text-slate-900">
           Portal Sekolah Satu Pintu

@@ -8,6 +8,7 @@ import { RoleSwitcher } from '../shared/role-switcher';
 import { NotificationBell } from '@/components/notifications/notification-bell';
 import { Avatar } from '@/components/ui/avatar';
 import { cn } from '@/lib/utils';
+import { SchoolLogo } from '@/components/brand/school-logo';
 import {
   Briefcase,
   LogOut,
@@ -101,9 +102,7 @@ export function PortalShell({ children }: PortalShellProps) {
               href="/portal"
               className="flex items-center gap-2.5 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-blue"
             >
-              <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-brand-blue text-white shadow-sm transition-transform hover:scale-105">
-                <PortalIcon className="h-5 w-5" />
-              </div>
+              <SchoolLogo size={40} className="transition-transform hover:scale-105" />
               <div className="flex flex-col">
                 <span className="font-bold text-sm text-slate-900 leading-tight">
                   {portalTitle}

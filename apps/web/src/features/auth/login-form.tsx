@@ -10,6 +10,7 @@ import Link from 'next/link';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { getDestinationPath } from '@/lib/rbac/evaluator';
+import { sanitizeInternalRedirect } from '@/lib/auth/safe-redirect';
 import { ApiClientError } from '@/lib/api/errors';
 import { User, Lock, AlertCircle, Eye, EyeOff } from 'lucide-react';
 
@@ -63,9 +64,8 @@ export function LoginForm() {
       const result = await login(payload);
 
       if (result.destination) {
-        const targetPath = redirectParam && redirectParam.startsWith('/')
-          ? redirectParam
-          : getDestinationPath(result.destination);
+        const defaultDestination = getDestinationPath(result.destination);
+        const targetPath = sanitizeInternalRedirect(redirectParam, defaultDestination);
         router.push(targetPath);
         if (typeof window !== 'undefined') {
           try {

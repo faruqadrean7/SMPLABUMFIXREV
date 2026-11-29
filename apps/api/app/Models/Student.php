@@ -92,6 +92,11 @@ class Student extends Model
         return $this->hasOne(StudentProgramProfile::class);
     }
 
+    public function tahfidzRecords(): HasMany
+    {
+        return $this->hasMany(TahfidzRecord::class, 'student_id');
+    }
+
     public function statusHistory(): HasMany
     {
         return $this->hasMany(StudentStatusHistory::class);

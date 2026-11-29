@@ -36,6 +36,7 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::get('/{child}/character-notes', [MeChildController::class, 'characterNotes']);
         Route::get('/{child}/progress-reports', [MeChildController::class, 'progressReports']);
         Route::get('/{child}/points', [MeChildController::class, 'points']);
+        Route::get('/{child}/tahfidz', [MeChildController::class, 'tahfidz']);
         Route::get('/{child}/invoices', [MeFinanceController::class, 'childInvoices']);
     });
 
@@ -59,6 +60,7 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::get('/program/targets', [MeStudentProgramController::class, 'targets']);
         Route::get('/program/tasks', [MeStudentProgramController::class, 'tasks']);
         Route::post('/program/tasks/{id}/submit', [MeStudentProgramController::class, 'submitTask']);
+        Route::get('/program/tahfidz', [MeStudentProgramController::class, 'tahfidz']);
         // Keuangan (GAP-FIN-01)
         Route::get('/invoices', [MeFinanceController::class, 'myInvoices']);
         Route::get('/invoices/{id}', [MeFinanceController::class, 'showInvoice']);
@@ -174,6 +176,14 @@ Route::middleware('auth:sanctum')->group(function () {
         // Rapor Program Khusus (Tahfidz Bulanan/Semester & Inklusi Khusus)
         Route::get('/students/{studentId}/report', [TeacherProgramController::class, 'showStudentReport']);
         Route::put('/students/{studentId}/report', [TeacherProgramController::class, 'upsertStudentReport']);
+
+        // Penilaian Tahfidz Per Surah & Progres Hafalan
+        Route::get('/tahfidz/students', [TeacherProgramController::class, 'tahfidzStudents']);
+        Route::get('/tahfidz/records', [TeacherProgramController::class, 'indexTahfidzRecords']);
+        Route::post('/tahfidz/records', [TeacherProgramController::class, 'storeTahfidzRecord']);
+        Route::patch('/tahfidz/records/{id}', [TeacherProgramController::class, 'updateTahfidzRecord']);
+        Route::delete('/tahfidz/records/{id}', [TeacherProgramController::class, 'destroyTahfidzRecord']);
+        Route::patch('/tahfidz/profiles/{studentId}', [TeacherProgramController::class, 'upsertTahfidzProfile']);
     });
 });
 

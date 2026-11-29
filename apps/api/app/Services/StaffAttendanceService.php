@@ -28,6 +28,22 @@ class StaffAttendanceService
     protected const DEFAULT_LATE_TIME = '07:15:00';
 
     /**
+     * Zona waktu operasional sekolah untuk perhitungan tanggal & keterlambatan.
+     */
+    protected function schoolTimezone(): string
+    {
+        return (string) (config('app.timezone') ?: 'Asia/Jakarta');
+    }
+
+    /**
+     * Waktu saat ini dalam zona waktu operasional sekolah tanpa konversi ganda.
+     */
+    protected function schoolNow(): Carbon
+    {
+        return Carbon::now($this->schoolTimezone());
+    }
+
+    /**
      * BE-ACD-05: Mendapatkan status presensi staf hari ini.
      */
     public function getTodayAttendance(Request $request): ?StaffAttendance
@@ -36,7 +52,7 @@ class StaffAttendanceService
         $currentUser = $request->user();
         $this->authorizeStaffMember($currentUser);
 
-        $today = Carbon::now()->format('Y-m-d');
+        $today = $this->schoolNow()->format('Y-m-d');
 
         return StaffAttendance::with(['photoFile', 'user'])
             ->where('user_id', $currentUser->id)
@@ -53,8 +69,8 @@ class StaffAttendanceService
         $currentUser = $request->user();
         $this->authorizeStaffMember($currentUser);
 
-        $today = Carbon::now()->format('Y-m-d');
-        $now = Carbon::now();
+        $now = $this->schoolNow();
+        $today = $now->format('Y-m-d');
 
         // Cek double check-in
         $existing = StaffAttendance::where('user_id', $currentUser->id)
@@ -135,8 +151,8 @@ class StaffAttendanceService
         $currentUser = $request->user();
         $this->authorizeStaffMember($currentUser);
 
-        $today = Carbon::now()->format('Y-m-d');
-        $now = Carbon::now();
+        $now = $this->schoolNow();
+        $today = $now->format('Y-m-d');
 
         $attendance = StaffAttendance::where('user_id', $currentUser->id)
             ->whereDate('att_date', $today)
@@ -261,7 +277,7 @@ class StaffAttendanceService
             }
         } else {
             // Default bulan berjalan
-            $currentMonth = Carbon::now()->format('Y-m');
+            $currentMonth = $this->schoolNow()->format('Y-m');
             $query->where('att_date', 'like', $currentMonth.'%');
         }
 
@@ -350,7 +366,7 @@ class StaffAttendanceService
             $lateTime = $gpsSetting->setting_value['late_time'];
         }
 
-        return Carbon::parse("{$date} {$lateTime}");
+        return Carbon::parse("{$date} {$lateTime}", $this->schoolTimezone());
     }
 
     /**

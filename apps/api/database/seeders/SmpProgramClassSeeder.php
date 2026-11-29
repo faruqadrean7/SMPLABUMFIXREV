@@ -146,6 +146,7 @@ class SmpProgramClassSeeder extends Seeder
             $existing = DB::table('subjects')->where('code', $code)->whereNull('deleted_at')->first();
             if ($existing) {
                 $map[$code] = $existing->id;
+
                 continue;
             }
 
@@ -217,11 +218,18 @@ class SmpProgramClassSeeder extends Seeder
                 ]);
             }
 
+            $roleTahfidz = DB::table('roles')->where('code', 'tahfidz_teacher')->value('id');
             if ($roleGuru && ! DB::table('user_roles')->where('user_id', $userId)->where('role_id', $roleGuru)->exists()) {
                 // user_roles adalah tabel pivot tanpa kolom id.
                 DB::table('user_roles')->insert([
                     'user_id' => $userId,
                     'role_id' => $roleGuru,
+                ]);
+            }
+            if ($position === 'Guru Tahfidz' && $roleTahfidz && ! DB::table('user_roles')->where('user_id', $userId)->where('role_id', $roleTahfidz)->exists()) {
+                DB::table('user_roles')->insert([
+                    'user_id' => $userId,
+                    'role_id' => $roleTahfidz,
                 ]);
             }
 

@@ -7,6 +7,7 @@ export type RoleCode =
   | 'principal'
   | 'vice_principal'
   | 'teacher'
+  | 'tahfidz_teacher'
   | 'homeroom'
   | 'counselor'
   | 'facility_staff'
@@ -33,6 +34,8 @@ export interface UserProfileSummary {
   nis?: string;
   nisn?: string;
   className?: string;
+  position?: string | null;
+  isTahfidzTeacher?: boolean;
   avatarUrl?: string;
   [key: string]: unknown;
 }

@@ -38,6 +38,19 @@ vi.mock('@/lib/use-student-data', () => ({
     mutateAsync: vi.fn(),
     isPending: false,
   })),
+  // Halaman hafalan kini memanggil hook Tahfidz terpisah (akses dibatasi
+  // guru tahfidz/admin). Default: data kosong jujur — tanpa record fiktif —
+  // supaya render tidak crash dan tidak ada nilai karangan.
+  useStudentTahfidz: vi.fn(() => ({
+    data: {
+      program_type: 'tahfidz',
+      profile: {},
+      records: [],
+    },
+    isLoading: false,
+    isError: false,
+    refetch: vi.fn(),
+  })),
 }));
 
 describe('FE-ANTIFAKE-02: Hentikan Nilai Fallback Fiktif di Portal Siswa', () => {
@@ -97,7 +110,12 @@ describe('FE-ANTIFAKE-02: Hentikan Nilai Fallback Fiktif di Portal Siswa', () =>
 
       expect(screen.queryByText(/Ustadz Abdullah/i)).not.toBeInTheDocument();
       expect(screen.queryByText(/Al-Mulk: 1-30/i)).not.toBeInTheDocument();
-      expect(screen.queryByText(/Mumtaz/i)).not.toBeInTheDocument();
+      // "Mumtaz" boleh muncul HANYA sebagai teks legenda skala resmi (bukan nilai
+      // hasil penilaian). Cocokkan persis, bukan substring, agar legenda statis
+      // tidak dianggap nilai karangan.
+      expect(screen.queryByText('Mumtaz')).not.toBeInTheDocument();
+      expect(screen.getByText(/Skala Resmi:/)).toBeInTheDocument();
+      expect(screen.getByText('Belum Ada Penilaian Hafalan Per Surah')).toBeInTheDocument();
 
       // Evaluator & Surah render '-'
       expect(screen.getAllByText('-').length).toBeGreaterThanOrEqual(2);

@@ -48,8 +48,12 @@ describe('FE-SISWA-UI-01: student portal shell', () => {
       data: { name: longName, nis: '26001', className: 'VII-A', programType: 'reguler', attendanceRate: 96, photoUrl: null },
     } as any);
     const { container } = render(<StudentLayout><div>isi</div></StudentLayout>);
-    // No <img> avatar when photoUrl is null; initials span rendered instead.
-    expect(container.querySelector('img')).toBeNull();
+    // Tidak ada <img> avatar siswa saat photoUrl null; inisial yang tampil.
+    // Logo sekolah memang <img>, jadi pencarian dibatasi ke avatar siswa saja.
+    const avatarImages = Array.from(container.querySelectorAll('img')).filter(
+      (img) => !img.getAttribute('alt')?.startsWith('Logo SMP Laboratorium UM')
+    );
+    expect(avatarImages).toHaveLength(0);
     expect(container.querySelector('.portal-siswa')).toBeTruthy();
   });
 });

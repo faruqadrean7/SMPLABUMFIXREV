@@ -130,3 +130,70 @@
 @media (prefers-reduced-motion: reduce) {
   .confetti-piece { animation: none; opacity: 0; }
 }
+
+/* ============================================================
+   Portal Guru, Siswa & Ortu — shared subtle motion & portal themes
+   All motion is disabled under prefers-reduced-motion.
+   ============================================================ */
+@keyframes portal-fade-up {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.portal-fade-up {
+  animation: portal-fade-up 0.24s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.portal-card-hover {
+  transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 0.2s cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 0.2s ease;
+}
+
+.portal-card-hover:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 10px 24px -10px rgba(15, 23, 42, 0.14);
+}
+
+/* Portal Guru — executive navy & crisp academic background */
+.portal-guru .guru-bg {
+  background:
+    radial-gradient(1100px 360px at 8% -8%, #dbeafe 0%, transparent 58%),
+    radial-gradient(900px 360px at 100% 0%, #e0e7ff 0%, transparent 55%),
+    linear-gradient(165deg, #f8fafc 0%, #f1f5f9 55%, #eff6ff 100%);
+}
+
+.portal-guru .guru-hero {
+  background: linear-gradient(125deg, #0f172a 0%, #1e3a8a 58%, #312e81 100%);
+}
+
+/* Portal Ortu — warm emerald & teal family background */
+.portal-ortu .ortu-bg {
+  background:
+    radial-gradient(1100px 360px at 8% -8%, #d1fae5 0%, transparent 58%),
+    radial-gradient(900px 360px at 100% 0%, #ccfbf1 0%, transparent 55%),
+    linear-gradient(165deg, #f8fafc 0%, #f0fdf4 55%, #ecfeff 100%);
+}
+
+.portal-ortu .ortu-hero {
+  background: linear-gradient(125deg, #064e3b 0%, #047857 58%, #0f766e 100%);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .portal-fade-up {
+    animation: none;
+  }
+  .portal-card-hover {
+    transition: none;
+  }
+  .portal-card-hover:hover {
+    transform: none;
+    box-shadow: none;
+  }
+}

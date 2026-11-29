@@ -9,6 +9,7 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { ApiClientError } from '@/lib/api/errors';
+import { sanitizeInternalRedirect } from '@/lib/auth/safe-redirect';
 import { Lock, AlertCircle, Eye, EyeOff } from 'lucide-react';
 
 const adminLoginSchema = z.object({
@@ -56,7 +57,7 @@ export function AdminLoginForm() {
       });
 
       // Normal Admin Login success: cookie HttpOnly HMAC sudah diset oleh AuthProvider via /api/admin-session
-      const destination = redirectParam && redirectParam.startsWith('/admin') ? redirectParam : '/admin';
+      const destination = sanitizeInternalRedirect(redirectParam, '/admin', '/admin');
       router.push(destination);
       if (typeof window !== 'undefined') {
         try {

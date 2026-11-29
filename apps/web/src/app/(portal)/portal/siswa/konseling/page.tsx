@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState } from 'react';
+import Link from 'next/link';
 import { 
   HeartHandshake, 
   ShieldCheck, 
@@ -313,14 +314,12 @@ export default function StudentKonselingPage() {
               <p className="text-rose-800">Laporan dapat dikirimkan secara rahasia/anonim tanpa mencantumkan nama atau NIS Anda. Alamat IP tidak disimpan ke database.</p>
             </div>
 
-            <a
-              href="http://localhost:3000/aspirasi.html"
-              target="_blank"
-              rel="noopener noreferrer"
+            <Link
+              href="/lapor"
               className="flex items-center justify-center gap-2 w-full py-2.5 rounded-xl bg-rose-700 hover:bg-rose-800 text-white text-xs font-black uppercase tracking-wider transition-colors shadow-xs cursor-pointer"
             >
               <span>Buka Formulir Pengaduan Aman ➔</span>
-            </a>
+            </Link>
           </div>
 
           <div className="bg-white border border-slate-200/90 rounded-2xl p-5 space-y-3 shadow-xs">
