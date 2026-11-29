@@ -18,13 +18,24 @@ export async function middleware(request: NextRequest) {
 
   // 1. Pintu Masuk Rahasia Admin: Rewrite URL yang dikonfigurasi ke gateway internal
   if (configuredAdminPath && pathname === configuredAdminPath) {
-    // P0-08: Gunakan token HMAC internal (bukan nilai statis '1') dan hapus header lama
-    const headers = new Headers(request.headers);
-    headers.delete('x-admin-gateway');
-    headers.set(INTERNAL_GATEWAY_HEADER, await createGatewayInternalToken());
-    return NextResponse.rewrite(new URL('/admin-gateway-internal', internalOrigin), {
-      request: { headers },
-    });
+    try {
+      // P0-08: Gunakan token HMAC internal (bukan nilai statis '1') dan hapus header lama
+      const headers = new Headers(request.headers);
+      headers.delete('x-admin-gateway');
+      headers.set(INTERNAL_GATEWAY_HEADER, await createGatewayInternalToken());
+      return NextResponse.rewrite(new URL('/admin-gateway-internal', internalOrigin), {
+        request: { headers },
+      });
+    } catch {
+      // Fail-closed di production bila ADMIN_GATEWAY_SECRET tidak dikonfigurasi dengan benar
+      return new NextResponse(null, {
+        status: 503,
+        statusText: 'Service Unavailable',
+        headers: {
+          'X-Robots-Tag': 'noindex, nofollow',
+        },
+      });
+    }
   }
 
   // P0-08: Blokir akses langsung ke route gateway internal meskipun penyerang memalsukan x-admin-gateway: 1

@@ -11,23 +11,49 @@ export const ADMIN_SESSION_COOKIE_NAME = 'sistlabum_admin_session';
 export const INTERNAL_GATEWAY_HEADER = 'x-admin-gateway-secret';
 export const ADMIN_SESSION_TTL_SECONDS = 12 * 60 * 60; // 12 jam
 export const INTERNAL_GATEWAY_TOKEN_TTL_SECONDS = 30; // jendela anti-replay 30 detik
+export const MIN_PRODUCTION_GATEWAY_SECRET_LENGTH = 32;
+export const MIN_DEV_GATEWAY_SECRET_LENGTH = 16;
 
-function getGatewaySecret(): string {
-  const configured = process.env.ADMIN_GATEWAY_SECRET?.trim();
-  if (configured && configured.length >= 16) {
-    return configured;
-  }
-
-  // Fallback deterministik server-side (TIDAK pernah memakai nilai statis '1')
-  const pathEntropy = process.env.ADMIN_LOGIN_PATH || '/secret-admin-gate-login';
-  const apiEntropy = process.env.NEXT_PUBLIC_API_BASE_URL || 'sistlabum-local';
-  return `sistlabum-gw-v1::${pathEntropy}::${apiEntropy}`;
-}
+let ephemeralNonProdSecret: string | null = null;
 
 function bytesToHex(bytes: Uint8Array): string {
   return Array.from(bytes)
     .map((b) => b.toString(16).padStart(2, '0'))
     .join('');
+}
+
+export function isAdminGatewaySecretConfigured(): boolean {
+  const configured = process.env.ADMIN_GATEWAY_SECRET?.trim();
+  const minLen =
+    process.env.NODE_ENV === 'production'
+      ? MIN_PRODUCTION_GATEWAY_SECRET_LENGTH
+      : MIN_DEV_GATEWAY_SECRET_LENGTH;
+  return Boolean(configured && configured.length >= minLen);
+}
+
+function getGatewaySecret(): string {
+  const configured = process.env.ADMIN_GATEWAY_SECRET?.trim();
+
+  if (process.env.NODE_ENV === 'production') {
+    if (!configured || configured.length < MIN_PRODUCTION_GATEWAY_SECRET_LENGTH) {
+      throw new Error(
+        'KONFIGURASI KEAMANAN TIDAK VALID: ADMIN_GATEWAY_SECRET wajib diisi minimal 32 karakter pada lingkungan production.'
+      );
+    }
+    return configured;
+  }
+
+  if (configured && configured.length >= MIN_DEV_GATEWAY_SECRET_LENGTH) {
+    return configured;
+  }
+
+  // Non-production (development/test): jangan pernah gunakan fallback deterministik berbasis path/URL.
+  if (!ephemeralNonProdSecret) {
+    const rand = new Uint8Array(32);
+    crypto.getRandomValues(rand);
+    ephemeralNonProdSecret = `dev-ephemeral-${bytesToHex(rand)}`;
+  }
+  return ephemeralNonProdSecret;
 }
 
 function stringToBase64Url(input: string): string {
@@ -102,8 +128,12 @@ export async function verifyGatewayInternalToken(
     return false;
   }
 
-  const expected = await computeHmacHex(`admin-gateway-internal-rewrite-v2:${ts}:${nonce}`);
-  return constantTimeEqual(providedSig, expected);
+  try {
+    const expected = await computeHmacHex(`admin-gateway-internal-rewrite-v2:${ts}:${nonce}`);
+    return constantTimeEqual(providedSig, expected);
+  } catch {
+    return false;
+  }
 }
 
 export async function signAdminSessionCookie(
@@ -134,15 +164,15 @@ export async function verifyAdminSessionCookie(cookieValue: string | undefined |
   const [encodedPayload, providedSig] = parts;
   if (!encodedPayload || !providedSig) return false;
 
-  const expectedSig = await computeHmacHex(`admin-session:${encodedPayload}`);
-  if (!constantTimeEqual(providedSig, expectedSig)) {
-    return false;
-  }
-
-  const decoded = base64UrlToString(encodedPayload);
-  if (!decoded) return false;
-
   try {
+    const expectedSig = await computeHmacHex(`admin-session:${encodedPayload}`);
+    if (!constantTimeEqual(providedSig, expectedSig)) {
+      return false;
+    }
+
+    const decoded = base64UrlToString(encodedPayload);
+    if (!decoded) return false;
+
     const data = JSON.parse(decoded) as { uid?: unknown; role?: unknown; iat?: unknown; exp?: unknown };
     const now = Math.floor(Date.now() / 1000);
     if (typeof data.uid !== 'string' || data.uid.trim() === '') return false;

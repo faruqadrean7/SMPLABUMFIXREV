@@ -7,13 +7,14 @@ import { ApiClientError } from '@/lib/api/errors';
 
 // Mock useRouter and useSearchParams
 const pushMock = vi.fn();
+let redirectParamMock: string | null = null;
 vi.mock('next/navigation', () => ({
   useRouter: () => ({
     push: pushMock,
     replace: vi.fn(),
   }),
   useSearchParams: () => ({
-    get: vi.fn().mockReturnValue(null),
+    get: vi.fn((key: string) => (key === 'redirect' ? redirectParamMock : null)),
   }),
 }));
 
@@ -22,6 +23,7 @@ describe('LoginForm Component', () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
+    redirectParamMock = null;
     vi.spyOn(AuthProviderModule, 'useAuth').mockReturnValue({
       user: null,
       isLoading: false,
@@ -107,6 +109,48 @@ describe('LoginForm Component', () => {
       expect(
         screen.getByText('Kredensial yang diberikan tidak cocok dengan data kami.')
       ).toBeInTheDocument();
+    });
+  });
+
+  it('allows valid internal redirect parameter after login', async () => {
+    redirectParamMock = '/portal/siswa/tugas';
+    loginMock.mockResolvedValueOnce({
+      user: { id: '1', roles: ['student'] },
+      destination: 'siswa',
+    });
+
+    render(<LoginForm />);
+    fireEvent.change(screen.getByPlaceholderText('NISN / NIS / NIP / Username / Email'), {
+      target: { value: '20241001' },
+    });
+    fireEvent.change(screen.getByPlaceholderText('Masukkan kata sandi akun'), {
+      target: { value: 'password123' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: /Masuk ke Portal Terpadu/i }));
+
+    await waitFor(() => {
+      expect(pushMock).toHaveBeenCalledWith('/portal/siswa/tugas');
+    });
+  });
+
+  it('blocks malicious protocol-relative or external redirect parameter and falls back safely', async () => {
+    redirectParamMock = '//evil.example/phish';
+    loginMock.mockResolvedValueOnce({
+      user: { id: '1', roles: ['student'] },
+      destination: 'siswa',
+    });
+
+    render(<LoginForm />);
+    fireEvent.change(screen.getByPlaceholderText('NISN / NIS / NIP / Username / Email'), {
+      target: { value: '20241001' },
+    });
+    fireEvent.change(screen.getByPlaceholderText('Masukkan kata sandi akun'), {
+      target: { value: 'password123' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: /Masuk ke Portal Terpadu/i }));
+
+    await waitFor(() => {
+      expect(pushMock).toHaveBeenCalledWith('/portal/siswa');
     });
   });
 });

@@ -6,6 +6,7 @@ import {
   ADMIN_SESSION_COOKIE_NAME,
   INTERNAL_GATEWAY_HEADER,
   createGatewayInternalToken,
+  isAdminGatewaySecretConfigured,
   signAdminSessionCookie,
   verifyAdminSessionCookie,
   verifyGatewayInternalToken,
@@ -119,5 +120,54 @@ describe('Tier 1B Security Regression: P0-08 Admin Gateway & P1-01 Token Storage
     expect(window.localStorage.getItem('sistlabum_refresh_token')).toBeNull();
     expect(window.localStorage.getItem('auth_token')).toBeNull();
     expect(window.localStorage.getItem('sistlabum_tdt')).toBeNull();
+  });
+
+  it('BATCH1-SEC: fails closed in production when ADMIN_GATEWAY_SECRET is missing or too short', async () => {
+    process.env = {
+      ...originalEnv,
+      NODE_ENV: 'production',
+      ADMIN_LOGIN_PATH: '/admin-masuk',
+      NEXT_PUBLIC_API_BASE_URL: '/api/v1',
+    };
+    delete process.env.ADMIN_GATEWAY_SECRET;
+
+    expect(isAdminGatewaySecretConfigured()).toBe(false);
+    await expect(createGatewayInternalToken()).rejects.toThrow(/ADMIN_GATEWAY_SECRET/);
+    await expect(signAdminSessionCookie('adm-1', 'super_admin')).rejects.toThrow(/ADMIN_GATEWAY_SECRET/);
+
+    // Verifikasi harus selalu mengembalikan false (fail-closed)
+    expect(await verifyAdminSessionCookie('abc.def')).toBe(false);
+    expect(await verifyGatewayInternalToken('1700000000.0123456789abcdef.deadbeef')).toBe(false);
+
+    // Middleware /admin harus 404 dan pintu masuk admin harus 503 (bukan lolos ke gateway)
+    const adminRes = await middleware(new NextRequest('http://localhost:3000/admin'));
+    expect(adminRes.status).toBe(404);
+
+    const gateRes = await middleware(new NextRequest('http://localhost:3000/admin-masuk'));
+    expect(gateRes.status).toBe(503);
+
+    // Panjang < 32 di production juga wajib ditolak
+    process.env.ADMIN_GATEWAY_SECRET = 'short-secret-under-32';
+    expect(isAdminGatewaySecretConfigured()).toBe(false);
+    await expect(signAdminSessionCookie('adm-1', 'super_admin')).rejects.toThrow(/ADMIN_GATEWAY_SECRET/);
+  });
+
+  it('BATCH1-SEC: rejects tokens forged with legacy deterministic fallback in production', async () => {
+    const legacyFallback = 'sistlabum-gw-v1::/admin-masuk::/api/v1';
+    process.env = {
+      ...originalEnv,
+      NODE_ENV: 'test',
+      ADMIN_GATEWAY_SECRET: legacyFallback,
+    };
+    const forgedCookie = await signAdminSessionCookie('adm-1', 'super_admin', 3600);
+
+    process.env = {
+      ...originalEnv,
+      NODE_ENV: 'production',
+      ADMIN_LOGIN_PATH: '/admin-masuk',
+      NEXT_PUBLIC_API_BASE_URL: '/api/v1',
+      ADMIN_GATEWAY_SECRET: 'real-random-production-secret-at-least-32-chars!!',
+    };
+    expect(await verifyAdminSessionCookie(forgedCookie)).toBe(false);
   });
 });
