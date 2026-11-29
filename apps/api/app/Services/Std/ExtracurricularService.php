@@ -7,9 +7,12 @@ use App\Models\AuditLog;
 use App\Models\Extracurricular;
 use App\Models\ExtracurricularJournal;
 use App\Models\ExtracurricularMember;
+use App\Models\Guardian;
 use App\Models\ReportCard;
 use App\Models\Student;
+use App\Models\Teacher;
 use App\Models\User;
+use App\Services\Storage\FileStorageService;
 use App\Support\PaginationHelper;
 use Carbon\Carbon;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
@@ -19,13 +22,30 @@ use Symfony\Component\HttpKernel\Exception\HttpException;
 
 class ExtracurricularService
 {
+    protected FileStorageService $fileStorageService;
+
+    public function __construct(?FileStorageService $fileStorageService = null)
+    {
+        $this->fileStorageService = $fileStorageService ?? app(FileStorageService::class);
+    }
+
     // =========================================================================
     // 1. MASTER EKSTRAKURIKULER
     // =========================================================================
 
-    public function listExtracurriculars(array $filters): LengthAwarePaginator
+    public function listExtracurriculars(array $filters, ?User $user = null): LengthAwarePaginator
     {
         $query = Extracurricular::with('coach')->orderBy('name', 'asc');
+
+        if ($user && ! $user->hasRole('super_admin')) {
+            if (! empty($user->school_id)) {
+                $query->where(function ($q) use ($user) {
+                    $q->whereNull('school_id')->orWhere('school_id', $user->school_id);
+                });
+            } else {
+                $query->whereNull('school_id');
+            }
+        }
 
         if (! empty($filters['category'])) {
             $query->where('category', $filters['category']);
@@ -50,9 +70,67 @@ class ExtracurricularService
         return $query->paginate(PaginationHelper::clamp($filters['per_page'] ?? null, 15));
     }
 
-    public function getExtracurricular(string $id): Extracurricular
+    public function getExtracurricular(string $id, ?User $user = null): Extracurricular
     {
-        return Extracurricular::with(['coach', 'members.student', 'journals', 'documents.file'])->findOrFail($id);
+        if (! $user) {
+            throw new HttpException(401, 'Unauthenticated');
+        }
+
+        $ekskul = Extracurricular::with('coach')->findOrFail($id);
+        $this->assertEkskulAccessConsistency($user, $ekskul);
+
+        $isCoach = $ekskul->coach && (string) $ekskul->coach->user_id === (string) $user->id;
+
+        if ($user->hasRole('super_admin') || $this->isStaffOrAdmin($user) || $isCoach) {
+            $ekskul->load(['members.student', 'journals']);
+            $docs = ActivityDocument::with(['file', 'uploader:id,username'])
+                ->where('extracurricular_id', $ekskul->id)
+                ->get()
+                ->filter(function (ActivityDocument $doc) use ($user) {
+                    if ($user->hasRole('super_admin') || ! $doc->file) {
+                        return true;
+                    }
+
+                    return $this->fileStorageService->matchesUserSchool($user, $doc->file->school_id);
+                })
+                ->values();
+            $ekskul->setRelation('documents', $docs);
+
+            return $ekskul;
+        }
+
+        $allowedStudentIds = $this->resolveActiveMemberStudentIdsForViewer($user, $ekskul);
+
+        $members = ExtracurricularMember::with([
+            'student:id,school_id,user_id,nis,nisn,full_name,gender,status,program_type',
+        ])
+            ->where('extracurricular_id', $ekskul->id)
+            ->whereIn('student_id', $allowedStudentIds)
+            ->where('status', 'aktif')
+            ->get();
+        $ekskul->setRelation('members', $members);
+
+        $journals = ExtracurricularJournal::where('extracurricular_id', $ekskul->id)
+            ->orderBy('session_date', 'desc')
+            ->get()
+            ->map(fn (ExtracurricularJournal $journal) => $this->sanitizeJournalForStudentIds($journal, $allowedStudentIds))
+            ->values();
+        $ekskul->setRelation('journals', $journals);
+
+        $documents = ActivityDocument::with(['file', 'uploader:id,username'])
+            ->where('extracurricular_id', $ekskul->id)
+            ->get()
+            ->filter(function (ActivityDocument $doc) use ($user) {
+                if (! $doc->file) {
+                    return true;
+                }
+
+                return $this->fileStorageService->matchesUserSchool($user, $doc->file->school_id);
+            })
+            ->values();
+        $ekskul->setRelation('documents', $documents);
+
+        return $ekskul;
     }
 
     public function createExtracurricular(array $data, Request $request): Extracurricular
@@ -60,8 +138,20 @@ class ExtracurricularService
         $user = $request->user();
         $this->authorizeStaffOrAdmin($user);
 
+        $schoolId = $user?->hasRole('super_admin')
+            ? ($data['school_id'] ?? $user?->school_id)
+            : $user?->school_id;
+
+        if (! $user?->hasRole('super_admin') && ! empty($data['school_id']) && (string) $data['school_id'] !== (string) $user?->school_id) {
+            throw new HttpException(403, 'Akses ditolak: Tidak dapat membuat ekstrakurikuler untuk sekolah lain.');
+        }
+
+        if (! empty($data['coach_id']) && $user) {
+            $this->assertCoachMatchesSchool($user, (string) $data['coach_id'], $schoolId);
+        }
+
         $ekskul = Extracurricular::create([
-            'school_id' => $data['school_id'] ?? null,
+            'school_id' => $schoolId,
             'coach_id' => $data['coach_id'] ?? null,
             'name' => $data['name'],
             'category' => $data['category'] ?? null,
@@ -80,9 +170,20 @@ class ExtracurricularService
     public function updateExtracurricular(string $id, array $data, Request $request): Extracurricular
     {
         $user = $request->user();
-        $ekskul = Extracurricular::findOrFail($id);
+        $ekskul = Extracurricular::with('coach')->findOrFail($id);
 
         $this->authorizeManageEkskul($user, $ekskul);
+
+        if (! $user?->hasRole('super_admin') && array_key_exists('school_id', $data) && (string) $data['school_id'] !== (string) $ekskul->school_id) {
+            throw new HttpException(403, 'Akses ditolak: Tidak diizinkan memindahkan sekolah ekstrakurikuler.');
+        }
+
+        if (! empty($data['coach_id']) && $user) {
+            $targetSchoolId = $user->hasRole('super_admin')
+                ? ($data['school_id'] ?? $ekskul->school_id)
+                : $ekskul->school_id;
+            $this->assertCoachMatchesSchool($user, (string) $data['coach_id'], $targetSchoolId);
+        }
 
         $oldValues = $ekskul->toArray();
         $ekskul->update($data);
@@ -97,7 +198,8 @@ class ExtracurricularService
         $user = $request->user();
         $this->authorizeStaffOrAdmin($user);
 
-        $ekskul = Extracurricular::findOrFail($id);
+        $ekskul = Extracurricular::with('coach')->findOrFail($id);
+        $this->assertEkskulAccessConsistency($user, $ekskul);
 
         if ($ekskul->active_members_count > 0) {
             throw new HttpException(422, 'Ekstrakurikuler tidak dapat dihapus karena masih memiliki anggota aktif.');
@@ -115,17 +217,170 @@ class ExtracurricularService
     // 2. PENDAFTARAN ANGGOTA & PENILAIAN RAPOR
     // =========================================================================
 
-    public function listMembers(?string $extracurricularId, array $filters): LengthAwarePaginator
+    public function listMembers(?string $extracurricularId, array $filters, ?User $user = null): LengthAwarePaginator
     {
+        if (! $user) {
+            throw new HttpException(401, 'Unauthenticated');
+        }
+
+        $ekskul = ! empty($extracurricularId)
+            ? Extracurricular::with('coach')->findOrFail($extracurricularId)
+            : null;
+        $requestedStudentId = ! empty($filters['student_id']) ? (string) $filters['student_id'] : null;
+        $allowedSelfStudentIds = [];
+        $scopedStudentIds = null;
+        $scopedCoachId = null;
+
+        if ($user->hasRole('super_admin')) {
+            // Super admin retains full cross-school read scope
+        } elseif ($this->isStaffOrAdmin($user)) {
+            if ($ekskul) {
+                $this->assertEkskulAccessConsistency($user, $ekskul);
+            }
+            if ($requestedStudentId !== null) {
+                $targetStudent = Student::with('user')->findOrFail($requestedStudentId);
+                if (! $this->fileStorageService->matchesUserSchool($user, $targetStudent->school_id)
+                    || ! $this->fileStorageService->matchesUserSchool($user, $targetStudent->user?->school_id)) {
+                    throw new HttpException(403, 'Akses ditolak: Data siswa berada di luar sekolah penugasan Anda.');
+                }
+                if ($ekskul) {
+                    $this->assertEkskulAccessConsistency($user, $ekskul, $targetStudent);
+                }
+            }
+        } elseif ($this->isStudent($user)) {
+            $student = Student::with('user')->where('user_id', $user->id)->first();
+            if (! $student) {
+                throw new HttpException(403, 'Akses ditolak: Profil siswa tidak ditemukan.');
+            }
+            if (! $this->fileStorageService->matchesUserSchool($user, $student->school_id)
+                || ! $this->fileStorageService->matchesUserSchool($user, $student->user?->school_id)
+                || (! empty($student->school_id) && ! empty($student->user?->school_id) && (string) $student->school_id !== (string) $student->user->school_id)) {
+                throw new HttpException(403, 'Akses ditolak: Data sekolah siswa tidak konsisten.');
+            }
+            if ($requestedStudentId !== null && $requestedStudentId !== (string) $student->id) {
+                throw new HttpException(403, 'Akses ditolak: Anda hanya dapat melihat keanggotaan ekstrakurikuler milik Anda sendiri.');
+            }
+            if ($ekskul) {
+                $this->assertEkskulAccessConsistency($user, $ekskul, $student);
+                $isActiveMember = ExtracurricularMember::where('extracurricular_id', $ekskul->id)
+                    ->where('student_id', $student->id)
+                    ->where('status', 'aktif')
+                    ->exists();
+                if (! $isActiveMember) {
+                    throw new HttpException(403, 'Akses ditolak: Anda hanya dapat melihat keanggotaan pada ekstrakurikuler yang Anda ikuti.');
+                }
+            }
+            $allowedSelfStudentIds = [(string) $student->id];
+            $scopedStudentIds = $allowedSelfStudentIds;
+        } elseif ($this->isGuardian($user)) {
+            $guardian = Guardian::where('user_id', $user->id)->first();
+            if (! $guardian || ! $this->fileStorageService->matchesUserSchool($user, $guardian->school_id)) {
+                throw new HttpException(403, 'Akses ditolak: Profil wali murid tidak valid atau berada di luar sekolah.');
+            }
+
+            $children = $guardian->students()->with('user')->get();
+            $consistentChildIds = [];
+            foreach ($children as $child) {
+                if (! $this->fileStorageService->matchesUserSchool($user, $child->school_id)
+                    || ! $this->fileStorageService->matchesUserSchool($user, $child->user?->school_id)) {
+                    throw new HttpException(403, 'Akses ditolak: Relasi sekolah antara wali murid dan siswa tidak konsisten.');
+                }
+                if ($ekskul) {
+                    $this->assertEkskulAccessConsistency($user, $ekskul, $child);
+                }
+                $consistentChildIds[] = (string) $child->id;
+            }
+
+            if ($requestedStudentId !== null && ! in_array($requestedStudentId, $consistentChildIds, true)) {
+                throw new HttpException(403, 'Akses ditolak: Siswa tersebut bukan anak asuh Anda.');
+            }
+
+            $candidateChildIds = $requestedStudentId !== null ? [$requestedStudentId] : $consistentChildIds;
+            if (empty($candidateChildIds)) {
+                throw new HttpException(403, 'Akses ditolak: Tidak ada data anak yang terhubung pada akun wali ini.');
+            }
+
+            if ($ekskul) {
+                $activeChildMemberIds = ExtracurricularMember::where('extracurricular_id', $ekskul->id)
+                    ->whereIn('student_id', $candidateChildIds)
+                    ->where('status', 'aktif')
+                    ->pluck('student_id')
+                    ->map(fn ($id) => (string) $id)
+                    ->all();
+                if (empty($activeChildMemberIds)) {
+                    throw new HttpException(403, 'Akses ditolak: Wali murid hanya dapat melihat keanggotaan anak pada ekstrakurikuler yang diikuti secara aktif.');
+                }
+                $allowedSelfStudentIds = $activeChildMemberIds;
+            } else {
+                $allowedSelfStudentIds = $candidateChildIds;
+            }
+            $scopedStudentIds = $allowedSelfStudentIds;
+        } elseif ($user->hasRole('teacher') || $user->teacher()->exists()) {
+            $teacher = Teacher::where('user_id', $user->id)->first();
+            if (! $teacher || ! $this->fileStorageService->matchesUserSchool($user, $teacher->school_id)) {
+                throw new HttpException(403, 'Akses ditolak: Profil pembina tidak ditemukan atau di luar sekolah Anda.');
+            }
+
+            if ($ekskul) {
+                $this->assertEkskulAccessConsistency($user, $ekskul);
+                if (! $ekskul->coach || (string) $ekskul->coach->user_id !== (string) $user->id) {
+                    throw new HttpException(403, 'Akses ditolak: Hanya pembina ekstrakurikuler ini yang berwenang melihat daftar anggotanya.');
+                }
+                if ($requestedStudentId !== null) {
+                    $targetStudent = Student::with('user')->findOrFail($requestedStudentId);
+                    $this->assertEkskulAccessConsistency($user, $ekskul, $targetStudent);
+                }
+            } elseif ($requestedStudentId !== null) {
+                $targetStudent = Student::with('user')->findOrFail($requestedStudentId);
+                if (! $this->fileStorageService->matchesUserSchool($user, $targetStudent->school_id)
+                    || ! $this->fileStorageService->matchesUserSchool($user, $targetStudent->user?->school_id)) {
+                    throw new HttpException(403, 'Akses ditolak: Data siswa berada di luar sekolah penugasan Anda.');
+                }
+                $coachesStudentEkskul = ExtracurricularMember::where('student_id', $targetStudent->id)
+                    ->whereHas('extracurricular', fn ($eq) => $eq->where('coach_id', $teacher->id))
+                    ->exists();
+                if (! $coachesStudentEkskul) {
+                    throw new HttpException(403, 'Akses ditolak: Anda bukan pembina ekstrakurikuler bagi siswa tersebut.');
+                }
+            }
+
+            $scopedCoachId = (string) $teacher->id;
+        } else {
+            throw new HttpException(403, 'Akses ditolak: Anda tidak memiliki wewenang melihat daftar anggota ekstrakurikuler.');
+        }
+
         $query = ExtracurricularMember::with(['student.classes', 'extracurricular.coach'])
             ->orderBy('created_at', 'desc');
 
-        if (! empty($extracurricularId)) {
-            $query->where('extracurricular_id', $extracurricularId);
+        if (! $user->hasRole('super_admin')) {
+            $query->whereHas('extracurricular', function ($eq) use ($user) {
+                if (! empty($user->school_id)) {
+                    $eq->whereNull('school_id')->orWhere('school_id', $user->school_id);
+                } else {
+                    $eq->whereNull('school_id');
+                }
+            });
+            $query->whereHas('student', function ($sq) use ($user) {
+                if (! empty($user->school_id)) {
+                    $sq->whereNull('school_id')->orWhere('school_id', $user->school_id);
+                } else {
+                    $sq->whereNull('school_id');
+                }
+            });
         }
 
-        if (! empty($filters['student_id'])) {
-            $query->where('student_id', $filters['student_id']);
+        if ($scopedCoachId !== null) {
+            $query->whereHas('extracurricular', fn ($eq) => $eq->where('coach_id', $scopedCoachId));
+        }
+
+        if ($scopedStudentIds !== null) {
+            $query->whereIn('student_id', $scopedStudentIds);
+        } elseif ($requestedStudentId !== null) {
+            $query->where('student_id', $requestedStudentId);
+        }
+
+        if (! empty($extracurricularId)) {
+            $query->where('extracurricular_id', $extracurricularId);
         }
 
         if (! empty($filters['status'])) {
@@ -144,7 +399,23 @@ class ExtracurricularService
             });
         }
 
-        return $query->paginate(PaginationHelper::clamp($filters['per_page'] ?? null, 20));
+        $paginator = $query->paginate(PaginationHelper::clamp($filters['per_page'] ?? null, 20));
+        $paginator->setCollection(
+            $paginator->getCollection()->map(function (ExtracurricularMember $member) use ($user, $allowedSelfStudentIds) {
+                $isManager = $user->hasRole('super_admin')
+                    || $this->isStaffOrAdmin($user)
+                    || ($member->extracurricular?->coach && (string) $member->extracurricular->coach->user_id === (string) $user->id);
+                $isOwnerSelf = in_array((string) $member->student_id, $allowedSelfStudentIds, true);
+
+                if (! $isManager && ! $isOwnerSelf) {
+                    $member->makeHidden(['final_grade']);
+                }
+
+                return $member;
+            })
+        );
+
+        return $paginator;
     }
 
     public function registerMember(array $data, Request $request): ExtracurricularMember
@@ -152,7 +423,8 @@ class ExtracurricularService
         $user = $request->user();
 
         return DB::transaction(function () use ($data, $user, $request) {
-            $ekskul = Extracurricular::where('id', $data['extracurricular_id'])
+            $ekskul = Extracurricular::with('coach')
+                ->where('id', $data['extracurricular_id'])
                 ->lockForUpdate()
                 ->firstOrFail();
 
@@ -163,13 +435,16 @@ class ExtracurricularService
             // Tentukan student_id dan validasi otorisasi
             $studentId = $data['student_id'] ?? null;
             if ($this->isStudent($user)) {
-                $student = Student::where('user_id', $user->id)->firstOrFail();
+                $student = Student::with('user')->where('user_id', $user->id)->firstOrFail();
+                $this->assertEkskulAccessConsistency($user, $ekskul, $student);
                 $studentId = $student->id;
             } else {
                 $this->authorizeManageEkskul($user, $ekskul);
                 if (! $studentId) {
                     throw new HttpException(422, 'ID siswa wajib disertakan.');
                 }
+                $targetStudent = Student::with('user')->findOrFail($studentId);
+                $this->assertEkskulAccessConsistency($user, $ekskul, $targetStudent);
             }
 
             // Cek kuota aktif secara atomik
@@ -268,22 +543,49 @@ class ExtracurricularService
     // 3. JURNAL KEGIATAN & PRESENSI
     // =========================================================================
 
-    public function listJournals(string $extracurricularId): LengthAwarePaginator
+    public function listJournals(string $extracurricularId, ?User $user = null): LengthAwarePaginator
     {
-        return ExtracurricularJournal::where('extracurricular_id', $extracurricularId)
+        $ekskul = Extracurricular::with('coach')->findOrFail($extracurricularId);
+        $this->authorizeReadEkskul($user, $ekskul);
+
+        $paginator = ExtracurricularJournal::where('extracurricular_id', $extracurricularId)
             ->orderBy('session_date', 'desc')
             ->paginate(15);
+
+        if ($user && $this->isStudent($user) && ! $this->isStaffOrAdmin($user)) {
+            $studentId = Student::where('user_id', $user->id)->value('id');
+            $allowedIds = $studentId ? [(string) $studentId] : [];
+            $paginator->setCollection(
+                $paginator->getCollection()->map(
+                    fn (ExtracurricularJournal $journal) => $this->sanitizeJournalForStudentIds($journal, $allowedIds)
+                )
+            );
+        }
+
+        return $paginator;
     }
 
-    public function getJournal(string $id): ExtracurricularJournal
+    public function getJournal(string $id, ?User $user = null): ExtracurricularJournal
     {
-        return ExtracurricularJournal::with('extracurricular')->findOrFail($id);
+        $journal = ExtracurricularJournal::with('extracurricular.coach')->findOrFail($id);
+        if (! $journal->extracurricular) {
+            throw new HttpException(403, 'Akses ditolak: Jurnal kegiatan tidak memiliki relasi ekstrakurikuler yang valid.');
+        }
+
+        $this->authorizeReadEkskul($user, $journal->extracurricular);
+
+        if ($user && $this->isStudent($user) && ! $this->isStaffOrAdmin($user)) {
+            $studentId = Student::where('user_id', $user->id)->value('id');
+            $journal = $this->sanitizeJournalForStudentIds($journal, $studentId ? [(string) $studentId] : []);
+        }
+
+        return $journal;
     }
 
     public function createJournal(array $data, Request $request): ExtracurricularJournal
     {
         $user = $request->user();
-        $ekskul = Extracurricular::findOrFail($data['extracurricular_id']);
+        $ekskul = Extracurricular::with('coach')->findOrFail($data['extracurricular_id']);
 
         $this->authorizeManageEkskul($user, $ekskul);
 
@@ -334,10 +636,40 @@ class ExtracurricularService
     // 4. REPOSITORI DOKUMEN PROPOSAL & LAPORAN KEGIATAN
     // =========================================================================
 
-    public function listDocuments(array $filters): LengthAwarePaginator
+    public function listDocuments(array $filters, ?User $user = null): LengthAwarePaginator
     {
+        if ($user && ! empty($filters['extracurricular_id'])) {
+            $ekskul = Extracurricular::with('coach')->findOrFail($filters['extracurricular_id']);
+            $this->authorizeReadEkskul($user, $ekskul);
+        }
+
         $query = ActivityDocument::with(['extracurricular', 'file', 'uploader'])
             ->orderBy('created_at', 'desc');
+
+        if ($user && ! $user->hasRole('super_admin')) {
+            $query->whereHas('extracurricular', function ($eq) use ($user) {
+                if (! empty($user->school_id)) {
+                    $eq->whereNull('school_id')->orWhere('school_id', $user->school_id);
+                } else {
+                    $eq->whereNull('school_id');
+                }
+            });
+
+            if (! $this->isStaffOrAdmin($user)) {
+                $studentId = $this->isStudent($user)
+                    ? Student::where('user_id', $user->id)->value('id')
+                    : null;
+
+                $query->whereHas('extracurricular', function ($eq) use ($user, $studentId) {
+                    $eq->whereHas('coach', fn ($cq) => $cq->where('user_id', $user->id));
+                    if ($studentId) {
+                        $eq->orWhereHas('members', function ($mq) use ($studentId) {
+                            $mq->where('student_id', $studentId)->where('status', 'aktif');
+                        });
+                    }
+                });
+            }
+        }
 
         if (! empty($filters['extracurricular_id'])) {
             $query->where('extracurricular_id', $filters['extracurricular_id']);
@@ -358,27 +690,49 @@ class ExtracurricularService
         return $query->paginate(PaginationHelper::clamp($filters['per_page'] ?? null, 15));
     }
 
-    public function getDocument(string $id): ActivityDocument
+    public function getDocument(string $id, ?User $user = null): ActivityDocument
     {
-        return ActivityDocument::with(['extracurricular', 'file', 'uploader'])->findOrFail($id);
+        $doc = ActivityDocument::with(['extracurricular.coach', 'file', 'uploader'])->findOrFail($id);
+        if (! $doc->extracurricular) {
+            throw new HttpException(403, 'Akses ditolak: Dokumen tidak memiliki relasi ekstrakurikuler yang valid.');
+        }
+
+        $this->authorizeReadEkskul($user, $doc->extracurricular);
+
+        if ($user && ! $user->hasRole('super_admin') && $doc->file && ! $this->fileStorageService->matchesUserSchool($user, $doc->file->school_id)) {
+            throw new HttpException(403, 'Akses ditolak: Berkas dokumen berada di luar sekolah penugasan Anda.');
+        }
+
+        return $doc;
     }
 
     public function createDocument(array $data, Request $request): ActivityDocument
     {
         $user = $request->user();
-        $ekskul = Extracurricular::findOrFail($data['extracurricular_id']);
+        $ekskul = Extracurricular::with('coach')->findOrFail($data['extracurricular_id']);
         $this->authorizeManageEkskul($user, $ekskul);
 
-        $doc = ActivityDocument::create([
-            'extracurricular_id' => $data['extracurricular_id'],
-            'file_id' => $data['file_id'],
-            'doc_type' => $data['doc_type'],
-            'title' => $data['title'],
-            'description' => $data['description'] ?? null,
-            'uploaded_by' => $user?->id,
-        ]);
+        $this->fileStorageService->authorizeFileAttachment(
+            (string) $data['file_id'],
+            $user,
+            $ekskul->school_id,
+            false
+        );
 
-        $this->logAudit($user?->id, 'activity_document.create', 'activity_documents', $doc->id, null, $doc->toArray(), $request);
+        $doc = DB::transaction(function () use ($data, $user, $request) {
+            $created = ActivityDocument::create([
+                'extracurricular_id' => $data['extracurricular_id'],
+                'file_id' => $data['file_id'],
+                'doc_type' => $data['doc_type'],
+                'title' => $data['title'],
+                'description' => $data['description'] ?? null,
+                'uploaded_by' => $user?->id,
+            ]);
+
+            $this->logAudit($user?->id, 'activity_document.create', 'activity_documents', $created->id, null, $created->toArray(), $request);
+
+            return $created;
+        });
 
         return $doc->fresh(['extracurricular', 'file', 'uploader']);
     }
@@ -386,9 +740,18 @@ class ExtracurricularService
     public function deleteDocument(string $id, Request $request): bool
     {
         $user = $request->user();
-        $doc = ActivityDocument::findOrFail($id);
+        $doc = ActivityDocument::with('extracurricular.coach')->findOrFail($id);
+        if (! $user) {
+            throw new HttpException(401, 'Unauthenticated');
+        }
 
-        $canDelete = $this->isStaffOrAdmin($user) || $doc->uploaded_by === $user?->id;
+        if ($doc->extracurricular) {
+            $this->assertEkskulAccessConsistency($user, $doc->extracurricular);
+        }
+
+        $canDelete = $user->hasRole('super_admin')
+            || $this->isStaffOrAdmin($user)
+            || ($doc->uploaded_by && (string) $doc->uploaded_by === (string) $user->id);
         if (! $canDelete) {
             throw new HttpException(403, 'Akses ditolak: Anda tidak memiliki wewenang menghapus dokumen ini.');
         }
@@ -396,7 +759,7 @@ class ExtracurricularService
         $oldValues = $doc->toArray();
         $doc->delete();
 
-        $this->logAudit($user?->id, 'activity_document.delete', 'activity_documents', $id, $oldValues, null, $request);
+        $this->logAudit($user->id, 'activity_document.delete', 'activity_documents', $id, $oldValues, null, $request);
 
         return true;
     }
@@ -407,7 +770,12 @@ class ExtracurricularService
 
     public function isStudent(?User $user): bool
     {
-        return $user?->hasRole('student') ?? false;
+        return $user?->hasRole(['student', 'siswa']) ?? false;
+    }
+
+    public function isGuardian(?User $user): bool
+    {
+        return $user?->hasRole(['guardian', 'parent']) ?? false;
     }
 
     public function isStaffOrAdmin(?User $user): bool
@@ -419,7 +787,84 @@ class ExtracurricularService
         return $user->hasRole('admin') ||
             $user->hasRole('super_admin') ||
             $user->hasRole('kesiswaan') ||
-            $user->hasRole('student_affairs');
+            $user->hasRole('student_affairs') ||
+            $user->hasPermission('extracurricular.manage');
+    }
+
+    /**
+     * Resolusi daftar student_id aktif yang sah diakses oleh siswa atau wali murid pada detail ekstrakurikuler.
+     *
+     * @return array<int, string>
+     */
+    protected function resolveActiveMemberStudentIdsForViewer(User $user, Extracurricular $ekskul): array
+    {
+        if ($this->isStudent($user)) {
+            $student = Student::with('user')->where('user_id', $user->id)->first();
+            if (! $student) {
+                throw new HttpException(403, 'Akses ditolak: Profil siswa tidak ditemukan.');
+            }
+
+            $this->assertEkskulAccessConsistency($user, $ekskul, $student);
+
+            $isActiveMember = ExtracurricularMember::where('extracurricular_id', $ekskul->id)
+                ->where('student_id', $student->id)
+                ->where('status', 'aktif')
+                ->exists();
+
+            if (! $isActiveMember) {
+                throw new HttpException(403, 'Akses ditolak: Anda hanya dapat mengakses detail ekstrakurikuler yang Anda ikuti.');
+            }
+
+            return [(string) $student->id];
+        }
+
+        if ($this->isGuardian($user)) {
+            $guardian = Guardian::where('user_id', $user->id)->first();
+            if (! $guardian || ! $this->fileStorageService->matchesUserSchool($user, $guardian->school_id)) {
+                throw new HttpException(403, 'Akses ditolak: Profil wali murid tidak valid atau berada di luar sekolah.');
+            }
+
+            $children = $guardian->students()->with('user')->get();
+            $activeChildIds = [];
+
+            foreach ($children as $child) {
+                $this->assertEkskulAccessConsistency($user, $ekskul, $child);
+                $isActiveChildMember = ExtracurricularMember::where('extracurricular_id', $ekskul->id)
+                    ->where('student_id', $child->id)
+                    ->where('status', 'aktif')
+                    ->exists();
+                if ($isActiveChildMember) {
+                    $activeChildIds[] = (string) $child->id;
+                }
+            }
+
+            if (empty($activeChildIds)) {
+                throw new HttpException(403, 'Akses ditolak: Wali murid hanya dapat mengakses detail ekstrakurikuler yang diikuti anak secara aktif.');
+            }
+
+            return $activeChildIds;
+        }
+
+        throw new HttpException(403, 'Akses ditolak: Anda tidak memiliki wewenang mengakses detail ekstrakurikuler ini.');
+    }
+
+    /**
+     * Pangkas catatan pembina internal dan presensi siswa lain agar tidak bocor ke siswa/wali.
+     *
+     * @param  array<int, string>  $studentIds
+     */
+    protected function sanitizeJournalForStudentIds(ExtracurricularJournal $journal, array $studentIds): ExtracurricularJournal
+    {
+        if (is_array($journal->attendance)) {
+            $journal->setAttribute('attendance', array_values(array_filter(
+                $journal->attendance,
+                fn ($entry) => is_array($entry) && in_array((string) ($entry['student_id'] ?? ''), $studentIds, true)
+            )));
+        }
+
+        $journal->setAttribute('notes', null);
+
+        return $journal;
     }
 
     public function canManageEkskul(?User $user, Extracurricular $ekskul): bool
@@ -428,11 +873,106 @@ class ExtracurricularService
             return false;
         }
 
+        if ($user->hasRole('super_admin')) {
+            return true;
+        }
+
+        try {
+            $this->assertEkskulAccessConsistency($user, $ekskul);
+        } catch (HttpException) {
+            return false;
+        }
+
         if ($this->isStaffOrAdmin($user)) {
             return true;
         }
 
-        return $ekskul->coach?->user_id === $user->id;
+        $ekskul->loadMissing('coach');
+
+        return $ekskul->coach && (string) $ekskul->coach->user_id === (string) $user->id;
+    }
+
+    protected function assertEkskulAccessConsistency(?User $user, Extracurricular $ekskul, ?Student $student = null): void
+    {
+        if (! $user) {
+            throw new HttpException(401, 'Unauthenticated');
+        }
+
+        if ($user->hasRole('super_admin')) {
+            return;
+        }
+
+        $ekskul->loadMissing('coach');
+        $schoolIds = array_values(array_unique(array_filter([
+            $ekskul->school_id,
+            $ekskul->coach?->school_id,
+            $student?->school_id,
+            $student?->user?->school_id,
+        ], fn ($v) => ! empty($v))));
+
+        if (count($schoolIds) > 1) {
+            throw new HttpException(403, 'Akses ditolak: Relasi sekolah pada ekstrakurikuler, pembina, atau siswa tidak konsisten.');
+        }
+
+        if (! $this->fileStorageService->matchesUserSchool($user, $schoolIds[0] ?? null)) {
+            throw new HttpException(403, 'Akses ditolak: Data ekstrakurikuler berada di luar sekolah penugasan Anda.');
+        }
+    }
+
+    protected function assertCoachMatchesSchool(User $user, string $coachId, ?string $ekskulSchoolId): void
+    {
+        if ($user->hasRole('super_admin')) {
+            return;
+        }
+
+        $coach = Teacher::find($coachId);
+        if (! $coach) {
+            return;
+        }
+
+        if (! empty($ekskulSchoolId) && ! empty($coach->school_id) && (string) $coach->school_id !== (string) $ekskulSchoolId) {
+            throw new HttpException(403, 'Akses ditolak: Pembina berasal dari sekolah lain.');
+        }
+
+        if (! $this->fileStorageService->matchesUserSchool($user, $coach->school_id)) {
+            throw new HttpException(403, 'Akses ditolak: Pembina berada di luar sekolah penugasan Anda.');
+        }
+    }
+
+    protected function authorizeReadEkskul(?User $user, Extracurricular $ekskul): void
+    {
+        $this->assertEkskulAccessConsistency($user, $ekskul);
+
+        if ($user->hasRole('super_admin') || $this->isStaffOrAdmin($user)) {
+            return;
+        }
+
+        $ekskul->loadMissing('coach');
+        if ($ekskul->coach && (string) $ekskul->coach->user_id === (string) $user->id) {
+            return;
+        }
+
+        if ($this->isStudent($user)) {
+            $student = Student::with('user')->where('user_id', $user->id)->first();
+            if (! $student) {
+                throw new HttpException(403, 'Akses ditolak: Profil siswa tidak ditemukan.');
+            }
+
+            $this->assertEkskulAccessConsistency($user, $ekskul, $student);
+
+            $isActiveMember = ExtracurricularMember::where('extracurricular_id', $ekskul->id)
+                ->where('student_id', $student->id)
+                ->where('status', 'aktif')
+                ->exists();
+
+            if ($isActiveMember) {
+                return;
+            }
+
+            throw new HttpException(403, 'Akses ditolak: Anda hanya dapat mengakses jurnal dan dokumen ekstrakurikuler yang Anda ikuti.');
+        }
+
+        throw new HttpException(403, 'Akses ditolak: Anda tidak memiliki wewenang mengakses data ekstrakurikuler ini.');
     }
 
     protected function authorizeStaffOrAdmin(?User $user): void

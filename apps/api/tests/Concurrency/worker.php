@@ -9,11 +9,13 @@ use App\Services\Finance\FinanceService;
 use App\Services\GradeRecorder;
 use App\Services\GuestService;
 use App\Services\PPDBEnrollmentService;
+use App\Services\ProgramKhususService;
 use Illuminate\Contracts\Console\Kernel;
 use Illuminate\Http\Request;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
+use Symfony\Component\HttpKernel\Exception\HttpException;
 
 /**
  * T2B-CONC-01: Real OS child-process worker for permanent PostgreSQL concurrency tests.
@@ -221,6 +223,21 @@ try {
             $request->setUserResolver(fn () => $actor);
         }
         $result = $guestService->attachSignature($guestId, $reqData, $request);
+    } elseif ($action === 'upsert_student_program_report') {
+        /** @var ProgramKhususService $programService */
+        $programService = $app->make(ProgramKhususService::class);
+        $actor = User::findOrFail($payload['actor_id']);
+        $studentId = (string) $payload['student_id'];
+        $reqData = is_array($payload['data'] ?? null) ? $payload['data'] : [];
+        $request = Request::create("/api/v1/program/students/{$studentId}/report", 'PUT', $reqData);
+        $request->setUserResolver(fn () => $actor);
+        $profile = $programService->upsertStudentProgramReport($actor, $studentId, $reqData, $request);
+        $meta = is_array($profile->meta_data) ? $profile->meta_data : [];
+        $result = [
+            'profile_id' => $profile->id,
+            'program_type' => $profile->program_type,
+            'monthly_reports_count' => count($meta['monthly_reports'] ?? []),
+        ];
     } else {
         throw new RuntimeException("Unknown concurrency worker action: {$action}");
     }
@@ -246,6 +263,7 @@ try {
     echo json_encode([
         'ok' => false,
         'type' => get_class($e),
+        'status_code' => $e instanceof HttpException ? $e->getStatusCode() : null,
         'pg_pid' => $pid,
         'os_pid' => getmypid(),
         'elapsed_ms' => round((microtime(true) - $startedAt) * 1000, 2),

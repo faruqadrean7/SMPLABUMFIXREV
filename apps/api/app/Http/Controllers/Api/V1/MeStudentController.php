@@ -27,6 +27,7 @@ use App\Services\LmsService;
 use App\Traits\ApiResponse;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
 class MeStudentController extends Controller
@@ -173,36 +174,59 @@ class MeStudentController extends Controller
             'note' => ['nullable', 'string', 'max:255'],
         ]);
 
-        $profile = StudentProgramProfile::firstOrNew(['student_id' => $student->id]);
-        if (! $profile->exists) {
-            $profile->program_type = 'inklusi';
-        }
+        $result = DB::transaction(function () use ($student, $validated) {
+            $lockedStudent = Student::where('id', $student->id)->lockForUpdate()->firstOrFail();
+            if ($this->resolveProgramType($lockedStudent) !== 'inklusi') {
+                return null;
+            }
 
-        $meta = $profile->meta_data ?? [];
-        $todayKey = now()->toDateString();
-        $moodEntry = [
-            'mood' => $validated['mood'],
-            'note' => $validated['note'] ?? null,
-            'date' => $todayKey,
-            'timestamp' => now()->toISOString(),
-        ];
-        $meta['daily_mood'] = $moodEntry;
-        $history = is_array($meta['daily_mood_history'] ?? null) ? $meta['daily_mood_history'] : [];
-        $history[$todayKey] = $moodEntry;
-        $meta['daily_mood_history'] = $history;
-        $profile->meta_data = $meta;
-        $profile->save();
+            $profile = StudentProgramProfile::where('student_id', $lockedStudent->id)
+                ->lockForUpdate()
+                ->first();
+            if (! $profile) {
+                $profile = new StudentProgramProfile([
+                    'student_id' => $lockedStudent->id,
+                    'program_type' => 'inklusi',
+                ]);
+            } elseif (empty($profile->program_type)) {
+                $profile->program_type = 'inklusi';
+            }
+
+            $meta = is_array($profile->meta_data) ? $profile->meta_data : [];
+            $todayKey = now()->toDateString();
+            $moodEntry = [
+                'mood' => $validated['mood'],
+                'note' => $validated['note'] ?? null,
+                'date' => $todayKey,
+                'timestamp' => now()->toISOString(),
+            ];
+            $meta['daily_mood'] = $moodEntry;
+            $history = is_array($meta['daily_mood_history'] ?? null) ? $meta['daily_mood_history'] : [];
+            $history[$todayKey] = $moodEntry;
+            $meta['daily_mood_history'] = $history;
+            $profile->meta_data = $meta;
+            $profile->save();
+
+            return [
+                'profile_id' => $profile->id,
+                'daily_mood' => $meta['daily_mood'],
+            ];
+        });
+
+        if ($result === null) {
+            return $this->errorResponse('Fitur check-in mood hanya untuk siswa program Inklusi.', 'FORBIDDEN', 403);
+        }
 
         app(AuditLogService::class)->record(
             action: 'portal.program.mood.checkin',
             entity: 'StudentProgramProfile',
-            entityId: $profile->id,
-            newValues: $meta['daily_mood'],
+            entityId: $result['profile_id'],
+            newValues: $result['daily_mood'],
             request: $request,
             isAuthoritative: true
         );
 
-        return $this->successResponse($meta['daily_mood'], 200, ['message' => 'Mood harian berhasil dicatat.']);
+        return $this->successResponse($result['daily_mood'], 200, ['message' => 'Mood harian berhasil dicatat.']);
     }
 
     /**
@@ -227,38 +251,61 @@ class MeStudentController extends Controller
             'tahajud' => ['required', 'boolean'],
         ]);
 
-        $profile = StudentProgramProfile::firstOrNew(['student_id' => $student->id]);
-        if (! $profile->exists) {
-            $profile->program_type = 'tahfidz';
-        }
+        $result = DB::transaction(function () use ($student, $validated) {
+            $lockedStudent = Student::where('id', $student->id)->lockForUpdate()->firstOrFail();
+            if ($this->resolveProgramType($lockedStudent) !== 'tahfidz') {
+                return null;
+            }
 
-        $meta = $profile->meta_data ?? [];
-        $todayKey = now()->toDateString();
-        $mutabaahEntry = [
-            'sholat_fardhu' => (int) $validated['sholat_fardhu'],
-            'tilawah_pages' => (int) $validated['tilawah_pages'],
-            'dhuha' => (bool) $validated['dhuha'],
-            'tahajud' => (bool) $validated['tahajud'],
-            'date' => $todayKey,
-            'updated_at' => now()->toISOString(),
-        ];
-        $meta['mutabaah_today'] = $mutabaahEntry;
-        $history = is_array($meta['mutabaah_history'] ?? null) ? $meta['mutabaah_history'] : [];
-        $history[$todayKey] = $mutabaahEntry;
-        $meta['mutabaah_history'] = $history;
-        $profile->meta_data = $meta;
-        $profile->save();
+            $profile = StudentProgramProfile::where('student_id', $lockedStudent->id)
+                ->lockForUpdate()
+                ->first();
+            if (! $profile) {
+                $profile = new StudentProgramProfile([
+                    'student_id' => $lockedStudent->id,
+                    'program_type' => 'tahfidz',
+                ]);
+            } elseif (empty($profile->program_type)) {
+                $profile->program_type = 'tahfidz';
+            }
+
+            $meta = is_array($profile->meta_data) ? $profile->meta_data : [];
+            $todayKey = now()->toDateString();
+            $mutabaahEntry = [
+                'sholat_fardhu' => (int) $validated['sholat_fardhu'],
+                'tilawah_pages' => (int) $validated['tilawah_pages'],
+                'dhuha' => (bool) $validated['dhuha'],
+                'tahajud' => (bool) $validated['tahajud'],
+                'date' => $todayKey,
+                'updated_at' => now()->toISOString(),
+            ];
+            $meta['mutabaah_today'] = $mutabaahEntry;
+            $history = is_array($meta['mutabaah_history'] ?? null) ? $meta['mutabaah_history'] : [];
+            $history[$todayKey] = $mutabaahEntry;
+            $meta['mutabaah_history'] = $history;
+            $profile->meta_data = $meta;
+            $profile->save();
+
+            return [
+                'profile_id' => $profile->id,
+                'mutabaah_today' => $meta['mutabaah_today'],
+            ];
+        });
+
+        if ($result === null) {
+            return $this->errorResponse('Fitur mutabaah yaumiyah hanya untuk siswa program Tahfidz.', 'FORBIDDEN', 403);
+        }
 
         app(AuditLogService::class)->record(
             action: 'portal.program.mutabaah.update',
             entity: 'StudentProgramProfile',
-            entityId: $profile->id,
-            newValues: $meta['mutabaah_today'],
+            entityId: $result['profile_id'],
+            newValues: $result['mutabaah_today'],
             request: $request,
             isAuthoritative: true
         );
 
-        return $this->successResponse($meta['mutabaah_today'], 200, ['message' => 'Checklist mutabaah berhasil disimpan.']);
+        return $this->successResponse($result['mutabaah_today'], 200, ['message' => 'Checklist mutabaah berhasil disimpan.']);
     }
 
     /**

@@ -386,6 +386,8 @@ class ExtracurricularTest extends TestCase
     public function test_be_std_02_user_can_upload_activity_document_proposal_and_laporan(): void
     {
         $file = File::create([
+            'owner_id' => $this->coachUser->id,
+            'owner_type' => 'User',
             'bucket' => 'local',
             'object_key' => 'docs/proposal_turnamen.pdf',
             'mime_type' => 'application/pdf',

@@ -2,6 +2,7 @@
 
 namespace App\Services\Storage;
 
+use App\Models\ActivityDocument;
 use App\Models\Announcement;
 use App\Models\Applicant;
 use App\Models\ApplicantDocument;
@@ -9,6 +10,9 @@ use App\Models\Assignment;
 use App\Models\AssignmentSubmission;
 use App\Models\AuditLog;
 use App\Models\ClassStudent;
+use App\Models\Download;
+use App\Models\Extracurricular;
+use App\Models\ExtracurricularMember;
 use App\Models\File;
 use App\Models\Guardian;
 use App\Models\LearningMaterial;
@@ -344,7 +348,7 @@ class FileStorageService
         }
 
         $file = File::findOrFail($id);
-        $disk = $file->visibility === 'publik' ? 'public' : 'local';
+        $disk = in_array($file->visibility, ['publik', 'public'], true) ? 'public' : 'local';
 
         if (! Storage::disk($disk)->exists($file->object_key)) {
             throw new HttpException(404, 'Berkas fisik tidak ditemukan di penyimpanan storage.');
@@ -412,7 +416,7 @@ class FileStorageService
             return;
         }
 
-        if (! $this->matchesUserSchool($user, $file->school_id)) {
+        if (! $this->matchesUserSchool($user, $file->school_id) || ! $this->linkedEntitiesMatchUserSchool($file, $user)) {
             throw new HttpException(403, 'Akses ditolak: Berkas berada di luar sekolah penugasan Anda.');
         }
 
@@ -588,6 +592,37 @@ class FileStorageService
             throw new HttpException(403, 'Akses ditolak: Anda tidak memiliki wewenang untuk mengakses dokumen kemitraan ini.');
         }
 
+        // 9b. Dokumen Kegiatan Ekstrakurikuler (hanya pembina ekskul, staf kesiswaan/admin, atau anggota aktif ekskul satu sekolah)
+        $activityDocs = ActivityDocument::with('extracurricular.coach')->where('file_id', $file->id)->get();
+        if ($activityDocs->isNotEmpty()) {
+            foreach ($activityDocs as $activityDoc) {
+                $ekskul = $activityDoc->extracurricular;
+                if ($ekskul && $this->canAccessExtracurricularResource($user, $ekskul)) {
+                    return;
+                }
+            }
+            throw new HttpException(403, 'Akses ditolak: Anda tidak memiliki wewenang untuk mengakses dokumen ekstrakurikuler ini.');
+        }
+
+        // 9c. Pusat Unduhan Internal CMS (blokir file privat yang salah ditandai publik atau akses tamu eksternal)
+        $downloads = Download::where('file_id', $file->id)->get();
+        if ($downloads->isNotEmpty()) {
+            $isCivitas = $user->hasRole([
+                'super_admin', 'admin', 'admin_tu', 'admin_kurikulum', 'curriculum', 'principal',
+                'teacher', 'homeroom', 'counselor', 'student', 'guardian', 'kesiswaan',
+                'student_affairs', 'librarian', 'facility_staff', 'public_relations',
+            ]) || $user->hasPermission('cms.download.manage');
+
+            if ($isCivitas) {
+                foreach ($downloads as $dl) {
+                    if ($dl->visibility === 'internal' && $this->matchesUserSchool($user, $dl->school_id)) {
+                        return;
+                    }
+                }
+            }
+            throw new HttpException(403, 'Akses ditolak: Anda tidak memiliki wewenang untuk mengakses dokumen unduhan ini.');
+        }
+
         // 10. Orang tua / Wali Murid: periksa apakah berkas milik anaknya
         if ($user->hasRole('guardian')) {
             $guardian = Guardian::where('user_id', $user->id)->first();
@@ -695,7 +730,7 @@ class FileStorageService
         return false;
     }
 
-    protected function matchesUserSchool(User $user, ?string $entitySchoolId): bool
+    public function matchesUserSchool(User $user, ?string $entitySchoolId): bool
     {
         if ($user->hasRole('super_admin')) {
             return true;
@@ -706,6 +741,123 @@ class FileStorageService
         }
 
         return true;
+    }
+
+    /**
+     * Validasi otorisasi penautan berkas (attachment) pada modul Kesiswaan/CMS.
+     * Mencegah IDOR file_id, cross-school attachment, berkas tanpa kepemilikan valid,
+     * penyalahgunaan berkas privat/sensitif melalui jalur alternatif, serta file yang telah dihapus.
+     */
+    public function authorizeFileAttachment(
+        string $fileId,
+        User $user,
+        ?string $resourceSchoolId = null,
+        bool $requirePublicVisibility = false
+    ): File {
+        $file = File::find($fileId);
+        if (! $file || empty($file->object_key)) {
+            throw new HttpException(404, 'Berkas tidak ditemukan atau tidak tersedia.');
+        }
+
+        if ($this->isSensitiveDomainFile($file)) {
+            throw new HttpException(403, 'Akses ditolak: Berkas modul sensitif tidak dapat ditautkan melalui jalur ini.');
+        }
+
+        if (! $user->hasRole('super_admin')) {
+            if (! empty($file->school_id) && ! empty($resourceSchoolId) && (string) $file->school_id !== (string) $resourceSchoolId) {
+                throw new HttpException(403, 'Akses ditolak: Sekolah berkas dan resource tujuan tidak konsisten.');
+            }
+
+            if (! $this->matchesUserSchool($user, $file->school_id)
+                || ! $this->matchesUserSchool($user, $resourceSchoolId)
+                || ! $this->linkedEntitiesMatchUserSchool($file, $user)) {
+                throw new HttpException(403, 'Akses ditolak: Berkas berada di luar sekolah penugasan Anda.');
+            }
+        }
+
+        $isPublicFile = in_array($file->visibility, ['publik', 'public'], true);
+        if ($requirePublicVisibility && ! $isPublicFile) {
+            throw new HttpException(422, 'Berkas privat tidak dapat ditautkan ke unduhan publik.');
+        }
+
+        if ($user->hasRole('super_admin')) {
+            return $file;
+        }
+
+        if (empty($file->owner_id) || (string) $file->owner_id !== (string) $user->id) {
+            throw new HttpException(403, 'Akses ditolak: Anda hanya dapat menautkan berkas milik Anda sendiri.');
+        }
+
+        return $file;
+    }
+
+    protected function isSensitiveDomainFile(File $file): bool
+    {
+        if (in_array($file->owner_type, ['complaint', 'complaint_pending', 'Applicant'], true)) {
+            return true;
+        }
+
+        return TeacherSalarySlip::where('file_id', $file->id)->exists()
+            || ApplicantDocument::where('file_id', $file->id)->exists()
+            || Payment::where('proof_file_id', $file->id)->exists()
+            || StaffAttendance::where('photo_file_id', $file->id)->exists()
+            || LeaveRequest::where('attachment_file_id', $file->id)->exists()
+            || AssignmentSubmission::where('file_id', $file->id)->exists()
+            || ProgramTaskSubmission::where('file_id', $file->id)->exists()
+            || ReportCard::where('file_id', $file->id)->exists()
+            || ProgressReport::where('file_id', $file->id)->exists()
+            || StudentPoint::where('evidence_file_id', $file->id)->exists()
+            || Ticket::where('photo_file_id', $file->id)->exists()
+            || TicketEvent::where('file_id', $file->id)->exists();
+    }
+
+    protected function canAccessExtracurricularResource(User $user, Extracurricular $ekskul): bool
+    {
+        if ($user->hasRole('super_admin')) {
+            return true;
+        }
+
+        $ekskul->loadMissing('coach');
+        $schoolIds = array_values(array_unique(array_filter([
+            $ekskul->school_id,
+            $ekskul->coach?->school_id,
+        ], fn ($v) => ! empty($v))));
+
+        if (count($schoolIds) > 1) {
+            return false;
+        }
+
+        if (! $this->matchesUserSchool($user, $schoolIds[0] ?? null)) {
+            return false;
+        }
+
+        if ($user->hasRole(['admin', 'kesiswaan', 'student_affairs'])) {
+            return true;
+        }
+
+        if ($ekskul->coach && (string) $ekskul->coach->user_id === (string) $user->id) {
+            return true;
+        }
+
+        if ($user->hasRole(['student', 'siswa'])) {
+            $student = Student::where('user_id', $user->id)->first();
+            if (! $student) {
+                return false;
+            }
+            if (! $this->matchesUserSchool($user, $student->school_id)) {
+                return false;
+            }
+            if (! empty($ekskul->school_id) && (string) $student->school_id !== (string) $ekskul->school_id) {
+                return false;
+            }
+
+            return ExtracurricularMember::where('extracurricular_id', $ekskul->id)
+                ->where('student_id', $student->id)
+                ->where('status', 'aktif')
+                ->exists();
+        }
+
+        return false;
     }
 
     /**
@@ -755,6 +907,18 @@ class FileStorageService
 
         foreach (Trip::where('guide_file_id', $file->id)->get() as $trip) {
             if (! $this->matchesUserSchool($user, $trip->school_id)) {
+                return false;
+            }
+        }
+
+        foreach (ActivityDocument::with('extracurricular:id,school_id')->where('file_id', $file->id)->get() as $doc) {
+            if (! $this->matchesUserSchool($user, $doc->extracurricular?->school_id)) {
+                return false;
+            }
+        }
+
+        foreach (Download::where('file_id', $file->id)->get() as $dl) {
+            if (! $this->matchesUserSchool($user, $dl->school_id)) {
                 return false;
             }
         }

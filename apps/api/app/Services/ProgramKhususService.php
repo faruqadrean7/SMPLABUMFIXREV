@@ -336,11 +336,13 @@ class ProgramKhususService
             || $user->hasRole('admin_tu')
             || $user->can('program.manage');
 
-        // P1-28: Isolasi school_id untuk non-super_admin terhadap kelas & siswa sasaran
+        // P1-28: Isolasi school_id untuk non-super_admin terhadap kelas & siswa sasaran (Batch 2/3 M2 fail-closed)
         if ($classId !== null) {
             $targetClass = SchoolClass::find($classId);
-            if ($targetClass && ! $user->hasRole('super_admin') && ! empty($user->school_id) && ! empty($targetClass->school_id) && (string) $targetClass->school_id !== (string) $user->school_id) {
-                throw new HttpException(403, 'Akses ditolak: Kelas sasaran berada di luar sekolah penugasan Anda.');
+            if ($targetClass && ! $user->hasRole('super_admin')) {
+                if (! empty($targetClass->school_id) && (string) $targetClass->school_id !== (string) $user->school_id) {
+                    throw new HttpException(403, 'Akses ditolak: Kelas sasaran berada di luar sekolah penugasan Anda.');
+                }
             }
         }
 
@@ -349,8 +351,24 @@ class ProgramKhususService
             if (! $targetStudent) {
                 throw new HttpException(404, 'Data siswa sasaran tidak ditemukan.');
             }
-            if (! $user->hasRole('super_admin') && ! empty($user->school_id) && ! empty($targetStudent->school_id) && (string) $targetStudent->school_id !== (string) $user->school_id) {
-                throw new HttpException(403, 'Akses ditolak: Siswa sasaran berada di luar sekolah penugasan Anda.');
+            if (! $user->hasRole('super_admin')) {
+                if (! empty($targetStudent->school_id) && (string) $targetStudent->school_id !== (string) $user->school_id) {
+                    throw new HttpException(403, 'Akses ditolak: Siswa sasaran berada di luar sekolah penugasan Anda.');
+                }
+
+                $activeSchoolIds = $targetStudent->activeClasses
+                    ->pluck('school_id')
+                    ->filter(fn ($id) => ! empty($id))
+                    ->unique()
+                    ->values();
+                foreach ($activeSchoolIds as $classSchoolId) {
+                    if (! empty($targetStudent->school_id) && (string) $classSchoolId !== (string) $targetStudent->school_id) {
+                        throw new HttpException(403, 'Akses ditolak: Relasi sekolah antara siswa dan kelas aktifnya tidak konsisten.');
+                    }
+                    if ((string) $classSchoolId !== (string) $user->school_id) {
+                        throw new HttpException(403, 'Akses ditolak: Kelas aktif siswa berada di luar sekolah penugasan Anda.');
+                    }
+                }
             }
         }
 
@@ -490,7 +508,7 @@ class ProgramKhususService
         if ($user->hasRole('super_admin')) {
             return;
         }
-        if (! empty($user->school_id) && ! empty($recordSchoolId) && (string) $recordSchoolId !== (string) $user->school_id) {
+        if (! empty($recordSchoolId) && (string) $recordSchoolId !== (string) $user->school_id) {
             throw new HttpException(403, 'Akses ditolak: Data program berada di luar sekolah penugasan Anda.');
         }
     }
@@ -1039,95 +1057,171 @@ class ProgramKhususService
     }
 
     /**
+     * Validasi integritas program belajar siswa sebelum memproses rapor program khusus.
+     */
+    protected function resolveAndValidateStudentProgramForReport(Student $student): string
+    {
+        $student->loadMissing(['activeClasses', 'programProfile']);
+
+        if (in_array(strtolower((string) $student->status), ['lulus', 'keluar', 'pindah', 'nonaktif', 'inactive', 'alumni'], true)) {
+            throw new HttpException(422, 'Siswa tidak berada dalam status aktif untuk pembaruan rapor program khusus.');
+        }
+
+        $specialPrograms = ['tahfidz', 'icp', 'inklusi'];
+        $classSpecialPrograms = $student->activeClasses
+            ->pluck('program_type')
+            ->filter(fn ($p) => in_array($p, $specialPrograms, true))
+            ->unique()
+            ->values();
+
+        if ($classSpecialPrograms->count() > 1) {
+            throw new HttpException(422, 'Rombongan belajar aktif siswa memiliki jenis program khusus yang bertentangan.');
+        }
+
+        $classSpecial = $classSpecialPrograms->first();
+        if (in_array($student->program_type, $specialPrograms, true) && $classSpecial !== null && $classSpecial !== $student->program_type) {
+            throw new HttpException(422, 'Program belajar siswa tidak konsisten dengan rombongan belajar aktifnya.');
+        }
+
+        $effectiveProgram = $this->resolveEffectiveProgram($student);
+        if (! in_array($effectiveProgram, ['tahfidz', 'inklusi'], true)) {
+            throw new HttpException(422, 'Rapor program khusus hanya tersedia untuk siswa yang terdaftar pada program Tahfidz atau Inklusi.');
+        }
+
+        return $effectiveProgram;
+    }
+
+    /**
      * Guru/Admin: Simpan atau perbarui rapor program khusus siswa (Tahfidz / Inklusi).
      */
     public function upsertStudentProgramReport(User $user, string $studentId, array $data, ?Request $request = null): StudentProgramProfile
     {
-        $student = Student::with(['classes', 'programProfile'])->findOrFail($studentId);
-        $this->assertRecordSchoolAccess($user, $student->school_id);
-
-        $programType = $data['program_type'];
         $reportKind = $data['report_kind'];
-
-        if ($programType === 'tahfidz' && ! in_array($reportKind, ['monthly', 'semester'], true)) {
-            throw new HttpException(422, 'Program Tahfidz hanya mendukung rapor bulanan (monthly) atau akhir semester (semester).');
-        }
-
-        if ($programType === 'inklusi' && $reportKind !== 'special') {
-            throw new HttpException(422, 'Program Inklusi hanya mendukung rapor khusus (special).');
-        }
-
-        $this->ensureUserCanManageProgram($user, $programType, null, $student->id);
-
-        $profile = StudentProgramProfile::firstOrNew(['student_id' => $student->id]);
-        $oldMeta = is_array($profile->meta_data) ? $profile->meta_data : [];
-        $meta = $oldMeta;
-
-        $bucketKey = match ($reportKind) {
-            'monthly' => 'monthly_reports',
-            'semester' => 'semester_reports',
-            default => 'special_reports',
-        };
-
-        $existingList = is_array($meta[$bucketKey] ?? null) ? $meta[$bucketKey] : [];
         $period = trim((string) $data['period']);
 
-        $existingEntry = collect($existingList)->first(
-            fn ($item) => is_array($item) && ($item['period'] ?? null) === $period
-        );
+        $result = DB::transaction(function () use ($user, $studentId, $data, $reportKind, $period) {
+            // F-03: Kunci baris induk Student terlebih dahulu agar insert profil pertama atomik di PostgreSQL
+            $student = Student::where('id', $studentId)
+                ->lockForUpdate()
+                ->first();
 
-        $entry = array_filter([
-            'id' => $existingEntry['id'] ?? (string) Str::uuid7(),
-            'report_kind' => $reportKind,
-            'period' => $period,
-            'title' => $data['title'] ?? ($existingEntry['title'] ?? null),
-            'summary' => $data['summary'] ?? ($existingEntry['summary'] ?? null),
-            'evaluator' => $data['evaluator'] ?? ($existingEntry['evaluator'] ?? $user->username),
-            'grade' => $data['grade'] ?? ($existingEntry['grade'] ?? null),
-            'score' => array_key_exists('score', $data) ? ($data['score'] !== null ? (float) $data['score'] : null) : ($existingEntry['score'] ?? null),
-            'juz_achieved' => array_key_exists('juz_achieved', $data) ? ($data['juz_achieved'] !== null ? (float) $data['juz_achieved'] : null) : ($existingEntry['juz_achieved'] ?? null),
-            'surah_range' => $data['surah_range'] ?? ($existingEntry['surah_range'] ?? null),
-            'tajwid_score' => array_key_exists('tajwid_score', $data) ? ($data['tajwid_score'] !== null ? (float) $data['tajwid_score'] : null) : ($existingEntry['tajwid_score'] ?? null),
-            'fluency_score' => array_key_exists('fluency_score', $data) ? ($data['fluency_score'] !== null ? (float) $data['fluency_score'] : null) : ($existingEntry['fluency_score'] ?? null),
-            'domains' => $data['domains'] ?? ($existingEntry['domains'] ?? null),
-            'recommendation' => $data['recommendation'] ?? ($existingEntry['recommendation'] ?? null),
-            'issued_at' => $data['issued_at'] ?? ($existingEntry['issued_at'] ?? now()->toDateString()),
-            'updated_at' => now()->toIso8601String(),
-            'updated_by' => $user->id,
-        ], fn ($v) => $v !== null);
-
-        $replaced = false;
-        $updatedList = [];
-        foreach ($existingList as $item) {
-            if (is_array($item) && ($item['period'] ?? null) === $period) {
-                $updatedList[] = $entry;
-                $replaced = true;
-            } else {
-                $updatedList[] = $item;
+            if (! $student) {
+                throw new HttpException(404, 'Data siswa sasaran tidak ditemukan.');
             }
-        }
-        if (! $replaced) {
-            $updatedList[] = $entry;
-        }
 
-        $meta[$bucketKey] = array_values($updatedList);
+            $student->load(['classes', 'activeClasses', 'programProfile']);
 
-        $profile->program_type = $programType;
-        $profile->meta_data = $meta;
-        $profile->save();
+            $this->assertRecordSchoolAccess($user, $student->school_id);
+
+            $effectiveProgram = $this->resolveAndValidateStudentProgramForReport($student);
+            $requestedProgram = $data['program_type'] ?? null;
+
+            if ($requestedProgram !== $effectiveProgram) {
+                throw new HttpException(422, "Jenis program pada permintaan ({$requestedProgram}) tidak sesuai dengan program efektif siswa ({$effectiveProgram}).");
+            }
+
+            if ($effectiveProgram === 'tahfidz' && ! in_array($reportKind, ['monthly', 'semester'], true)) {
+                throw new HttpException(422, 'Program Tahfidz hanya mendukung rapor bulanan (monthly) atau akhir semester (semester).');
+            }
+
+            if ($effectiveProgram === 'inklusi' && $reportKind !== 'special') {
+                throw new HttpException(422, 'Program Inklusi hanya mendukung rapor khusus (special).');
+            }
+
+            $this->ensureUserCanManageProgram($user, $effectiveProgram, null, $student->id);
+
+            $bucketKey = match ($reportKind) {
+                'monthly' => 'monthly_reports',
+                'semester' => 'semester_reports',
+                default => 'special_reports',
+            };
+
+            $profile = StudentProgramProfile::where('student_id', $student->id)
+                ->lockForUpdate()
+                ->first();
+
+            if ($profile && ! empty($profile->program_type) && (string) $profile->program_type !== (string) $effectiveProgram) {
+                throw new HttpException(422, 'Pembaruan ditolak: Jenis program pada profil siswa yang sudah ada tidak sesuai dengan program efektif siswa.');
+            }
+
+            if (! $profile) {
+                $profile = new StudentProgramProfile(['student_id' => $student->id]);
+            }
+
+            $oldMeta = is_array($profile->meta_data) ? $profile->meta_data : [];
+            $meta = $oldMeta;
+
+            $existingList = is_array($meta[$bucketKey] ?? null) ? $meta[$bucketKey] : [];
+            $existingEntry = collect($existingList)->first(
+                fn ($item) => is_array($item) && ($item['period'] ?? null) === $period
+            );
+
+            $entry = array_filter([
+                'id' => $existingEntry['id'] ?? (string) Str::uuid7(),
+                'report_kind' => $reportKind,
+                'period' => $period,
+                'title' => $data['title'] ?? ($existingEntry['title'] ?? null),
+                'summary' => $data['summary'] ?? ($existingEntry['summary'] ?? null),
+                'evaluator' => $data['evaluator'] ?? ($existingEntry['evaluator'] ?? $user->username),
+                'grade' => $data['grade'] ?? ($existingEntry['grade'] ?? null),
+                'score' => array_key_exists('score', $data) ? ($data['score'] !== null ? (float) $data['score'] : null) : ($existingEntry['score'] ?? null),
+                'juz_achieved' => array_key_exists('juz_achieved', $data) ? ($data['juz_achieved'] !== null ? (float) $data['juz_achieved'] : null) : ($existingEntry['juz_achieved'] ?? null),
+                'surah_range' => $data['surah_range'] ?? ($existingEntry['surah_range'] ?? null),
+                'tajwid_score' => array_key_exists('tajwid_score', $data) ? ($data['tajwid_score'] !== null ? (float) $data['tajwid_score'] : null) : ($existingEntry['tajwid_score'] ?? null),
+                'fluency_score' => array_key_exists('fluency_score', $data) ? ($data['fluency_score'] !== null ? (float) $data['fluency_score'] : null) : ($existingEntry['fluency_score'] ?? null),
+                'domains' => $data['domains'] ?? ($existingEntry['domains'] ?? null),
+                'recommendation' => $data['recommendation'] ?? ($existingEntry['recommendation'] ?? null),
+                'issued_at' => $data['issued_at'] ?? ($existingEntry['issued_at'] ?? now()->toDateString()),
+                'updated_at' => now()->toIso8601String(),
+                'updated_by' => $user->id,
+            ], fn ($v) => $v !== null);
+
+            $replaced = false;
+            $updatedList = [];
+            foreach ($existingList as $item) {
+                if (is_array($item) && ($item['period'] ?? null) === $period) {
+                    $updatedList[] = $entry;
+                    $replaced = true;
+                } else {
+                    $updatedList[] = $item;
+                }
+            }
+            if (! $replaced) {
+                $updatedList[] = $entry;
+            }
+
+            $meta[$bucketKey] = array_values($updatedList);
+
+            $profile->program_type = $effectiveProgram;
+            $profile->meta_data = $meta;
+            $profile->save();
+
+            return [
+                'profile' => $profile->fresh(),
+                'student_id' => $student->id,
+                'program_type' => $effectiveProgram,
+                'bucket_key' => $bucketKey,
+                'old_meta' => $oldMeta,
+                'entry' => $entry,
+            ];
+        });
 
         app(AuditLogService::class)->record(
             action: 'program.report.upsert',
             entity: 'student_program_profiles',
-            entityId: $profile->id,
-            oldValues: [$bucketKey => $oldMeta[$bucketKey] ?? []],
-            newValues: ['student_id' => $student->id, 'program_type' => $programType, $bucketKey => $entry],
+            entityId: $result['profile']->id,
+            oldValues: [$result['bucket_key'] => $result['old_meta'][$result['bucket_key']] ?? []],
+            newValues: [
+                'student_id' => $result['student_id'],
+                'program_type' => $result['program_type'],
+                $result['bucket_key'] => $result['entry'],
+            ],
             actor: $user,
             request: $request,
             isAuthoritative: true
         );
 
-        return $profile->fresh();
+        return $result['profile'];
     }
 
     // =========================================================================
@@ -1420,48 +1514,71 @@ class ProgramKhususService
      */
     public function upsertTahfidzProfile(User $user, string $studentId, array $data, ?Request $request = null): array
     {
-        $student = Student::with('activeClasses')->findOrFail($studentId);
-        $this->assertCanManageTahfidzAssessments($user, $student->id);
-
-        if ($this->resolveEffectiveProgram($student) !== 'tahfidz') {
-            throw new HttpException(422, 'Siswa sasaran tidak terdaftar pada program Tahfidz Al-Qur\'an.');
-        }
-
-        $profile = StudentProgramProfile::firstOrNew(['student_id' => $student->id]);
-        $oldMeta = $profile->meta_data ?? [];
-        $profile->program_type = 'tahfidz';
-
-        $meta = $oldMeta;
-        $meta['target_juz'] = (float) $data['target_juz'];
-        if (array_key_exists('current_juz', $data) && $data['current_juz'] !== null) {
-            $meta['current_juz'] = (float) $data['current_juz'];
-        }
-        if (array_key_exists('current_surah', $data) && $data['current_surah'] !== null) {
-            $meta['current_surah'] = trim((string) $data['current_surah']);
-        }
-        if (array_key_exists('last_tasmi_grade', $data) && $data['last_tasmi_grade'] !== null) {
-            $meta['last_tasmi_grade'] = trim((string) $data['last_tasmi_grade']);
-        }
-        if (array_key_exists('progress_summary', $data)) {
-            $meta['progress_summary'] = $data['progress_summary'];
-        }
         $user->loadMissing('teacher');
-        $meta['tasmi_evaluator'] = $meta['tasmi_evaluator'] ?? ($user->teacher?->full_name ?? $user->username);
-        $profile->meta_data = $meta;
-        $profile->save();
+
+        $result = DB::transaction(function () use ($user, $studentId, $data) {
+            $student = Student::where('id', $studentId)->lockForUpdate()->first();
+            if (! $student) {
+                throw new HttpException(404, 'Data siswa sasaran tidak ditemukan.');
+            }
+            $student->load('activeClasses');
+
+            $this->assertCanManageTahfidzAssessments($user, $student->id);
+
+            if ($this->resolveEffectiveProgram($student) !== 'tahfidz') {
+                throw new HttpException(422, 'Siswa sasaran tidak terdaftar pada program Tahfidz Al-Qur\'an.');
+            }
+
+            $profile = StudentProgramProfile::where('student_id', $student->id)
+                ->lockForUpdate()
+                ->first();
+            if ($profile && ! empty($profile->program_type) && (string) $profile->program_type !== 'tahfidz') {
+                throw new HttpException(422, 'Pembaruan ditolak: Profil program siswa tidak sesuai dengan program Tahfidz.');
+            }
+            if (! $profile) {
+                $profile = new StudentProgramProfile(['student_id' => $student->id]);
+            }
+
+            $oldMeta = is_array($profile->meta_data) ? $profile->meta_data : [];
+            $profile->program_type = 'tahfidz';
+
+            $meta = $oldMeta;
+            $meta['target_juz'] = (float) $data['target_juz'];
+            if (array_key_exists('current_juz', $data) && $data['current_juz'] !== null) {
+                $meta['current_juz'] = (float) $data['current_juz'];
+            }
+            if (array_key_exists('current_surah', $data) && $data['current_surah'] !== null) {
+                $meta['current_surah'] = trim((string) $data['current_surah']);
+            }
+            if (array_key_exists('last_tasmi_grade', $data) && $data['last_tasmi_grade'] !== null) {
+                $meta['last_tasmi_grade'] = trim((string) $data['last_tasmi_grade']);
+            }
+            if (array_key_exists('progress_summary', $data)) {
+                $meta['progress_summary'] = $data['progress_summary'];
+            }
+            $meta['tasmi_evaluator'] = $meta['tasmi_evaluator'] ?? ($user->teacher?->full_name ?? $user->username);
+            $profile->meta_data = $meta;
+            $profile->save();
+
+            return [
+                'profile_id' => $profile->id,
+                'old_meta' => $oldMeta,
+                'meta' => $meta,
+            ];
+        });
 
         app(AuditLogService::class)->record(
             action: 'program.tahfidz.profile.upsert',
             entity: 'StudentProgramProfile',
-            entityId: $profile->id,
-            oldValues: $oldMeta,
-            newValues: $meta,
+            entityId: $result['profile_id'],
+            oldValues: $result['old_meta'],
+            newValues: $result['meta'],
             actor: $user,
             request: $request,
             isAuthoritative: true
         );
 
-        return $meta;
+        return $result['meta'];
     }
 
     /**
@@ -1469,8 +1586,17 @@ class ProgramKhususService
      */
     protected function syncStudentTahfidzProfileMeta(Student $student, ?User $fallbackUser = null): void
     {
-        $profile = StudentProgramProfile::firstOrNew(['student_id' => $student->id]);
-        if (! $profile->exists) {
+        Student::where('id', $student->id)->lockForUpdate()->first();
+
+        $profile = StudentProgramProfile::where('student_id', $student->id)
+            ->lockForUpdate()
+            ->first();
+        if (! $profile) {
+            $profile = new StudentProgramProfile([
+                'student_id' => $student->id,
+                'program_type' => 'tahfidz',
+            ]);
+        } elseif (empty($profile->program_type)) {
             $profile->program_type = 'tahfidz';
         }
         $meta = is_array($profile->meta_data) ? $profile->meta_data : [];

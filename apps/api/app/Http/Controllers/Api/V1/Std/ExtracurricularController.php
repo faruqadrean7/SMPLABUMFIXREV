@@ -34,9 +34,11 @@ class ExtracurricularController extends Controller
     public function index(ListExtracurricularRequest $request): JsonResponse
     {
         try {
-            $paginator = $this->service->listExtracurriculars($request->validated());
+            $paginator = $this->service->listExtracurriculars($request->validated(), $request->user());
 
             return $this->paginatedResponse($paginator);
+        } catch (HttpException $e) {
+            return $this->errorResponse($e->getMessage(), $this->resolveHttpErrorCode($e), $e->getStatusCode());
         } catch (Throwable $e) {
             report($e);
 
@@ -44,14 +46,16 @@ class ExtracurricularController extends Controller
         }
     }
 
-    public function show(string $id): JsonResponse
+    public function show(string $id, Request $request): JsonResponse
     {
         try {
-            $ekskul = $this->service->getExtracurricular($id);
+            $ekskul = $this->service->getExtracurricular($id, $request->user());
 
             return $this->successResponse($ekskul);
         } catch (ModelNotFoundException) {
             return $this->errorResponse('Ekstrakurikuler tidak ditemukan.', 'NOT_FOUND', 404);
+        } catch (HttpException $e) {
+            return $this->errorResponse($e->getMessage(), $this->resolveHttpErrorCode($e), $e->getStatusCode());
         } catch (Throwable $e) {
             report($e);
 
@@ -121,9 +125,13 @@ class ExtracurricularController extends Controller
                 return $this->errorResponse('Parameter extracurricular_id atau student_id wajib disertakan.', 'VALIDATION_FAILED', 422);
             }
 
-            $paginator = $this->service->listMembers($ekskulId, $request->all());
+            $paginator = $this->service->listMembers($ekskulId, $request->all(), $request->user());
 
             return $this->paginatedResponse($paginator);
+        } catch (ModelNotFoundException) {
+            return $this->errorResponse('Ekstrakurikuler tidak ditemukan.', 'NOT_FOUND', 404);
+        } catch (HttpException $e) {
+            return $this->errorResponse($e->getMessage(), $this->resolveHttpErrorCode($e), $e->getStatusCode());
         } catch (Throwable $e) {
             report($e);
 
@@ -194,9 +202,13 @@ class ExtracurricularController extends Controller
                 return $this->errorResponse('Parameter extracurricular_id wajib disertakan.', 'VALIDATION_FAILED', 422);
             }
 
-            $paginator = $this->service->listJournals($ekskulId);
+            $paginator = $this->service->listJournals($ekskulId, $request->user());
 
             return $this->paginatedResponse($paginator);
+        } catch (ModelNotFoundException) {
+            return $this->errorResponse('Ekstrakurikuler tidak ditemukan.', 'NOT_FOUND', 404);
+        } catch (HttpException $e) {
+            return $this->errorResponse($e->getMessage(), $this->resolveHttpErrorCode($e), $e->getStatusCode());
         } catch (Throwable $e) {
             report($e);
 
@@ -204,14 +216,16 @@ class ExtracurricularController extends Controller
         }
     }
 
-    public function showJournal(string $id): JsonResponse
+    public function showJournal(string $id, Request $request): JsonResponse
     {
         try {
-            $journal = $this->service->getJournal($id);
+            $journal = $this->service->getJournal($id, $request->user());
 
             return $this->successResponse($journal);
         } catch (ModelNotFoundException) {
             return $this->errorResponse('Jurnal kegiatan tidak ditemukan.', 'NOT_FOUND', 404);
+        } catch (HttpException $e) {
+            return $this->errorResponse($e->getMessage(), $this->resolveHttpErrorCode($e), $e->getStatusCode());
         } catch (Throwable $e) {
             report($e);
 
@@ -260,9 +274,13 @@ class ExtracurricularController extends Controller
     public function indexDocuments(ListActivityDocumentRequest $request): JsonResponse
     {
         try {
-            $paginator = $this->service->listDocuments($request->validated());
+            $paginator = $this->service->listDocuments($request->validated(), $request->user());
 
             return $this->paginatedResponse($paginator);
+        } catch (ModelNotFoundException) {
+            return $this->errorResponse('Ekstrakurikuler tidak ditemukan.', 'NOT_FOUND', 404);
+        } catch (HttpException $e) {
+            return $this->errorResponse($e->getMessage(), $this->resolveHttpErrorCode($e), $e->getStatusCode());
         } catch (Throwable $e) {
             report($e);
 
@@ -270,14 +288,16 @@ class ExtracurricularController extends Controller
         }
     }
 
-    public function showDocument(string $id): JsonResponse
+    public function showDocument(string $id, Request $request): JsonResponse
     {
         try {
-            $doc = $this->service->getDocument($id);
+            $doc = $this->service->getDocument($id, $request->user());
 
             return $this->successResponse($doc);
         } catch (ModelNotFoundException) {
             return $this->errorResponse('Dokumen kegiatan tidak ditemukan.', 'NOT_FOUND', 404);
+        } catch (HttpException $e) {
+            return $this->errorResponse($e->getMessage(), $this->resolveHttpErrorCode($e), $e->getStatusCode());
         } catch (Throwable $e) {
             report($e);
 
@@ -317,5 +337,16 @@ class ExtracurricularController extends Controller
 
             return $this->errorResponse('Gagal menghapus dokumen kegiatan.', 'INTERNAL_ERROR', 500);
         }
+    }
+
+    protected function resolveHttpErrorCode(HttpException $e): string
+    {
+        return match ($e->getStatusCode()) {
+            401 => 'UNAUTHORIZED',
+            403 => 'FORBIDDEN',
+            404 => 'NOT_FOUND',
+            422 => 'VALIDATION_FAILED',
+            default => 'HTTP_ERROR',
+        };
     }
 }

@@ -5,22 +5,27 @@ namespace Tests\Concurrency;
 use App\Models\AcademicYear;
 use App\Models\Applicant;
 use App\Models\AuditLog;
+use App\Models\ClassStudent;
 use App\Models\FeeType;
 use App\Models\File;
 use App\Models\Grade;
 use App\Models\GradeComponent;
 use App\Models\GradeHistory;
+use App\Models\GradeLevel;
 use App\Models\GradePeriod;
 use App\Models\Guest;
 use App\Models\Invoice;
 use App\Models\Payment;
+use App\Models\Permission;
 use App\Models\PPDBReRegistration;
 use App\Models\PPDBTrack;
 use App\Models\PPDBWave;
 use App\Models\Role;
 use App\Models\School;
+use App\Models\SchoolClass;
 use App\Models\Semester;
 use App\Models\Student;
+use App\Models\StudentProgramProfile;
 use App\Models\Subject;
 use App\Models\User;
 use App\Services\GradeRecorder;
@@ -93,6 +98,15 @@ class Tier2PostgreSqlConcurrencyTest extends TestCase
 
     /** @var list<string> */
     private array $createdGuestIds = [];
+
+    /** @var list<string> */
+    private array $createdClassIds = [];
+
+    /** @var list<string> */
+    private array $createdGradeLevelIds = [];
+
+    /** @var list<string> */
+    private array $createdExtraSchoolIds = [];
 
     protected function setUp(): void
     {
@@ -208,10 +222,6 @@ class Tier2PostgreSqlConcurrencyTest extends TestCase
                     DB::table('semesters')->whereIn('id', $this->createdSemesterIds)->delete();
                 }
 
-                if (! empty($this->createdAcademicYearIds)) {
-                    DB::table('academic_years')->whereIn('id', $this->createdAcademicYearIds)->delete();
-                }
-
                 if (! empty($this->createdSubjectIds)) {
                     DB::table('subjects')->whereIn('id', $this->createdSubjectIds)->delete();
                 }
@@ -261,9 +271,24 @@ class Tier2PostgreSqlConcurrencyTest extends TestCase
                         $this->createdUserIds[] = (string) $uid;
                     }
 
+                    DB::table('student_program_profiles')->whereIn('student_id', $uniqueStudentIds)->delete();
+                    DB::table('class_students')->whereIn('student_id', $uniqueStudentIds)->delete();
                     DB::table('student_status_history')->whereIn('student_id', $uniqueStudentIds)->delete();
                     DB::table('student_guardians')->whereIn('student_id', $uniqueStudentIds)->delete();
                     DB::table('students')->whereIn('id', $uniqueStudentIds)->delete();
+                }
+
+                if (! empty($this->createdClassIds)) {
+                    DB::table('class_students')->whereIn('class_id', $this->createdClassIds)->delete();
+                    DB::table('classes')->whereIn('id', $this->createdClassIds)->delete();
+                }
+
+                if (! empty($this->createdGradeLevelIds)) {
+                    DB::table('grade_levels')->whereIn('id', $this->createdGradeLevelIds)->delete();
+                }
+
+                if (! empty($this->createdAcademicYearIds)) {
+                    DB::table('academic_years')->whereIn('id', $this->createdAcademicYearIds)->delete();
                 }
 
                 $uniqueUserIds = array_values(array_unique($this->createdUserIds));
@@ -298,6 +323,10 @@ class Tier2PostgreSqlConcurrencyTest extends TestCase
 
                 if (! empty($this->createdRoleCodes)) {
                     DB::table('roles')->whereIn('code', $this->createdRoleCodes)->delete();
+                }
+
+                if (! empty($this->createdExtraSchoolIds)) {
+                    DB::table('schools')->whereIn('id', $this->createdExtraSchoolIds)->delete();
                 }
 
                 if ($this->school) {
@@ -1046,5 +1075,237 @@ class Tier2PostgreSqlConcurrencyTest extends TestCase
         } catch (HttpException $e) {
             $this->assertSame(403, $e->getStatusCode());
         }
+    }
+
+    /**
+     * Batch 3 (F-03): Dua proses PostgreSQL independen pada ProgramKhususService::upsertStudentProgramReport()
+     * untuk siswa yang belum memiliki StudentProgramProfile harus mengunci baris induk Student lebih dulu,
+     * mencegah bentrokan student_program_profiles_student_id_unique (HTTP 500), menyimpan seluruh periode,
+     * serta menolak manipulasi program & akses lintas sekolah tanpa data parsial.
+     */
+    public function test_batch3_conc_upsert_student_program_report_is_atomic_under_parallel_pg_lock(): void
+    {
+        $suffix = Str::lower(Str::random(6));
+
+        $adminTuRole = Role::firstOrCreate(['code' => 'admin_tu'], ['name' => 'Admin TU', 'is_system' => true]);
+        $progPerm = Permission::firstOrCreate(['code' => 'program.manage'], ['description' => 'Manage special programs']);
+        $progRoleCode = 'conc_prog_mgr_'.$suffix;
+        $progRole = Role::create(['code' => $progRoleCode, 'name' => 'Conc Program Manager', 'is_system' => false]);
+        $progRole->permissions()->syncWithoutDetaching([$progPerm->id]);
+        $this->createdRoleCodes[] = $progRoleCode;
+
+        $schoolB = School::create([
+            'name' => 'SMP Konkurensi B '.$suffix,
+            'code' => 'CONC-B-'.strtoupper($suffix),
+        ]);
+        $this->createdExtraSchoolIds[] = $schoolB->id;
+
+        $mgrA = User::create([
+            'school_id' => $this->school->id,
+            'username' => 'conc_mgr_a_'.$suffix,
+            'email' => 'conc_mgr_a_'.$suffix.'@sekolah.sch.id',
+            'password_hash' => Hash::make('Password123!'),
+            'status' => 'active',
+        ]);
+        $mgrA->roles()->attach([$adminTuRole->id, $progRole->id]);
+        $this->createdUserIds[] = $mgrA->id;
+
+        $mgrB = User::create([
+            'school_id' => $schoolB->id,
+            'username' => 'conc_mgr_b_'.$suffix,
+            'email' => 'conc_mgr_b_'.$suffix.'@sekolah.sch.id',
+            'password_hash' => Hash::make('Password123!'),
+            'status' => 'active',
+        ]);
+        $mgrB->roles()->attach([$adminTuRole->id, $progRole->id]);
+        $this->createdUserIds[] = $mgrB->id;
+
+        $ay = AcademicYear::create([
+            'school_id' => $this->school->id,
+            'name' => '2026/2027-C-'.$suffix,
+            'start_date' => '2026-07-01',
+            'end_date' => '2027-06-30',
+            'is_active' => true,
+        ]);
+        $this->createdAcademicYearIds[] = $ay->id;
+
+        $gl = GradeLevel::create([
+            'school_id' => $this->school->id,
+            'name' => 'VII-C-'.$suffix,
+            'sort_order' => 1,
+        ]);
+        $this->createdGradeLevelIds[] = $gl->id;
+
+        $tahfidzClass = SchoolClass::create([
+            'school_id' => $this->school->id,
+            'academic_year_id' => $ay->id,
+            'grade_level_id' => $gl->id,
+            'name' => 'VII-Tahfidz-C-'.$suffix,
+            'capacity' => 30,
+            'program_type' => 'tahfidz',
+        ]);
+        $this->createdClassIds[] = $tahfidzClass->id;
+
+        $studentA1User = User::create([
+            'school_id' => $this->school->id,
+            'username' => 'conc_tahfidz_1_'.$suffix,
+            'email' => 'conc_tahfidz_1_'.$suffix.'@siswa.sch.id',
+            'password_hash' => Hash::make('Password123!'),
+            'status' => 'active',
+        ]);
+        $this->createdUserIds[] = $studentA1User->id;
+
+        $studentA1 = Student::create([
+            'school_id' => $this->school->id,
+            'user_id' => $studentA1User->id,
+            'nis' => '98'.random_int(1000000, 9999999),
+            'nisn' => '01'.random_int(10000000, 99999999),
+            'nik_enc' => '35730201'.random_int(10000000, 99999999),
+            'full_name' => 'Siswa Tahfidz Konkurensi 1 '.$suffix,
+            'gender' => 'L',
+            'birth_place' => 'Malang',
+            'birth_date' => '2012-03-11',
+            'status' => 'aktif',
+            'entry_date' => '2026-07-15',
+            'program_type' => 'tahfidz',
+        ]);
+        $this->createdStudentIds[] = $studentA1->id;
+        ClassStudent::create([
+            'class_id' => $tahfidzClass->id,
+            'student_id' => $studentA1->id,
+            'academic_year_id' => $ay->id,
+            'status' => 'active',
+            'joined_at' => '2026-07-15',
+        ]);
+
+        // Pastikan profil belum ada sebelum race dimulai
+        $this->assertSame(0, StudentProgramProfile::where('student_id', $studentA1->id)->count());
+
+        // Fase A: Dua request paralel sah untuk siswa tanpa profil -> keduanya wajib sukses (0 unique constraint 500)
+        $resA = $this->runParallelWorkers([
+            [
+                'action' => 'upsert_student_program_report',
+                'actor_id' => $mgrA->id,
+                'student_id' => $studentA1->id,
+                'data' => [
+                    'program_type' => 'tahfidz',
+                    'report_kind' => 'monthly',
+                    'period' => 'Oktober 2026',
+                    'juz_achieved' => 2,
+                    'score' => 90,
+                ],
+            ],
+            [
+                'action' => 'upsert_student_program_report',
+                'actor_id' => $mgrA->id,
+                'student_id' => $studentA1->id,
+                'data' => [
+                    'program_type' => 'tahfidz',
+                    'report_kind' => 'monthly',
+                    'period' => 'November 2026',
+                    'juz_achieved' => 3,
+                    'score' => 94,
+                ],
+            ],
+        ]);
+        $this->assertDistinctPgPids($resA, 2);
+
+        $okA = array_values(array_filter($resA, fn ($r) => ($r['ok'] ?? false) === true));
+        $this->assertCount(2, $okA, 'Kedua upsert paralel awal wajib sukses tanpa unique constraint exception: '.json_encode($resA));
+
+        $profilesA = StudentProgramProfile::where('student_id', $studentA1->id)->get();
+        $this->assertCount(1, $profilesA);
+        $this->assertSame('tahfidz', $profilesA->first()->program_type);
+
+        $periodsA = collect($profilesA->first()->meta_data['monthly_reports'] ?? [])->pluck('period')->all();
+        $this->assertContains('Oktober 2026', $periodsA);
+        $this->assertContains('November 2026', $periodsA);
+
+        // Fase B: Siswa baru tanpa profil — 1 request sah bersaing melawan 1 manipulasi program (422) & 1 lintas sekolah (403)
+        $studentA2User = User::create([
+            'school_id' => $this->school->id,
+            'username' => 'conc_tahfidz_2_'.$suffix,
+            'email' => 'conc_tahfidz_2_'.$suffix.'@siswa.sch.id',
+            'password_hash' => Hash::make('Password123!'),
+            'status' => 'active',
+        ]);
+        $this->createdUserIds[] = $studentA2User->id;
+
+        $studentA2 = Student::create([
+            'school_id' => $this->school->id,
+            'user_id' => $studentA2User->id,
+            'nis' => '97'.random_int(1000000, 9999999),
+            'nisn' => '02'.random_int(10000000, 99999999),
+            'nik_enc' => '35730301'.random_int(10000000, 99999999),
+            'full_name' => 'Siswa Tahfidz Konkurensi 2 '.$suffix,
+            'gender' => 'P',
+            'birth_place' => 'Malang',
+            'birth_date' => '2012-04-12',
+            'status' => 'aktif',
+            'entry_date' => '2026-07-15',
+            'program_type' => 'tahfidz',
+        ]);
+        $this->createdStudentIds[] = $studentA2->id;
+        ClassStudent::create([
+            'class_id' => $tahfidzClass->id,
+            'student_id' => $studentA2->id,
+            'academic_year_id' => $ay->id,
+            'status' => 'active',
+            'joined_at' => '2026-07-15',
+        ]);
+
+        $resB = $this->runParallelWorkers([
+            [
+                'action' => 'upsert_student_program_report',
+                'actor_id' => $mgrA->id,
+                'student_id' => $studentA2->id,
+                'data' => [
+                    'program_type' => 'tahfidz',
+                    'report_kind' => 'monthly',
+                    'period' => 'Desember 2026',
+                    'juz_achieved' => 1,
+                    'score' => 88,
+                ],
+            ],
+            [
+                'action' => 'upsert_student_program_report',
+                'actor_id' => $mgrA->id,
+                'student_id' => $studentA2->id,
+                'data' => [
+                    'program_type' => 'inklusi',
+                    'report_kind' => 'special',
+                    'period' => 'Semester Ganjil 2026/2027',
+                    'summary' => 'Manipulasi paralel',
+                ],
+            ],
+            [
+                'action' => 'upsert_student_program_report',
+                'actor_id' => $mgrB->id,
+                'student_id' => $studentA2->id,
+                'data' => [
+                    'program_type' => 'tahfidz',
+                    'report_kind' => 'monthly',
+                    'period' => 'Januari 2027',
+                    'juz_achieved' => 4,
+                    'score' => 70,
+                ],
+            ],
+        ]);
+        $this->assertDistinctPgPids($resB, 3);
+
+        $okB = array_values(array_filter($resB, fn ($r) => ($r['ok'] ?? false) === true));
+        $failedB = array_values(array_filter($resB, fn ($r) => ($r['ok'] ?? false) === false));
+        $this->assertCount(1, $okB, 'Hanya request sah satu sekolah dan program cocok yang boleh commit: '.json_encode($resB));
+        $this->assertCount(2, $failedB);
+
+        $statusCodesB = array_map(fn ($r) => $r['status_code'] ?? null, $failedB);
+        sort($statusCodesB);
+        $this->assertSame([403, 422], $statusCodesB);
+
+        $profileA2 = StudentProgramProfile::where('student_id', $studentA2->id)->firstOrFail();
+        $this->assertSame('tahfidz', $profileA2->program_type);
+        $this->assertCount(1, $profileA2->meta_data['monthly_reports'] ?? []);
+        $this->assertSame('Desember 2026', $profileA2->meta_data['monthly_reports'][0]['period'] ?? null);
+        $this->assertEmpty($profileA2->meta_data['special_reports'] ?? []);
     }
 }

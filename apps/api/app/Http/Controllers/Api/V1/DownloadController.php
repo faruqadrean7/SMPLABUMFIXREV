@@ -11,6 +11,7 @@ use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Symfony\Component\HttpKernel\Exception\HttpException;
 use Throwable;
 
 class DownloadController extends Controller
@@ -67,14 +68,16 @@ class DownloadController extends Controller
      * BE-CMS-06: Show download detail (Admin)
      * GET /api/v1/downloads/{id}
      */
-    public function show(string $id): JsonResponse
+    public function show(string $id, Request $request): JsonResponse
     {
         try {
-            $download = $this->service->getDownload($id, false);
+            $download = $this->service->getDownload($id, false, $request->user());
 
             return $this->successResponse($download);
         } catch (ModelNotFoundException) {
             return $this->errorResponse('Dokumen unduhan tidak ditemukan', 'NOT_FOUND', 404);
+        } catch (HttpException $e) {
+            return $this->errorResponse($e->getMessage(), $this->resolveHttpErrorCode($e), $e->getStatusCode());
         } catch (Throwable $e) {
             report($e);
 
@@ -111,6 +114,10 @@ class DownloadController extends Controller
             $download = $this->service->createDownload($request->validated(), $request);
 
             return $this->successResponse($download, 201);
+        } catch (ModelNotFoundException) {
+            return $this->errorResponse('Berkas dokumen tidak ditemukan', 'NOT_FOUND', 404);
+        } catch (HttpException $e) {
+            return $this->errorResponse($e->getMessage(), $this->resolveHttpErrorCode($e), $e->getStatusCode());
         } catch (Throwable $e) {
             report($e);
 
@@ -130,6 +137,8 @@ class DownloadController extends Controller
             return $this->successResponse($download);
         } catch (ModelNotFoundException) {
             return $this->errorResponse('Dokumen unduhan tidak ditemukan', 'NOT_FOUND', 404);
+        } catch (HttpException $e) {
+            return $this->errorResponse($e->getMessage(), $this->resolveHttpErrorCode($e), $e->getStatusCode());
         } catch (Throwable $e) {
             report($e);
 
@@ -149,10 +158,23 @@ class DownloadController extends Controller
             return $this->successResponse(['message' => 'Dokumen unduhan berhasil dihapus']);
         } catch (ModelNotFoundException) {
             return $this->errorResponse('Dokumen unduhan tidak ditemukan', 'NOT_FOUND', 404);
+        } catch (HttpException $e) {
+            return $this->errorResponse($e->getMessage(), $this->resolveHttpErrorCode($e), $e->getStatusCode());
         } catch (Throwable $e) {
             report($e);
 
             return $this->errorResponse('Gagal menghapus dokumen unduhan', 'INTERNAL_ERROR', 500);
         }
+    }
+
+    protected function resolveHttpErrorCode(HttpException $e): string
+    {
+        return match ($e->getStatusCode()) {
+            401 => 'UNAUTHORIZED',
+            403 => 'FORBIDDEN',
+            404 => 'NOT_FOUND',
+            422 => 'VALIDATION_FAILED',
+            default => 'HTTP_ERROR',
+        };
     }
 }
