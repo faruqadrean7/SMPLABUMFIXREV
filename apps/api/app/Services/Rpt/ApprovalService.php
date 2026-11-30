@@ -6,9 +6,11 @@ use App\Models\Attendance;
 use App\Models\AuditLog;
 use App\Models\Booking;
 use App\Models\ClassStudent;
+use App\Models\Facility;
 use App\Models\LeaveRequest;
 use App\Models\Notification;
 use App\Models\ReportCard;
+use App\Models\School;
 use App\Models\SchoolClass;
 use App\Models\User;
 use Carbon\Carbon;
@@ -64,6 +66,8 @@ class ApprovalService
         $this->authorizeViewApprovals($user);
 
         $schoolId = $user?->school_id;
+        $isSuperAdmin = $user->hasRole('super_admin');
+        $isScopelessMultiTenant = ! $isSuperAdmin && empty($schoolId) && School::query()->exists();
         $items = [];
 
         // 1. Leave Requests (Izin & Cuti) - SEC-APPR-03: Include canonical status 'menunggu'
@@ -71,7 +75,9 @@ class ApprovalService
             ->whereIn('status', ['menunggu', 'diajukan', 'pending'])
             ->latest();
 
-        if ($schoolId) {
+        if ($isScopelessMultiTenant) {
+            $leaveQuery->whereRaw('1 = 0');
+        } elseif (! $isSuperAdmin && $schoolId) {
             $leaveQuery->where(function ($q) use ($schoolId) {
                 $q->whereHas('student', fn ($s) => $s->where('school_id', $schoolId))
                     ->orWhereHas('requester', fn ($r) => $r->where('school_id', $schoolId));
@@ -106,7 +112,9 @@ class ApprovalService
             ->whereIn('status', ['diajukan', 'pending'])
             ->latest();
 
-        if ($schoolId) {
+        if ($isScopelessMultiTenant) {
+            $bookingQuery->whereRaw('1 = 0');
+        } elseif (! $isSuperAdmin && $schoolId) {
             $bookingQuery->where('school_id', $schoolId);
         }
 
@@ -137,7 +145,9 @@ class ApprovalService
             ->whereNull('approved_by')
             ->latest();
 
-        if ($schoolId) {
+        if ($isScopelessMultiTenant) {
+            $reportQuery->whereRaw('1 = 0');
+        } elseif (! $isSuperAdmin && $schoolId) {
             $reportQuery->whereHas('student', fn ($s) => $s->where('school_id', $schoolId));
         }
 
@@ -294,21 +304,34 @@ class ApprovalService
                 ];
             }
 
-            // 2. Check Booking
+            // 2. Check Booking (lock Facility -> Booking in deterministic global order to prevent deadlocks)
+            $bookingFacilityId = Booking::where('id', $id)->value('facility_id');
+            if ($isApprove && $bookingFacilityId) {
+                Facility::where('id', $bookingFacilityId)->lockForUpdate()->first();
+            }
+
             $booking = Booking::where('id', $id)->lockForUpdate()->first();
             if ($booking) {
+                if ($isApprove && $booking->facility_id && (string) $booking->facility_id !== (string) $bookingFacilityId) {
+                    Facility::where('id', $booking->facility_id)->lockForUpdate()->first();
+                }
+
                 // SEC-APPR-07: Tenant isolation and school scoping
-                if (! empty($user->school_id)) {
+                if (! $user->hasRole('super_admin')) {
                     $booking->loadMissing('facility');
                     $facilitySchoolId = $booking->facility?->school_id;
                     $bookingSchoolId = $booking->school_id;
+                    $effectiveSchoolId = $bookingSchoolId ?: $facilitySchoolId;
 
-                    $matchesSchool = ($bookingSchoolId === $user->school_id)
-                        || ($facilitySchoolId === $user->school_id)
-                        || (empty($bookingSchoolId) && empty($facilitySchoolId));
-
-                    if (! $matchesSchool) {
-                        throw new HttpException(403, 'Akses ditolak: Peminjaman berada di luar sekolah penugasan Anda.');
+                    if (empty($user->school_id)) {
+                        if (! empty($effectiveSchoolId) || School::query()->exists()) {
+                            throw new HttpException(403, 'Akses ditolak: Akun Anda belum memiliki cakupan sekolah.');
+                        }
+                    } else {
+                        if ((! empty($bookingSchoolId) && (string) $bookingSchoolId !== (string) $user->school_id)
+                            || (! empty($facilitySchoolId) && (string) $facilitySchoolId !== (string) $user->school_id)) {
+                            throw new HttpException(403, 'Akses ditolak: Peminjaman berada di luar sekolah penugasan Anda.');
+                        }
                     }
                 }
 
@@ -326,7 +349,7 @@ class ApprovalService
                     throw new HttpException(422, "Peminjaman dengan status {$booking->status} tidak dalam antrean persetujuan.");
                 }
 
-                // SEC-APPR-02: Overlap conflict check for facility booking
+                // SEC-APPR-02: Overlap conflict check for facility booking (facility already locked above)
                 if ($isApprove) {
                     $conflict = Booking::where('facility_id', $booking->facility_id)
                         ->where('id', '!=', $booking->id)

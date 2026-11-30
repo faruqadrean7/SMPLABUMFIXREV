@@ -1,6 +1,7 @@
 <?php
 
 declare(strict_types=1);
+use App\Http\Controllers\Api\V1\Teacher\TeacherHomeroomController;
 use App\Models\File;
 use App\Models\Invoice;
 use App\Models\Payment;
@@ -275,6 +276,23 @@ try {
 
             return ['owner_id' => $lockedFile->owner_id, 'owner_type' => $lockedFile->owner_type];
         });
+    } elseif ($action === 'book_teacher_facility') {
+        /** @var TeacherHomeroomController $controller */
+        $controller = $app->make(TeacherHomeroomController::class);
+        $actor = User::findOrFail($payload['actor_id']);
+        $reqData = is_array($payload['data'] ?? null) ? $payload['data'] : [];
+        $request = Request::create('/api/v1/me/teacher/facility-bookings', 'POST', $reqData);
+        $request->setUserResolver(fn () => $actor);
+        $response = $controller->storeFacilityBooking($request);
+        $statusCode = $response->getStatusCode();
+        $decoded = json_decode((string) $response->getContent(), true);
+        if ($statusCode >= 400) {
+            throw new HttpException($statusCode, (string) ($decoded['error']['message'] ?? 'Booking error'));
+        }
+        $result = [
+            'status_code' => $statusCode,
+            'booking_id' => $decoded['data']['id'] ?? null,
+        ];
     } else {
         throw new RuntimeException("Unknown concurrency worker action: {$action}");
     }

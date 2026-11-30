@@ -6,6 +6,7 @@ use App\Models\AuditLog;
 use App\Models\Booking;
 use App\Models\BookingItem;
 use App\Models\Facility;
+use App\Models\School;
 use App\Models\User;
 use App\Support\PaginationHelper;
 use Carbon\Carbon;
@@ -17,6 +18,17 @@ use Symfony\Component\HttpKernel\Exception\HttpException;
 class BookingService
 {
     /**
+     * Parse timestamp input preserving explicit timezone/offset (e.g. Z, +07:00)
+     * and normalize to the application timezone (Asia/Jakarta) once.
+     */
+    public static function parseAppTimestamp(string $value): Carbon
+    {
+        $appTimezone = (string) config('app.timezone', 'Asia/Jakarta');
+
+        return Carbon::parse($value, $appTimezone)->setTimezone($appTimezone);
+    }
+
+    /**
      * BE-SAR-01: Cek ketersediaan fasilitas real-time.
      */
     public function checkAvailability(array $params, ?Request $request = null): array
@@ -25,9 +37,7 @@ class BookingService
         $facility = Facility::with('room')->findOrFail($facilityId);
 
         $user = $request?->user();
-        if ($user && ! empty($user->school_id) && ! empty($facility->school_id) && $facility->school_id !== $user->school_id) {
-            throw new HttpException(403, 'Akses ditolak: Fasilitas berada di luar sekolah penugasan Anda.');
-        }
+        $this->assertFacilitySchoolAccess($user, $facility);
 
         // Validasi status kelayakan penggunaan fasilitas
         $isEligible = $facility->is_active && $facility->status === 'tersedia';
@@ -40,8 +50,8 @@ class BookingService
         $conflicts = [];
 
         if (! empty($params['start_at']) && ! empty($params['end_at'])) {
-            $startAt = Carbon::parse($params['start_at']);
-            $endAt = Carbon::parse($params['end_at']);
+            $startAt = self::parseAppTimestamp((string) $params['start_at']);
+            $endAt = self::parseAppTimestamp((string) $params['end_at']);
 
             $conflicts = (clone $query)->where('start_at', '<', $endAt)
                 ->where('end_at', '>', $startAt)
@@ -55,7 +65,7 @@ class BookingService
 
         $dayBookings = [];
         if (! empty($params['date'])) {
-            $date = Carbon::parse($params['date']);
+            $date = self::parseAppTimestamp((string) $params['date']);
             $dayBookings = (clone $query)->whereDate('start_at', $date->toDateString())
                 ->with(['requester:id,username'])
                 ->get();
@@ -100,11 +110,21 @@ class BookingService
             ->orderBy('start_at', 'desc');
 
         // Multi-tenant school isolation
-        if (! empty($user->school_id)) {
-            $query->where(function ($q) use ($user) {
-                $q->where('school_id', $user->school_id)
-                    ->orWhereHas('facility', fn ($fq) => $fq->where('school_id', $user->school_id)->orWhereNull('school_id'));
-            });
+        if (! $user->hasRole('super_admin')) {
+            if (! empty($user->school_id)) {
+                $query->where(function ($q) use ($user) {
+                    $q->where('school_id', $user->school_id)
+                        ->orWhere(function ($sq) use ($user) {
+                            $sq->whereNull('school_id')
+                                ->whereHas('facility', fn ($fq) => $fq->where('school_id', $user->school_id)->orWhereNull('school_id'));
+                        });
+                });
+            } elseif (School::query()->exists()) {
+                $query->whereRaw('1 = 0');
+            } else {
+                $query->whereNull('school_id')
+                    ->whereHas('facility', fn ($fq) => $fq->whereNull('school_id'));
+            }
         }
 
         // Pengguna non-manager hanya melihat miliknya sendiri kecuali pada tampilan kalender
@@ -166,15 +186,7 @@ class BookingService
         $booking = Booking::with(['facility.room', 'requester', 'decider', 'items.facility'])
             ->findOrFail($id);
 
-        if (! empty($user->school_id)) {
-            $schoolMatches = ($booking->school_id === $user->school_id)
-                || ($booking->facility?->school_id === $user->school_id)
-                || empty($booking->school_id);
-
-            if (! $schoolMatches) {
-                throw new HttpException(403, 'Akses ditolak: Peminjaman berada di luar sekolah penugasan Anda.');
-            }
-        }
+        $this->assertBookingSchoolAccess($user, $booking);
 
         if (! $this->isManager($user) && $booking->requested_by !== $user->id) {
             throw new HttpException(403, 'Akses ditolak: Anda tidak memiliki akses melihat detail peminjaman ini.');
@@ -196,28 +208,33 @@ class BookingService
         $facility = Facility::findOrFail($data['facility_id']);
 
         // Multi-tenant check
-        if (! empty($user->school_id) && ! empty($facility->school_id) && $facility->school_id !== $user->school_id) {
-            throw new HttpException(403, 'Akses ditolak: Fasilitas berada di luar sekolah penugasan Anda.');
-        }
+        $this->assertFacilitySchoolAccess($user, $facility);
 
         // Validasi kelayakan: Fasilitas nonaktif atau pemeliharaan dilarang dipesan
         if (! $facility->is_active || $facility->status !== 'tersedia') {
             throw new HttpException(422, 'Fasilitas sedang nonaktif atau dalam masa pemeliharaan sehingga tidak dapat dipesan.');
         }
 
-        $startAt = Carbon::parse($data['start_at']);
-        $endAt = Carbon::parse($data['end_at']);
+        $startAt = self::parseAppTimestamp((string) $data['start_at']);
+        $endAt = self::parseAppTimestamp((string) $data['end_at']);
 
         if ($startAt->gte($endAt)) {
             throw new HttpException(422, 'Waktu mulai harus lebih awal dari waktu selesai peminjaman.');
         }
 
-        $initialStatus = $facility->requires_approval ? 'diajukan' : 'disetujui';
-        $schoolId = $facility->school_id ?? $user->school_id ?? null;
+        $booking = DB::transaction(function () use ($facility, $user, $startAt, $endAt, $data) {
+            // Serialize concurrent booking writes per facility to prevent phantom double-booking under PostgreSQL MVCC.
+            $lockedFacility = Facility::where('id', $facility->id)->lockForUpdate()->firstOrFail();
 
-        $booking = DB::transaction(function () use ($facility, $user, $startAt, $endAt, $data, $initialStatus, $schoolId) {
+            if (! $lockedFacility->is_active || $lockedFacility->status !== 'tersedia') {
+                throw new HttpException(422, 'Fasilitas sedang nonaktif atau dalam masa pemeliharaan sehingga tidak dapat dipesan.');
+            }
+
+            $initialStatus = $lockedFacility->requires_approval ? 'diajukan' : 'disetujui';
+            $schoolId = $lockedFacility->school_id ?? $user->school_id ?? null;
+
             // Deteksi bentrok jadwal dengan peminjaman yang telah disetujui (pessimistic lock)
-            $conflict = Booking::where('facility_id', $facility->id)
+            $conflict = Booking::where('facility_id', $lockedFacility->id)
                 ->where('status', 'disetujui')
                 ->where('start_at', '<', $endAt)
                 ->where('end_at', '>', $startAt)
@@ -230,7 +247,7 @@ class BookingService
 
             $booking = Booking::create([
                 'school_id' => $schoolId,
-                'facility_id' => $facility->id,
+                'facility_id' => $lockedFacility->id,
                 'requested_by' => $user->id,
                 'start_at' => $startAt,
                 'end_at' => $endAt,
@@ -269,18 +286,20 @@ class BookingService
 
         $oldStatus = null;
         $booking = DB::transaction(function () use ($id, $data, $user, &$oldStatus) {
+            // Serialize lock order globally as Facility -> Booking to prevent deadlocks with createBooking/ApprovalService.
+            $facilityId = Booking::where('id', $id)->value('facility_id');
+            if ($facilityId) {
+                Facility::where('id', $facilityId)->lockForUpdate()->first();
+            }
+
             // SEC-CONC-01: Pessimistic locking untuk mencegah persetujuan ganda secara bersamaan
             $booking = Booking::lockForUpdate()->findOrFail($id);
 
-            if (! empty($user->school_id)) {
-                $schoolMatches = ($booking->school_id === $user->school_id)
-                    || ($booking->facility?->school_id === $user->school_id)
-                    || empty($booking->school_id);
-
-                if (! $schoolMatches) {
-                    throw new HttpException(403, 'Akses ditolak: Peminjaman berada di luar sekolah penugasan Anda.');
-                }
+            if ($booking->facility_id && (string) $booking->facility_id !== (string) $facilityId) {
+                Facility::where('id', $booking->facility_id)->lockForUpdate()->first();
             }
+
+            $this->assertBookingSchoolAccess($user, $booking);
 
             if (in_array($booking->status, ['selesai', 'dibatalkan'])) {
                 throw new HttpException(422, "Peminjaman dengan status {$booking->status} tidak dapat diproses lagi.");
@@ -298,7 +317,7 @@ class BookingService
                 throw new HttpException(422, 'Hanya peminjaman dengan status disetujui yang dapat ditandai selesai.');
             }
 
-            // Jika disetujui, pastikan kembali tidak ada konflik jadwal yang mendahului dengan lock
+            // Jika disetujui, pastikan tidak ada konflik jadwal yang mendahului (fasilitas sudah dikunci di atas)
             if ($targetStatus === 'disetujui') {
                 $conflict = Booking::where('facility_id', $booking->facility_id)
                     ->where('id', '!=', $booking->id)
@@ -347,15 +366,7 @@ class BookingService
 
         $booking = Booking::findOrFail($id);
 
-        if (! empty($user->school_id)) {
-            $schoolMatches = ($booking->school_id === $user->school_id)
-                || ($booking->facility?->school_id === $user->school_id)
-                || empty($booking->school_id);
-
-            if (! $schoolMatches) {
-                throw new HttpException(403, 'Akses ditolak: Peminjaman berada di luar sekolah penugasan Anda.');
-            }
-        }
+        $this->assertBookingSchoolAccess($user, $booking);
 
         $isOwner = $booking->requested_by === $user->id;
         $isManager = $this->isManager($user);
@@ -398,14 +409,26 @@ class BookingService
         $facQuery = Facility::query();
         $bookQuery = Booking::query();
 
-        if (! empty($user->school_id)) {
-            $facQuery->where(function ($q) use ($user) {
-                $q->where('school_id', $user->school_id)->orWhereNull('school_id');
-            });
-            $bookQuery->where(function ($q) use ($user) {
-                $q->where('school_id', $user->school_id)
-                    ->orWhereHas('facility', fn ($fq) => $fq->where('school_id', $user->school_id)->orWhereNull('school_id'));
-            });
+        if (! $user->hasRole('super_admin')) {
+            if (! empty($user->school_id)) {
+                $facQuery->where(function ($q) use ($user) {
+                    $q->where('school_id', $user->school_id)->orWhereNull('school_id');
+                });
+                $bookQuery->where(function ($q) use ($user) {
+                    $q->where('school_id', $user->school_id)
+                        ->orWhere(function ($sq) use ($user) {
+                            $sq->whereNull('school_id')
+                                ->whereHas('facility', fn ($fq) => $fq->where('school_id', $user->school_id)->orWhereNull('school_id'));
+                        });
+                });
+            } elseif (School::query()->exists()) {
+                $facQuery->whereRaw('1 = 0');
+                $bookQuery->whereRaw('1 = 0');
+            } else {
+                $facQuery->whereNull('school_id');
+                $bookQuery->whereNull('school_id')
+                    ->whereHas('facility', fn ($fq) => $fq->whereNull('school_id'));
+            }
         }
 
         $now = Carbon::now();
@@ -438,6 +461,51 @@ class BookingService
             'cancelled_bookings' => $cancelledBookings,
             'today_bookings' => $todayBookings,
         ];
+    }
+
+    protected function assertFacilitySchoolAccess(?User $user, Facility $facility): void
+    {
+        if (! $user || $user->hasRole('super_admin')) {
+            return;
+        }
+
+        if (empty($user->school_id)) {
+            if (! empty($facility->school_id) || School::query()->exists()) {
+                throw new HttpException(403, 'Akses ditolak: Akun Anda belum memiliki cakupan sekolah.');
+            }
+
+            return;
+        }
+
+        if (! empty($facility->school_id) && (string) $facility->school_id !== (string) $user->school_id) {
+            throw new HttpException(403, 'Akses ditolak: Fasilitas berada di luar sekolah penugasan Anda.');
+        }
+    }
+
+    protected function assertBookingSchoolAccess(User $user, Booking $booking): void
+    {
+        if ($user->hasRole('super_admin')) {
+            return;
+        }
+
+        $booking->loadMissing('facility:id,school_id');
+        $effectiveSchoolId = $booking->school_id ?: $booking->facility?->school_id;
+
+        if (empty($user->school_id)) {
+            if (! empty($effectiveSchoolId) || School::query()->exists()) {
+                throw new HttpException(403, 'Akses ditolak: Akun Anda belum memiliki cakupan sekolah.');
+            }
+
+            return;
+        }
+
+        if (! empty($booking->school_id) && (string) $booking->school_id !== (string) $user->school_id) {
+            throw new HttpException(403, 'Akses ditolak: Peminjaman berada di luar sekolah penugasan Anda.');
+        }
+
+        if (! empty($booking->facility?->school_id) && (string) $booking->facility->school_id !== (string) $user->school_id) {
+            throw new HttpException(403, 'Akses ditolak: Fasilitas peminjaman berada di luar sekolah penugasan Anda.');
+        }
     }
 
     protected function isManager(?User $user): bool

@@ -288,11 +288,16 @@ class QuestionImportService
      */
     protected function verifyBankAccess(QuestionBank $bank, User $user): void
     {
-        // Jika user memiliki profil guru (teacher) dan bukan admin sistem/cbt, ia hanya boleh mengakses bank soal miliknya
-        $isTeacher = (bool) $user->teacher;
-        $isAdmin = $user->hasRole('admin') || $user->hasRole('super_admin') || $user->hasRole('cbt_operator');
+        if (! $user->hasRole('super_admin') && ! $user->hasPermission('cbt.bank.write')) {
+            throw new HttpException(403, 'Akses ditolak: Anda tidak memiliki izin mengelola bank soal.');
+        }
 
-        if ($isTeacher && ! $isAdmin && $bank->owner_id !== $user->id) {
+        $this->questionBankService->assertBankSchoolIntegrity($bank, $user, $user->teacher);
+
+        $isSchoolCbtAdmin = $user->hasRole('super_admin')
+            || (! $user->teacher && $user->hasRole(['admin', 'admin_tu', 'admin_kurikulum', 'curriculum', 'principal', 'cbt_operator']));
+
+        if (! $isSchoolCbtAdmin && (string) $bank->owner_id !== (string) $user->id) {
             throw new HttpException(403, 'Akses ditolak: Anda hanya dapat mengimpor atau mengelola bank soal milik Anda sendiri.');
         }
     }

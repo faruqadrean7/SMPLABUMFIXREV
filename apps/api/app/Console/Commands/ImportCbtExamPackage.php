@@ -329,6 +329,7 @@ class ImportCbtExamPackage extends Command
     private function requestAs(User $user): Request
     {
         $req = Request::create('/cli/cbt-import', 'POST');
+        $req->attributes->set('trusted_cli_import', true);
         $req->setUserResolver(fn () => $user);
 
         return $req;

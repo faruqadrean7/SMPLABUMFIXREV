@@ -12,6 +12,7 @@ use App\Models\Grade;
 use App\Models\LeaveRequest;
 use App\Models\PointType;
 use App\Models\ReportCard;
+use App\Models\School;
 use App\Models\SchoolClass;
 use App\Models\Semester;
 use App\Models\Student;
@@ -21,8 +22,8 @@ use App\Models\Ticket;
 use App\Models\TicketEvent;
 use App\Services\Academic\AttendanceAggregator;
 use App\Services\AcademicAttendanceService;
+use App\Services\Sar\BookingService;
 use App\Traits\ApiResponse;
-use Carbon\Carbon;
 use Illuminate\Contracts\Cache\LockTimeoutException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -690,12 +691,21 @@ class TeacherHomeroomController extends Controller
             return $this->errorResponse('Akses ditolak: Profil guru tidak ditemukan.', 'FORBIDDEN', 403);
         }
 
+        $effectiveSchoolId = $request->user()->school_id ?? $teacher->school_id;
+        if (! $request->user()->hasRole('super_admin') && empty($effectiveSchoolId) && School::query()->exists()) {
+            return $this->errorResponse('Akses ditolak: Akun Anda belum memiliki cakupan sekolah.', 'FORBIDDEN', 403);
+        }
+
         $query = Facility::query()->where('is_active', true);
-        if ($request->user()->school_id) {
-            $query->where(function ($q) use ($request) {
-                $q->where('school_id', $request->user()->school_id)
-                    ->orWhereNull('school_id');
-            });
+        if (! $request->user()->hasRole('super_admin')) {
+            if (! empty($effectiveSchoolId)) {
+                $query->where(function ($q) use ($effectiveSchoolId) {
+                    $q->where('school_id', $effectiveSchoolId)
+                        ->orWhereNull('school_id');
+                });
+            } else {
+                $query->whereNull('school_id');
+            }
         }
 
         $facilities = $query->orderBy('name')->get()->map(fn (Facility $f) => [
@@ -771,33 +781,48 @@ class TeacherHomeroomController extends Controller
             'participant_count' => 'nullable|integer|min:1',
         ]);
 
-        $startAt = Carbon::parse($validated['start_at']);
-        $endAt = Carbon::parse($validated['end_at']);
+        $startAt = BookingService::parseAppTimestamp((string) $validated['start_at']);
+        $endAt = BookingService::parseAppTimestamp((string) $validated['end_at']);
         $facilityId = $validated['facility_id'];
 
-        $facility = Facility::find($facilityId);
-        if (! $facility || ! ($facility->is_active ?? true)) {
-            return $this->errorResponse('Fasilitas tidak tersedia untuk dipinjam.', 'BUSINESS_RULE_VIOLATION', 422);
-        }
-
-        // Concurrency / Schedule Conflict Check
-        $hasConflict = Booking::where('facility_id', $facilityId)
-            ->whereIn('status', ['menunggu', 'disetujui', 'approved', 'pending'])
-            ->where(function ($q) use ($startAt, $endAt) {
-                $q->where('start_at', '<', $endAt)
-                    ->where('end_at', '>', $startAt);
-            })
-            ->exists();
-
-        if ($hasConflict) {
-            return $this->errorResponse('Fasilitas sudah dipesan pada rentang waktu tersebut.', 'CONFLICT', 409);
+        if ($startAt->gte($endAt)) {
+            return $this->errorResponse('Waktu selesai harus lebih lambat dari waktu mulai.', 'VALIDATION_FAILED', 422);
         }
 
         $attendees = $validated['attendees_count'] ?? ($validated['participant_count'] ?? 1);
+        $userSchoolId = $request->user()->school_id ?? $teacher->school_id;
 
-        $booking = DB::transaction(function () use ($request, $facility, $startAt, $endAt, $validated, $attendees) {
+        $result = DB::transaction(function () use ($request, $facilityId, $startAt, $endAt, $validated, $attendees, $userSchoolId) {
+            // Lock facility row to prevent phantom double-booking under concurrent requests.
+            $facility = Facility::where('id', $facilityId)->lockForUpdate()->first();
+            if (! $facility || ! ($facility->is_active ?? true)) {
+                return ['error' => $this->errorResponse('Fasilitas tidak tersedia untuk dipinjam.', 'BUSINESS_RULE_VIOLATION', 422)];
+            }
+
+            if (! $request->user()->hasRole('super_admin')) {
+                if (empty($userSchoolId)) {
+                    if (! empty($facility->school_id) || School::query()->exists()) {
+                        return ['error' => $this->errorResponse('Akses ditolak: Akun Anda belum memiliki cakupan sekolah.', 'FORBIDDEN', 403)];
+                    }
+                } elseif (! empty($facility->school_id) && (string) $facility->school_id !== (string) $userSchoolId) {
+                    return ['error' => $this->errorResponse('Akses ditolak: Fasilitas berada di luar sekolah penugasan Anda.', 'FORBIDDEN', 403)];
+                }
+            }
+
+            // Concurrency / Schedule Conflict Check inside transaction lock
+            $hasConflict = Booking::where('facility_id', $facility->id)
+                ->whereIn('status', ['menunggu', 'diajukan', 'disetujui', 'approved', 'pending'])
+                ->where('start_at', '<', $endAt)
+                ->where('end_at', '>', $startAt)
+                ->lockForUpdate()
+                ->exists();
+
+            if ($hasConflict) {
+                return ['error' => $this->errorResponse('Fasilitas sudah dipesan pada rentang waktu tersebut.', 'CONFLICT', 409)];
+            }
+
             $b = Booking::create([
-                'school_id' => $request->user()->school_id ?? '00000000-0000-0000-0000-000000000001',
+                'school_id' => $facility->school_id ?? $userSchoolId,
                 'facility_id' => $facility->id,
                 'requested_by' => $request->user()->id,
                 'start_at' => $startAt,
@@ -818,10 +843,14 @@ class TeacherHomeroomController extends Controller
                 'request_id' => $request->header('X-Request-Id') ?? (string) Str::uuid(),
             ]);
 
-            return $b;
+            return ['booking' => $b];
         });
 
-        return $this->successResponse($booking->load('facility'), 201);
+        if (isset($result['error'])) {
+            return $result['error'];
+        }
+
+        return $this->successResponse($result['booking']->load('facility'), 201);
     }
 
     /**

@@ -6,8 +6,10 @@ use App\Models\AcademicYear;
 use App\Models\ActivityDocument;
 use App\Models\Applicant;
 use App\Models\AuditLog;
+use App\Models\Booking;
 use App\Models\ClassStudent;
 use App\Models\Extracurricular;
+use App\Models\Facility;
 use App\Models\FeeType;
 use App\Models\File;
 use App\Models\Grade;
@@ -29,6 +31,7 @@ use App\Models\Semester;
 use App\Models\Student;
 use App\Models\StudentProgramProfile;
 use App\Models\Subject;
+use App\Models\Teacher;
 use App\Models\User;
 use App\Services\GradeRecorder;
 use App\Services\GuestService;
@@ -115,6 +118,12 @@ class Tier2PostgreSqlConcurrencyTest extends TestCase
 
     /** @var list<string> */
     private array $createdFileIds = [];
+
+    /** @var list<string> */
+    private array $createdFacilityIds = [];
+
+    /** @var list<string> */
+    private array $createdTeacherIds = [];
 
     protected function setUp(): void
     {
@@ -297,6 +306,15 @@ class Tier2PostgreSqlConcurrencyTest extends TestCase
 
                 if (! empty($this->createdAcademicYearIds)) {
                     DB::table('academic_years')->whereIn('id', $this->createdAcademicYearIds)->delete();
+                }
+
+                if (! empty($this->createdFacilityIds)) {
+                    DB::table('bookings')->whereIn('facility_id', $this->createdFacilityIds)->delete();
+                    DB::table('facilities')->whereIn('id', $this->createdFacilityIds)->delete();
+                }
+
+                if (! empty($this->createdTeacherIds)) {
+                    DB::table('teachers')->whereIn('id', $this->createdTeacherIds)->delete();
                 }
 
                 $uniqueUserIds = array_values(array_unique($this->createdUserIds));
@@ -1517,5 +1535,102 @@ class Tier2PostgreSqlConcurrencyTest extends TestCase
             $this->assertSame(403, $attachResult['status_code'] ?? null);
             $this->assertSame(0, $docCount);
         }
+    }
+
+    /**
+     * Batch 6A (P1-A Concurrency):
+     * Dua guru mengirim permintaan booking fasilitas paralel untuk slot bertabrakan (ISO UTC `Z`).
+     * Lock Facility::lockForUpdate() memastikan tepat 1 pemenang (201) dan 1 penolakan (409 CONFLICT).
+     */
+    public function test_batch6a_conc_teacher_facility_booking_serializes_under_pg_lock(): void
+    {
+        $suffix = Str::lower(Str::random(6));
+        $roleTeacher = Role::firstOrCreate(['code' => 'teacher'], ['name' => 'Guru', 'is_system' => true]);
+
+        $teacherUser1 = User::create([
+            'school_id' => $this->school->id,
+            'username' => 'b6a_guru1_'.$suffix,
+            'email' => 'b6a_guru1_'.$suffix.'@sekolah.sch.id',
+            'password_hash' => Hash::make('Password123!'),
+            'status' => 'active',
+        ]);
+        $teacherUser1->roles()->attach($roleTeacher->id);
+        $this->createdUserIds[] = $teacherUser1->id;
+
+        $teacher1 = Teacher::create([
+            'school_id' => $this->school->id,
+            'user_id' => $teacherUser1->id,
+            'nip' => '1988'.random_int(10000000000000, 99999999999999),
+            'full_name' => 'Guru Booking 1 '.$suffix,
+            'status' => 'aktif',
+        ]);
+        $this->createdTeacherIds[] = $teacher1->id;
+
+        $teacherUser2 = User::create([
+            'school_id' => $this->school->id,
+            'username' => 'b6a_guru2_'.$suffix,
+            'email' => 'b6a_guru2_'.$suffix.'@sekolah.sch.id',
+            'password_hash' => Hash::make('Password123!'),
+            'status' => 'active',
+        ]);
+        $teacherUser2->roles()->attach($roleTeacher->id);
+        $this->createdUserIds[] = $teacherUser2->id;
+
+        $teacher2 = Teacher::create([
+            'school_id' => $this->school->id,
+            'user_id' => $teacherUser2->id,
+            'nip' => '1989'.random_int(10000000000000, 99999999999999),
+            'full_name' => 'Guru Booking 2 '.$suffix,
+            'status' => 'aktif',
+        ]);
+        $this->createdTeacherIds[] = $teacher2->id;
+
+        $facility = Facility::create([
+            'school_id' => $this->school->id,
+            'code' => 'LAB-CONC-'.$suffix,
+            'name' => 'Lab Concurrency '.$suffix,
+            'facility_type' => 'ruang',
+            'capacity' => 35,
+            'status' => 'tersedia',
+            'is_active' => true,
+        ]);
+        $this->createdFacilityIds[] = $facility->id;
+
+        $startIso = now('Asia/Jakarta')->addDays(5)->setTime(9, 0, 0)->toISOString();
+        $endIso = now('Asia/Jakarta')->addDays(5)->setTime(11, 0, 0)->toISOString();
+        $overlapStartIso = now('Asia/Jakarta')->addDays(5)->setTime(10, 0, 0)->toISOString();
+        $overlapEndIso = now('Asia/Jakarta')->addDays(5)->setTime(12, 0, 0)->toISOString();
+
+        $res = $this->runParallelWorkers([
+            [
+                'action' => 'book_teacher_facility',
+                'actor_id' => $teacherUser1->id,
+                'data' => [
+                    'facility_id' => $facility->id,
+                    'start_at' => $startIso,
+                    'end_at' => $endIso,
+                    'purpose' => 'Simulasi Paralel Guru 1',
+                ],
+            ],
+            [
+                'action' => 'book_teacher_facility',
+                'actor_id' => $teacherUser2->id,
+                'data' => [
+                    'facility_id' => $facility->id,
+                    'start_at' => $overlapStartIso,
+                    'end_at' => $overlapEndIso,
+                    'purpose' => 'Simulasi Paralel Guru 2',
+                ],
+            ],
+        ]);
+        $this->assertDistinctPgPids($res, 2);
+
+        $winners = array_values(array_filter($res, fn (array $r) => ($r['ok'] ?? false) === true));
+        $losers = array_values(array_filter($res, fn (array $r) => ($r['ok'] ?? false) === false));
+
+        $this->assertCount(1, $winners, 'Tepat 1 booking harus menang: '.json_encode($res));
+        $this->assertCount(1, $losers, 'Tepat 1 booking bentrok harus ditolak: '.json_encode($res));
+        $this->assertSame(409, $losers[0]['status_code'] ?? null);
+        $this->assertSame(1, Booking::where('facility_id', $facility->id)->count());
     }
 }
