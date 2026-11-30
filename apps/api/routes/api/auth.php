@@ -64,9 +64,9 @@ Route::prefix('auth')->group(function () {
     Route::post('/activate-guardian', [AuthController::class, 'activateGuardian'])->middleware('throttle:10,5');
 
     // P1-06: Endpoint 2FA/TOTP dinonaktifkan secara konsisten (410 Gone) sesuai AGENTS.md §6.11
-    Route::post('/2fa/setup', [TwoFactorAuthController::class, 'disabled']);
-    Route::post('/2fa/verify', [TwoFactorAuthController::class, 'disabled']);
-    Route::post('/2fa/challenge', [TwoFactorAuthController::class, 'disabled']);
+    Route::post('/2fa/setup', [TwoFactorAuthController::class, 'disabled'])->middleware('throttle:10,5');
+    Route::post('/2fa/verify', [TwoFactorAuthController::class, 'disabled'])->middleware('throttle:10,5');
+    Route::post('/2fa/challenge', [TwoFactorAuthController::class, 'disabled'])->middleware('throttle:10,5');
 
     Route::middleware('auth:sanctum')->group(function () {
         Route::post('/logout', [AuthController::class, 'logout']);

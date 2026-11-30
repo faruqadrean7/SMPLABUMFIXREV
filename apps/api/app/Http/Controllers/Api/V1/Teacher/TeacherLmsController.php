@@ -307,7 +307,7 @@ class TeacherLmsController extends Controller
             return $this->errorResponse('Akses ditolak: Tugas berada di luar sekolah penugasan Anda.', 'FORBIDDEN', 403);
         }
 
-        $submissions = AssignmentSubmission::with(['student', 'file'])
+        $submissions = AssignmentSubmission::with(['student.photoFile', 'file'])
             ->where('assignment_id', $id)
             ->get();
 
@@ -334,6 +334,15 @@ class TeacherLmsController extends Controller
                 $driveLink = $matches[1];
             }
 
+            $avatarUrl = null;
+            if ($sub->student?->photoFile) {
+                try {
+                    $avatarUrl = $this->resolveFileDownloadUrl($sub->student->photoFile, $user);
+                } catch (HttpException) {
+                    $avatarUrl = null;
+                }
+            }
+
             return [
                 'id' => $sub->id,
                 'assignment_id' => $sub->assignment_id,
@@ -345,7 +354,7 @@ class TeacherLmsController extends Controller
                     'name' => $sub->student?->full_name ?? 'Siswa',
                     'nis' => $sub->student?->nis ?? '',
                     'nisn' => $sub->student?->nisn ?? '',
-                    'avatar_url' => $sub->student?->photo_file_id ? url("/api/v1/files/{$sub->student->photo_file_id}/download") : null,
+                    'avatar_url' => $avatarUrl,
                     'class_id' => $assignment->class_id,
                 ],
                 'nisn' => $sub->student?->nisn ?? '',

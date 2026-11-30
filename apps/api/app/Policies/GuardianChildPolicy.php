@@ -21,10 +21,26 @@ class GuardianChildPolicy
             return false;
         }
 
+        if (! empty($guardian->school_id) && ! empty($user->school_id) && (string) $guardian->school_id !== (string) $user->school_id) {
+            return false;
+        }
+
         $childId = $child instanceof Student ? $child->id : $child;
+        $student = $child instanceof Student ? $child : Student::with('user')->find($childId);
+        if (! $student) {
+            return false;
+        }
+
+        if (! empty($student->school_id) && (string) $student->school_id !== (string) $user->school_id) {
+            return false;
+        }
+
+        if (! empty($student->user?->school_id) && (string) $student->user->school_id !== (string) $user->school_id) {
+            return false;
+        }
 
         return $guardian->students()
-            ->where('students.id', $childId)
+            ->where('students.id', $student->id)
             ->exists();
     }
 }

@@ -14,6 +14,7 @@ class StoreExtracurricularRequest extends FormRequest
     public function rules(): array
     {
         return [
+            'school_id' => ['nullable', 'uuid'],
             'name' => ['required', 'string', 'max:150'],
             'coach_id' => ['nullable', 'uuid', 'exists:teachers,id'],
             'category' => ['nullable', 'string', 'max:50'],

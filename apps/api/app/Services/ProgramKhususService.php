@@ -7,6 +7,7 @@ use App\Models\ProgramMaterial;
 use App\Models\ProgramTarget;
 use App\Models\ProgramTask;
 use App\Models\ProgramTaskSubmission;
+use App\Models\School;
 use App\Models\SchoolClass;
 use App\Models\Semester;
 use App\Models\Student;
@@ -15,6 +16,7 @@ use App\Models\TahfidzRecord;
 use App\Models\Teacher;
 use App\Models\TeachingAssignment;
 use App\Models\User;
+use App\Services\Storage\FileStorageService;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
@@ -472,10 +474,12 @@ class ProgramKhususService
             });
         }
 
-        if (! empty($user->school_id)) {
-            $query->where(function ($q) use ($user) {
-                $q->whereNull('school_id')->orWhere('school_id', $user->school_id);
-            });
+        if (! $user->hasRole('super_admin')) {
+            if (! empty($user->school_id)) {
+                $query->where('school_id', $user->school_id);
+            } else {
+                $query->whereNull('school_id');
+            }
         }
 
         if (! empty($filters['program_type'])) {
@@ -519,16 +523,21 @@ class ProgramKhususService
             return;
         }
         $file = File::find($fileId);
-        if (! $file) {
-            throw new HttpException(422, 'Berkas lampiran tidak ditemukan.');
+        if (! $file || empty($file->object_key)) {
+            throw new HttpException(422, 'Berkas lampiran tidak ditemukan atau tidak tersedia.');
+        }
+        if (app(FileStorageService::class)->isSensitiveDomainFile($file)) {
+            throw new HttpException(403, 'Akses ditolak: Berkas modul sensitif tidak dapat ditautkan melalui jalur ini.');
         }
         $this->assertRecordSchoolAccess($user, $file->school_id);
         if ($user->hasRole(['super_admin', 'admin', 'admin_tu']) || $user->can('program.manage')) {
             return;
         }
         $teacherId = $user->teacher?->id;
-        $ownsFile = (string) $file->owner_id === (string) $user->id
-            || ($teacherId !== null && (string) $file->owner_id === (string) $teacherId);
+        $ownsFile = ! empty($file->owner_id) && (
+            (string) $file->owner_id === (string) $user->id
+            || ($teacherId !== null && (string) $file->owner_id === (string) $teacherId)
+        );
         if (! $ownsFile) {
             throw new HttpException(403, 'Akses ditolak: Anda hanya dapat menautkan berkas milik Anda sendiri.');
         }
@@ -663,10 +672,12 @@ class ProgramKhususService
             });
         }
 
-        if (! empty($user->school_id)) {
-            $query->where(function ($q) use ($user) {
-                $q->whereNull('school_id')->orWhere('school_id', $user->school_id);
-            });
+        if (! $user->hasRole('super_admin')) {
+            if (! empty($user->school_id)) {
+                $query->where('school_id', $user->school_id);
+            } else {
+                $query->whereNull('school_id');
+            }
         }
 
         if (! empty($filters['program_type'])) {
@@ -826,10 +837,12 @@ class ProgramKhususService
             });
         }
 
-        if (! empty($user->school_id)) {
-            $query->where(function ($q) use ($user) {
-                $q->whereNull('school_id')->orWhere('school_id', $user->school_id);
-            });
+        if (! $user->hasRole('super_admin')) {
+            if (! empty($user->school_id)) {
+                $query->where('school_id', $user->school_id);
+            } else {
+                $query->whereNull('school_id');
+            }
         }
 
         if (! empty($filters['program_type'])) {
@@ -1239,13 +1252,22 @@ class ProgramKhususService
     {
         $user->loadMissing(['roles', 'teacher']);
 
+        if (! $user->hasRole('super_admin') && empty($user->school_id) && School::query()->exists()) {
+            throw new HttpException(403, 'Akses ditolak: Akun pengelola Tahfidz tidak terikat pada sekolah yang sah.');
+        }
+
         if ($studentId !== null) {
-            $targetStudent = Student::with('activeClasses')->find($studentId);
+            $targetStudent = Student::with(['activeClasses', 'user'])->find($studentId);
             if (! $targetStudent) {
                 throw new HttpException(404, 'Data siswa sasaran tidak ditemukan.');
             }
-            if (! $user->hasRole('super_admin') && ! empty($user->school_id) && ! empty($targetStudent->school_id) && (string) $targetStudent->school_id !== (string) $user->school_id) {
-                throw new HttpException(403, 'Akses ditolak: Siswa sasaran berada di luar sekolah penugasan Anda.');
+            $this->assertRecordSchoolAccess($user, $targetStudent->school_id);
+            $this->assertRecordSchoolAccess($user, $targetStudent->user?->school_id);
+            foreach ($targetStudent->activeClasses as $cls) {
+                $this->assertRecordSchoolAccess($user, $cls->school_id);
+                if (! empty($targetStudent->school_id) && ! empty($cls->school_id) && (string) $cls->school_id !== (string) $targetStudent->school_id) {
+                    throw new HttpException(403, 'Akses ditolak: Relasi sekolah antara siswa dan kelasnya tidak konsisten.');
+                }
             }
         }
 
@@ -1264,8 +1286,20 @@ class ProgramKhususService
 
         // 2. Guru pengampu mata pelajaran berkode TAHFIDZ pada rombel binaan -> dibatasi hanya rombel tempat ia mengajar TAHFIDZ
         if ($teacher) {
-            $tahfidzClassIds = TeachingAssignment::where('teacher_id', $teacher->id)
-                ->whereHas('subject', fn ($q) => $q->where('code', 'like', 'TAHFIDZ%'))
+            $assignmentQuery = TeachingAssignment::where('teacher_id', $teacher->id)
+                ->whereHas('subject', fn ($q) => $q->where('code', 'like', 'TAHFIDZ%'));
+
+            if (! $user->hasRole('super_admin')) {
+                $assignmentQuery->whereHas('schoolClass', function ($cq) use ($user) {
+                    if (! empty($user->school_id)) {
+                        $cq->where('school_id', $user->school_id);
+                    } else {
+                        $cq->whereNull('school_id');
+                    }
+                });
+            }
+
+            $tahfidzClassIds = $assignmentQuery
                 ->pluck('class_id')
                 ->filter()
                 ->unique()
@@ -1294,7 +1328,7 @@ class ProgramKhususService
     {
         $allowedClassIds = $this->assertCanManageTahfidzAssessments($user);
 
-        $query = Student::with(['activeClasses:id,name,program_type', 'programProfile'])
+        $query = Student::with(['activeClasses:id,name,program_type,school_id', 'programProfile'])
             ->where(function ($q) {
                 $q->where('program_type', 'tahfidz')
                     ->orWhereHas('activeClasses', fn ($c) => $c->where('program_type', 'tahfidz'));
@@ -1305,10 +1339,12 @@ class ProgramKhususService
             $query->whereHas('activeClasses', fn ($c) => $c->whereIn('classes.id', $allowedClassIds));
         }
 
-        if (! $user->hasRole('super_admin') && ! empty($user->school_id)) {
-            $query->where(function ($q) use ($user) {
-                $q->whereNull('school_id')->orWhere('school_id', $user->school_id);
-            });
+        if (! $user->hasRole('super_admin')) {
+            if (! empty($user->school_id)) {
+                $query->where('school_id', $user->school_id);
+            } else {
+                $query->whereNull('school_id');
+            }
         }
 
         if (! empty($filters['q'])) {
@@ -1340,7 +1376,10 @@ class ProgramKhususService
      */
     public function listTahfidzRecordsForTeacher(User $user, array $filters = []): LengthAwarePaginator
     {
-        $allowedClassIds = $this->assertCanManageTahfidzAssessments($user);
+        $allowedClassIds = $this->assertCanManageTahfidzAssessments(
+            $user,
+            ! empty($filters['student_id']) ? (string) $filters['student_id'] : null
+        );
 
         $query = TahfidzRecord::with(['student:id,full_name,nis,school_id', 'student.activeClasses:id,name', 'semester:id,name', 'grader:id,username', 'grader.teacher:id,user_id,full_name'])
             ->orderByDesc('assessed_at')
@@ -1350,10 +1389,14 @@ class ProgramKhususService
             $query->whereHas('student.activeClasses', fn ($c) => $c->whereIn('classes.id', $allowedClassIds));
         }
 
-        if (! $user->hasRole('super_admin') && ! empty($user->school_id)) {
-            $query->where(function ($q) use ($user) {
-                $q->whereNull('school_id')->orWhere('school_id', $user->school_id);
-            });
+        if (! $user->hasRole('super_admin')) {
+            if (! empty($user->school_id)) {
+                $query->where('school_id', $user->school_id)
+                    ->whereHas('student', fn ($sq) => $sq->where('school_id', $user->school_id));
+            } else {
+                $query->whereNull('school_id')
+                    ->whereHas('student', fn ($sq) => $sq->whereNull('school_id'));
+            }
         }
 
         if (! empty($filters['student_id'])) {
@@ -1444,7 +1487,13 @@ class ProgramKhususService
     {
         $record = TahfidzRecord::with('student.activeClasses')->findOrFail($id);
         $this->assertRecordSchoolAccess($user, $record->school_id);
-        $this->assertCanManageTahfidzAssessments($user, $record->student_id);
+        if (! $record->student) {
+            if (! $user->hasRole('super_admin')) {
+                throw new HttpException(403, 'Akses ditolak: Data siswa pada penilaian Tahfidz tidak tersedia.');
+            }
+        } else {
+            $this->assertCanManageTahfidzAssessments($user, $record->student_id);
+        }
 
         $oldValues = $record->only(['juz_number', 'surah_name', 'assessment_type', 'score', 'predicate', 'progress_note', 'assessed_at']);
 
@@ -1484,7 +1533,13 @@ class ProgramKhususService
     {
         $record = TahfidzRecord::with('student')->findOrFail($id);
         $this->assertRecordSchoolAccess($user, $record->school_id);
-        $this->assertCanManageTahfidzAssessments($user, $record->student_id);
+        if (! $record->student) {
+            if (! $user->hasRole('super_admin')) {
+                throw new HttpException(403, 'Akses ditolak: Data siswa pada penilaian Tahfidz tidak tersedia.');
+            }
+        } else {
+            $this->assertCanManageTahfidzAssessments($user, $record->student_id);
+        }
 
         $oldValues = $record->only(['id', 'student_id', 'surah_name', 'score']);
 
