@@ -20,6 +20,16 @@ vi.mock('next/link', () => ({
   ),
 }));
 
+vi.mock('@/lib/auth-context', () => ({
+  useAuth: () => ({
+    user: { id: 'stu-user-1', username: 'siswa1', full_name: 'Nadia Wardhani', roles: ['student'] },
+    isAuthenticated: true,
+    isLoading: false,
+    hasRole: (role: string | string[]) =>
+      (Array.isArray(role) ? role : [role]).includes('student'),
+  }),
+}));
+
 vi.mock('@/components/ui/toast', () => ({
   toast: {
     success: vi.fn(),
@@ -36,6 +46,11 @@ describe('P1-17: Portal Rapor UI, 4-Level Kurikulum Merdeka Template, & Print Hy
   });
 
   it('P1-17-siswa: SiswaNilaiPage menampilkan tab E-Progress Report & E-Rapor Semester serta unduh PDF', async () => {
+    vi.spyOn(StudentDataHooks, 'useStudentDashboard').mockReturnValue({
+      data: { programType: 'reguler', programProfile: {} },
+      isLoading: false,
+      isError: false,
+    } as any);
     vi.spyOn(StudentDataHooks, 'useStudentGrades').mockReturnValue({
       data: [],
       isLoading: false,

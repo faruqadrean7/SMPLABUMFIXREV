@@ -41,6 +41,8 @@ class ApiRouteAuthorizationAuditTest extends TestCase
             'api/v1/public/ppdb/tracks/{id}',
             'api/v1/public/ppdb/stats',
             'api/v1/public/complaints/{code}',
+            // P1-25: Pra-login inspeksi token aktivasi sekali pakai untuk wali/siswa PPDB (throttle:30,5, masked email)
+            'api/v1/auth/activate-guardian',
         ],
         'POST' => [
             'api/v1/files/upload-signed/{token}',
@@ -49,6 +51,8 @@ class ApiRouteAuthorizationAuditTest extends TestCase
             'api/v1/auth/refresh',
             'api/v1/auth/forgot-password',
             'api/v1/auth/reset-password',
+            // P1-25: Aktivasi akun & setel kata sandi wali/siswa memakai token cache sekali pakai + throttle:10,5
+            'api/v1/auth/activate-guardian',
             'api/v1/auth/2fa/setup',
             'api/v1/auth/2fa/verify',
             'api/v1/auth/2fa/challenge',
@@ -56,6 +60,10 @@ class ApiRouteAuthorizationAuditTest extends TestCase
             'api/v1/public/guests',
             'api/v1/public/guests/{id}/signature',
             'api/v1/public/complaints',
+            // BE-GUEST-04: Unggah bukti foto pengaduan publik (throttle:30,1, MIME/magic bytes, re-encode pembersih EXIF, privat)
+            'api/v1/public/complaints/attachments/presign',
+            'api/v1/public/complaints/attachments/{token}/confirm',
+            'api/v1/public/complaints/attachments/confirm',
             'api/v1/ppdb/register',
             'api/v1/ppdb/verify-otp',
             'api/v1/ppdb/resend-otp',

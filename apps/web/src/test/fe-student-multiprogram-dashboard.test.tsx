@@ -175,7 +175,9 @@ describe('FE-PORTAL-STUDENT-02B: Multi-Program Student Dashboard Widgets', () =>
 
     expect(screen.queryByText(/ID-MAL-2026-042/i)).not.toBeInTheDocument();
     expect(screen.queryByText(/Photosynthesis/i)).not.toBeInTheDocument();
-    expect(screen.getByText('Belum Ada Data Kesiapan Checkpoint')).toBeInTheDocument();
+    expect(
+      screen.getByText('Belum Ada Data Nilai Mapel Khusus ICP (English, Mathematics, Science)')
+    ).toBeInTheDocument();
     expect(screen.getByText('Belum ada kosakata hari ini')).toBeInTheDocument();
   });
 

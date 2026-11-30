@@ -75,7 +75,7 @@ describe('FE-ANTIFAKE-02: Hentikan Nilai Fallback Fiktif di Portal Siswa', () =>
 
       expect(screen.getByText(/Candidate: -/i)).toBeInTheDocument();
       expect(screen.queryByText(/ID-MAL-2026-042/i)).not.toBeInTheDocument();
-      expect(screen.getByText('Belum Ada Data Kesiapan Checkpoint')).toBeInTheDocument();
+      expect(screen.getByText('Belum Ada Data Mapel Khusus & Kesiapan Checkpoint')).toBeInTheDocument();
     });
 
     it('FE-ANTIFAKE-02: menampilkan error state dan tombol coba lagi saat isError: true pada cambridge', () => {

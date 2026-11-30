@@ -6,38 +6,36 @@ use App\Models\AcademicYear;
 use App\Models\Achievement;
 use App\Models\Assignment;
 use App\Models\Attendance;
-use App\Models\CharacterNote;
 use App\Models\ClassStudent;
 use App\Models\CounselingRequest;
 use App\Models\Exam;
 use App\Models\ExamParticipant;
+use App\Models\ExamRoom;
 use App\Models\Extracurricular;
 use App\Models\ExtracurricularMember;
 use App\Models\Grade;
 use App\Models\GradeComponent;
+use App\Models\GradeLevel;
 use App\Models\GradePeriod;
 use App\Models\Guardian;
-use App\Models\LeaveRequest;
 use App\Models\PointType;
-use App\Models\ReportCard;
 use App\Models\Role;
+use App\Models\Room;
 use App\Models\Schedule;
 use App\Models\SchoolClass;
 use App\Models\Semester;
 use App\Models\Staff;
-use App\Models\StaffAttendance;
 use App\Models\Student;
 use App\Models\StudentPoint;
 use App\Models\Subject;
 use App\Models\Teacher;
 use App\Models\TeachingAssignment;
-use App\Models\Ticket;
 use App\Models\TimeSlot;
 use App\Models\User;
 use Carbon\Carbon;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
-use Illuminate\Support\Str;
 use Tests\TestCase;
 
 class MeStudentGuardianStaffPortalApiTest extends TestCase
@@ -45,23 +43,35 @@ class MeStudentGuardianStaffPortalApiTest extends TestCase
     use RefreshDatabase;
 
     protected User $guardianUser1;
+
     protected User $guardianUser2;
+
     protected Guardian $guardian1;
+
     protected Guardian $guardian2;
+
     protected Student $student1;
+
     protected Student $student2;
+
     protected SchoolClass $classA;
 
     protected User $studentUser1;
+
     protected User $teacherUser1;
+
     protected Teacher $teacher1;
+
     protected Subject $subjectMath;
 
     protected User $staffUser1;
+
     protected Staff $staff1;
 
     protected AcademicYear $academicYear;
+
     protected Semester $semester;
+
     protected TimeSlot $timeSlot;
 
     protected function setUp(): void
@@ -123,7 +133,7 @@ class MeStudentGuardianStaffPortalApiTest extends TestCase
             'passing_grade' => 75.0,
         ]);
 
-        $gradeLevel = \App\Models\GradeLevel::firstOrCreate(
+        $gradeLevel = GradeLevel::firstOrCreate(
             ['name' => 'Kelas 7'],
             ['sort_order' => 7]
         );
@@ -316,14 +326,14 @@ class MeStudentGuardianStaffPortalApiTest extends TestCase
             'created_by' => $this->teacherUser1->id,
         ]);
 
-        $room = \App\Models\Room::create([
+        $room = Room::create([
             'name' => 'Lab Komputer 1',
             'code' => 'LAB-1',
             'room_type' => 'laboratorium',
             'capacity' => 30,
         ]);
 
-        $examRoom = \App\Models\ExamRoom::create([
+        $examRoom = ExamRoom::create([
             'exam_id' => $exam->id,
             'room_id' => $room->id,
             'proctor_id' => $this->teacherUser1->id,
@@ -428,13 +438,30 @@ class MeStudentGuardianStaffPortalApiTest extends TestCase
             ->assertJsonPath('data.0.topic', 'Konsultasi Penjurusan IPA/IPS')
             ->assertJsonPath('data.0.status', 'menunggu');
 
-        $this->assertDatabaseHas('counseling_requests', [
-            'student_id' => $this->student1->id,
-            'requested_by' => $this->studentUser1->id,
-            'requester_role' => 'student',
-            'topic' => 'Konsultasi Penjurusan IPA/IPS',
-            'status' => 'pending',
-        ]);
+        $rawRow = DB::table('counseling_requests')
+            ->where('student_id', $this->student1->id)
+            ->where('requested_by', $this->studentUser1->id)
+            ->where('requester_role', 'student')
+            ->where('status', 'pending')
+            ->first();
+
+        $this->assertNotNull($rawRow);
+        // Pastikan kolom sensitif di database tersimpan terenkripsi (bukan plaintext)
+        $this->assertNotSame('Konsultasi Penjurusan IPA/IPS', $rawRow->topic);
+        $this->assertStringNotContainsString('Penjurusan IPA/IPS', (string) $rawRow->topic);
+        $this->assertStringNotContainsString('prospek pilihan minat studi', (string) $rawRow->notes);
+
+        // Model Eloquent mendekripsi nilai sah untuk kebutuhan layanan terotorisasi
+        $model = CounselingRequest::findOrFail($rawRow->id);
+        $this->assertSame('Konsultasi Penjurusan IPA/IPS', $model->topic);
+
+        // Privasi P0-18: Wali murid / guru mapel non-BK tidak boleh membaca curhat mandiri siswa lewat endpoint BK
+        $this->actingAs($this->guardianUser1, 'sanctum')
+            ->getJson("/api/v1/counseling/requests/{$rawRow->id}")
+            ->assertStatus(403);
+        $this->actingAs($this->teacherUser1, 'sanctum')
+            ->getJson("/api/v1/counseling/requests/{$rawRow->id}")
+            ->assertStatus(403);
     }
 
     /**
@@ -823,4 +850,3 @@ class MeStudentGuardianStaffPortalApiTest extends TestCase
             ->assertJsonPath('error.code', 'FORBIDDEN');
     }
 }
-
