@@ -23,6 +23,9 @@ jobs:
   backend:
     name: Backend (PostgreSQL & Concurrency)
     runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
     services:
       postgres:
         image: postgres:17
@@ -39,10 +42,10 @@ jobs:
           --health-retries=5
 
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Setup PHP
-        uses: shivammathur/setup-php@v2
+        uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # v2
         with:
           php-version: '8.4'
           extensions: pdo_pgsql, pgsql, mbstring, xml, bcmath, gd, intl, zip, pcntl
@@ -55,7 +58,7 @@ jobs:
         run: echo "dir=$(composer config cache-files-dir)" >> "$GITHUB_OUTPUT"
 
       - name: Cache Composer dependencies
-        uses: actions/cache@v6
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ${{ steps.composer-cache.outputs.dir }}
           key: composer-${{ runner.os }}-${{ hashFiles('apps/api/composer.lock') }}
@@ -99,6 +102,17 @@ jobs:
             tests/Feature/Auth/RoleEnsureSystemRoleTest.php \
             tests/Feature/Academic/GradeRecorderTransactionTest.php \
             tests/Feature/Sys/QueueAfterCommitTest.php \
+            tests/Feature/Audit/ApiRouteAuthorizationAuditTest.php \
+            tests/Feature/Security/Batch3SecurityHardeningTest.php \
+            tests/Feature/Security/Batch4SecurityHardeningTest.php \
+            tests/Feature/Security/Batch6aP1RemediationTest.php \
+            tests/Feature/Security/Batch2MultiSchoolIsolationTest.php \
+            tests/Feature/Teacher/TeacherFacilityBookingFeatureTest.php \
+            tests/Feature/Teacher/TeacherGapRemediationFeatureTest.php \
+            tests/Feature/Backend/Phase4RouteHarmonizationTest.php \
+            tests/Feature/Sar/FacilityAndBookingTest.php \
+            tests/Feature/Sar/FacilityBookingConcurrencyTest.php \
+            tests/Feature/Cbt/QuestionBankTest.php \
             tests/Feature/Integration
 
       - name: Backend — PostgreSQL concurrency tests (gerbang wajib)
@@ -111,17 +125,19 @@ jobs:
           PG_CONCURRENCY_USERNAME: postgres
           PG_CONCURRENCY_PASSWORD: postgres
           PG_CONCURRENCY_REQUIRED: "true"
+          RUN_ID: ${{ github.run_id }}
+          RUN_ATTEMPT: ${{ github.run_attempt }}
         run: |
           set -euo pipefail
 
           command -v psql >/dev/null 2>&1 || (sudo apt-get update && sudo apt-get install -y postgresql-client)
 
-          if [[ ! "${GITHUB_RUN_ID:-}" =~ ^[0-9]+$ ]] || [[ ! "${GITHUB_RUN_ATTEMPT:-}" =~ ^[0-9]+$ ]]; then
+          if [[ ! "${RUN_ID:-}" =~ ^[0-9]+$ ]] || [[ ! "${RUN_ATTEMPT:-}" =~ ^[0-9]+$ ]]; then
             echo "GITHUB_RUN_ID dan GITHUB_RUN_ATTEMPT wajib numerik untuk isolasi database concurrency." >&2
             exit 1
           fi
 
-          DB_NAME="sistlabum_conc_${GITHUB_RUN_ID}_${GITHUB_RUN_ATTEMPT}"
+          DB_NAME="sistlabum_conc_${RUN_ID}_${RUN_ATTEMPT}"
           if [[ ! "${DB_NAME}" =~ ^sistlabum_conc_[0-9]+_[0-9]+$ ]]; then
             echo "Nama database concurrency tidak valid: ${DB_NAME}" >&2
             exit 1
@@ -157,14 +173,23 @@ jobs:
           php artisan test tests/Feature/Ntf/PostgreSqlConcurrencyTest.php
           php artisan test --testsuite=Concurrency
 
+      - name: Deployment safety & workflow governance — test suite
+        shell: bash
+        run: |
+          bash deploy/tests/test_deployment_safety.sh
+          bash deploy/tests/test_workflow_governance.sh
+
   frontend:
     name: Frontend (Typecheck, Lint & Build)
     runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Setup Node.js
-        uses: actions/setup-node@v7
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: '22'
           cache: 'npm'

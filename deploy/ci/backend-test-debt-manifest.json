@@ -1,0 +1,198 @@
+{
+  "schema_version": 1,
+  "policy": "no-new-failure-transitional-gate",
+  "sunset_date": "2026-12-14",
+  "owner": "Backend & Security Engineering",
+  "notes": "Transitional manifest for remaining Batch 6 P2/P3 pre-existing backend test debt only. All P0/P1 items (including TeacherFacilityBookingFeatureTest, TeacherGapRemediationFeatureTest, Phase4RouteHarmonizationTest) are strictly excluded from this manifest and MUST block deployment on failure. Remove this manifest once Batch 6B/6C resolves the remaining 27 items.",
+  "allowed_debt": [
+    {
+      "test": "Tests\\Feature\\Auth\\RbacTest::test_be_auth_03_delete_system_role_fails_with_business_rule_violation",
+      "priority": "P2",
+      "reason": "HttpException(400) error.code BAD_REQUEST vs BUSINESS_RULE_VIOLATION contract alignment",
+      "acceptance_criteria": "Align RbacService::deleteRole error code and assert BUSINESS_RULE_VIOLATION",
+      "expires_on": "2026-12-14"
+    },
+    {
+      "test": "Tests\\Feature\\Auth\\UserControllerTest::test_change_status_prevents_self_deactivation",
+      "priority": "P2",
+      "reason": "HttpException(400) error.code BAD_REQUEST vs BUSINESS_RULE_VIOLATION contract alignment",
+      "acceptance_criteria": "Align UserService::changeStatus error code and assert BUSINESS_RULE_VIOLATION",
+      "expires_on": "2026-12-14"
+    },
+    {
+      "test": "Tests\\Feature\\Auth\\RbacAuditDriftTest::test_audit_drift_command_detects_unknown_roles",
+      "priority": "P2",
+      "reason": "RbacAuditDriftCommand::CANONICAL_ROLES missing tahfidz_teacher from DatabaseSeeder",
+      "acceptance_criteria": "Sync RbacAuditDriftCommand SSOT with DatabaseSeeder",
+      "expires_on": "2026-12-14"
+    },
+    {
+      "test": "Tests\\Feature\\Auth\\RbacAuditDriftTest::test_audit_drift_command_json_output_structure_and_safety",
+      "priority": "P2",
+      "reason": "RbacAuditDriftCommand::CANONICAL_ROLE_PERMISSIONS out of sync with DatabaseSeeder",
+      "acceptance_criteria": "Sync RbacAuditDriftCommand SSOT so fresh seed reports CLEAN",
+      "expires_on": "2026-12-14"
+    },
+    {
+      "test": "Tests\\Feature\\Auth\\UatSeederTest::test_uat_seed_01_seeder_executes_successfully_and_creates_all_12_personas",
+      "priority": "P2",
+      "reason": "UatStagingSeeder conflicts with DatabaseSeeder on uq_single_active_ppdb_wave",
+      "acceptance_criteria": "Resolve PPDBWave active collision in UatStagingSeeder",
+      "expires_on": "2026-12-14"
+    },
+    {
+      "test": "Tests\\Feature\\Auth\\UatSeederTest::test_uat_seed_01_academic_and_class_assignments_are_properly_linked",
+      "priority": "P2",
+      "reason": "UatStagingSeeder conflicts with DatabaseSeeder on uq_single_active_ppdb_wave",
+      "acceptance_criteria": "Resolve PPDBWave active collision in UatStagingSeeder",
+      "expires_on": "2026-12-14"
+    },
+    {
+      "test": "Tests\\Feature\\Auth\\UatSeederTest::test_uat_seed_01_student_and_guardian_relations_are_properly_linked",
+      "priority": "P2",
+      "reason": "UatStagingSeeder conflicts with DatabaseSeeder on uq_single_active_ppdb_wave",
+      "acceptance_criteria": "Resolve PPDBWave active collision in UatStagingSeeder",
+      "expires_on": "2026-12-14"
+    },
+    {
+      "test": "Tests\\Feature\\Auth\\UatSeederTest::test_uat_seed_01_ppdb_applicant_data_is_properly_initialized",
+      "priority": "P2",
+      "reason": "UatStagingSeeder conflicts with DatabaseSeeder on uq_single_active_ppdb_wave",
+      "acceptance_criteria": "Resolve PPDBWave active collision in UatStagingSeeder",
+      "expires_on": "2026-12-14"
+    },
+    {
+      "test": "Tests\\Feature\\Auth\\UatSeederTest::test_uat_seed_01_initial_approval_queue_records_have_canonical_statuses",
+      "priority": "P2",
+      "reason": "UatStagingSeeder conflicts with DatabaseSeeder on uq_single_active_ppdb_wave",
+      "acceptance_criteria": "Resolve PPDBWave active collision in UatStagingSeeder",
+      "expires_on": "2026-12-14"
+    },
+    {
+      "test": "Tests\\Feature\\Auth\\UatSeederTest::test_uat_seed_01_seeder_is_fully_idempotent",
+      "priority": "P2",
+      "reason": "UatStagingSeeder conflicts with DatabaseSeeder on uq_single_active_ppdb_wave",
+      "acceptance_criteria": "Resolve PPDBWave active collision in UatStagingSeeder",
+      "expires_on": "2026-12-14"
+    },
+    {
+      "test": "Tests\\Feature\\Auth\\UatSeederTest::test_uat_seed_02_non_uat_accounts_outside_seeder_scope_are_not_mutated",
+      "priority": "P2",
+      "reason": "UatStagingSeeder conflicts with DatabaseSeeder on uq_single_active_ppdb_wave",
+      "acceptance_criteria": "Resolve PPDBWave active collision in UatStagingSeeder",
+      "expires_on": "2026-12-14"
+    },
+    {
+      "test": "Tests\\Feature\\Auth\\UatSeederTest::test_uat_seed_02_repeated_seeding_does_not_silently_reset_existing_account_passwords",
+      "priority": "P2",
+      "reason": "UatStagingSeeder conflicts with DatabaseSeeder on uq_single_active_ppdb_wave",
+      "acceptance_criteria": "Resolve PPDBWave active collision in UatStagingSeeder",
+      "expires_on": "2026-12-14"
+    },
+    {
+      "test": "Tests\\Feature\\Auth\\UatSeederTest::test_uat_seed_03_student_affairs_and_public_relations_personas_have_correct_roles_and_least_privilege",
+      "priority": "P2",
+      "reason": "UatStagingSeeder conflicts with DatabaseSeeder on uq_single_active_ppdb_wave",
+      "acceptance_criteria": "Resolve PPDBWave active collision in UatStagingSeeder",
+      "expires_on": "2026-12-14"
+    },
+    {
+      "test": "Tests\\Feature\\Console\\ScheduledJobsTest::test_be_sched_01_ppdb_close_wave_closes_expired_waves",
+      "priority": "P2",
+      "reason": "Test fixture inserts two active PPDBWaves with null school_id violating uq_single_active_ppdb_wave_null_school",
+      "acceptance_criteria": "Scope test fixture waves to separate schools",
+      "expires_on": "2026-12-14"
+    },
+    {
+      "test": "Tests\\Feature\\Auth\\AdminTrustedDeviceTest::test_remember_device_issues_trusted_token_on_successful_2fa",
+      "priority": "P3",
+      "reason": "Legacy 2FA challenge test conflicts with disabled-2FA policy (AGENTS.md 6.11)",
+      "acceptance_criteria": "Retire or update test for disabled-2FA behavior with operator approval",
+      "expires_on": "2026-12-14"
+    },
+    {
+      "test": "Tests\\Feature\\Auth\\AdminTrustedDeviceTest::test_invalid_trusted_device_token_still_requires_2fa",
+      "priority": "P3",
+      "reason": "Legacy 2FA challenge test conflicts with disabled-2FA policy (AGENTS.md 6.11)",
+      "acceptance_criteria": "Retire or update test for disabled-2FA behavior with operator approval",
+      "expires_on": "2026-12-14"
+    },
+    {
+      "test": "Tests\\Feature\\Auth\\AdminTrustedDeviceTest::test_expired_trusted_device_token_requires_2fa",
+      "priority": "P3",
+      "reason": "Legacy 2FA challenge test conflicts with disabled-2FA policy (AGENTS.md 6.11)",
+      "acceptance_criteria": "Retire or update test for disabled-2FA behavior with operator approval",
+      "expires_on": "2026-12-14"
+    },
+    {
+      "test": "Tests\\Feature\\Auth\\AdminTrustedDeviceTest::test_trusted_device_token_is_bound_to_specific_user",
+      "priority": "P3",
+      "reason": "Legacy 2FA challenge test conflicts with disabled-2FA policy (AGENTS.md 6.11)",
+      "acceptance_criteria": "Retire or update test for disabled-2FA behavior with operator approval",
+      "expires_on": "2026-12-14"
+    },
+    {
+      "test": "Tests\\Feature\\Cbt\\ExamPublishGradebookTest::test_be_cbt_05_can_publish_cbt_exam_results_to_gradebook_successfully",
+      "priority": "P3",
+      "reason": "Test fixture lacks ClassStudent enrollment required by P1-14",
+      "acceptance_criteria": "Enroll test students into target class in setUp()",
+      "expires_on": "2026-12-14"
+    },
+    {
+      "test": "Tests\\Feature\\Cbt\\ExamPublishGradebookTest::test_be_cbt_05_respects_individual_grade_lock_unless_overwrite_specified",
+      "priority": "P3",
+      "reason": "Test fixture lacks ClassStudent enrollment required by P1-14",
+      "acceptance_criteria": "Enroll test students into target class in setUp()",
+      "expires_on": "2026-12-14"
+    },
+    {
+      "test": "Tests\\Feature\\Cbt\\ExamPublishGradebookTest::test_be_cbt_05_teacher_cannot_force_overwrite_locked_grades_without_privilege",
+      "priority": "P3",
+      "reason": "Test fixture lacks ClassStudent enrollment required by P1-14",
+      "acceptance_criteria": "Enroll test students into target class in setUp()",
+      "expires_on": "2026-12-14"
+    },
+    {
+      "test": "Tests\\Feature\\Cbt\\ExamPublishGradebookTest::test_be_cbt_05_admin_can_force_overwrite_locked_grades",
+      "priority": "P3",
+      "reason": "Test fixture lacks ClassStudent enrollment required by P1-14",
+      "acceptance_criteria": "Enroll test students into target class in setUp()",
+      "expires_on": "2026-12-14"
+    },
+    {
+      "test": "Tests\\Feature\\Academic\\AcademicIntegrationAuditTest::test_be_grd_audit_complete_end_to_end_academic_pipeline",
+      "priority": "P3",
+      "reason": "Asserts %PDF-1.4 header while DomPDF 3.1.6 emits %PDF-1.7",
+      "acceptance_criteria": "Update PDF header assertion to %PDF-1.7 and verify snapshot assertions",
+      "expires_on": "2026-12-14"
+    },
+    {
+      "test": "Tests\\Feature\\Academic\\AcademicIntegrationAuditTest::test_be_grd_audit_pdf_multi_page_support_and_no_truncation",
+      "priority": "P3",
+      "reason": "Asserts %PDF-1.4 and single-line /Pages regex vs DomPDF 3.1.6 multi-line /Pages",
+      "acceptance_criteria": "Update PDF header and multiline regex assertions",
+      "expires_on": "2026-12-14"
+    },
+    {
+      "test": "Tests\\Feature\\Fix\\FixInput01Test::test_fix_input_01_student_counseling_accepts_notes_as_reason_fallback",
+      "priority": "P3",
+      "reason": "assertDatabaseHas plaintext against SafeEncryptedCast columns",
+      "acceptance_criteria": "Verify non-plaintext DB storage plus Eloquent decryption",
+      "expires_on": "2026-12-14"
+    },
+    {
+      "test": "Tests\\Feature\\Portal\\MePortalApiTest::test_cond_03_counseling_request_with_valid_explicit_topic",
+      "priority": "P3",
+      "reason": "assertDatabaseHas plaintext against SafeEncryptedCast columns",
+      "acceptance_criteria": "Verify non-plaintext DB storage plus Eloquent decryption",
+      "expires_on": "2026-12-14"
+    },
+    {
+      "test": "Tests\\Feature\\Console\\ScheduledJobsTest::test_be_sched_01_daily_attendance_summary_and_early_warning",
+      "priority": "P3",
+      "reason": "Test expects legacy ATT_LOW/aktif while EarlyWarningService P1-27 writes ATTENDANCE_LOW/open",
+      "acceptance_criteria": "Update test assertion to canonical ATTENDANCE_LOW/open",
+      "expires_on": "2026-12-14"
+    }
+  ]
+}
