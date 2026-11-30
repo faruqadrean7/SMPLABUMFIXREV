@@ -98,9 +98,10 @@ tar -xzf storage-20261119-143147.tar.gz -C /home/j1nkisaragi/projects/SMPLABUMFI
 
 ## Catatan penting
 
-- **Runtime saat ini** masih berjalan dari working copy `~/projects/SMPLABUMFIXREV`
-  (bukan `/var/www/sistlabum/releases`). Layout release + rollback baru aktif setelah
-  deploy CI pertama jalan — `/var/www` butuh sudo untuk dibuat.
+- **Runtime aktif** menunjuk layout atomic release `/var/www/sistlabum/current` (lihat `make deploy-check`).
+  Saat menyinkronkan skrip host pasca rilis Batch 5A, salin `deploy/kit/{bin,lib}/*` ke
+  `/home/j1nkisaragi/deploy/` dan `deploy/bin/sistlabum-backup.sh` ke `~/.local/bin/sistlabum-backup.sh`
+  agar backup harian memakai `/var/www/sistlabum/shared/{api.env,web.env,api-storage}`.
 - `php artisan serve` **tidak dipakai lagi** — sudah diganti Caddy + PHP-FPM.
 - Setelah mengubah `.env`, jalankan `php artisan config:clear` lalu
   `php artisan config:cache`, dan restart `sistlabum-fpm` + `sistlabum-queue`.
