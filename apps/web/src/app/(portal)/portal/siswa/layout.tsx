@@ -160,7 +160,7 @@ export default function StudentLayout({ children }: { children: React.ReactNode 
             <button
               type="button"
               onClick={() => setIsSidebarOpen(false)}
-              className="lg:hidden p-2 -mr-1 rounded-xl text-slate-500 hover:bg-slate-100 hover:text-slate-800 transition-colors"
+              className="lg:hidden p-2 -mr-1 rounded-xl text-white/70 hover:bg-white/10 hover:text-white transition-colors"
               aria-label="Tutup menu"
             >
               <X className="w-5 h-5" />
@@ -168,42 +168,42 @@ export default function StudentLayout({ children }: { children: React.ReactNode 
           </div>
 
           {/* Profil Siswa Card with Real Avatar */}
-          <div className="mx-4 my-3.5 p-3.5 bg-white text-slate-900 rounded-2xl border border-white/20 space-y-2.5 relative overflow-hidden shadow-lg">
-            <div className="absolute -right-2 -top-1 opacity-90 pointer-events-none">
-              <Labi expression="wave" size={54} />
-            </div>
+          <div className="mx-4 my-3.5 p-3.5 rounded-2xl border border-white/15 bg-white/10 text-white backdrop-blur-xs space-y-2.5">
             <div className="flex items-center gap-2.5">
               {studentAvatar ? (
                 <img
                   src={studentAvatar}
                   alt={studentName}
-                  className="w-10 h-10 rounded-xl object-cover border border-slate-200 shrink-0 shadow-2xs"
+                  className="w-10 h-10 rounded-xl object-cover border border-white/25 shrink-0 shadow-sm"
                 />
               ) : (
-                <div className="w-10 h-10 rounded-xl bg-blue-900 text-white font-extrabold flex items-center justify-center text-xs shrink-0 shadow-xs">
+                <div className="w-10 h-10 rounded-xl bg-white/20 border border-white/25 text-white font-extrabold flex items-center justify-center text-xs shrink-0">
                   {studentInitials}
                 </div>
               )}
               <div className="min-w-0 flex-1">
-                <p className="text-sm font-semibold text-slate-900 truncate">{studentName}</p>
-                <p className="text-xs text-slate-500 font-normal truncate">
+                <p className="text-sm font-bold text-white truncate">{studentName}</p>
+                <p className="text-xs text-sky-200/80 font-medium truncate">
                   NIS: {studentNis} • {studentClass}
                 </p>
+              </div>
+              <div className="shrink-0 -mr-1 opacity-90 pointer-events-none">
+                <Labi expression="wave" size={40} />
               </div>
             </div>
 
             {/* Status Program Belajar */}
-            <div className="pt-2 border-t border-slate-200/80 flex items-center justify-between text-xs">
-              <span className="text-slate-500 font-medium">Program:</span>
+            <div className="pt-2 border-t border-white/10 flex items-center justify-between gap-2 text-xs">
+              <span className="text-sky-200/70 font-medium shrink-0">Program:</span>
               <span
-                className={`px-2 py-0.5 rounded-md font-bold text-[10px] tracking-wide border ${
+                className={`px-2 py-0.5 rounded-full font-bold text-[10px] tracking-wide border truncate ${
                   studentDash?.programType === 'tahfidz'
-                    ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
+                    ? 'bg-emerald-400/15 text-emerald-200 border-emerald-300/30'
                     : studentDash?.programType === 'icp'
-                    ? 'bg-blue-50 text-blue-900 border-blue-200'
+                    ? 'bg-sky-400/15 text-sky-200 border-sky-300/30'
                     : studentDash?.programType === 'inklusi'
-                    ? 'bg-purple-50 text-purple-900 border-purple-200'
-                    : 'bg-slate-100 text-slate-800 border-slate-200'
+                    ? 'bg-violet-400/15 text-violet-200 border-violet-300/30'
+                    : 'bg-white/10 text-slate-200 border-white/20'
                 }`}
               >
                 {studentDash?.programType === 'tahfidz' && 'Tahfidz'}
@@ -214,9 +214,15 @@ export default function StudentLayout({ children }: { children: React.ReactNode 
             </div>
 
             {/* Status Presensi Siswa */}
-            <div className="pt-2 border-t border-slate-200/80 flex items-center justify-between text-xs">
-              <span className="text-slate-500 font-medium">Tingkat Hadir:</span>
-              <span className="px-2 py-0.5 rounded-md font-bold bg-emerald-50 text-emerald-800 border border-emerald-200 text-[10px] tracking-wide">
+            <div className="pt-2 border-t border-white/10 flex items-center justify-between gap-2 text-xs">
+              <span className="text-sky-200/70 font-medium shrink-0">Tingkat Hadir:</span>
+              <span
+                className={`px-2 py-0.5 rounded-full font-bold text-[10px] tracking-wide border truncate ${
+                  studentDash?.attendanceRate != null
+                    ? 'bg-emerald-400/15 text-emerald-200 border-emerald-300/30'
+                    : 'bg-white/10 text-slate-300 border-white/20'
+                }`}
+              >
                 {studentDash?.attendanceRate != null ? `${studentDash.attendanceRate}% Hadir` : 'Belum ada presensi'}
               </span>
             </div>
