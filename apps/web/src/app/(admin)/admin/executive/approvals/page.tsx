@@ -82,8 +82,9 @@ export default function ExecutiveApprovalsPage() {
       );
       setFeedback(`Pengajuan ${item.code} berhasil disetujui.`);
       setTimeout(() => setFeedback(null), 4000);
-    } catch {
-      // Fallback
+    } catch (err: unknown) {
+      const message = err instanceof Error ? err.message : 'Gagal menyetujui pengajuan.';
+      setFeedback(`Gagal memproses persetujuan: ${message}`);
     }
   };
 

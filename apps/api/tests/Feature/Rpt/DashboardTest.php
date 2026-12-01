@@ -258,26 +258,34 @@ class DashboardTest extends TestCase
     {
         Sanctum::actingAs($this->adminUser);
 
-        // 1. Initial Call -> 0 active CBT students
-        $res1 = $this->getJson('/api/v1/dashboard/executive');
-        $res1->assertStatus(200)
-            ->assertJsonPath('data.cbt_live.active_students_count', 0);
+        // Waktu dibekukan: `cached_at` dihitung per request, sehingga dua request yang melewati
+        // batas detik membuat assertion timestamp flaky — padahal cache-nya benar.
+        Carbon::setTestNow(Carbon::create(2026, 12, 1, 8, 0, 0, 'Asia/Jakarta'));
 
-        // 2. Student starts exam in real-time
-        ExamSession::create([
-            'exam_id' => $this->exam->id,
-            'student_id' => $this->student1->id,
-            'seed' => 12345,
-            'status' => 'mengerjakan',
-            'started_at' => Carbon::now()->subMinute(),
-            'deadline_at' => Carbon::now()->addMinutes(59),
-        ]);
+        try {
+            // 1. Initial Call -> 0 active CBT students
+            $res1 = $this->getJson('/api/v1/dashboard/executive');
+            $res1->assertStatus(200)
+                ->assertJsonPath('data.cbt_live.active_students_count', 0);
 
-        // 3. Second Call -> CBT live must reflect 1 active student immediately without waiting for cache invalidation!
-        $res2 = $this->getJson('/api/v1/dashboard/executive');
-        $res2->assertStatus(200)
-            ->assertJsonPath('data.cbt_live.active_students_count', 1)
-            ->assertJsonPath('data.cached_at', $res1->json('data.cached_at')); // other metrics stayed cached
+            // 2. Student starts exam in real-time
+            ExamSession::create([
+                'exam_id' => $this->exam->id,
+                'student_id' => $this->student1->id,
+                'seed' => 12345,
+                'status' => 'mengerjakan',
+                'started_at' => Carbon::now()->subMinute(),
+                'deadline_at' => Carbon::now()->addMinutes(59),
+            ]);
+
+            // 3. Second Call -> CBT live must reflect 1 active student immediately without waiting for cache invalidation!
+            $res2 = $this->getJson('/api/v1/dashboard/executive');
+            $res2->assertStatus(200)
+                ->assertJsonPath('data.cbt_live.active_students_count', 1)
+                ->assertJsonPath('data.cached_at', $res1->json('data.cached_at')); // other metrics stayed cached
+        } finally {
+            Carbon::setTestNow();
+        }
     }
 
     public function test_be_rpt_02_teacher_can_view_teacher_dashboard(): void

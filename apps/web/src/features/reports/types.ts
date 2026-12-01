@@ -6,6 +6,10 @@ export interface CbtLiveMetrics {
 
 export interface AttendanceDetail {
   total_recorded: number;
+  total_expected?: number;
+  unrecorded_count?: number;
+  recording_completeness?: number;
+  attendance_rate?: number;
   hadir: number;
   izin: number;
   sakit?: number;
@@ -100,4 +104,181 @@ export interface ReportResponse<T = Record<string, unknown>> {
     total: number;
     last_page: number;
   };
+}
+
+// =====================================================================
+// BATCH 9 — Executive command center (kontrak API nyata)
+// =====================================================================
+
+export interface ExecutiveFilterOptions {
+  schools: Array<{ id: string; name: string }>;
+  academic_years: Array<{
+    id: string;
+    name: string;
+    start_date: string | null;
+    end_date: string | null;
+    is_active: boolean;
+  }>;
+  semesters: Array<{
+    id: string;
+    academic_year_id: string;
+    name: string;
+    is_active: boolean;
+  }>;
+  active: {
+    school_id: string | null;
+    academic_year_id: string | null;
+    semester_id: string | null;
+  };
+  can_switch_school: boolean;
+}
+
+export interface AttendanceTrendPoint {
+  date: string;
+  hadir: number;
+  izin: number;
+  sakit: number;
+  alpa: number;
+  terlambat: number;
+  recorded: number;
+  rate: number | null;
+}
+
+export interface ApprovalTrendPoint {
+  date: string;
+  leaves: number;
+  bookings: number;
+  total: number;
+}
+
+export interface AcademicTrendPoint {
+  date: string;
+  average: number | null;
+  count: number;
+}
+
+export interface JournalTrendPoint {
+  date: string;
+  journals: number;
+}
+
+export interface ClassDistributionPoint {
+  class_id: string;
+  class_name: string;
+  total_students: number;
+}
+
+export interface ExecutiveTrends {
+  range: { from: string; to: string; days: number };
+  attendance_daily: AttendanceTrendPoint[];
+  approvals_daily: ApprovalTrendPoint[];
+  grades_daily: AcademicTrendPoint[];
+  journals_daily: JournalTrendPoint[];
+  student_distribution: ClassDistributionPoint[];
+  generated_at: string;
+}
+
+export interface ApprovalQueueItem {
+  id: string;
+  code: string;
+  category: string;
+  title: string;
+  requesterName: string;
+  requesterRole: string;
+  details: string;
+  submittedAt: string;
+  status: string;
+}
+
+export interface ApprovalQueue {
+  counts: {
+    achievements: number;
+    facility_bookings: number;
+    leave_requests: number;
+    report_cards: number;
+    total: number;
+  };
+  achievements: number;
+  facility_bookings: number;
+  leave_requests: number;
+  report_cards: number;
+  total: number;
+  items: ApprovalQueueItem[];
+  can_manage: boolean;
+  cached_at: string;
+}
+
+export interface OperationalAlertItem {
+  id: string;
+  severity: 'high' | 'medium' | 'low';
+  title: string;
+  description: string;
+  link: string;
+  created_at: string;
+  count: number;
+}
+
+export interface AlertCenterData {
+  student_affairs_follow_up: StudentAffairsMetrics;
+  infrastructure_status: InfrastructureMetrics;
+  items: OperationalAlertItem[];
+  total: number;
+  generated_at: string;
+}
+
+export interface ActivityFeedItem {
+  id: string;
+  action: string;
+  entity: string;
+  entity_id: string | null;
+  actor_role: string | null;
+  actor_name: string;
+  created_at: string | null;
+}
+
+export interface ActivityFeedData {
+  items: ActivityFeedItem[];
+  meta: {
+    current_page: number;
+    last_page: number;
+    per_page: number;
+    total: number;
+  };
+}
+
+export interface DashboardFilterParams {
+  school_id?: string;
+  academic_year_id?: string;
+  semester_id?: string;
+}
+
+export type DrilldownMetric =
+  | 'students'
+  | 'attendance-unrecorded'
+  | 'syllabus-incomplete'
+  | 'grading-incomplete'
+  | 'pending-approvals';
+
+export interface DrilldownColumn {
+  key: string;
+  label: string;
+}
+
+export interface DrilldownResponse {
+  metric: DrilldownMetric;
+  title: string;
+  columns: DrilldownColumn[];
+  rows: Array<Record<string, string | number | null>>;
+  meta: {
+    current_page: number;
+    last_page: number;
+    per_page: number;
+    total: number;
+  };
+  context: {
+    school_id: string | null;
+    academic_year_id: string | null;
+    semester_id: string | null;
+  };
+  generated_at: string;
 }

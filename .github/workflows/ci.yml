@@ -115,6 +115,25 @@ jobs:
             tests/Feature/Cbt/QuestionBankTest.php \
             tests/Feature/Integration
 
+      - name: Backend — RPT dashboard (Batch 8 & 9)
+        working-directory: apps/api
+        env:
+          DB_CONNECTION: pgsql
+          DB_HOST: 127.0.0.1
+          DB_PORT: 5432
+          DB_DATABASE: sistlabum_testing
+          DB_USERNAME: postgres
+          DB_PASSWORD: postgres
+        run: |
+          ./vendor/bin/pint --test \
+            app/Services/Rpt/DashboardService.php \
+            app/Services/Rpt/ApprovalService.php \
+            app/Http/Controllers/Api/V1/Rpt \
+            tests/Feature/Rpt
+          php artisan test --filter=Batch8ADashboardFoundationTest
+          php artisan test --filter=Batch9DashboardCompletionTest
+          php artisan test tests/Feature/Rpt/
+
       - name: Backend — PostgreSQL concurrency tests (gerbang wajib)
         working-directory: apps/api
         shell: bash
@@ -204,6 +223,10 @@ jobs:
         run: |
           npm run typecheck
           npm run lint
+
+      - name: Frontend — unit tests
+        working-directory: apps/web
+        run: npm test
 
       - name: Frontend — build
         working-directory: apps/web

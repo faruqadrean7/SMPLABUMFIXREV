@@ -20,6 +20,24 @@ Route::middleware('auth:sanctum')->group(function () {
     // =====================================================================
     Route::get('/dashboard/executive', [DashboardController::class, 'executive'])
         ->middleware('permission:dashboard.executive,executive.dashboard.view,principal');
+    Route::get('/dashboard/executive/overview', [DashboardController::class, 'executiveOverview'])
+        ->middleware('permission:dashboard.executive,executive.dashboard.view,principal');
+    Route::get('/dashboard/executive/attendance', [DashboardController::class, 'executiveAttendance'])
+        ->middleware('permission:dashboard.executive,executive.dashboard.view,principal');
+    Route::get('/dashboard/executive/academic', [DashboardController::class, 'executiveAcademic'])
+        ->middleware('permission:dashboard.executive,executive.dashboard.view,principal');
+    Route::get('/dashboard/executive/approvals', [DashboardController::class, 'executiveApprovals'])
+        ->middleware('permission:dashboard.executive,executive.dashboard.view,principal');
+    Route::get('/dashboard/executive/alerts', [DashboardController::class, 'executiveAlerts'])
+        ->middleware('permission:dashboard.executive,executive.dashboard.view,principal');
+    Route::get('/dashboard/executive/trends', [DashboardController::class, 'executiveTrends'])
+        ->middleware('permission:dashboard.executive,executive.dashboard.view,principal');
+    Route::get('/dashboard/executive/filters', [DashboardController::class, 'executiveFilters'])
+        ->middleware('permission:dashboard.executive,executive.dashboard.view,principal');
+    Route::get('/dashboard/executive/activity', [DashboardController::class, 'executiveActivity'])
+        ->middleware('permission:audit.read,dashboard.executive,executive.dashboard.view,principal');
+    Route::get('/dashboard/executive/drilldown', [DashboardController::class, 'executiveDrilldown'])
+        ->middleware('permission:dashboard.executive,executive.dashboard.view,principal');
     Route::get('/dashboard/teacher', [DashboardController::class, 'teacher']);
     Route::get('/dashboard/student', [DashboardController::class, 'student']);
     Route::get('/dashboard/guardian/{studentId?}', [DashboardController::class, 'guardian']);

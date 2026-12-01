@@ -2,9 +2,11 @@
 
 namespace App\Services\Rpt;
 
+use App\Models\AcademicYear;
 use App\Models\Achievement;
 use App\Models\Asset;
 use App\Models\Attendance;
+use App\Models\AuditLog;
 use App\Models\Booking;
 use App\Models\CharacterNote;
 use App\Models\CounselingCase;
@@ -15,9 +17,13 @@ use App\Models\ExamSession;
 use App\Models\Grade;
 use App\Models\GradeComponent;
 use App\Models\Guardian;
+use App\Models\LeaveRequest;
 use App\Models\Loan;
+use App\Models\ReportCard;
 use App\Models\Schedule;
+use App\Models\School;
 use App\Models\SchoolClass;
+use App\Models\Semester;
 use App\Models\StaffAttendance;
 use App\Models\Student;
 use App\Models\StudentPoint;
@@ -35,23 +41,854 @@ use Symfony\Component\HttpKernel\Exception\HttpException;
 class DashboardService
 {
     /**
-     * BE-RPT-02: Dashboard Eksekutif untuk Pimpinan / Kepala Sekolah.
-     * Metrik agregat di-cache 1-5 menit, kecuali metrik CBT Live (real-time).
+     * Resolve explicit tenant & academic period context for executive dashboard.
+     * Non-super_admin users are strictly bound to their own school_id.
      */
-    public function getExecutiveDashboard(Request $request): array
+    protected function resolveExecutiveContext(Request $request): array
     {
         $user = $request->user();
         $this->authorizeExecutive($user);
-        $schoolId = $user?->school_id;
 
-        // 1. CBT Live (Real-Time, TIDAK di-cache)
-        $now = Carbon::now();
-        $activeSessionQuery = ExamSession::whereIn('status', ['mengerjakan', 'in_progress']);
-        $ongoingExamsQuery = Exam::where(function ($q) {
-            $q->whereIn('status', ['berlangsung', 'dijadwalkan', 'published']);
-        })->where(function ($q) use ($now) {
-            $q->where('start_at', '<=', $now)->where('end_at', '>=', $now);
+        $isSuperAdmin = $user->hasRole('super_admin');
+        $schoolId = $isSuperAdmin
+            ? ($request->query('school_id') ?: $user->school_id)
+            : $user->school_id;
+
+        if (! $isSuperAdmin && ! $schoolId) {
+            throw new HttpException(403, 'Konteks sekolah tidak ditemukan untuk pengguna ini.');
+        }
+
+        $now = Carbon::now('Asia/Jakarta');
+        $today = $now->copy()->startOfDay();
+
+        $academicYearId = $request->query('academic_year_id');
+        if (! $academicYearId) {
+            $ayQuery = AcademicYear::where('is_active', true);
+            if ($schoolId) {
+                $ayQuery->where('school_id', $schoolId);
+            }
+            $academicYearId = $ayQuery->value('id');
+        }
+
+        // Validasi kepemilikan periode: tahun ajaran yang diminta harus milik sekolah pengguna.
+        if ($academicYearId && $schoolId) {
+            $owned = AcademicYear::where('id', $academicYearId)
+                ->where(function ($q) use ($schoolId) {
+                    $q->where('school_id', $schoolId)->orWhereNull('school_id');
+                })->exists();
+
+            if (! $owned) {
+                throw new HttpException(422, 'Tahun ajaran tidak valid untuk konteks sekolah Anda.');
+            }
+        }
+
+        $semesterId = $request->query('semester_id');
+        if (! $semesterId && $academicYearId) {
+            $semesterId = Semester::where('academic_year_id', $academicYearId)
+                ->where('is_active', true)
+                ->value('id');
+        }
+
+        if ($semesterId) {
+            $semesterQuery = Semester::where('id', $semesterId);
+            if ($academicYearId) {
+                $semesterQuery->where('academic_year_id', $academicYearId);
+            }
+            if (! $semesterQuery->exists()) {
+                throw new HttpException(422, 'Semester tidak valid untuk tahun ajaran yang dipilih.');
+            }
+        }
+
+        return [
+            'user' => $user,
+            'school_id' => $schoolId,
+            'academic_year_id' => $academicYearId,
+            'semester_id' => $semesterId,
+            'now' => $now,
+            'today' => $today,
+            'cache_suffix' => sprintf(
+                '%s_ay%s_sem%s_%s',
+                $schoolId ?? 'global',
+                $academicYearId ?? 'none',
+                $semesterId ?? 'none',
+                $today->toDateString()
+            ),
+        ];
+    }
+
+    /**
+     * BE-RPT-02: Dashboard Eksekutif (Backward-compatible facade with graceful degradation).
+     */
+    public function getExecutiveDashboard(Request $request): array
+    {
+        $ctx = $this->resolveExecutiveContext($request);
+        $errors = [];
+
+        $safeCall = function (string $key, callable $fn, mixed $fallback) use (&$errors) {
+            try {
+                return $fn();
+            } catch (\Throwable $e) {
+                report($e);
+                $errors[$key] = 'Gagal memuat data '.$key;
+
+                return $fallback;
+            }
+        };
+
+        $cbtLive = $safeCall('cbt_live', fn () => $this->computeCbtLive($ctx), [
+            'active_students_count' => 0,
+            'ongoing_exams_count' => 0,
+            'active_rooms_count' => 0,
+        ]);
+
+        $attendanceToday = $safeCall('attendance_today', fn () => $this->computeAttendanceToday($ctx), [
+            'date' => $ctx['today']->toDateString(),
+            'students' => ['total_expected' => 0, 'total_recorded' => 0, 'unrecorded_count' => 0, 'hadir' => 0, 'izin' => 0, 'sakit' => 0, 'alpa' => 0, 'terlambat' => 0, 'rate' => 0, 'attendance_rate' => 0, 'recording_completeness' => 0],
+            'staff' => ['total_recorded' => 0, 'hadir' => 0, 'terlambat' => 0, 'izin' => 0, 'rate' => 0],
+        ]);
+
+        $academic = $safeCall('academic', fn () => $this->computeAcademicProgress($ctx), [
+            'syllabus_completion' => ['total_schedules' => 0, 'active_with_journals' => 0, 'completion_rate' => 0, 'period_configured' => false],
+            'teacher_grading_completion' => ['total_components' => 0, 'completed_components' => 0, 'completion_rate' => 0, 'period_configured' => false],
+            'grades_by_grade_level' => [],
+        ]);
+
+        $alerts = $safeCall('alerts', fn () => $this->computeOperationalAlerts($ctx), [
+            'student_affairs_follow_up' => ['active_counseling_cases' => 0, 'recent_violations_count' => 0],
+            'infrastructure_status' => ['critical_tickets_count' => 0, 'heavily_damaged_assets' => 0],
+        ]);
+
+        $overview = $safeCall('overview', fn () => $this->computeExecutiveOverview($ctx), [
+            'total_students' => 0,
+            'total_teachers' => 0,
+            'total_classes' => 0,
+            'pending_verifications' => ['achievements' => 0, 'facility_bookings' => 0, 'total' => 0],
+        ]);
+
+        $result = [
+            'cbt_live' => $cbtLive,
+            'attendance_today' => $attendanceToday,
+            'syllabus_completion' => $academic['syllabus_completion'],
+            'teacher_grading_completion' => $academic['teacher_grading_completion'],
+            'grades_by_grade_level' => $academic['grades_by_grade_level'],
+            'student_affairs_follow_up' => $alerts['student_affairs_follow_up'],
+            'infrastructure_status' => $alerts['infrastructure_status'],
+            'master_summary' => $overview,
+            'cached_at' => $ctx['now']->toIso8601String(),
+        ];
+
+        if (! empty($errors)) {
+            $result['_errors'] = $errors;
+        }
+
+        return $result;
+    }
+
+    public function getExecutiveOverview(Request $request): array
+    {
+        $ctx = $this->resolveExecutiveContext($request);
+
+        return [
+            'cbt_live' => $this->computeCbtLive($ctx),
+            'master_summary' => $this->computeExecutiveOverview($ctx),
+            'cached_at' => $ctx['now']->toIso8601String(),
+        ];
+    }
+
+    public function getExecutiveAttendance(Request $request): array
+    {
+        $ctx = $this->resolveExecutiveContext($request);
+
+        return $this->computeAttendanceToday($ctx);
+    }
+
+    public function getExecutiveAcademic(Request $request): array
+    {
+        $ctx = $this->resolveExecutiveContext($request);
+
+        return $this->computeAcademicProgress($ctx);
+    }
+
+    public function getExecutiveApprovals(Request $request): array
+    {
+        $ctx = $this->resolveExecutiveContext($request);
+        $schoolId = $ctx['school_id'];
+        $perPage = min(50, max(1, (int) $request->query('per_page', 10)));
+
+        $counts = Cache::remember('dashboard_exec_approvals_'.$ctx['cache_suffix'], 120, function () use ($schoolId) {
+            // Status kanonik WAJIB identik dengan ApprovalService::getPendingApprovals(),
+            // jika tidak, angka KPI tidak akan pernah sama dengan isi antrean.
+            $pendingLeaves = LeaveRequest::whereIn('status', ['menunggu', 'diajukan', 'pending']);
+            $pendingBookings = Booking::whereIn('status', ['diajukan', 'pending']);
+            $pendingReports = ReportCard::whereIn('status', ['terkunci', 'dikunci'])->whereNull('approved_by');
+            // Verifikasi prestasi dikelola modul Kesiswaan (PATCH /achievements/{id}/verify),
+            // jadi hanya dilaporkan sebagai informasi — bukan bagian antrean yang bisa dieksekusi di sini.
+            $pendingAchievements = Achievement::where('verification_status', 'pending');
+
+            if ($schoolId) {
+                // leave_requests TIDAK memiliki kolom school_id (lihat migration 2026_10_07_000005).
+                $pendingLeaves->where(function ($q) use ($schoolId) {
+                    $q->whereHas('student', fn ($st) => $st->where('school_id', $schoolId))
+                        ->orWhereHas('requester', fn ($rq) => $rq->where('school_id', $schoolId));
+                });
+                $pendingBookings->where(function ($q) use ($schoolId) {
+                    $q->where('school_id', $schoolId)
+                        ->orWhereHas('facility', fn ($f) => $f->where('school_id', $schoolId));
+                });
+                $pendingReports->whereHas('student', fn ($q) => $q->where('school_id', $schoolId));
+                $pendingAchievements->whereHas('student', fn ($q) => $q->where('school_id', $schoolId));
+            }
+
+            $leaveCount = $pendingLeaves->count();
+            $bookCount = $pendingBookings->count();
+            $reportCount = $pendingReports->count();
+            $achCount = $pendingAchievements->count();
+
+            return [
+                'leave_requests' => $leaveCount,
+                'facility_bookings' => $bookCount,
+                'report_cards' => $reportCount,
+                'achievements' => $achCount,
+                // Total = jumlah item yang benar-benar bisa diputuskan dari antrean ini.
+                'total' => $leaveCount + $bookCount + $reportCount,
+            ];
         });
+
+        $items = [];
+        if ($this->userCanSeeApprovalQueue($request->user())) {
+            // Teruskan konteks sekolah aktif agar super admin yang memilih sekolah
+            // pada filter global mendapat antrean sekolah tersebut (bukan seluruh tenant).
+            $items = app(ApprovalService::class)->getPendingApprovals($request, $schoolId);
+            if (is_array($items)) {
+                $items = array_slice($items, 0, $perPage);
+            }
+        }
+
+        return [
+            'counts' => $counts,
+            // Kompatibilitas dengan kontrak Batch 8A (angka di root).
+            'achievements' => $counts['achievements'],
+            'facility_bookings' => $counts['facility_bookings'],
+            'leave_requests' => $counts['leave_requests'],
+            'report_cards' => $counts['report_cards'],
+            'total' => $counts['total'],
+            'items' => $items,
+            'can_manage' => $this->userCanManageApprovals($request->user()),
+            'cached_at' => $ctx['now']->toIso8601String(),
+        ];
+    }
+
+    protected function userCanSeeApprovalQueue(?User $user): bool
+    {
+        if (! $user) {
+            return false;
+        }
+
+        return $user->hasRole(['super_admin', 'admin', 'principal', 'admin_tu', 'kurikulum', 'kesiswaan', 'student_affairs'])
+            || $user->hasPermission('executive.approval.manage')
+            || $user->hasPermission('dashboard.executive')
+            || $user->hasPermission('executive.dashboard.view');
+    }
+
+    protected function userCanManageApprovals(?User $user): bool
+    {
+        if (! $user) {
+            return false;
+        }
+
+        return $user->hasRole(['super_admin', 'admin', 'principal'])
+            || $user->hasPermission('executive.approval.manage');
+    }
+
+    /**
+     * Tren historis nyata untuk dashboard analytics (tidak ada data dummy).
+     * GET /dashboard/executive/trends?days=14
+     */
+    public function getExecutiveTrends(Request $request): array
+    {
+        $ctx = $this->resolveExecutiveContext($request);
+        $schoolId = $ctx['school_id'];
+        $days = (int) $request->query('days', 14);
+        $days = max(7, min(90, $days));
+
+        $to = $ctx['today']->copy();
+        $from = $to->copy()->subDays($days - 1);
+
+        $cacheKey = sprintf('dashboard_exec_trends_%s_%dd', $ctx['cache_suffix'], $days);
+
+        $academicYearId = $ctx['academic_year_id'];
+
+        return Cache::remember($cacheKey, 180, function () use ($schoolId, $academicYearId, $from, $to, $days) {
+            // 1. Tren kehadiran siswa per hari (distinct siswa).
+            $attRows = Attendance::query()
+                ->whereBetween('att_date', [$from->toDateString(), $to->toDateString()])
+                ->whereHas('student', function ($q) use ($schoolId) {
+                    $q->whereIn('status', ['aktif', 'active']);
+                    if ($schoolId) {
+                        $q->where('school_id', $schoolId);
+                    }
+                })
+                ->selectRaw('att_date, status, count(distinct student_id) as total')
+                ->groupBy('att_date', 'status')
+                ->get();
+
+            $byDate = [];
+            foreach ($attRows as $row) {
+                $date = Carbon::parse($row->att_date)->toDateString();
+                $byDate[$date][$row->status] = (int) $row->total;
+            }
+
+            $attendanceDaily = [];
+            for ($d = $from->copy(); $d->lte($to); $d->addDay()) {
+                $key = $d->toDateString();
+                $bucket = $byDate[$key] ?? [];
+                $recorded = array_sum($bucket);
+                $hadir = (int) ($bucket['hadir'] ?? 0);
+
+                $attendanceDaily[] = [
+                    'date' => $key,
+                    'hadir' => $hadir,
+                    'izin' => (int) ($bucket['izin'] ?? 0),
+                    'sakit' => (int) ($bucket['sakit'] ?? 0),
+                    'alpa' => (int) ($bucket['alpa'] ?? 0),
+                    'terlambat' => (int) ($bucket['terlambat'] ?? 0),
+                    'recorded' => $recorded,
+                    'rate' => $recorded > 0 ? round(($hadir / $recorded) * 100, 2) : null,
+                ];
+            }
+
+            // 2. Tren pengajuan (izin + peminjaman) per hari.
+            $leaveQuery = LeaveRequest::query()
+                ->whereBetween('created_at', [$from->copy()->startOfDay(), $to->copy()->endOfDay()]);
+            $bookingQuery = Booking::query()
+                ->whereBetween('created_at', [$from->copy()->startOfDay(), $to->copy()->endOfDay()]);
+
+            if ($schoolId) {
+                $leaveQuery->whereHas('student', fn ($q) => $q->where('school_id', $schoolId));
+                $bookingQuery->where('school_id', $schoolId);
+            }
+
+            $leaveByDate = $leaveQuery->selectRaw('date(created_at) as d, count(*) as total')
+                ->groupBy('d')->pluck('total', 'd')->toArray();
+            $bookingByDate = $bookingQuery->selectRaw('date(created_at) as d, count(*) as total')
+                ->groupBy('d')->pluck('total', 'd')->toArray();
+
+            $approvalsDaily = [];
+            for ($d = $from->copy(); $d->lte($to); $d->addDay()) {
+                $key = $d->toDateString();
+                $leaves = (int) ($leaveByDate[$key] ?? 0);
+                $bookings = (int) ($bookingByDate[$key] ?? 0);
+                $approvalsDaily[] = [
+                    'date' => $key,
+                    'leaves' => $leaves,
+                    'bookings' => $bookings,
+                    'total' => $leaves + $bookings,
+                ];
+            }
+
+            // 3. Distribusi siswa per kelas (kelas pada tahun ajaran terpilih / aktif).
+            $classQuery = SchoolClass::query()
+                ->when($schoolId, fn ($q) => $q->where('school_id', $schoolId))
+                ->when($academicYearId, fn ($q) => $q->where('academic_year_id', $academicYearId));
+
+            $distribution = (clone $classQuery)
+                ->withCount(['students as total_students'])
+                ->orderBy('name')
+                ->limit(24)
+                ->get()
+                ->map(fn (SchoolClass $c) => [
+                    'class_id' => $c->id,
+                    'class_name' => $c->name,
+                    'total_students' => (int) $c->total_students,
+                ])->values()->all();
+
+            // 4. Tren akademik: rata-rata nilai & jumlah nilai yang masuk per hari.
+            $gradeRows = DB::table('grades')
+                ->join('students', 'grades.student_id', '=', 'students.id')
+                ->whereBetween('grades.created_at', [$from->copy()->startOfDay(), $to->copy()->endOfDay()])
+                ->when($schoolId, fn ($q) => $q->where('students.school_id', $schoolId))
+                ->selectRaw('date(grades.created_at) as d, avg(grades.value) as avg_value, count(*) as total')
+                ->groupBy('d')
+                ->get()
+                ->keyBy('d');
+
+            $gradesDaily = [];
+            for ($d = $from->copy(); $d->lte($to); $d->addDay()) {
+                $key = $d->toDateString();
+                $row = $gradeRows->get($key);
+                $gradesDaily[] = [
+                    'date' => $key,
+                    'average' => $row ? round((float) $row->avg_value, 2) : null,
+                    'count' => $row ? (int) $row->total : 0,
+                ];
+            }
+
+            // 5. Penyelesaian pembelajaran: jurnal mengajar yang tercatat per hari.
+            $journalByDate = DB::table('journals')
+                ->join('schedules', 'journals.schedule_id', '=', 'schedules.id')
+                ->join('classes', 'schedules.class_id', '=', 'classes.id')
+                ->whereBetween('journals.session_date', [$from->toDateString(), $to->toDateString()])
+                ->when($schoolId, fn ($q) => $q->where('classes.school_id', $schoolId))
+                ->when($academicYearId, fn ($q) => $q->where('classes.academic_year_id', $academicYearId))
+                ->selectRaw('journals.session_date as d, count(*) as total')
+                ->groupBy('d')
+                ->pluck('total', 'd')
+                ->toArray();
+
+            $journalsDaily = [];
+            for ($d = $from->copy(); $d->lte($to); $d->addDay()) {
+                $key = $d->toDateString();
+                $journalsDaily[] = [
+                    'date' => $key,
+                    'journals' => (int) ($journalByDate[$key] ?? 0),
+                ];
+            }
+
+            return [
+                'range' => [
+                    'from' => $from->toDateString(),
+                    'to' => $to->toDateString(),
+                    'days' => $days,
+                ],
+                'attendance_daily' => $attendanceDaily,
+                'approvals_daily' => $approvalsDaily,
+                'grades_daily' => $gradesDaily,
+                'journals_daily' => $journalsDaily,
+                'student_distribution' => $distribution,
+                'generated_at' => Carbon::now('Asia/Jakarta')->toIso8601String(),
+            ];
+        });
+    }
+
+    /**
+     * Opsi filter global (tahun ajaran & semester) sesuai konteks sekolah pengguna.
+     * GET /dashboard/executive/filters
+     */
+    public function getExecutiveFilters(Request $request): array
+    {
+        $ctx = $this->resolveExecutiveContext($request);
+        $schoolId = $ctx['school_id'];
+        $isSuperAdmin = $request->user()->hasRole('super_admin');
+
+        $years = AcademicYear::query()
+            ->when($schoolId, fn ($q) => $q->where('school_id', $schoolId))
+            ->orderByDesc('start_date')
+            ->get(['id', 'school_id', 'name', 'start_date', 'end_date', 'is_active'])
+            ->map(fn (AcademicYear $y) => [
+                'id' => $y->id,
+                'name' => $y->name,
+                'start_date' => $y->start_date?->toDateString(),
+                'end_date' => $y->end_date?->toDateString(),
+                'is_active' => (bool) $y->is_active,
+            ])->values()->all();
+
+        $semesters = Semester::query()
+            ->when($years, fn ($q) => $q->whereIn('academic_year_id', array_column($years, 'id')))
+            ->orderBy('name')
+            ->get(['id', 'academic_year_id', 'name', 'is_active'])
+            ->map(fn (Semester $s) => [
+                'id' => $s->id,
+                'academic_year_id' => $s->academic_year_id,
+                'name' => $s->name,
+                'is_active' => (bool) $s->is_active,
+            ])->values()->all();
+
+        $schools = [];
+        if ($isSuperAdmin) {
+            $schools = School::query()->orderBy('name')->get(['id', 'name'])
+                ->map(fn (School $s) => ['id' => $s->id, 'name' => $s->name])->values()->all();
+        }
+
+        return [
+            'schools' => $schools,
+            'academic_years' => $years,
+            'semesters' => $semesters,
+            'active' => [
+                'school_id' => $schoolId,
+                'academic_year_id' => $ctx['academic_year_id'],
+                'semester_id' => $ctx['semester_id'],
+            ],
+            'can_switch_school' => $isSuperAdmin,
+        ];
+    }
+
+    public function getExecutiveActivity(Request $request): array
+    {
+        $ctx = $this->resolveExecutiveContext($request);
+        $schoolId = $ctx['school_id'];
+        $perPage = min(50, max(1, (int) $request->query('per_page', 10)));
+
+        $query = AuditLog::with('actor:id,username')
+            ->select(['id', 'school_id', 'actor_id', 'actor_role', 'action', 'entity', 'entity_id', 'created_at'])
+            ->orderByDesc('created_at');
+
+        if ($schoolId) {
+            $query->where('school_id', $schoolId);
+        }
+
+        // Filter opsional (hanya kolom aman yang boleh difilter/ditampilkan).
+        $action = $request->query('action');
+        if (is_string($action) && $action !== '') {
+            $query->where('action', 'like', $action.'%');
+        }
+
+        $entity = $request->query('entity');
+        if (is_string($entity) && $entity !== '') {
+            $query->where('entity', $entity);
+        }
+
+        $paginator = $query->paginate($perPage);
+
+        return [
+            'items' => collect($paginator->items())->map(fn (AuditLog $log) => [
+                'id' => $log->id,
+                'action' => $log->action,
+                'entity' => $log->entity,
+                'entity_id' => $log->entity_id,
+                'actor_role' => $log->actor_role,
+                'actor_name' => $log->actor?->username ?? 'Sistem',
+                'created_at' => $log->created_at?->toIso8601String(),
+            ])->values()->all(),
+            'meta' => [
+                'current_page' => $paginator->currentPage(),
+                'last_page' => $paginator->lastPage(),
+                'per_page' => $paginator->perPage(),
+                'total' => $paginator->total(),
+            ],
+        ];
+    }
+
+    /**
+     * Drill-down terpusat: setiap KPI/chart membuka daftar baris nyata di balik angkanya.
+     * GET /dashboard/executive/drilldown?metric=students|attendance-unrecorded|syllabus-incomplete|grading-incomplete
+     *
+     * Keamanan: seluruh query memakai konteks dari resolveExecutiveContext() sehingga
+     * school_id/academic_year_id/semester_id dari URL tidak bisa dipakai membaca tenant lain.
+     */
+    public function getExecutiveDrilldown(Request $request): array
+    {
+        $ctx = $this->resolveExecutiveContext($request);
+        $schoolId = $ctx['school_id'];
+        $academicYearId = $ctx['academic_year_id'];
+        $semesterId = $ctx['semester_id'];
+        $metric = (string) $request->query('metric', '');
+        $perPage = min(50, max(1, (int) $request->query('per_page', 10)));
+        $page = max(1, (int) $request->query('page', 1));
+
+        $scopedStudents = function () use ($schoolId, $academicYearId) {
+            $q = Student::query()
+                ->whereIn('status', ['aktif', 'active'])
+                ->when($schoolId, fn ($sq) => $sq->where('school_id', $schoolId))
+                ->when($academicYearId, fn ($sq) => $sq->whereHas(
+                    'classes',
+                    fn ($cq) => $cq->where('academic_year_id', $academicYearId)
+                ));
+
+            return $q;
+        };
+
+        switch ($metric) {
+            case 'students':
+                $title = 'Siswa aktif';
+                $columns = [
+                    ['key' => 'nis', 'label' => 'NIS'],
+                    ['key' => 'name', 'label' => 'Nama'],
+                    ['key' => 'class_name', 'label' => 'Kelas'],
+                    ['key' => 'status', 'label' => 'Status'],
+                ];
+                $paginator = $scopedStudents()
+                    ->orderBy('full_name')
+                    ->paginate($perPage, ['id', 'nis', 'full_name', 'status'], 'page', $page);
+                $classNames = $this->classNamesFor(collect($paginator->items())->pluck('id')->all());
+                $rows = collect($paginator->items())->map(fn (Student $s) => [
+                    'id' => $s->id,
+                    'nis' => $s->nis,
+                    'name' => $s->full_name,
+                    'class_name' => $classNames[$s->id] ?? '—',
+                    'status' => $s->status,
+                ])->all();
+                break;
+
+            case 'attendance-unrecorded':
+                $title = 'Siswa belum tercatat presensi hari ini';
+                $columns = [
+                    ['key' => 'nis', 'label' => 'NIS'],
+                    ['key' => 'name', 'label' => 'Nama'],
+                    ['key' => 'class_name', 'label' => 'Kelas'],
+                ];
+                $today = $ctx['today']->toDateString();
+                $paginator = $scopedStudents()
+                    ->whereNotExists(function ($sub) use ($today) {
+                        $sub->select(DB::raw(1))
+                            ->from('attendances')
+                            ->whereColumn('attendances.student_id', 'students.id')
+                            ->whereDate('attendances.att_date', $today);
+                    })
+                    ->orderBy('full_name')
+                    ->paginate($perPage, ['id', 'nis', 'full_name'], 'page', $page);
+                $classNames = $this->classNamesFor(collect($paginator->items())->pluck('id')->all());
+                $rows = collect($paginator->items())->map(fn (Student $s) => [
+                    'id' => $s->id,
+                    'nis' => $s->nis,
+                    'name' => $s->full_name,
+                    'class_name' => $classNames[$s->id] ?? '—',
+                ])->all();
+                break;
+
+            case 'syllabus-incomplete':
+                $title = 'Jadwal tanpa jurnal mengajar';
+                $columns = [
+                    ['key' => 'class_name', 'label' => 'Kelas'],
+                    ['key' => 'subject_name', 'label' => 'Mata pelajaran'],
+                    ['key' => 'teacher_name', 'label' => 'Guru'],
+                    ['key' => 'day', 'label' => 'Hari'],
+                ];
+                $dayNames = [1 => 'Senin', 2 => 'Selasa', 3 => 'Rabu', 4 => 'Kamis', 5 => 'Jumat', 6 => 'Sabtu', 7 => 'Minggu'];
+                $paginator = Schedule::query()
+                    ->whereHas('schoolClass', function ($q) use ($schoolId, $academicYearId) {
+                        $q->when($schoolId, fn ($cq) => $cq->where('school_id', $schoolId))
+                            ->when($academicYearId, fn ($cq) => $cq->where('academic_year_id', $academicYearId));
+                    })
+                    ->when($semesterId, fn ($q) => $q->where('semester_id', $semesterId))
+                    ->whereDoesntHave('journals')
+                    ->with(['schoolClass:id,name', 'subject:id,name', 'teacher:id,full_name'])
+                    ->orderBy('class_id')
+                    ->paginate($perPage, ['id', 'class_id', 'subject_id', 'teacher_id', 'day_of_week'], 'page', $page);
+                $rows = collect($paginator->items())->map(fn (Schedule $s) => [
+                    'id' => $s->id,
+                    'class_name' => $s->schoolClass?->name ?? '—',
+                    'subject_name' => $s->subject?->name ?? '—',
+                    'teacher_name' => $s->teacher?->full_name ?? '—',
+                    'day' => $dayNames[(int) $s->day_of_week] ?? '-',
+                ])->all();
+                break;
+
+            case 'grading-incomplete':
+                $title = 'Komponen penilaian tanpa nilai';
+                $columns = [
+                    ['key' => 'subject_name', 'label' => 'Mata pelajaran'],
+                    ['key' => 'component', 'label' => 'Komponen'],
+                    ['key' => 'class_name', 'label' => 'Kelas'],
+                    ['key' => 'semester_name', 'label' => 'Semester'],
+                ];
+                $paginator = GradeComponent::query()
+                    ->when($semesterId, fn ($q) => $q->where('semester_id', $semesterId))
+                    ->when($schoolId, fn ($q) => $q->whereHas('subject', fn ($sq) => $sq->where('school_id', $schoolId)))
+                    ->whereDoesntHave('grades')
+                    ->with(['subject:id,name', 'semester:id,name', 'class:id,name'])
+                    ->orderBy('subject_id')
+                    ->paginate($perPage, ['id', 'subject_id', 'semester_id', 'class_id', 'code', 'name'], 'page', $page);
+                $rows = collect($paginator->items())->map(fn (GradeComponent $c) => [
+                    'id' => $c->id,
+                    'subject_name' => $c->subject?->name ?? '—',
+                    'component' => trim(($c->code ? $c->code.' · ' : '').$c->name),
+                    'class_name' => $c->class?->name ?? 'Semua kelas',
+                    'semester_name' => $c->semester?->name ?? '—',
+                ])->all();
+                break;
+
+            case 'pending-approvals':
+                $title = 'Pengajuan menunggu keputusan';
+                $columns = [
+                    ['key' => 'code', 'label' => 'Kode'],
+                    ['key' => 'title', 'label' => 'Pengajuan'],
+                    ['key' => 'requesterName', 'label' => 'Pemohon'],
+                    ['key' => 'submittedAt', 'label' => 'Diajukan'],
+                ];
+                $queue = app(ApprovalService::class)->getPendingApprovals($request, $schoolId);
+                $total = is_array($queue) ? count($queue) : 0;
+                $rows = array_slice(is_array($queue) ? $queue : [], ($page - 1) * $perPage, $perPage);
+
+                return [
+                    'metric' => $metric,
+                    'title' => $title,
+                    'columns' => $columns,
+                    'rows' => array_values($rows),
+                    'meta' => [
+                        'current_page' => $page,
+                        'last_page' => max(1, (int) ceil($total / $perPage)),
+                        'per_page' => $perPage,
+                        'total' => $total,
+                    ],
+                    'context' => [
+                        'school_id' => $schoolId,
+                        'academic_year_id' => $academicYearId,
+                        'semester_id' => $semesterId,
+                    ],
+                    'generated_at' => $ctx['now']->toIso8601String(),
+                ];
+
+            default:
+                throw new HttpException(422, 'Metrik drill-down tidak dikenali.');
+        }
+
+        return [
+            'metric' => $metric,
+            'title' => $title,
+            'columns' => $columns,
+            'rows' => array_values($rows),
+            'meta' => [
+                'current_page' => $paginator->currentPage(),
+                'last_page' => $paginator->lastPage(),
+                'per_page' => $paginator->perPage(),
+                'total' => $paginator->total(),
+            ],
+            'context' => [
+                'school_id' => $schoolId,
+                'academic_year_id' => $academicYearId,
+                'semester_id' => $semesterId,
+            ],
+            'generated_at' => $ctx['now']->toIso8601String(),
+        ];
+    }
+
+    /**
+     * Nama kelas aktif untuk sekumpulan siswa (satu query, tanpa N+1).
+     *
+     * @param  array<int, string>  $studentIds
+     * @return array<string, string>
+     */
+    protected function classNamesFor(array $studentIds): array
+    {
+        if ($studentIds === []) {
+            return [];
+        }
+
+        return DB::table('class_students')
+            ->join('classes', 'class_students.class_id', '=', 'classes.id')
+            ->whereIn('class_students.student_id', $studentIds)
+            ->whereNull('class_students.left_at')
+            ->select('class_students.student_id', 'classes.name')
+            ->get()
+            ->mapWithKeys(fn ($row) => [(string) $row->student_id => (string) $row->name])
+            ->all();
+    }
+
+    public function getExecutiveAlerts(Request $request): array
+    {
+        $ctx = $this->resolveExecutiveContext($request);
+        $base = $this->computeOperationalAlerts($ctx);
+
+        $affairs = $base['student_affairs_follow_up'];
+        $infra = $base['infrastructure_status'];
+        $attendance = $this->computeAttendanceToday($ctx);
+
+        $items = [];
+        $now = $ctx['now']->toIso8601String();
+
+        if (($attendance['students']['unrecorded_count'] ?? 0) > 0) {
+            $items[] = [
+                'id' => 'attendance-unrecorded',
+                'severity' => ($attendance['students']['recording_completeness'] ?? 100) < 50 ? 'high' : 'medium',
+                'title' => 'Presensi siswa belum lengkap',
+                'description' => sprintf(
+                    '%d siswa aktif belum memiliki catatan presensi hari ini (%s%% tercatat).',
+                    $attendance['students']['unrecorded_count'],
+                    number_format((float) ($attendance['students']['recording_completeness'] ?? 0), 1, ',', '.')
+                ),
+                'link' => '/admin/academic/attendance',
+                'created_at' => $now,
+                'count' => (int) $attendance['students']['unrecorded_count'],
+            ];
+        }
+
+        if (($affairs['active_counseling_cases'] ?? 0) > 0) {
+            $items[] = [
+                'id' => 'counseling-active',
+                'severity' => 'high',
+                'title' => 'Kasus konseling aktif',
+                'description' => sprintf('%d kasus konseling belum ditutup dan perlu tindak lanjut BK.', $affairs['active_counseling_cases']),
+                'link' => '/admin/counseling',
+                'created_at' => $now,
+                'count' => (int) $affairs['active_counseling_cases'],
+            ];
+        }
+
+        if (($affairs['recent_violations_count'] ?? 0) > 0) {
+            $items[] = [
+                'id' => 'violations-30d',
+                'severity' => 'medium',
+                'title' => 'Pelanggaran kedisiplinan 30 hari terakhir',
+                'description' => sprintf('%d catatan poin pelanggaran tercatat dalam 30 hari terakhir.', $affairs['recent_violations_count']),
+                'link' => '/admin/student-affairs/points',
+                'created_at' => $now,
+                'count' => (int) $affairs['recent_violations_count'],
+            ];
+        }
+
+        if (($infra['critical_tickets_count'] ?? 0) > 0) {
+            $items[] = [
+                'id' => 'critical-tickets',
+                'severity' => 'high',
+                'title' => 'Tiket sarpras darurat',
+                'description' => sprintf('%d tiket berprioritas darurat/tinggi belum selesai.', $infra['critical_tickets_count']),
+                'link' => '/admin/tickets',
+                'created_at' => $now,
+                'count' => (int) $infra['critical_tickets_count'],
+            ];
+        }
+
+        if (($infra['heavily_damaged_assets'] ?? 0) > 0) {
+            $items[] = [
+                'id' => 'damaged-assets',
+                'severity' => 'medium',
+                'title' => 'Aset rusak berat',
+                'description' => sprintf('%d aset tercatat rusak berat dan menunggu perbaikan/penggantian.', $infra['heavily_damaged_assets']),
+                'link' => '/admin/assets',
+                'created_at' => $now,
+                'count' => (int) $infra['heavily_damaged_assets'],
+            ];
+        }
+
+        $academic = $this->computeAcademicProgress($ctx);
+        if (($academic['teacher_grading_completion']['period_configured'] ?? false)
+            && ($academic['teacher_grading_completion']['completion_rate'] ?? 100) < 100) {
+            $items[] = [
+                'id' => 'grading-incomplete',
+                'severity' => 'medium',
+                'title' => 'Penilaian guru belum tuntas',
+                'description' => sprintf(
+                    '%d dari %d komponen penilaian belum memiliki nilai.',
+                    max(0, ($academic['teacher_grading_completion']['total_components'] ?? 0) - ($academic['teacher_grading_completion']['completed_components'] ?? 0)),
+                    $academic['teacher_grading_completion']['total_components'] ?? 0
+                ),
+                'link' => '/admin/academic/grades',
+                'created_at' => $now,
+                'count' => max(0, ($academic['teacher_grading_completion']['total_components'] ?? 0) - ($academic['teacher_grading_completion']['completed_components'] ?? 0)),
+            ];
+        }
+
+        if (($academic['syllabus_completion']['period_configured'] ?? true) === false) {
+            $items[] = [
+                'id' => 'period-not-configured',
+                'severity' => 'low',
+                'title' => 'Periode akademik belum dikonfigurasi',
+                'description' => 'Tahun ajaran aktif atau semester aktif belum tersedia, sehingga KPI akademik tidak dapat dihitung.',
+                'link' => '/admin/master/academic-years',
+                'created_at' => $now,
+                'count' => 1,
+            ];
+        }
+
+        $order = ['high' => 0, 'medium' => 1, 'low' => 2];
+        usort($items, fn ($a, $b) => ($order[$a['severity']] ?? 9) <=> ($order[$b['severity']] ?? 9));
+
+        return array_merge($base, [
+            'items' => $items,
+            'total' => count($items),
+            'generated_at' => $now,
+        ]);
+    }
+
+    protected function computeCbtLive(array $ctx): array
+    {
+        $schoolId = $ctx['school_id'];
+        $now = $ctx['now'];
+
+        $activeSessionQuery = ExamSession::whereIn('status', ['mengerjakan', 'in_progress']);
+        $ongoingExamsQuery = Exam::whereIn('status', ['berlangsung', 'dijadwalkan', 'published'])
+            ->where('start_at', '<=', $now)
+            ->where('end_at', '>=', $now);
 
         if ($schoolId) {
             $activeSessionQuery->whereHas('exam', fn ($q) => $q->where('school_id', $schoolId));
@@ -64,37 +901,58 @@ class DashboardService
             $activeRoomsQuery->where('exams.school_id', $schoolId);
         }
 
-        $cbtLive = [
+        return [
             'active_students_count' => $activeSessionQuery->count(),
             'ongoing_exams_count' => $ongoingExamsQuery->count(),
             'active_rooms_count' => $activeRoomsQuery->distinct('exams.id')->count('exams.id'),
         ];
+    }
 
-        // 2. Metrik Agregat Ter-cache (Cache 2 Menit / 120 Detik)
-        $cacheKey = 'dashboard_executive_metrics_'.($schoolId ?? 'global');
-        $cachedMetrics = Cache::remember($cacheKey, 120, function () use ($schoolId) {
-            $today = Carbon::today()->toDateString();
+    protected function computeAttendanceToday(array $ctx): array
+    {
+        $schoolId = $ctx['school_id'];
+        $today = $ctx['today'];
 
-            // A. Kehadiran Hari Ini (Siswa & Guru/Staf)
-            $studentAttsQuery = Attendance::whereDate('att_date', Carbon::today());
+        return Cache::remember('dashboard_exec_att_'.$ctx['cache_suffix'], 120, function () use ($schoolId, $today) {
+            // Denominator: siswa aktif yang terdaftar di kelas aktif (bukan sekadar baris presensi tercatat)
+            $expectedStudentsQuery = DB::table('students')
+                ->join('class_students', function ($join) {
+                    $join->on('students.id', '=', 'class_students.student_id')
+                        ->whereNull('class_students.left_at');
+                })
+                ->whereIn('students.status', ['aktif', 'active']);
             if ($schoolId) {
-                $studentAttsQuery->whereHas('student', fn ($q) => $q->where('school_id', $schoolId));
+                $expectedStudentsQuery->where('students.school_id', $schoolId);
             }
+            $totalExpectedStudents = $expectedStudentsQuery->distinct('students.id')->count('students.id');
+
+            // Distinct per student_id untuk mencegah double counting
+            $studentAttsQuery = Attendance::whereDate('att_date', $today)
+                ->whereHas('student', function ($q) use ($schoolId) {
+                    $q->whereIn('status', ['aktif', 'active']);
+                    if ($schoolId) {
+                        $q->where('school_id', $schoolId);
+                    }
+                });
+
             $studentAtts = $studentAttsQuery
-                ->select('status', DB::raw('count(*) as count'))
+                ->select('status', DB::raw('count(distinct student_id) as count'))
                 ->groupBy('status')
                 ->pluck('count', 'status')
                 ->toArray();
 
-            $totalStudentAtt = array_sum($studentAtts);
+            $totalRecorded = array_sum($studentAtts);
             $studentHadir = $studentAtts['hadir'] ?? 0;
+            $unrecordedCount = max(0, $totalExpectedStudents - $totalRecorded);
+            $attendanceRate = $totalExpectedStudents > 0 ? round(($studentHadir / $totalExpectedStudents) * 100, 2) : 0;
+            $recordingCompleteness = $totalExpectedStudents > 0 ? round(($totalRecorded / $totalExpectedStudents) * 100, 2) : 0;
 
-            $staffAttsQuery = StaffAttendance::whereDate('att_date', Carbon::today());
+            $staffAttsQuery = StaffAttendance::whereDate('att_date', $today);
             if ($schoolId) {
                 $staffAttsQuery->whereHas('user', fn ($q) => $q->where('school_id', $schoolId));
             }
             $staffAtts = $staffAttsQuery
-                ->select('status', DB::raw('count(*) as count'))
+                ->select('status', DB::raw('count(distinct user_id) as count'))
                 ->groupBy('status')
                 ->pluck('count', 'status')
                 ->toArray();
@@ -102,16 +960,20 @@ class DashboardService
             $totalStaffAtt = array_sum($staffAtts);
             $staffHadir = $staffAtts['hadir'] ?? 0;
 
-            $attendanceToday = [
-                'date' => $today,
+            return [
+                'date' => $today->toDateString(),
                 'students' => [
-                    'total_recorded' => $totalStudentAtt,
+                    'total_expected' => $totalExpectedStudents,
+                    'total_recorded' => $totalRecorded,
+                    'unrecorded_count' => $unrecordedCount,
                     'hadir' => $studentHadir,
                     'izin' => $studentAtts['izin'] ?? 0,
                     'sakit' => $studentAtts['sakit'] ?? 0,
                     'alpa' => $studentAtts['alpa'] ?? 0,
                     'terlambat' => $studentAtts['terlambat'] ?? 0,
-                    'rate' => $totalStudentAtt > 0 ? round(($studentHadir / $totalStudentAtt) * 100, 2) : 0,
+                    'rate' => $attendanceRate,
+                    'attendance_rate' => $attendanceRate,
+                    'recording_completeness' => $recordingCompleteness,
                 ],
                 'staff' => [
                     'total_recorded' => $totalStaffAtt,
@@ -121,42 +983,64 @@ class DashboardService
                     'rate' => $totalStaffAtt > 0 ? round(($staffHadir / $totalStaffAtt) * 100, 2) : 0,
                 ],
             ];
+        });
+    }
 
-            // B. Ketercapaian Silabus & Pengajaran
-            $schedulesQuery = Schedule::query();
-            if ($schoolId) {
-                $schedulesQuery->whereHas('teacher', fn ($q) => $q->where('school_id', $schoolId));
+    protected function computeAcademicProgress(array $ctx): array
+    {
+        $schoolId = $ctx['school_id'];
+        $academicYearId = $ctx['academic_year_id'];
+        $semesterId = $ctx['semester_id'];
+
+        return Cache::remember('dashboard_exec_acad_'.$ctx['cache_suffix'], 120, function () use ($schoolId, $academicYearId, $semesterId) {
+            $periodConfigured = (bool) $academicYearId;
+
+            if (! $periodConfigured) {
+                $syllabusCompletion = [
+                    'total_schedules' => 0,
+                    'active_with_journals' => 0,
+                    'completion_rate' => 0,
+                    'period_configured' => false,
+                ];
+                $teacherGradingCompletion = [
+                    'total_components' => 0,
+                    'completed_components' => 0,
+                    'completion_rate' => 0,
+                    'period_configured' => false,
+                ];
+            } else {
+                $schedulesQuery = Schedule::query()->whereHas('schoolClass', function ($q) use ($academicYearId, $schoolId) {
+                    $q->where('academic_year_id', $academicYearId);
+                    if ($schoolId) {
+                        $q->where('school_id', $schoolId);
+                    }
+                });
+                $totalSchedules = (clone $schedulesQuery)->count();
+                $schedulesWithJournals = (clone $schedulesQuery)->has('journals')->count();
+                $syllabusCompletion = [
+                    'total_schedules' => $totalSchedules,
+                    'active_with_journals' => $schedulesWithJournals,
+                    'completion_rate' => $totalSchedules > 0 ? round(($schedulesWithJournals / $totalSchedules) * 100, 2) : 0,
+                    'period_configured' => true,
+                ];
+
+                $componentsQuery = GradeComponent::query();
+                if ($semesterId) {
+                    $componentsQuery->where('semester_id', $semesterId);
+                }
+                if ($schoolId) {
+                    $componentsQuery->whereHas('subject', fn ($q) => $q->where('school_id', $schoolId));
+                }
+                $totalComponents = (clone $componentsQuery)->count();
+                $componentsWithGrades = (clone $componentsQuery)->whereHas('grades')->count();
+                $teacherGradingCompletion = [
+                    'total_components' => $totalComponents,
+                    'completed_components' => $componentsWithGrades,
+                    'completion_rate' => $totalComponents > 0 ? round(($componentsWithGrades / $totalComponents) * 100, 2) : 0,
+                    'period_configured' => true,
+                ];
             }
-            $totalSchedules = (clone $schedulesQuery)->count();
-            $schedulesWithJournals = (clone $schedulesQuery)->has('journals')->count();
-            $syllabusCompletionRate = $totalSchedules > 0
-                ? round(($schedulesWithJournals / $totalSchedules) * 100, 2)
-                : 0;
 
-            $syllabusCompletion = [
-                'total_schedules' => $totalSchedules,
-                'active_with_journals' => $schedulesWithJournals,
-                'completion_rate' => $syllabusCompletionRate,
-            ];
-
-            // C. Persentase Guru Tuntas Nilai
-            $componentsQuery = GradeComponent::query();
-            if ($schoolId) {
-                $componentsQuery->whereHas('subject', fn ($q) => $q->where('school_id', $schoolId));
-            }
-            $totalComponents = (clone $componentsQuery)->count();
-            $componentsWithGrades = (clone $componentsQuery)->whereHas('grades')->count();
-            $gradingCompletionRate = $totalComponents > 0
-                ? round(($componentsWithGrades / $totalComponents) * 100, 2)
-                : 0;
-
-            $teacherGradingCompletion = [
-                'total_components' => $totalComponents,
-                'completed_components' => $componentsWithGrades,
-                'completion_rate' => $gradingCompletionRate,
-            ];
-
-            // D. Rerata Nilai per Angkatan / Tingkat (hanya kelas aktif agar siswa naik kelas tidak dihitung ganda)
             $gradesByLevelQuery = DB::table('grades')
                 ->join('students', 'grades.student_id', '=', 'students.id')
                 ->join('class_students', function ($join) {
@@ -168,6 +1052,9 @@ class DashboardService
                 ->select('grade_levels.id as grade_level_id', 'grade_levels.name', 'grade_levels.sort_order', DB::raw('avg(grades.value) as avg_value'), DB::raw('count(grades.id) as count'));
             if ($schoolId) {
                 $gradesByLevelQuery->where('students.school_id', $schoolId);
+            }
+            if ($academicYearId) {
+                $gradesByLevelQuery->where('classes.academic_year_id', $academicYearId);
             }
             $gradesByLevel = $gradesByLevelQuery
                 ->groupBy('grade_levels.id', 'grade_levels.name', 'grade_levels.sort_order')
@@ -183,23 +1070,28 @@ class DashboardService
                 ->values()
                 ->all();
 
-            // E. Kasus Kesiswaan Tindak Lanjut
+            return [
+                'syllabus_completion' => $syllabusCompletion,
+                'teacher_grading_completion' => $teacherGradingCompletion,
+                'grades_by_grade_level' => $gradesByLevel,
+            ];
+        });
+    }
+
+    protected function computeOperationalAlerts(array $ctx): array
+    {
+        $schoolId = $ctx['school_id'];
+        $now = $ctx['now'];
+
+        return Cache::remember('dashboard_exec_alerts_'.$ctx['cache_suffix'], 120, function () use ($schoolId, $now) {
             $counselingQuery = CounselingCase::where('status', '!=', 'selesai');
             $violationsQuery = StudentPoint::whereHas('pointType', fn ($q) => $q->where('kind', 'pelanggaran'))
-                ->where('point_date', '>=', Carbon::now()->subDays(30)->toDateString());
+                ->where('point_date', '>=', $now->copy()->subDays(30)->toDateString());
             if ($schoolId) {
                 $counselingQuery->whereHas('student', fn ($q) => $q->where('school_id', $schoolId));
                 $violationsQuery->whereHas('student', fn ($q) => $q->where('school_id', $schoolId));
             }
-            $activeCounselingCases = $counselingQuery->count();
-            $recentViolations = $violationsQuery->count();
 
-            $studentAffairsFollowUp = [
-                'active_counseling_cases' => $activeCounselingCases,
-                'recent_violations_count' => $recentViolations,
-            ];
-
-            // F. Status Sarpras Kritis (abaikan tiket yang sudah selesai/ditolak)
             $ticketsQuery = Ticket::whereNotIn('status', ['selesai', 'ditolak', 'closed', 'resolved'])
                 ->where(function ($q) {
                     $q->where('priority', 'darurat')
@@ -210,15 +1102,26 @@ class DashboardService
                 $ticketsQuery->where('school_id', $schoolId);
                 $assetsQuery->where('school_id', $schoolId);
             }
-            $criticalTickets = $ticketsQuery->count();
-            $damagedAssets = $assetsQuery->count();
 
-            $infrastructureStatus = [
-                'critical_tickets_count' => $criticalTickets,
-                'heavily_damaged_assets' => $damagedAssets,
+            return [
+                'student_affairs_follow_up' => [
+                    'active_counseling_cases' => $counselingQuery->count(),
+                    'recent_violations_count' => $violationsQuery->count(),
+                ],
+                'infrastructure_status' => [
+                    'critical_tickets_count' => $ticketsQuery->count(),
+                    'heavily_damaged_assets' => $assetsQuery->count(),
+                ],
             ];
+        });
+    }
 
-            // G. Master Data & Pending Verifications Summary (Untuk ADM-DASH-01 & ADM-DASH-02)
+    protected function computeExecutiveOverview(array $ctx): array
+    {
+        $schoolId = $ctx['school_id'];
+        $academicYearId = $ctx['academic_year_id'];
+
+        return Cache::remember('dashboard_exec_overview_'.$ctx['cache_suffix'], 120, function () use ($schoolId, $academicYearId) {
             $studentsQuery = Student::query()->whereIn('status', ['aktif', 'active']);
             $teachersQuery = Teacher::query();
             $classesQuery = SchoolClass::query();
@@ -226,6 +1129,9 @@ class DashboardService
                 $studentsQuery->where('school_id', $schoolId);
                 $teachersQuery->where('school_id', $schoolId);
                 $classesQuery->where('school_id', $schoolId);
+            }
+            if ($academicYearId) {
+                $classesQuery->where('academic_year_id', $academicYearId);
             }
 
             $pendingAchievements = Achievement::where('verification_status', 'pending');
@@ -235,32 +1141,20 @@ class DashboardService
                 $pendingBookings->whereHas('facility', fn ($q) => $q->where('school_id', $schoolId));
             }
 
-            $masterSummary = [
+            $achCount = $pendingAchievements->count();
+            $bookCount = $pendingBookings->count();
+
+            return [
                 'total_students' => $studentsQuery->count(),
                 'total_teachers' => $teachersQuery->count(),
                 'total_classes' => $classesQuery->count(),
                 'pending_verifications' => [
-                    'achievements' => $pendingAchievements->count(),
-                    'facility_bookings' => $pendingBookings->count(),
-                    'total' => $pendingAchievements->count() + $pendingBookings->count(),
+                    'achievements' => $achCount,
+                    'facility_bookings' => $bookCount,
+                    'total' => $achCount + $bookCount,
                 ],
             ];
-
-            return [
-                'attendance_today' => $attendanceToday,
-                'syllabus_completion' => $syllabusCompletion,
-                'teacher_grading_completion' => $teacherGradingCompletion,
-                'grades_by_grade_level' => $gradesByLevel,
-                'student_affairs_follow_up' => $studentAffairsFollowUp,
-                'infrastructure_status' => $infrastructureStatus,
-                'master_summary' => $masterSummary,
-                'cached_at' => Carbon::now()->toIso8601String(),
-            ];
         });
-
-        return array_merge([
-            'cbt_live' => $cbtLive,
-        ], $cachedMetrics);
     }
 
     /**

@@ -60,8 +60,8 @@ export function ExecutiveDashboardPanel({
         ? 'Wakil Kepala Sekolah'
         : 'Pimpinan Eksekutif';
 
-  const hasPpdbQuota = typeof metrics.ppdbTargetQuota === 'number' && metrics.ppdbTargetQuota > 0;
-  const ppdbQuota = hasPpdbQuota ? metrics.ppdbTargetQuota : 0;
+  const ppdbQuota = typeof metrics.ppdbTargetQuota === 'number' ? metrics.ppdbTargetQuota : 0;
+  const hasPpdbQuota = ppdbQuota > 0;
   const ppdbPercentage = hasPpdbQuota
     ? Math.min(100, Math.round((metrics.ppdbEnrolledCount / ppdbQuota) * 100))
     : null;

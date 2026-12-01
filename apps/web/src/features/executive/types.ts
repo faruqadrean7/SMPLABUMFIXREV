@@ -6,7 +6,7 @@ export interface ExecutiveKpiMetrics {
   activeEarlyWarningsCount: number;
   openTicketsCount: number;
   ppdbEnrolledCount: number;
-  ppdbTargetQuota: number;
+  ppdbTargetQuota: number | null;
   pendingApprovalsCount: number;
   gradeLevelAverages: Array<{
     level: string; // "Kelas 7", "Kelas 8", "Kelas 9"

@@ -59,14 +59,18 @@ class ApprovalService
 
     /**
      * ADM-DASH-02: Get aggregated pending approvals for executive.
+     *
+     * @param  string|null  $schoolIdOverride  Konteks sekolah dari filter global dashboard.
+     *                                         Hanya super_admin yang boleh berbeda dari school_id akun.
      */
-    public function getPendingApprovals(Request $request): array
+    public function getPendingApprovals(Request $request, ?string $schoolIdOverride = null): array
     {
         $user = $request->user();
         $this->authorizeViewApprovals($user);
 
-        $schoolId = $user?->school_id;
         $isSuperAdmin = $user->hasRole('super_admin');
+        // Non-super_admin selalu terkunci pada sekolah akunnya sendiri (tidak boleh override).
+        $schoolId = $isSuperAdmin ? ($schoolIdOverride ?: null) : $user?->school_id;
         $isScopelessMultiTenant = ! $isSuperAdmin && empty($schoolId) && School::query()->exists();
         $items = [];
 
@@ -77,7 +81,7 @@ class ApprovalService
 
         if ($isScopelessMultiTenant) {
             $leaveQuery->whereRaw('1 = 0');
-        } elseif (! $isSuperAdmin && $schoolId) {
+        } elseif ($schoolId) {
             $leaveQuery->where(function ($q) use ($schoolId) {
                 $q->whereHas('student', fn ($s) => $s->where('school_id', $schoolId))
                     ->orWhereHas('requester', fn ($r) => $r->where('school_id', $schoolId));
@@ -114,7 +118,7 @@ class ApprovalService
 
         if ($isScopelessMultiTenant) {
             $bookingQuery->whereRaw('1 = 0');
-        } elseif (! $isSuperAdmin && $schoolId) {
+        } elseif ($schoolId) {
             $bookingQuery->where('school_id', $schoolId);
         }
 
@@ -147,7 +151,7 @@ class ApprovalService
 
         if ($isScopelessMultiTenant) {
             $reportQuery->whereRaw('1 = 0');
-        } elseif (! $isSuperAdmin && $schoolId) {
+        } elseif ($schoolId) {
             $reportQuery->whereHas('student', fn ($s) => $s->where('school_id', $schoolId));
         }
 
