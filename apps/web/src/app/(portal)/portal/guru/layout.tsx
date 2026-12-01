@@ -240,7 +240,7 @@ export default function TeacherLayout({ children }: { children: React.ReactNode 
                     <Link
                       key={link.href}
                       href={link.href}
-                      className={`flex items-center justify-between px-3.5 py-2 rounded-xl text-sm transition-all ${
+                      className={`flex items-center justify-between px-3.5 py-2.5 rounded-xl text-sm transition-all ${
                         isActive
                           ? 'bg-[#2FA77B] text-white font-semibold shadow-sm'
                           : 'text-emerald-50/85 hover:bg-white/10 hover:text-white font-medium'
@@ -268,7 +268,7 @@ export default function TeacherLayout({ children }: { children: React.ReactNode 
 
           {/* Footer Profil & Switcher Berbasis Izin */}
           <div className="p-3 border-t border-white/10 bg-[#0D3D33]/80 space-y-2.5">
-            <div className="flex items-center gap-2.5 px-2.5 py-2 rounded-xl bg-white/10 border border-white/15">
+            <div className="flex items-center gap-2.5 px-2.5 py-2 rounded-2xl bg-white/10 border border-white/15">
               {avatarUrl ? (
                 <img
                   src={avatarUrl}

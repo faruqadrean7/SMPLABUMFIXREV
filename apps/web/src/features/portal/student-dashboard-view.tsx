@@ -138,7 +138,7 @@ export function StudentDashboardView() {
             <Link
               key={q.href}
               href={q.href}
-              className="snap-start shrink-0 min-w-[148px] sm:min-w-0 bg-white/95 border border-indigo-100/80 rounded-2xl p-2.5 shadow-2xs portal-card-hover flex items-center gap-2.5 group"
+              className="snap-start shrink-0 min-w-[148px] sm:min-w-0 portal-card portal-card-hover p-2.5 flex items-center gap-2.5 group"
             >
               <div className={`w-9 h-9 rounded-xl border flex items-center justify-center shrink-0 ${q.tone}`}>
                 <QIcon className="w-4 h-4" />
@@ -155,10 +155,45 @@ export function StudentDashboardView() {
       </div>
 
       <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
-        <Link href="/siswa/jadwal"><StatTile icon={CalendarCheck} label="Kehadiran" value={data?.attendanceRate == null ? '—' : data.attendanceRate + '%'} tone="mint" /></Link>
-        <Link href="/siswa/tugas"><StatTile icon={CheckSquare} label="Tugas aktif" value={activeTasks.length} tone="coral" /></Link>
-        <Link href="/siswa/cbt"><StatTile icon={MonitorPlay} label="Ujian mendatang" value={upcomingExams.length} tone="sun" /></Link>
-        <Link href="/siswa/poin"><StatTile icon={Award} label="Poin prestasi" value={data?.totalAchievements ?? 0} tone="grape" /></Link>
+        <StatTile
+          icon={CalendarCheck}
+          label="Kehadiran"
+          value={data?.attendanceRate == null ? '—' : data.attendanceRate + '%'}
+          sub="Rekap presensi kelas"
+          tone="mint"
+          href="/siswa/jadwal"
+          cta="Lihat jadwal"
+        />
+        <StatTile
+          icon={CheckSquare}
+          label="Tugas aktif"
+          value={activeTasks.length}
+          unit="tugas"
+          sub="Belum dikumpulkan"
+          tone="coral"
+          href="/siswa/tugas"
+          cta="Buka tugas"
+        />
+        <StatTile
+          icon={MonitorPlay}
+          label="Ujian mendatang"
+          value={upcomingExams.length}
+          unit="ujian"
+          sub="Jadwal CBT"
+          tone="sun"
+          href="/siswa/cbt"
+          cta="Buka CBT"
+        />
+        <StatTile
+          icon={Award}
+          label="Poin prestasi"
+          value={data?.totalAchievements ?? 0}
+          unit="poin"
+          sub="Catatan positif"
+          tone="grape"
+          href="/siswa/poin"
+          cta="Lihat poin"
+        />
       </div>
 
       {/* Widget Khusus Program Belajar Siswa */}
@@ -309,7 +344,7 @@ function SectionCard({
   children: React.ReactNode;
 }) {
   return (
-    <div className="siswa-card border-2 border-indigo-50/90 bg-white/95 p-3.5 sm:p-4 shadow-sm">
+    <div className="portal-card p-3.5 sm:p-4">
       <div className="flex items-center justify-between gap-2 pb-2.5 border-b border-slate-100">
         <div className="flex items-center gap-2.5 min-w-0">
           <div className={`w-8 h-8 rounded-xl border flex items-center justify-center shrink-0 ${SISWA_SECTION_TONES[tone]}`}>{icon}</div>

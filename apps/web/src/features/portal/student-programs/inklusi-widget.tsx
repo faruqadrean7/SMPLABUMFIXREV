@@ -185,15 +185,15 @@ export function InklusiWidget({ profile }: InklusiWidgetProps) {
                     milestones.map((m: any) => (
                       <div
                         key={m.id}
-                        className="p-2 rounded-lg bg-white border border-slate-200 flex items-center gap-2 text-xs"
+                        className="p-2 rounded-lg bg-white border border-slate-200 flex items-start gap-2 text-xs"
                       >
                         <CheckCircle2
-                          className={`w-3.5 h-3.5 shrink-0 ${
+                          className={`w-3.5 h-3.5 mt-0.5 shrink-0 ${
                             m.is_completed ? 'text-emerald-700' : 'text-slate-300'
                           }`}
                         />
                         <span
-                          className={`truncate ${
+                          className={`line-clamp-2 leading-snug ${
                             m.is_completed ? 'line-through text-slate-400 font-normal' : 'text-slate-800 font-medium'
                           }`}
                         >

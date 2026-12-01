@@ -223,7 +223,7 @@ export function GuruDashboardView() {
             <Link
               key={q.href}
               href={q.href}
-              className="snap-start shrink-0 min-w-[155px] sm:min-w-0 bg-white/95 border border-slate-200/90 rounded-xl p-2.5 shadow-2xs portal-card-hover flex items-center gap-2.5 group"
+              className="snap-start shrink-0 min-w-[155px] sm:min-w-0 portal-card portal-card-hover p-2.5 flex items-center gap-2.5 group"
             >
               <div className={`w-9 h-9 rounded-xl border flex items-center justify-center shrink-0 ${q.tone}`}>
                 <QIcon className="w-4 h-4" />
@@ -482,19 +482,19 @@ function MetricCard({
 }) {
   const t = METRIC_TONE_STYLES[tone];
   return (
-    <div className={`bg-white/95 border border-slate-200/90 rounded-2xl p-3.5 shadow-2xs portal-card-hover ${t.accentBorder} flex flex-col justify-between`}>
-      <div className="flex items-center justify-between gap-2 pb-2 border-b border-slate-100">
-        <span className="text-[11px] sm:text-xs font-bold text-slate-600 uppercase tracking-wider truncate">{label}</span>
+    <div className={`portal-card portal-card-hover p-3.5 ${t.accentBorder} flex flex-col justify-between`}>
+      <div className="flex items-center gap-2">
         <div className={`w-8 h-8 rounded-xl border flex items-center justify-center shrink-0 ${t.iconWrap}`}>{icon}</div>
+        <span className="min-w-0 truncate text-[11px] sm:text-xs font-bold text-slate-500 uppercase tracking-wider">{label}</span>
       </div>
-      <div className="my-2">
+      <div className="mt-2.5">
         <div className="flex items-baseline gap-1.5">
-          <span className="text-2xl sm:text-3xl font-extrabold tracking-tight tabular-nums">{value}</span>
-          <span className="text-xs sm:text-sm font-bold text-slate-500">{unit}</span>
+          <span className="text-2xl sm:text-3xl font-extrabold leading-none tracking-tight tabular-nums text-slate-900">{value}</span>
+          <span className="text-xs sm:text-sm font-bold text-slate-400">{unit}</span>
         </div>
         <p className="text-xs text-slate-500 font-medium mt-0.5 truncate">{sub}</p>
       </div>
-      <div className="pt-2 border-t border-slate-100">
+      <div className="mt-2.5 border-t border-slate-100 pt-2">
         <Link href={href} className={`text-xs font-bold text-slate-700 flex items-center justify-between group transition-colors ${t.ctaHover}`}>
           <span>{cta}</span>
           <ArrowRight className="w-3.5 h-3.5 text-slate-400 group-hover:translate-x-0.5 transition-all" />
@@ -521,7 +521,7 @@ function SectionCard({
 }) {
   const t = METRIC_TONE_STYLES[tone];
   return (
-    <div className="bg-white/95 border border-slate-200/90 rounded-2xl p-3.5 sm:p-4 shadow-2xs">
+    <div className="portal-card p-3.5 sm:p-4">
       <div className="flex items-center justify-between gap-2 pb-2.5 border-b border-slate-100">
         <div className="flex items-center gap-2.5 min-w-0">
           <div className={`w-8 h-8 rounded-xl border flex items-center justify-center shrink-0 ${t.iconWrap}`}>{icon}</div>

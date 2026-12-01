@@ -307,7 +307,7 @@ function GuardianShell({ children }: { children: React.ReactNode }) {
 
         {/* Bottom Sidebar Profil, RoleSwitcher Berbasis Izin, & Logout */}
         <div className="space-y-2.5 border-t border-white/10 p-3">
-          <div className="flex items-center gap-2.5 rounded-xl border border-white/10 bg-white/10 p-2">
+          <div className="flex items-center gap-2.5 rounded-2xl border border-white/10 bg-white/10 p-2">
             {guardian.avatar_url ? (
               <img
                 src={guardian.avatar_url}
