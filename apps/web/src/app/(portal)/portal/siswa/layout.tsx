@@ -22,9 +22,16 @@ import { MobileBottomNav } from '@/components/shell/shared/mobile-bottom-nav';
 import { NotificationBell } from '@/components/notifications/notification-bell';
 import { useActiveAcademicYearLabel } from '@/lib/use-active-academic-year';
 import { useStudentDashboard } from '@/lib/use-student-data';
-import { getStudentNavLinks } from '@/lib/student-navigation';
+import { getStudentNavLinks, STUDENT_NAV_SECTIONS } from '@/lib/student-navigation';
 import { Labi } from '@/features/portal/mascot/labi';
 import { SchoolLogo } from '@/components/brand/school-logo';
+
+// Tab bawaan tiap halaman, dipakai agar menu bertab tidak semuanya tampak aktif.
+const DEFAULT_TAB: Record<string, string> = {
+  '/portal/siswa/jadwal': 'jadwal',
+  '/portal/siswa/tugas': 'tugas',
+  '/portal/siswa/poin': 'poin',
+};
 
 function normalizeStudentPath(pathname: string): string {
   if (pathname === '/siswa') return '/portal/siswa/dashboard';
@@ -38,6 +45,7 @@ export default function StudentLayout({ children }: { children: React.ReactNode 
   const { user, logout } = useAuth();
   const academicYearLabel = useActiveAcademicYearLabel();
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
+  const [navSearch, setNavSearch] = useState('');
   const { data: studentDash } = useStudentDashboard();
 
   // Drawer mobile: tutup otomatis setiap kali rute berubah
@@ -53,6 +61,11 @@ export default function StudentLayout({ children }: { children: React.ReactNode 
       document.body.style.overflow = '';
     };
   }, [isSidebarOpen]);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    setNavSearch(window.location.search);
+  }, [normalizedPathname]);
 
   // Distraction-free full-screen kiosk mode for active CBT exam session
   const isExamTakingSession =
@@ -98,6 +111,7 @@ export default function StudentLayout({ children }: { children: React.ReactNode 
     : 'SW';
 
   const navLinks = getStudentNavLinks(studentDash?.programType, studentDash?.programProfile);
+  const currentTab = new URLSearchParams(navSearch).get('tab') || DEFAULT_TAB[normalizedPathname] || '';
 
   const mobileNavItems = [
     {
@@ -229,41 +243,54 @@ export default function StudentLayout({ children }: { children: React.ReactNode 
           </div>
 
           {/* Navigation Menu */}
-          <nav className="flex-1 px-3 py-2 space-y-1 overflow-y-auto">
-            <div className="px-3.5 py-1.5 text-[10px] font-bold uppercase tracking-wider text-slate-400/90">
-              Menu Pembelajaran Siswa
-            </div>
-            {navLinks.map((link) => {
-              const Icon = link.icon;
-              const isActive =
-                normalizedPathname === link.href ||
-                (link.href !== '/portal/siswa/dashboard' &&
-                  link.href !== '/portal/siswa' &&
-                  normalizedPathname.startsWith(link.href + '/'));
+          <nav className="flex-1 px-3 py-2 overflow-y-auto">
+            {STUDENT_NAV_SECTIONS.map((section) => {
+              const sectionLinks = navLinks.filter((link) => link.section === section.id);
+              if (sectionLinks.length === 0) return null;
               return (
-                <Link
-                  key={link.href}
-                  href={link.href}
-                  className={`flex items-center justify-between px-3.5 py-2.5 rounded-xl text-sm transition-all ${
-                    isActive
-                      ? 'bg-gradient-to-r from-[#2563eb] to-[#3b82f6] text-white font-semibold shadow-md shadow-blue-950/40'
-                      : 'text-slate-200/85 hover:bg-white/10 hover:text-white font-medium'
-                  }`}
-                >
-                  <div className="flex items-center gap-3 min-w-0">
-                    <Icon className={`w-4 h-4 shrink-0 ${isActive ? 'text-white' : 'text-slate-300'}`} />
-                    <span className="leading-snug">{link.name}</span>
+                <div key={section.id} className="pt-2 first:pt-0">
+                  <div className="px-3.5 py-1.5 text-[10px] font-bold uppercase tracking-wider text-slate-400/90">
+                    {section.label}
                   </div>
-                  {link.badge && (
-                    <span
-                      className={`ml-2 px-2.5 py-0.5 rounded-full text-[11px] font-semibold shrink-0 ${
-                        isActive ? 'bg-white text-blue-950 font-bold shadow-2xs' : link.badgeColor || 'bg-white/15 text-white'
-                      }`}
-                    >
-                      {link.badge}
-                    </span>
-                  )}
-                </Link>
+                  <div className="space-y-1">
+                    {sectionLinks.map((link) => {
+                      const Icon = link.icon;
+                      const [linkPath, linkQuery] = link.href.split('?');
+                      const linkTab = new URLSearchParams(linkQuery || '').get('tab') || DEFAULT_TAB[linkPath] || '';
+                      const isPathActive =
+                        normalizedPathname === linkPath ||
+                        (linkPath !== '/portal/siswa/dashboard' &&
+                          linkPath !== '/portal/siswa' &&
+                          normalizedPathname.startsWith(linkPath + '/'));
+                      const isActive = isPathActive && (!linkTab || linkTab === currentTab);
+                      return (
+                        <Link
+                          key={link.href}
+                          href={link.href}
+                          className={`flex items-center justify-between px-3.5 py-2.5 rounded-xl text-sm transition-all ${
+                            isActive
+                              ? 'bg-gradient-to-r from-[#2563eb] to-[#3b82f6] text-white font-semibold shadow-md shadow-blue-950/40'
+                              : 'text-slate-200/85 hover:bg-white/10 hover:text-white font-medium'
+                          }`}
+                        >
+                          <div className="flex items-center gap-3 min-w-0">
+                            <Icon className={`w-4 h-4 shrink-0 ${isActive ? 'text-white' : 'text-slate-300'}`} />
+                            <span className="leading-snug">{link.name}</span>
+                          </div>
+                          {link.badge && (
+                            <span
+                              className={`ml-2 px-2.5 py-0.5 rounded-full text-[11px] font-semibold shrink-0 ${
+                                isActive ? 'bg-white text-blue-950 font-bold shadow-2xs' : link.badgeColor || 'bg-white/15 text-white'
+                              }`}
+                            >
+                              {link.badge}
+                            </span>
+                          )}
+                        </Link>
+                      );
+                    })}
+                  </div>
+                </div>
               );
             })}
           </nav>

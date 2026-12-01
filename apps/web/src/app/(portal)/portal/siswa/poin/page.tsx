@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   Award,
   ShieldCheck,
@@ -25,6 +25,16 @@ import { EmptyState } from '@/components/shared/empty-state';
 
 export default function StudentPoinPage() {
   const [activeTab, setActiveTab] = useState<'poin' | 'ekskul'>('poin');
+
+  // Dukungan tautan langsung dari menu (mis. ?tab=ekskul atau ?kind=prestasi).
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const params = new URLSearchParams(window.location.search);
+    const tab = params.get('tab');
+    const kind = params.get('kind');
+    if (tab === 'ekskul' || tab === 'poin') setActiveTab(tab);
+    if (kind === 'prestasi' || kind === 'pelanggaran' || kind === 'semua') setFilterKind(kind);
+  }, []);
   const [filterKind, setFilterKind] = useState<'semua' | 'prestasi' | 'pelanggaran'>('semua');
   const [registeringId, setRegisteringId] = useState<string | null>(null);
   const [feedbackMessage, setFeedbackMessage] = useState<{ text: string; type: 'success' | 'error' } | null>(null);

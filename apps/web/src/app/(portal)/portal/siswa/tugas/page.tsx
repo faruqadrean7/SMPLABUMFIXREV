@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { 
   CheckSquare, 
   BookOpen, 
@@ -27,6 +27,13 @@ import { Confetti } from '@/features/portal/mascot/confetti';
 
 export default function StudentTugasPage() {
   const [activeTab, setActiveTab] = useState<'tugas' | 'modul'>('tugas');
+
+  // Dukungan tautan langsung dari menu (mis. ?tab=modul).
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const tab = new URLSearchParams(window.location.search).get('tab');
+    if (tab === 'modul' || tab === 'tugas') setActiveTab(tab);
+  }, []);
   const [statusFilter, setStatusFilter] = useState<'semua' | 'aktif' | 'dikumpulkan' | 'dinilai'>('semua');
   
   const { data: apiTasks, isLoading, isError, refetch } = useStudentTasks();

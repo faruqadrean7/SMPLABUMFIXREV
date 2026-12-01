@@ -27,12 +27,12 @@ describe('FE-PORTAL-STUDENT-02A: Dynamic Navigation by Learning Program', () => 
     }
   });
 
-  it('includes "Hafalan & Tasmi" menu specifically for Tahfidz program', () => {
+  it('includes "Murojaah & Tasmi" menu specifically for Tahfidz program', () => {
     const links = getStudentNavLinks('tahfidz', { current_juz: 2 });
     const tahfidzLink = links.find((l) => l.href === '/portal/siswa/hafalan');
 
     expect(tahfidzLink).toBeDefined();
-    expect(tahfidzLink?.name).toBe('Hafalan & Tasmi');
+    expect(tahfidzLink?.name).toBe('Murojaah & Tasmi');
     expect(tahfidzLink?.badge).toBe('2 Juz');
 
     // Ensure it is not in other programs
@@ -40,12 +40,12 @@ describe('FE-PORTAL-STUDENT-02A: Dynamic Navigation by Learning Program', () => 
     expect(icpLinks.find((l) => l.href === '/portal/siswa/hafalan')).toBeUndefined();
   });
 
-  it('includes "Cambridge & Portofolio" menu specifically for ICP program', () => {
+  it('includes "Jadwal & Portofolio ICP" menu specifically for ICP program', () => {
     const links = getStudentNavLinks('icp');
     const icpLink = links.find((l) => l.href === '/portal/siswa/cambridge');
 
     expect(icpLink).toBeDefined();
-    expect(icpLink?.name).toBe('Cambridge & Portofolio');
+    expect(icpLink?.name).toBe('Jadwal & Portofolio ICP');
     expect(icpLink?.badge).toBe('Cambridge');
 
     // Ensure it is not in reguler
@@ -53,12 +53,12 @@ describe('FE-PORTAL-STUDENT-02A: Dynamic Navigation by Learning Program', () => 
     expect(regulerLinks.find((l) => l.href === '/portal/siswa/cambridge')).toBeUndefined();
   });
 
-  it('includes "Target Mandiri & PPI" menu specifically for Inklusi program', () => {
+  it('includes "Program Inklusi & PPI" menu specifically for Inklusi program', () => {
     const links = getStudentNavLinks('inklusi');
     const inklusiLink = links.find((l) => l.href === '/portal/siswa/ppi');
 
     expect(inklusiLink).toBeDefined();
-    expect(inklusiLink?.name).toBe('Target Mandiri & PPI');
+    expect(inklusiLink?.name).toBe('Program Inklusi & PPI');
     expect(inklusiLink?.badge).toBe('PPI Aktif');
 
     // Ensure it is not in tahfidz
