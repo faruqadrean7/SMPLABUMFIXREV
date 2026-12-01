@@ -25,7 +25,7 @@ export default function OrtuBiayaPage() {
             {activeChild?.name} &middot; Informasi Virtual Account, panduan transfer, dan unggah slip konfirmasi.
           </>
         }
-        right={<ChildSwitcher children={children} activeId={activeChildId} onSelect={setActiveChildId} />}
+        right={<ChildSwitcher items={children} activeId={activeChildId} onSelect={setActiveChildId} />}
       />
 
       {activeChildId ? (

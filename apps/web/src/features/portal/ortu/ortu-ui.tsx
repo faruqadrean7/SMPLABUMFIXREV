@@ -79,19 +79,19 @@ export function OrtuPageHeader({
 
 /** Pemilih anak berbentuk pil, dipakai di beberapa halaman. */
 export function ChildSwitcher({
-  children,
+  items,
   activeId,
   onSelect,
 }: {
-  children: Array<{ id: string; name: string }>;
+  items: Array<{ id: string; name: string }>;
   activeId?: string;
   onSelect: (id: string) => void;
 }) {
-  if (children.length <= 1) return null;
+  if (items.length <= 1) return null;
 
   return (
     <div className="flex flex-wrap gap-1.5" role="group" aria-label="Pilih anak">
-      {children.map((c) => (
+      {items.map((c) => (
         <button
           key={c.id}
           type="button"

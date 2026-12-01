@@ -35,7 +35,7 @@ export default function OrtuNilaiPage() {
             {activeChild?.name} &middot; {activeChild?.class_name}
           </>
         }
-        right={<ChildSwitcher children={children} activeId={activeChildId} onSelect={setActiveChildId} />}
+        right={<ChildSwitcher items={children} activeId={activeChildId} onSelect={setActiveChildId} />}
       />
 
       <div className="flex flex-wrap gap-2">

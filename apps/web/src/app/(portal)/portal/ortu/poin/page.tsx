@@ -34,7 +34,7 @@ export default function OrtuPoinPage() {
             {activeChild?.name} &middot; {prestasi.length} prestasi &middot; {pelanggaran.length} pelanggaran
           </>
         }
-        right={<ChildSwitcher children={children} activeId={activeChildId} onSelect={setActiveChildId} />}
+        right={<ChildSwitcher items={children} activeId={activeChildId} onSelect={setActiveChildId} />}
       />
 
       <div className="grid grid-cols-2 gap-3 sm:max-w-md">
