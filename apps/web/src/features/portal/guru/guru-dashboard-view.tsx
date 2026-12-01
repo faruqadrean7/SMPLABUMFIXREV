@@ -171,7 +171,8 @@ export function GuruDashboardView() {
               </div>
               <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
                 <h1 className="text-lg sm:text-xl font-extrabold tracking-tight text-[#172B3A] truncate">
-                  Selamat Datang, {teacherName}
+                  <span className="font-medium text-[#718096]">Selamat Datang, </span>
+                  <span>{teacherName}</span>
                 </h1>
                 <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-[#12634F]/10 border border-[#12634F]/20 text-[#12634F]">
                   {roleLabel}
