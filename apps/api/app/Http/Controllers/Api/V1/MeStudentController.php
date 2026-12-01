@@ -138,6 +138,7 @@ class MeStudentController extends Controller
         $achievementsCount = Achievement::where('student_id', $student->id)->count();
 
         return $this->successResponse([
+            'id' => $student->id,
             'name' => $student->full_name,
             'nis' => $student->nis ?? '',
             'nisn' => $student->nisn ?? '',

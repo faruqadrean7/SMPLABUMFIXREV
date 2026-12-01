@@ -156,6 +156,12 @@ export function getStudentNavLinks(
       section: 'pembinaan',
     },
     {
+      name: 'Perizinan',
+      href: '/portal/siswa/perizinan',
+      icon: CalendarDays,
+      section: 'pembinaan',
+    },
+    {
       name: 'Konseling',
       href: '/portal/siswa/konseling',
       icon: HeartHandshake,
