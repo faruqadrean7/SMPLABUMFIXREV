@@ -99,18 +99,22 @@ export function StudentDashboardView() {
   return (
     <div className="flex flex-col gap-3.5 text-slate-900 portal-fade-up">
       {/* Playful hero greeting with Labi */}
-      <div className="siswa-hero siswa-card relative flex flex-col sm:flex-row sm:items-center gap-3.5 sm:gap-4 overflow-hidden p-4 sm:p-5 text-white shadow-md">
+      <div className="relative flex flex-col sm:flex-row sm:items-center gap-3.5 sm:gap-4 overflow-hidden rounded-2xl bg-gradient-to-r from-[#1d4ed8] via-[#2563eb] to-[#38bdf8] p-5 sm:p-6 text-white shadow-lg shadow-blue-900/15">
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute -right-10 -top-10 h-40 w-40 rounded-full bg-white/15 blur-xl"
+          className="pointer-events-none absolute -right-12 -top-12 h-48 w-48 rounded-full bg-white/15 blur-2xl"
         />
-        <div className="relative flex items-center gap-3.5 min-w-0 flex-1">
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute right-6 bottom-0 h-28 w-44 rounded-t-3xl bg-white/10 backdrop-blur-xs hidden md:block"
+        />
+        <div className="relative flex items-center gap-4 min-w-0 flex-1">
           <div className="shrink-0">
-            <Labi expression="wave" size={68} className="shrink-0" />
+            <Labi expression="wave" size={72} className="shrink-0 drop-shadow-md" />
           </div>
           <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-2">
-              <h1 className="truncate text-lg sm:text-xl font-extrabold tracking-tight">Halo, {name.split(' ')[0]}! 🌞</h1>
+              <h1 className="truncate text-xl sm:text-2xl font-extrabold tracking-tight">Halo, {name.split(' ')[0]}! 👋</h1>
               {data?.programBadge && (
                 <span className="inline-flex items-center gap-1 rounded-full border border-white/40 bg-white/20 px-2.5 py-0.5 text-[11px] font-bold text-white backdrop-blur-xs">
                   <Sparkles className="w-3 h-3 text-amber-200" />
@@ -118,8 +122,8 @@ export function StudentDashboardView() {
                 </span>
               )}
             </div>
-            <p className="mt-1 text-xs sm:text-sm font-medium text-white/90">{className} &middot; NIS {data?.nis || '-'}</p>
-            <div className="mt-2 inline-block rounded-2xl border border-white/30 bg-white/20 px-3 py-1.5 text-xs sm:text-sm font-semibold backdrop-blur-xs">
+            <p className="mt-1 text-xs sm:text-sm font-medium text-blue-50">{className} &middot; NIS {data?.nis || '-'}</p>
+            <div className="mt-2.5 inline-block rounded-full border border-white/30 bg-white/20 px-3.5 py-1.5 text-xs sm:text-sm font-semibold backdrop-blur-xs shadow-2xs">
               {greeting}
             </div>
           </div>

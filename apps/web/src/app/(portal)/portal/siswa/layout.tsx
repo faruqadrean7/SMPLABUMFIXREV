@@ -145,17 +145,17 @@ export default function StudentLayout({ children }: { children: React.ReactNode 
 
         {/* ─── SIDEBAR ─── */}
         <aside
-          className={`w-72 max-w-[85vw] border-r border-indigo-100 bg-white/95 backdrop-blur flex flex-col fixed inset-y-0 left-0 z-50 shadow-xl transition-transform duration-300 ease-out lg:z-30 lg:translate-x-0 lg:shadow-sm ${
+          className={`w-72 max-w-[85vw] border-r border-white/10 bg-gradient-to-b from-[#132347] via-[#172b58] to-[#112042] text-white flex flex-col fixed inset-y-0 left-0 z-50 shadow-2xl transition-transform duration-300 ease-out lg:z-30 lg:translate-x-0 ${
             isSidebarOpen ? 'translate-x-0' : '-translate-x-full'
           }`}
           aria-label="Menu navigasi siswa"
         >
           {/* Brand Header */}
-          <div className="px-5 py-4 border-b border-indigo-50 flex items-center gap-3">
+          <div className="px-5 py-4 border-b border-white/10 flex items-center gap-3">
             <SchoolLogo size={40} className="shadow-md" />
             <div className="min-w-0 flex-1">
-              <h1 className="font-extrabold text-sm text-slate-900 tracking-tight leading-tight">LABSCHOOL UM</h1>
-              <p className="text-xs text-indigo-500 font-semibold truncate">Portal Belajar Siswa</p>
+              <h1 className="font-extrabold text-sm text-white tracking-tight leading-tight">LABSCHOOL UM</h1>
+              <p className="text-xs text-sky-300 font-medium truncate">Portal Belajar Siswa</p>
             </div>
             <button
               type="button"
@@ -168,7 +168,7 @@ export default function StudentLayout({ children }: { children: React.ReactNode 
           </div>
 
           {/* Profil Siswa Card with Real Avatar */}
-          <div className="mx-4 my-3 p-3 bg-gradient-to-br from-indigo-50 to-sky-50 rounded-2xl border border-indigo-100 space-y-2.5 relative overflow-hidden">
+          <div className="mx-4 my-3.5 p-3.5 bg-white text-slate-900 rounded-2xl border border-white/20 space-y-2.5 relative overflow-hidden shadow-lg">
             <div className="absolute -right-2 -top-1 opacity-90 pointer-events-none">
               <Labi expression="wave" size={54} />
             </div>
@@ -224,7 +224,7 @@ export default function StudentLayout({ children }: { children: React.ReactNode 
 
           {/* Navigation Menu */}
           <nav className="flex-1 px-3 py-2 space-y-1 overflow-y-auto">
-            <div className="px-3.5 py-1.5 text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+            <div className="px-3.5 py-1.5 text-[10px] font-bold uppercase tracking-wider text-slate-400/90">
               Menu Pembelajaran Siswa
             </div>
             {navLinks.map((link) => {
@@ -238,20 +238,20 @@ export default function StudentLayout({ children }: { children: React.ReactNode 
                 <Link
                   key={link.href}
                   href={link.href}
-                  className={`flex items-center justify-between px-3.5 py-2.5 rounded-2xl text-sm transition-all ${
+                  className={`flex items-center justify-between px-3.5 py-2.5 rounded-xl text-sm transition-all ${
                     isActive
-                      ? 'siswa-hero text-white font-semibold shadow-md'
-                      : 'text-slate-600 hover:bg-indigo-50 hover:text-indigo-900 font-medium'
+                      ? 'bg-gradient-to-r from-[#2563eb] to-[#3b82f6] text-white font-semibold shadow-md shadow-blue-950/40'
+                      : 'text-slate-200/85 hover:bg-white/10 hover:text-white font-medium'
                   }`}
                 >
                   <div className="flex items-center gap-3 min-w-0">
-                    <Icon className={`w-4 h-4 shrink-0 ${isActive ? 'text-white' : 'text-slate-500'}`} />
+                    <Icon className={`w-4 h-4 shrink-0 ${isActive ? 'text-white' : 'text-slate-300'}`} />
                     <span className="leading-snug">{link.name}</span>
                   </div>
                   {link.badge && (
                     <span
-                      className={`ml-2 px-2.5 py-0.5 rounded-full text-xs font-semibold shrink-0 ${
-                        isActive ? 'bg-white text-blue-950 font-bold shadow-2xs' : link.badgeColor || 'bg-slate-200 text-slate-800'
+                      className={`ml-2 px-2.5 py-0.5 rounded-full text-[11px] font-semibold shrink-0 ${
+                        isActive ? 'bg-white text-blue-950 font-bold shadow-2xs' : link.badgeColor || 'bg-white/15 text-white'
                       }`}
                     >
                       {link.badge}
@@ -263,27 +263,27 @@ export default function StudentLayout({ children }: { children: React.ReactNode 
           </nav>
 
           {/* Bottom Sidebar Profil, RoleSwitcher Berbasis Izin, & Logout */}
-          <div className="p-3 border-t border-slate-200 bg-white space-y-2.5">
-            <div className="flex items-center gap-2.5 p-2 rounded-xl bg-slate-50 border border-slate-200">
+          <div className="p-3 border-t border-white/10 bg-[#0f1c3a]/80 space-y-2.5">
+            <div className="flex items-center gap-2.5 p-2 rounded-xl bg-white/10 border border-white/15">
               {studentAvatar ? (
                 <img
                   src={studentAvatar}
                   alt={studentName}
-                  className="w-9 h-9 rounded-full object-cover border border-slate-200 shrink-0 shadow-2xs"
+                  className="w-9 h-9 rounded-full object-cover border border-white/25 shrink-0 shadow-2xs"
                 />
               ) : (
-                <div className="w-9 h-9 rounded-full bg-blue-900 text-white font-bold flex items-center justify-center text-xs shrink-0 shadow-2xs">
+                <div className="w-9 h-9 rounded-full bg-blue-600 text-white font-bold flex items-center justify-center text-xs shrink-0 shadow-2xs">
                   {studentInitials}
                 </div>
               )}
               <div className="min-w-0 flex-1">
-                <p className="text-xs font-semibold text-slate-900 truncate">{studentName}</p>
-                <p className="text-[11px] text-slate-500 truncate">{studentClass}</p>
+                <p className="text-xs font-semibold text-white truncate">{studentName}</p>
+                <p className="text-[11px] text-slate-300 truncate">{studentClass}</p>
               </div>
               <button
                 type="button"
                 onClick={() => logout()}
-                className="p-1.5 rounded-lg text-rose-600 hover:bg-rose-50 transition-colors shrink-0 cursor-pointer"
+                className="p-1.5 rounded-lg text-rose-300 hover:bg-rose-500/20 hover:text-rose-200 transition-colors shrink-0 cursor-pointer"
                 aria-label="Keluar Akun Siswa"
                 title="Keluar Akun Siswa"
               >
