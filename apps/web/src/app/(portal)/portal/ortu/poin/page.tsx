@@ -5,6 +5,8 @@ import { useGuardian } from '@/lib/guardian-context';
 import { LoadingSpinner } from '@/components/shared/loading-spinner';
 import { ErrorState } from '@/components/shared/error-state';
 import { EmptyState } from '@/components/shared/empty-state';
+import { Award } from 'lucide-react';
+import { ChildSwitcher, OrtuPageHeader, OrtuPanel, OrtuStatTile } from '@/features/portal/ortu/ortu-ui';
 
 function fmt(value?: string): string {
   if (!value) return '';
@@ -24,30 +26,29 @@ export default function OrtuPoinPage() {
 
   return (
     <div className="flex flex-col gap-3.5 text-slate-900">
-      <div className="bg-white border border-slate-200 rounded-xl p-4 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <div className="min-w-0">
-          <h1 className="text-lg font-extrabold tracking-tight">Poin Sikap &amp; Kedisiplinan</h1>
-          <p className="text-xs text-slate-600 mt-0.5">{activeChild?.name} &middot; {prestasi.length} prestasi &middot; {pelanggaran.length} pelanggaran</p>
-        </div>
-        {children.length > 1 && (
-          <div className="flex flex-wrap gap-1.5">
-            {children.map((c) => (
-              <button key={c.id} type="button" onClick={() => setActiveChildId(c.id)}
-                className={'px-3 py-1.5 rounded-lg text-xs font-bold border transition-colors ' + (c.id === activeChildId ? 'bg-blue-900 text-white border-blue-900' : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-100')}>
-                {c.name}
-              </button>
-            ))}
-          </div>
-        )}
+      <OrtuPageHeader
+        icon={<Award className="h-4 w-4" />}
+        title="Poin Sikap & Kedisiplinan"
+        description={
+          <>
+            {activeChild?.name} &middot; {prestasi.length} prestasi &middot; {pelanggaran.length} pelanggaran
+          </>
+        }
+        right={<ChildSwitcher children={children} activeId={activeChildId} onSelect={setActiveChildId} />}
+      />
+
+      <div className="grid grid-cols-2 gap-3 sm:max-w-md">
+        <OrtuStatTile label="Prestasi" value={String(prestasi.length)} sub="Catatan positif" tone="emerald" />
+        <OrtuStatTile label="Pelanggaran" value={String(pelanggaran.length)} sub="Catatan negatif" tone="rose" />
       </div>
 
-      <div className="bg-white border border-slate-200 rounded-xl p-3.5 shadow-xs">
+      <OrtuPanel tone="violet" icon={<Award className="h-4 w-4" />} title="Riwayat Poin Sikap">
         {points.length === 0 ? (
           <EmptyState title="Belum ada catatan poin" description="Belum ada poin prestasi maupun pelanggaran tercatat." />
         ) : (
           <div className="space-y-2">
             {points.map((p) => (
-              <div key={p.id} className={'p-3 rounded-xl border bg-white border-l-4 ' + (p.kind === 'prestasi' ? 'border-slate-200 border-l-emerald-700' : 'border-slate-200 border-l-rose-600')}>
+              <div key={p.id} className={'rounded-xl bg-white px-3 py-2.5 ring-1 ring-slate-900/5 border-l-4 ' + (p.kind === 'prestasi' ? 'border-l-emerald-600' : 'border-l-rose-600')}>
                 <div className="flex items-center justify-between gap-2">
                   <div className="min-w-0">
                     <h4 className="text-sm font-bold truncate">{p.title}</h4>
@@ -62,7 +63,7 @@ export default function OrtuPoinPage() {
             ))}
           </div>
         )}
-      </div>
+      </OrtuPanel>
     </div>
   );
 }

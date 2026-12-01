@@ -1,10 +1,11 @@
 'use client';
 
 import React from 'react';
-import { Activity, ChevronLeft, ChevronRight, History } from 'lucide-react';
+import { Activity, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, History, Bot } from 'lucide-react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import type { ActivityFeedData } from '../types';
+import { actionCategory, humanizeAction, humanizeEntity, isSystemAction } from './activity-labels';
 
 interface ActivityFeedProps {
   data?: ActivityFeedData;
@@ -28,25 +29,8 @@ function relativeTime(value: string | null): string {
   return date.toLocaleDateString('id-ID', { day: '2-digit', month: 'short', year: 'numeric' });
 }
 
-const actionLabel: Record<string, string> = {
-  create: 'menambahkan',
-  update: 'memperbarui',
-  delete: 'menghapus',
-  login: 'masuk',
-  logout: 'keluar',
-  approve: 'menyetujui',
-  reject: 'menolak',
-  verify: 'memverifikasi',
-  decision: 'memutuskan',
-  export: 'mengekspor',
-  import: 'mengimpor',
-  restore: 'memulihkan',
-};
-
-/** Aksi audit nyata berbentuk `domain.verb` (mis. `executive.approval.decision`). */
-function actionText(action: string): string {
-  const tail = action.split('.').pop() ?? action;
-  return actionLabel[tail] ?? actionLabel[action] ?? action;
+function formatNumber(value: number): string {
+  return new Intl.NumberFormat('id-ID').format(value);
 }
 
 export function ActivityFeed({ data, loading, error, page, onPageChange }: ActivityFeedProps) {
@@ -60,7 +44,7 @@ export function ActivityFeed({ data, loading, error, page, onPageChange }: Activ
           <div>
             <CardTitle className="text-base font-bold text-slate-900">Aktivitas Terbaru</CardTitle>
             <CardDescription className="text-xs text-slate-600">
-              Jejak audit resmi, dibatasi pada sekolah dan data yang aman ditampilkan.
+              Jejak audit resmi dalam bahasa yang mudah dibaca.
             </CardDescription>
           </div>
           <History className="h-4 w-4 shrink-0 text-slate-400" aria-hidden="true" />
@@ -72,7 +56,7 @@ export function ActivityFeed({ data, loading, error, page, onPageChange }: Activ
           <div className="space-y-2" aria-busy="true" aria-live="polite">
             <span className="sr-only">Memuat aktivitas terbaru…</span>
             {[0, 1, 2, 3].map((i) => (
-              <div key={i} className="h-9 animate-pulse rounded bg-slate-100" />
+              <div key={i} className="h-11 animate-pulse rounded bg-slate-100" />
             ))}
           </div>
         ) : error ? (
@@ -83,55 +67,110 @@ export function ActivityFeed({ data, loading, error, page, onPageChange }: Activ
             <p className="text-xs font-medium text-slate-600">Belum ada aktivitas tercatat.</p>
           </div>
         ) : (
-          <ul className="divide-y divide-slate-100">
-            {items.map((item) => (
-              <li key={item.id} className="flex items-start justify-between gap-3 py-2 first:pt-0 last:pb-0">
-                <div className="min-w-0">
-                  <p className="truncate text-xs text-slate-800">
-                    <span className="font-semibold">{item.actor_name}</span>{' '}
-                    {actionText(item.action)}{' '}
-                    <span className="font-medium text-slate-700">{item.entity}</span>
-                    {item.actor_role ? (
-                      <span className="ml-1 text-[10px] uppercase tracking-wide text-slate-400">({item.actor_role})</span>
+          <ul className="space-y-1.5">
+            {items.map((item) => {
+              const system = isSystemAction(item.actor_name);
+              const actor = system ? 'Sistem' : item.actor_name;
+              const category = actionCategory(item.action);
+
+              return (
+                <li
+                  key={item.id}
+                  className="rounded-lg border border-slate-100 bg-white px-2.5 py-2"
+                  title={`${item.action}${item.entity ? ` · ${item.entity}` : ''}`}
+                >
+                  <p className="text-xs leading-snug text-slate-800">
+                    <span className="inline-flex items-center gap-1 font-semibold">
+                      {system ? <Bot className="h-3 w-3 text-slate-400" aria-hidden="true" /> : null}
+                      {actor}
+                    </span>{' '}
+                    <span className="text-slate-600">{humanizeAction(item.action)}</span>
+                    {humanizeEntity(item.entity) ? (
+                      <>
+                        {' '}
+                        <span className="font-medium text-slate-800">{humanizeEntity(item.entity)}</span>
+                      </>
                     ) : null}
                   </p>
-                  <p className="text-[10px] text-slate-400">{relativeTime(item.created_at)}</p>
-                </div>
-                <span className="shrink-0 rounded bg-slate-50 px-1.5 py-0.5 text-[10px] text-slate-500">
-                  {item.action}
-                </span>
-              </li>
-            ))}
+
+                  <div className="mt-1 flex flex-wrap items-center gap-1.5">
+                    <span className="rounded-full bg-slate-100 px-1.5 py-0.5 text-[10px] font-medium text-slate-600">
+                      {category}
+                    </span>
+                    {item.actor_role && !system ? (
+                      <span className="rounded-full bg-blue-50 px-1.5 py-0.5 text-[10px] font-medium uppercase tracking-wide text-blue-700">
+                        {item.actor_role.replace(/_/g, ' ')}
+                      </span>
+                    ) : null}
+                    {system ? (
+                      <span className="rounded-full bg-emerald-50 px-1.5 py-0.5 text-[10px] font-medium text-emerald-700">
+                        otomatis
+                      </span>
+                    ) : null}
+                    <span className="text-[10px] text-slate-400">{relativeTime(item.created_at)}</span>
+                  </div>
+                </li>
+              );
+            })}
           </ul>
         )}
 
-        {meta && meta.last_page > 1 ? (
-          <nav className="flex items-center justify-between border-t border-slate-100 pt-2" aria-label="Navigasi halaman aktivitas">
-            <Button
-              variant="outline"
-              size="sm"
-              className="h-7 px-2 text-[11px]"
-              onClick={() => onPageChange(Math.max(1, page - 1))}
-              disabled={page <= 1 || loading}
-              aria-label="Halaman aktivitas sebelumnya"
-            >
-              <ChevronLeft className="h-3.5 w-3.5" aria-hidden="true" />
-              Sebelumnya
-            </Button>
+        {meta && meta.total > 0 ? (
+          <nav
+            className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-2"
+            aria-label="Navigasi halaman aktivitas"
+          >
+            <div className="flex items-center gap-1">
+              <Button
+                variant="outline"
+                size="sm"
+                className="h-7 w-7 p-0"
+                onClick={() => onPageChange(1)}
+                disabled={page <= 1 || loading}
+                aria-label="Halaman pertama"
+              >
+                <ChevronsLeft className="h-3.5 w-3.5" aria-hidden="true" />
+              </Button>
+              <Button
+                variant="outline"
+                size="sm"
+                className="h-7 px-2 text-[11px]"
+                onClick={() => onPageChange(Math.max(1, page - 1))}
+                disabled={page <= 1 || loading}
+                aria-label="Halaman aktivitas sebelumnya"
+              >
+                <ChevronLeft className="h-3.5 w-3.5" aria-hidden="true" />
+                Sebelumnya
+              </Button>
+            </div>
+
             <span className="text-[11px] text-slate-500" aria-live="polite">
-              Halaman {meta.current_page} dari {meta.last_page} • {meta.total} entri
+              Halaman {formatNumber(meta.current_page)} dari {formatNumber(meta.last_page)} · {formatNumber(meta.total)} entri
             </span>
-            <Button
-              variant="outline"
-              size="sm"
-              className="h-7 px-2 text-[11px]"
-              onClick={() => onPageChange(Math.min(meta.last_page, page + 1))}
-              disabled={page >= meta.last_page || loading}
-              aria-label="Halaman aktivitas berikutnya"
-            >
-              Berikutnya
-              <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
-            </Button>
+
+            <div className="flex items-center gap-1">
+              <Button
+                variant="outline"
+                size="sm"
+                className="h-7 px-2 text-[11px]"
+                onClick={() => onPageChange(Math.min(meta.last_page, page + 1))}
+                disabled={page >= meta.last_page || loading}
+                aria-label="Halaman aktivitas berikutnya"
+              >
+                Berikutnya
+                <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
+              </Button>
+              <Button
+                variant="outline"
+                size="sm"
+                className="h-7 w-7 p-0"
+                onClick={() => onPageChange(meta.last_page)}
+                disabled={page >= meta.last_page || loading}
+                aria-label="Halaman terakhir"
+              >
+                <ChevronsRight className="h-3.5 w-3.5" aria-hidden="true" />
+              </Button>
+            </div>
           </nav>
         ) : null}
       </CardContent>

@@ -34,8 +34,10 @@ Route::middleware('auth:sanctum')->group(function () {
         ->middleware('permission:dashboard.executive,executive.dashboard.view,principal');
     Route::get('/dashboard/executive/filters', [DashboardController::class, 'executiveFilters'])
         ->middleware('permission:dashboard.executive,executive.dashboard.view,principal');
+    // Kebijakan audit: jejak audit mentah hanya untuk pemegang izin `audit.read`
+    // (principal, admin, admin_tu, bendahara) — bukan seluruh pemegang dashboard eksekutif.
     Route::get('/dashboard/executive/activity', [DashboardController::class, 'executiveActivity'])
-        ->middleware('permission:audit.read,dashboard.executive,executive.dashboard.view,principal');
+        ->middleware('permission:audit.read,principal,admin_tu,bendahara');
     Route::get('/dashboard/executive/drilldown', [DashboardController::class, 'executiveDrilldown'])
         ->middleware('permission:dashboard.executive,executive.dashboard.view,principal');
     Route::get('/dashboard/teacher', [DashboardController::class, 'teacher']);

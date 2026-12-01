@@ -37,6 +37,8 @@ export default function AdminDashboardPage() {
     'principal',
   ]);
 
+  const canViewActivity = hasPermission(user, ['audit.read']);
+
   const canManageApprovals =
     !isReadOnly &&
     (hasPermission(user, ['executive.approval.manage']) ||
@@ -45,7 +47,11 @@ export default function AdminDashboardPage() {
   if (canViewExecutive) {
     return (
       <div data-testid="dashboard-executive-view">
-        <AdminCommandCenter userName={displayName} canManageApprovals={canManageApprovals} />
+        <AdminCommandCenter
+          userName={displayName}
+          canManageApprovals={canManageApprovals}
+          canViewActivity={canViewActivity}
+        />
       </div>
     );
   }

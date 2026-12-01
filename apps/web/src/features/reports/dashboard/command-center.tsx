@@ -41,6 +41,8 @@ import { BarList, ChartTableFallback, TrendChart } from './charts';
 interface CommandCenterProps {
   userName: string;
   canManageApprovals: boolean;
+  /** Hanya pemegang izin `audit.read` yang boleh melihat jejak audit mentah. */
+  canViewActivity?: boolean;
 }
 
 type TabKey = 'ringkasan' | 'analitik' | 'persetujuan' | 'aktivitas';
@@ -80,7 +82,7 @@ function formatPercent(value: number | null | undefined): string {
   return `${value.toLocaleString('id-ID', { maximumFractionDigits: 1 })}%`;
 }
 
-export function AdminCommandCenter({ userName, canManageApprovals }: CommandCenterProps) {
+export function AdminCommandCenter({ userName, canManageApprovals, canViewActivity = true }: CommandCenterProps) {
   const queryClient = useQueryClient();
   const [filters, setFilters] = useState<DashboardFilterParams>(() => readStoredFilters());
   const [tab, setTab] = useState<TabKey>('ringkasan');
@@ -135,7 +137,7 @@ export function AdminCommandCenter({ userName, canManageApprovals }: CommandCent
   const activityQuery = useQuery({
     queryKey: ['exec', 'activity', filters, activityPage],
     queryFn: async () => (await reportsApi.getExecutiveActivity({ ...filters, page: activityPage, per_page: 8 })).data,
-    enabled: tab === 'aktivitas' || tab === 'ringkasan',
+    enabled: canViewActivity && (tab === 'aktivitas' || tab === 'ringkasan'),
   });
 
   const reviewMutation = useMutation({
@@ -287,7 +289,7 @@ export function AdminCommandCenter({ userName, canManageApprovals }: CommandCent
 
       {/* Tabs */}
       <div role="tablist" aria-label="Bagian dashboard" className="flex flex-wrap gap-1 border-b border-slate-200">
-        {TABS.map((t) => {
+        {TABS.filter((t) => t.key !== 'aktivitas' || canViewActivity).map((t) => {
           const selected = tab === t.key;
           return (
             <button
@@ -469,13 +471,15 @@ export function AdminCommandCenter({ userName, canManageApprovals }: CommandCent
                 loading={alertsQuery.isLoading}
                 error={alertsQuery.isError ? 'Gagal memuat peringatan.' : null}
               />
-              <ActivityFeed
-                data={activity}
-                loading={activityQuery.isLoading}
-                error={activityQuery.isError ? 'Gagal memuat aktivitas.' : null}
-                page={activityPage}
-                onPageChange={setActivityPage}
-              />
+              {canViewActivity ? (
+                <ActivityFeed
+                  data={activity}
+                  loading={activityQuery.isLoading}
+                  error={activityQuery.isError ? 'Gagal memuat aktivitas.' : null}
+                  page={activityPage}
+                  onPageChange={setActivityPage}
+                />
+              ) : null}
             </div>
           </div>
         </div>

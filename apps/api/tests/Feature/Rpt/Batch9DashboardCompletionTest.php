@@ -399,6 +399,27 @@ class Batch9DashboardCompletionTest extends TestCase
             ->assertStatus(403);
     }
 
+    /**
+     * Kebijakan akses audit: jejak audit mentah hanya untuk pemegang izin `audit.read`.
+     * Role yang hanya punya akses dashboard eksekutif tidak boleh membacanya.
+     */
+    public function test_activity_feed_requires_audit_read_permission(): void
+    {
+        $ctx = $this->makeContext('SMP Audit Policy');
+        $principal = $this->createExecutiveUser('principal', $ctx['school']->id);
+        $viewer = $this->createExecutiveUser('waka_test', $ctx['school']->id);
+
+        Cache::flush();
+
+        $this->actingAs($viewer)
+            ->getJson('/api/v1/dashboard/executive/activity')
+            ->assertStatus(403);
+
+        $this->actingAs($principal)
+            ->getJson('/api/v1/dashboard/executive/activity')
+            ->assertOk();
+    }
+
     public function test_activity_feed_supports_entity_filter(): void
     {
         $ctx = $this->makeContext('SMP Activity');

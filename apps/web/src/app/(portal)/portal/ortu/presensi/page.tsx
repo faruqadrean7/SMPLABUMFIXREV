@@ -146,7 +146,7 @@ export default function GuardianPresensiPage() {
   return (
     <div className="flex flex-col gap-3.5 max-w-full xl:h-[calc(100vh-112px)] xl:overflow-hidden">
       {/* ─── 1. HEADER BAR (DESKTOP MAXIMIZED & WELL-PROPORTIONED) ─── */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 shrink-0">
+      <div className="flex shrink-0 flex-col justify-between gap-3 rounded-2xl bg-white p-4 shadow-sm shadow-slate-900/5 ring-1 ring-slate-900/5 sm:flex-row sm:items-center">
         <div>
           <div className="flex items-center gap-2.5">
             <h1 className="text-xl font-extrabold text-slate-900 tracking-tight">
@@ -176,7 +176,7 @@ export default function GuardianPresensiPage() {
       {/* ─── 2. REKAPITULASI SEMESTER (PROPORTIONED DESKTOP CARDS - NO EMPTY VOID) ─── */}
       <div className="grid grid-cols-1 xl:grid-cols-12 gap-3 shrink-0">
         {/* Panel 1: Akumulasi Kehadiran (Hero Card - 4 Cols) */}
-        <div className="xl:col-span-4 bg-white border border-slate-200/90 rounded-2xl p-4 shadow-xs flex flex-col justify-between">
+        <div className="xl:col-span-4 rounded-2xl bg-white shadow-sm shadow-slate-900/5 ring-1 ring-slate-900/5 p-4 shadow-xs flex flex-col justify-between">
           <div className="flex items-center justify-between pb-2.5 border-b border-slate-100">
             <div className="flex items-center gap-2.5">
               <div className="w-8 h-8 rounded-xl bg-emerald-100 text-emerald-800 flex items-center justify-center shrink-0 border border-emerald-200">
@@ -220,7 +220,7 @@ export default function GuardianPresensiPage() {
           <div className={`p-2.5 rounded-xl border flex items-center justify-between gap-2 text-xs ${
             activeChild.gate_attendance_today.status === 'hadir' ? 'bg-emerald-50/70 border-emerald-200 text-slate-900' :
             activeChild.gate_attendance_today.status === 'sakit' ? 'bg-amber-50/70 border-amber-200 text-slate-900' :
-            activeChild.gate_attendance_today.status === 'izin' ? 'bg-blue-50/70 border-blue-200 text-slate-900' :
+            activeChild.gate_attendance_today.status === 'izin' ? 'bg-emerald-50/70 border-emerald-200 text-slate-900' :
             'bg-rose-50/70 border-rose-200 text-slate-900'
           }`}>
             <div className="flex items-center gap-2 min-w-0">
@@ -233,7 +233,7 @@ export default function GuardianPresensiPage() {
             <span className={`px-2 py-0.5 rounded-md text-xs font-bold shrink-0 uppercase tracking-wide ${
               activeChild.gate_attendance_today.status === 'hadir' ? 'bg-emerald-800 text-white' :
               activeChild.gate_attendance_today.status === 'sakit' ? 'bg-amber-600 text-white' :
-              activeChild.gate_attendance_today.status === 'izin' ? 'bg-blue-800 text-white' :
+              activeChild.gate_attendance_today.status === 'izin' ? 'bg-emerald-700 text-white' :
               'bg-rose-700 text-white'
             }`}>
               {activeChild.gate_attendance_today.status}
@@ -244,7 +244,7 @@ export default function GuardianPresensiPage() {
         {/* Panel 2: 5 Metrik Presensi dalam 1 Baris Seimbang (8 Cols, Rich Font & Spacing) */}
         <div className="xl:col-span-8 grid grid-cols-2 sm:grid-cols-5 gap-3">
           {/* 1. Hadir Fisik */}
-          <div className="bg-white border border-slate-200/90 rounded-2xl p-3.5 shadow-xs flex flex-col justify-between hover:border-slate-300 transition-all">
+          <div className="rounded-2xl bg-white shadow-sm shadow-slate-900/5 ring-1 ring-slate-900/5 p-3.5 shadow-xs flex flex-col justify-between hover:shadow-md transition-all">
             <div className="flex items-center justify-between">
               <span className="text-xs font-bold text-slate-700 uppercase tracking-wider truncate">Hadir Fisik</span>
               <div className="w-8 h-8 rounded-xl bg-emerald-100 text-emerald-800 flex items-center justify-center shrink-0 border border-emerald-200">
@@ -263,7 +263,7 @@ export default function GuardianPresensiPage() {
           </div>
 
           {/* 2. Izin Sakit */}
-          <div className="bg-white border border-slate-200/90 rounded-2xl p-3.5 shadow-xs flex flex-col justify-between hover:border-slate-300 transition-all">
+          <div className="rounded-2xl bg-white shadow-sm shadow-slate-900/5 ring-1 ring-slate-900/5 p-3.5 shadow-xs flex flex-col justify-between hover:shadow-md transition-all">
             <div className="flex items-center justify-between">
               <span className="text-xs font-bold text-slate-700 uppercase tracking-wider truncate">Izin Sakit</span>
               <div className="w-8 h-8 rounded-xl bg-amber-100 text-amber-800 flex items-center justify-center shrink-0 border border-amber-200">
@@ -286,10 +286,10 @@ export default function GuardianPresensiPage() {
           </div>
 
           {/* 3. Izin Resmi */}
-          <div className="bg-white border border-slate-200/90 rounded-2xl p-3.5 shadow-xs flex flex-col justify-between hover:border-slate-300 transition-all">
+          <div className="rounded-2xl bg-white shadow-sm shadow-slate-900/5 ring-1 ring-slate-900/5 p-3.5 shadow-xs flex flex-col justify-between hover:shadow-md transition-all">
             <div className="flex items-center justify-between">
               <span className="text-xs font-bold text-slate-700 uppercase tracking-wider truncate">Izin Resmi</span>
-              <div className="w-8 h-8 rounded-xl bg-blue-100 text-blue-800 flex items-center justify-center shrink-0 border border-blue-200">
+              <div className="w-8 h-8 rounded-xl bg-emerald-100 text-emerald-700 flex items-center justify-center shrink-0 border border-emerald-200">
                 <FileText className="w-4 h-4" />
               </div>
             </div>
@@ -301,7 +301,7 @@ export default function GuardianPresensiPage() {
             <div className="pt-2 border-t border-slate-100 flex items-center justify-between">
               <span className="text-xs font-medium text-slate-500">Surat Ortu</span>
               <span className={`px-2 py-0.5 rounded-md text-xs font-semibold ${
-                activeChild.attendance_recap.izin > 0 ? 'bg-blue-800 text-white' : 'bg-slate-800 text-white'
+                activeChild.attendance_recap.izin > 0 ? 'bg-emerald-700 text-white' : 'bg-slate-800 text-white'
               }`}>
                 {activeChild.attendance_recap.izin > 0 ? 'Disetujui' : 'Nihil'}
               </span>
@@ -309,7 +309,7 @@ export default function GuardianPresensiPage() {
           </div>
 
           {/* 4. Terlambat Masuk */}
-          <div className="bg-white border border-slate-200/90 rounded-2xl p-3.5 shadow-xs flex flex-col justify-between hover:border-slate-300 transition-all">
+          <div className="rounded-2xl bg-white shadow-sm shadow-slate-900/5 ring-1 ring-slate-900/5 p-3.5 shadow-xs flex flex-col justify-between hover:shadow-md transition-all">
             <div className="flex items-center justify-between">
               <span className="text-xs font-bold text-slate-700 uppercase tracking-wider truncate">Terlambat</span>
               <div className="w-8 h-8 rounded-xl bg-rose-100 text-rose-800 flex items-center justify-center shrink-0 border border-rose-200">
@@ -332,7 +332,7 @@ export default function GuardianPresensiPage() {
           </div>
 
           {/* 5. Tanpa Keterangan */}
-          <div className="bg-white border border-slate-200/90 rounded-2xl p-3.5 shadow-xs flex flex-col justify-between hover:border-slate-300 transition-all">
+          <div className="rounded-2xl bg-white shadow-sm shadow-slate-900/5 ring-1 ring-slate-900/5 p-3.5 shadow-xs flex flex-col justify-between hover:shadow-md transition-all">
             <div className="flex items-center justify-between">
               <span className="text-xs font-bold text-slate-700 uppercase tracking-wider truncate">Tanpa Ket.</span>
               <div className="w-8 h-8 rounded-xl bg-slate-100 text-slate-700 flex items-center justify-center shrink-0 border border-slate-200">
@@ -359,7 +359,7 @@ export default function GuardianPresensiPage() {
       {/* ─── 3. DUA KOLOM: KALENDER PRESENSI & RIWAYAT SURAT IZIN (MAXIMIZED DESKTOP) ─── */}
       <div className="xl:flex-1 xl:min-h-0 grid grid-cols-1 lg:grid-cols-12 gap-3.5">
         {/* KOLOM KIRI: KALENDER PRESENSI BULANAN (7 COLS) */}
-        <div className="lg:col-span-7 bg-white border border-slate-200/90 rounded-2xl p-4 shadow-xs flex flex-col h-full min-h-97.5">
+        <div className="lg:col-span-7 rounded-2xl bg-white shadow-sm shadow-slate-900/5 ring-1 ring-slate-900/5 p-4 shadow-xs flex flex-col h-full min-h-97.5">
           {/* Header Bar dengan View Toggle */}
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-slate-100 shrink-0">
             <div>
@@ -448,7 +448,7 @@ export default function GuardianPresensiPage() {
                     badgeBg = 'bg-amber-600 text-white';
                     statusText = 'Sakit';
                   } else if (day.status === 'izin') {
-                    badgeBg = 'bg-blue-800 text-white';
+                    badgeBg = 'bg-emerald-700 text-white';
                     statusText = 'Izin';
                   } else if (day.status === 'terlambat') {
                     badgeBg = 'bg-rose-700 text-white';
@@ -470,7 +470,7 @@ export default function GuardianPresensiPage() {
                           ? 'border-emerald-600 bg-emerald-50/50 hover:bg-emerald-50'
                           : day.status === 'libur'
                           ? 'border-slate-200/60 bg-slate-50/60 hover:bg-slate-100/60'
-                          : 'border-slate-200 bg-white hover:border-slate-300 hover:bg-slate-50/80'
+                          : 'border-slate-200 bg-white hover:shadow-md hover:bg-slate-50/80'
                       }`}
                     >
                       <div className="flex items-center justify-between w-full">
@@ -507,7 +507,7 @@ export default function GuardianPresensiPage() {
               </div>
 
               {/* Selected Date Detail Banner (Fills bottom cleanly, zero dead space) */}
-              <div className="mt-2.5 p-3 rounded-xl bg-slate-50 border border-slate-200/90 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shrink-0">
+              <div className="mt-2.5 p-3 rounded-xl bg-slate-50 border border-slate-200/90 flex shrink-0 flex-col justify-between gap-3 rounded-2xl bg-white p-4 shadow-sm shadow-slate-900/5 ring-1 ring-slate-900/5 sm:flex-row sm:items-center">
                 <div className="flex items-center gap-3">
                   <div className="w-9 h-9 rounded-xl bg-white border border-slate-200 flex items-center justify-center font-bold text-slate-800 shrink-0 text-sm shadow-2xs">
                     {selectedDayData.day_number}
@@ -520,7 +520,7 @@ export default function GuardianPresensiPage() {
                       <span className={`px-2 py-0.5 rounded text-xs font-bold uppercase ${
                         selectedDayData.status === 'hadir' ? 'bg-emerald-800 text-white' :
                         selectedDayData.status === 'sakit' ? 'bg-amber-600 text-white' :
-                        selectedDayData.status === 'izin' ? 'bg-blue-800 text-white' :
+                        selectedDayData.status === 'izin' ? 'bg-emerald-700 text-white' :
                         selectedDayData.status === 'terlambat' ? 'bg-rose-700 text-white' : 'bg-slate-600 text-white'
                       }`}>
                         {selectedDayData.status}
@@ -591,7 +591,7 @@ export default function GuardianPresensiPage() {
                         badge = 'bg-amber-600 text-white';
                         label = 'Sakit';
                       } else if (day.status === 'izin') {
-                        badge = 'bg-blue-800 text-white';
+                        badge = 'bg-emerald-700 text-white';
                         label = 'Izin';
                       } else if (day.status === 'terlambat') {
                         badge = 'bg-rose-700 text-white';
@@ -632,7 +632,7 @@ export default function GuardianPresensiPage() {
         </div>
 
         {/* KOLOM KANAN: RIWAYAT PERIZINAN & LAYANAN WALI MURID (5 COLS - NO DEAD VOID) */}
-        <div className="lg:col-span-5 bg-white border border-slate-200/90 rounded-2xl p-4 shadow-xs flex flex-col h-full min-h-97.5 justify-between">
+        <div className="lg:col-span-5 rounded-2xl bg-white shadow-sm shadow-slate-900/5 ring-1 ring-slate-900/5 p-4 shadow-xs flex flex-col h-full min-h-97.5 justify-between">
           <div className="flex items-center justify-between pb-3 border-b border-slate-100 shrink-0">
             <div>
               <h2 className="text-sm font-bold text-slate-900 tracking-tight">
@@ -663,15 +663,15 @@ export default function GuardianPresensiPage() {
                 return (
                   <div 
                     key={req.id}
-                    className={`bg-white rounded-xl p-3 border border-slate-200/90 shadow-xs hover:shadow-sm transition-all border-l-4 ${
-                      isSakit ? 'border-l-amber-500' : 'border-l-blue-600'
+                    className={`rounded-2xl bg-white p-3 shadow-sm shadow-slate-900/5 ring-1 ring-slate-900/5 transition-all hover:shadow-md border-l-4 ${
+                      isSakit ? 'border-l-amber-500' : 'border-l-sky-600'
                     }`}
                   >
                     {/* Header Row: Type Badge, Index #, and Submission Timestamp */}
                     <div className="flex items-center justify-between pb-1.5 mb-1.5 border-b border-slate-100">
                       <div className="flex items-center gap-2">
                         <span className={`px-2 py-0.5 rounded text-xs font-bold ${
-                          isSakit ? 'bg-amber-600 text-white' : 'bg-blue-800 text-white'
+                          isSakit ? 'bg-amber-600 text-white' : 'bg-emerald-700 text-white'
                         }`}>
                           {typeLabel}
                         </span>
@@ -814,7 +814,7 @@ export default function GuardianPresensiPage() {
                     onClick={() => setLeaveType('izin')}
                     className={`p-3 rounded-xl border text-left font-semibold text-xs transition-colors ${
                       leaveType === 'izin'
-                        ? 'border-blue-900 bg-blue-50 text-blue-950 shadow-xs'
+                        ? 'border-blue-900 bg-emerald-50 text-blue-950 shadow-xs'
                         : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
                     }`}
                   >
