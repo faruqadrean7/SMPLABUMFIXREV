@@ -543,7 +543,11 @@ export default function JournalsPage() {
                       <div className="space-y-2">
                         <div className="flex items-center justify-between">
                           <span className="rounded bg-slate-100 px-2 py-0.5 text-[11px] font-semibold text-slate-800">
-                            Kelas {sch.class?.name || '-'}
+                            {sch.class?.name
+                              ? /^kelas\s/i.test(sch.class.name)
+                                ? sch.class.name
+                                : `Kelas ${sch.class.name}`
+                              : '-'}
                           </span>
                           <span
                             className={`rounded-full px-2 py-0.5 text-[10px] font-semibold border ${
@@ -562,7 +566,12 @@ export default function JournalsPage() {
                             <span>{sch.subject?.name || 'Mata Pelajaran'}</span>
                           </h4>
                           <p className="text-xs text-gray-500 font-mono mt-0.5">
-                            {sch.timeSlot?.name} ({sch.timeSlot?.start_time} - {sch.timeSlot?.end_time})
+                            {(() => {
+                              const slot = sch.timeSlot || (sch as unknown as { time_slot?: typeof sch.timeSlot }).time_slot;
+                              if (!slot) return 'Jadwal KBM';
+                              const range = slot.start_time && slot.end_time ? ` (${slot.start_time} - ${slot.end_time})` : '';
+                              return `${slot.name || 'Jam KBM'}${range}`;
+                            })()}
                           </p>
                         </div>
 

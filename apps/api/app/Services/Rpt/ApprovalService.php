@@ -13,6 +13,7 @@ use App\Models\SchoolClass;
 use App\Models\User;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Symfony\Component\HttpKernel\Exception\HttpException;
@@ -107,7 +108,10 @@ class ApprovalService
             ->latest();
 
         if ($schoolId) {
-            $bookingQuery->where('school_id', $schoolId);
+            $bookingQuery->where(function ($q) use ($schoolId) {
+                $q->where('school_id', $schoolId)
+                    ->orWhereHas('facility', fn ($f) => $f->where('school_id', $schoolId));
+            });
         }
 
         foreach ($bookingQuery->take(25)->get() as $booking) {
@@ -182,7 +186,7 @@ class ApprovalService
         $notes = $payload['notes'] ?? $payload['rejectionReason'] ?? null;
         $now = Carbon::now();
 
-        return DB::transaction(function () use ($id, $user, $isApprove, $notes, $now, $request) {
+        $result = DB::transaction(function () use ($id, $user, $isApprove, $notes, $now, $request) {
             // SEC-APPR-06: Pessimistic locking via lockForUpdate()
             // 1. Check LeaveRequest
             $leave = LeaveRequest::where('id', $id)->lockForUpdate()->first();
@@ -479,5 +483,10 @@ class ApprovalService
 
             throw new HttpException(404, 'Data pengajuan persetujuan tidak ditemukan.');
         });
+
+        Cache::forget('dashboard_executive_metrics_'.($user->school_id ?? 'global'));
+        Cache::forget('dashboard_executive_metrics_global');
+
+        return $result;
     }
 }

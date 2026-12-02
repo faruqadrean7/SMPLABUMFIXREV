@@ -178,7 +178,7 @@ export default function ReportsCenterPage() {
             <Button
               onClick={() => window.print()}
               variant="outline"
-              className="border-white/30 text-white hover:bg-white/10 font-medium text-xs gap-1.5"
+              className="!bg-white/10 !border-white/30 !text-white hover:!bg-white/20 font-medium text-xs gap-1.5"
               data-testid="print-report-button"
             >
               <Printer className="h-3.5 w-3.5" />
@@ -188,7 +188,7 @@ export default function ReportsCenterPage() {
               onClick={handleExportCsv}
               disabled={exporting || loading}
               variant="default"
-              className="bg-brand-teal hover:bg-teal-700 text-white font-medium text-xs"
+              className="!bg-teal-600 hover:!bg-teal-700 !text-white font-medium text-xs"
               data-testid="export-csv-button"
             >
               {exporting ? (
@@ -591,7 +591,7 @@ export default function ReportsCenterPage() {
                           <td className="p-2.5 font-medium">{String(row.att_date || '-')}</td>
                           <td className="p-2.5">{formatStudentName(String((row.student as Record<string, unknown>)?.full_name || row.student_name || '-'))}</td>
                           <td className="p-2.5">
-                            <StatusBadge status={String(row.status)} />
+                            <StatusBadge status={String(row.status || row.ticket_status || '-')} />
                           </td>
                           <td className="p-2.5 text-slate-500">{String(row.source || '-')}</td>
                           <td className="p-2.5 text-slate-500">{String(row.note || '-')}</td>
@@ -619,14 +619,14 @@ export default function ReportsCenterPage() {
                           <td className="p-2.5">{String((row.wave as Record<string, unknown>)?.name || row.wave_name || '-')}</td>
                           <td className="p-2.5">{String((row.track as Record<string, unknown>)?.name || row.track_name || '-')}</td>
                           <td className="p-2.5">
-                            <StatusBadge status={String(row.status)} />
+                            <StatusBadge status={String(row.status || row.ticket_status || '-')} />
                           </td>
                           <td className="p-2.5 font-bold text-slate-900">{row.score !== null ? Number(row.score) : '-'}</td>
                         </>
                       )}
                       {activeTab === 'student_points' && (
                         <>
-                          <td className="p-2.5">{String(row.point_date || '-')}</td>
+                          <td className="p-2.5">{row.point_date ? String(row.point_date).slice(0, 10) : '-'}</td>
                           <td className="p-2.5 font-medium">{formatStudentName(String((row.student as Record<string, unknown>)?.full_name || row.student_name || '-'))}</td>
                           <td className="p-2.5">
                             <Badge
@@ -662,7 +662,7 @@ export default function ReportsCenterPage() {
                             </Badge>
                           </td>
                           <td className="p-2.5">
-                            <StatusBadge status={String(row.status)} />
+                            <StatusBadge status={String(row.status || row.ticket_status || '-')} />
                           </td>
                           <td className="p-2.5 text-slate-500">{String((row.reporter as Record<string, unknown>)?.username || row.reporter || '-')}</td>
                         </>
@@ -745,17 +745,18 @@ function SummaryCard({
   );
 }
 
-function StatusBadge({ status }: { status: string }) {
+function StatusBadge({ status }: { status?: string }) {
+  const safeStatus = status && status !== 'undefined' && status !== 'null' ? status : '-';
   let bg = 'bg-slate-100 text-slate-800';
-  if (['hadir', 'selesai', 'verified', 'accepted'].includes(status)) {
+  if (['hadir', 'selesai', 'verified', 'accepted'].includes(safeStatus)) {
     bg = 'bg-emerald-100 text-emerald-800';
-  } else if (['izin', 'diproses', 'submitted'].includes(status)) {
+  } else if (['izin', 'diproses', 'submitted'].includes(safeStatus)) {
     bg = 'bg-blue-100 text-blue-800';
-  } else if (['sakit', 'pending', 'terlambat'].includes(status)) {
+  } else if (['sakit', 'pending', 'terlambat'].includes(safeStatus)) {
     bg = 'bg-amber-100 text-amber-800';
-  } else if (['alpa', 'rejected', 'rusak_berat'].includes(status)) {
+  } else if (['alpa', 'rejected', 'rusak_berat'].includes(safeStatus)) {
     bg = 'bg-rose-100 text-rose-800';
   }
 
-  return <Badge className={`text-[10px] border-none capitalize ${bg}`}>{status}</Badge>;
+  return <Badge className={`text-[10px] border-none capitalize ${bg}`}>{safeStatus}</Badge>;
 }

@@ -3,11 +3,36 @@ export interface ExecutiveKpiMetrics {
   teacherAttendanceRate: number; // e.g. 98.2 %
   totalStudents: number;
   totalTeachers: number;
+  totalClasses?: number;
   activeEarlyWarningsCount: number;
+  recentViolationsCount?: number;
   openTicketsCount: number;
+  heavilyDamagedAssets?: number;
   ppdbEnrolledCount: number;
+  ppdbAcceptedCount?: number;
+  ppdbTotalApplicants?: number;
   ppdbTargetQuota: number;
   pendingApprovalsCount: number;
+  pendingApprovalsBreakdown?: {
+    leaveRequests: number;
+    facilityBookings: number;
+    reportCards: number;
+  };
+  cbtLive?: {
+    activeStudentsCount: number;
+    ongoingExamsCount: number;
+    activeRoomsCount: number;
+  };
+  syllabusCompletion?: {
+    totalSchedules: number;
+    activeWithJournals: number;
+    completionRate: number;
+  };
+  teacherGradingCompletion?: {
+    totalComponents: number;
+    completedComponents: number;
+    completionRate: number;
+  };
   gradeLevelAverages: Array<{
     level: string; // "Kelas 7", "Kelas 8", "Kelas 9"
     averageScore: number;

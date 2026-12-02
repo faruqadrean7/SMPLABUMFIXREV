@@ -28,18 +28,21 @@ Route::get('/public/ppdb/tracks/{id}', [PPDBTrackController::class, 'publicShow'
 Route::post('/public/ppdb/results/check', [PPDBResultController::class, 'check'])->middleware('throttle:30,5');
 Route::get('/public/ppdb/stats', [PPDBReceiptAndStatsController::class, 'stats']);
 
+Route::middleware(['auth:sanctum', 'permission:ppdb.wave.manage,ppdb.applicant.read,ppdb.applicant.verify,ppdb.selection.run'])->group(function () {
+    Route::get('/ppdb/waves', [PPDBWaveController::class, 'index']);
+    Route::get('/ppdb/waves/{id}', [PPDBWaveController::class, 'show']);
+    Route::get('/ppdb/tracks', [PPDBTrackController::class, 'index']);
+    Route::get('/ppdb/tracks/{id}', [PPDBTrackController::class, 'show']);
+});
+
 Route::middleware(['auth:sanctum', 'permission:ppdb.wave.manage'])->group(function () {
     // Waves
-    Route::get('/ppdb/waves', [PPDBWaveController::class, 'index']);
     Route::post('/ppdb/waves', [PPDBWaveController::class, 'store']);
-    Route::get('/ppdb/waves/{id}', [PPDBWaveController::class, 'show']);
     Route::put('/ppdb/waves/{id}', [PPDBWaveController::class, 'update']);
     Route::delete('/ppdb/waves/{id}', [PPDBWaveController::class, 'destroy']);
 
     // Tracks
-    Route::get('/ppdb/tracks', [PPDBTrackController::class, 'index']);
     Route::post('/ppdb/tracks', [PPDBTrackController::class, 'store']);
-    Route::get('/ppdb/tracks/{id}', [PPDBTrackController::class, 'show']);
     Route::put('/ppdb/tracks/{id}', [PPDBTrackController::class, 'update']);
     Route::delete('/ppdb/tracks/{id}', [PPDBTrackController::class, 'destroy']);
 

@@ -20,17 +20,20 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::get('/academic-years/active', [AcademicYearController::class, 'active']);
 });
 
-Route::middleware(['auth:sanctum', 'permission:master.academic_year.manage'])->group(function () {
+Route::middleware(['auth:sanctum', 'permission:master.academic_year.manage,principal,vice_principal,academic.report.generate,reports.view,executive.dashboard.view'])->group(function () {
     Route::get('/academic-years', [AcademicYearController::class, 'index']);
-    Route::post('/academic-years', [AcademicYearController::class, 'store']);
     Route::get('/academic-years/{id}', [AcademicYearController::class, 'show']);
+    Route::get('/semesters', [SemesterController::class, 'index']);
+    Route::get('/semesters/{id}', [SemesterController::class, 'show']);
+});
+
+Route::middleware(['auth:sanctum', 'permission:master.academic_year.manage'])->group(function () {
+    Route::post('/academic-years', [AcademicYearController::class, 'store']);
     Route::put('/academic-years/{id}', [AcademicYearController::class, 'update']);
     Route::patch('/academic-years/{id}/activate', [AcademicYearController::class, 'activate']);
     Route::delete('/academic-years/{id}', [AcademicYearController::class, 'destroy']);
 
-    Route::get('/semesters', [SemesterController::class, 'index']);
     Route::post('/semesters', [SemesterController::class, 'store']);
-    Route::get('/semesters/{id}', [SemesterController::class, 'show']);
     Route::put('/semesters/{id}', [SemesterController::class, 'update']);
     Route::patch('/semesters/{id}/activate', [SemesterController::class, 'activate']);
     Route::delete('/semesters/{id}', [SemesterController::class, 'destroy']);
@@ -130,16 +133,19 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::get('/grade-levels', [ClassController::class, 'gradeLevels']);
     Route::get('/majors', [ClassController::class, 'majors']);
 
+    Route::middleware('permission:master.class.manage,principal,vice_principal,academic.report.generate,reports.view,executive.dashboard.view,counseling.case.read')->group(function () {
+        Route::get('/classes', [ClassController::class, 'index']);
+        Route::get('/classes/{id}', [ClassController::class, 'show']);
+        Route::get('/classes/{id}/students', [ClassController::class, 'students']);
+    });
+
     Route::middleware('permission:master.class.manage')->group(function () {
         // Classes CRUD
-        Route::get('/classes', [ClassController::class, 'index']);
         Route::post('/classes', [ClassController::class, 'store']);
-        Route::get('/classes/{id}', [ClassController::class, 'show']);
         Route::put('/classes/{id}', [ClassController::class, 'update']);
         Route::delete('/classes/{id}', [ClassController::class, 'destroy']);
 
         // Class Rosters & Transfers
-        Route::get('/classes/{id}/students', [ClassController::class, 'students']);
         Route::post('/classes/{id}/students', [ClassController::class, 'addStudents']);
         Route::post('/classes/{id}/students/transfer', [ClassController::class, 'transferStudent']);
         Route::delete('/classes/{id}/students/{studentId}', [ClassController::class, 'removeStudent']);
@@ -149,19 +155,22 @@ Route::middleware('auth:sanctum')->group(function () {
 // =========================================================================
 // BE-MST-06: Master Data - Mata Pelajaran & Penugasan Guru
 // =========================================================================
+Route::middleware(['auth:sanctum', 'permission:master.subject.manage,principal,vice_principal,academic.report.generate,reports.view,executive.dashboard.view'])->group(function () {
+    Route::get('/subjects', [SubjectController::class, 'index']);
+    Route::get('/subjects/{id}', [SubjectController::class, 'show']);
+    Route::get('/teaching-assignments', [TeachingAssignmentController::class, 'index']);
+    Route::get('/teaching-assignments/{id}', [TeachingAssignmentController::class, 'show']);
+});
+
 Route::middleware(['auth:sanctum', 'permission:master.subject.manage'])->group(function () {
     // Subjects
-    Route::get('/subjects', [SubjectController::class, 'index']);
     Route::post('/subjects', [SubjectController::class, 'store']);
-    Route::get('/subjects/{id}', [SubjectController::class, 'show']);
     Route::put('/subjects/{id}', [SubjectController::class, 'update']);
     Route::delete('/subjects/{id}', [SubjectController::class, 'destroy']);
 
     // Teaching Assignments
-    Route::get('/teaching-assignments', [TeachingAssignmentController::class, 'index']);
     Route::post('/teaching-assignments/batch', [TeachingAssignmentController::class, 'batch']);
     Route::post('/teaching-assignments', [TeachingAssignmentController::class, 'store']);
-    Route::get('/teaching-assignments/{id}', [TeachingAssignmentController::class, 'show']);
     Route::put('/teaching-assignments/{id}', [TeachingAssignmentController::class, 'update']);
     Route::delete('/teaching-assignments/{id}', [TeachingAssignmentController::class, 'destroy']);
 });
@@ -172,10 +181,13 @@ Route::middleware(['auth:sanctum', 'permission:master.subject.manage'])->group(f
 Route::middleware('auth:sanctum')->group(function () {
     Route::get('/rooms/types', [RoomController::class, 'types']);
 
-    Route::middleware('permission:master.room.manage')->group(function () {
+    Route::middleware('permission:master.room.manage,principal,vice_principal,facility.booking.manage,facility.asset.manage')->group(function () {
         Route::get('/rooms', [RoomController::class, 'index']);
-        Route::post('/rooms', [RoomController::class, 'store']);
         Route::get('/rooms/{id}', [RoomController::class, 'show']);
+    });
+
+    Route::middleware('permission:master.room.manage')->group(function () {
+        Route::post('/rooms', [RoomController::class, 'store']);
         Route::put('/rooms/{id}', [RoomController::class, 'update']);
         Route::delete('/rooms/{id}', [RoomController::class, 'destroy']);
     });

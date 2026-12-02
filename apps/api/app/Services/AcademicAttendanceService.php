@@ -298,8 +298,9 @@ class AcademicAttendanceService
         $guardian = Guardian::where('user_id', $currentUser->id)->first();
         $studentUser = Student::where('user_id', $currentUser->id)->first();
         $teacher = Teacher::where('user_id', $currentUser->id)->first();
-        $isAdmin = $currentUser->hasRole('super_admin')
+        $isAdmin = $currentUser->hasRole(['super_admin', 'principal'])
             || $currentUser->hasPermission('academic.schedule.manage')
+            || $currentUser->hasPermission('academic.attendance.read')
             || $currentUser->roles()->where('code', 'like', 'admin%')->exists();
 
         $leave = LeaveRequest::with(['student.classes', 'attachmentFile', 'requester', 'decisionMaker'])->findOrFail($id);
@@ -464,8 +465,9 @@ class AcademicAttendanceService
         $student = Student::where('user_id', $currentUser->id)->first();
         $guardian = Guardian::where('user_id', $currentUser->id)->first();
         $teacher = Teacher::where('user_id', $currentUser->id)->first();
-        $isAdmin = $currentUser->hasRole('super_admin')
+        $isAdmin = $currentUser->hasRole(['super_admin', 'principal'])
             || $currentUser->hasPermission('academic.schedule.manage')
+            || $currentUser->hasPermission('academic.attendance.read')
             || $currentUser->roles()->where('code', 'like', 'admin%')->exists();
 
         $query = LeaveRequest::with(['student.classes', 'attachmentFile', 'decisionMaker', 'requester']);
@@ -526,8 +528,9 @@ class AcademicAttendanceService
     {
         /** @var User $currentUser */
         $currentUser = $request->user();
-        $isGlobalAdmin = $currentUser->hasRole('super_admin')
+        $isGlobalAdmin = $currentUser->hasRole(['super_admin', 'principal'])
             || $currentUser->hasPermission('academic.schedule.manage')
+            || $currentUser->hasPermission('academic.attendance.read')
             || $currentUser->roles()->where('code', 'like', 'admin%')->exists();
 
         $query = Attendance::with([
@@ -607,8 +610,9 @@ class AcademicAttendanceService
     {
         /** @var User $currentUser */
         $currentUser = $request->user();
-        $isGlobalAdmin = $currentUser->hasRole('super_admin')
+        $isGlobalAdmin = $currentUser->hasRole(['super_admin', 'principal'])
             || $currentUser->hasPermission('academic.schedule.manage')
+            || $currentUser->hasPermission('academic.attendance.read')
             || $currentUser->roles()->where('code', 'like', 'admin%')->exists();
 
         $query = Attendance::query();

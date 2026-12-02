@@ -3,6 +3,7 @@
 namespace App\Services\Rpt;
 
 use App\Models\Achievement;
+use App\Models\Applicant;
 use App\Models\Asset;
 use App\Models\Attendance;
 use App\Models\Booking;
@@ -15,7 +16,11 @@ use App\Models\ExamSession;
 use App\Models\Grade;
 use App\Models\GradeComponent;
 use App\Models\Guardian;
+use App\Models\LeaveRequest;
 use App\Models\Loan;
+use App\Models\PPDBTrack;
+use App\Models\PPDBWave;
+use App\Models\ReportCard;
 use App\Models\Schedule;
 use App\Models\SchoolClass;
 use App\Models\StaffAttendance;
@@ -30,6 +35,7 @@ use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Symfony\Component\HttpKernel\Exception\HttpException;
 
 class DashboardService
@@ -68,6 +74,34 @@ class DashboardService
             'active_students_count' => $activeSessionQuery->count(),
             'ongoing_exams_count' => $ongoingExamsQuery->count(),
             'active_rooms_count' => $activeRoomsQuery->distinct('exams.id')->count('exams.id'),
+        ];
+
+        // 1b. Antrean Persetujuan Eksekutif (Real-Time, selaras dengan ApprovalService::getPendingApprovals)
+        $pendingLeaveQuery = LeaveRequest::whereIn('status', ['menunggu', 'diajukan', 'pending']);
+        $pendingBookingApprovalQuery = Booking::whereIn('status', ['diajukan', 'pending']);
+        $pendingReportCardQuery = ReportCard::whereIn('status', ['terkunci', 'dikunci'])
+            ->whereNull('approved_by');
+
+        if ($schoolId) {
+            $pendingLeaveQuery->where(function ($q) use ($schoolId) {
+                $q->whereHas('student', fn ($s) => $s->where('school_id', $schoolId))
+                    ->orWhereHas('requester', fn ($r) => $r->where('school_id', $schoolId));
+            });
+            $pendingBookingApprovalQuery->where(function ($q) use ($schoolId) {
+                $q->where('school_id', $schoolId)
+                    ->orWhereHas('facility', fn ($f) => $f->where('school_id', $schoolId));
+            });
+            $pendingReportCardQuery->whereHas('student', fn ($s) => $s->where('school_id', $schoolId));
+        }
+
+        $pendingLeaveCount = $pendingLeaveQuery->count();
+        $pendingBookingApprovalCount = $pendingBookingApprovalQuery->count();
+        $pendingReportCardCount = $pendingReportCardQuery->count();
+        $pendingApprovals = [
+            'leave_requests' => $pendingLeaveCount,
+            'facility_bookings' => $pendingBookingApprovalCount,
+            'report_cards' => $pendingReportCardCount,
+            'total' => $pendingLeaveCount + $pendingBookingApprovalCount + $pendingReportCardCount,
         ];
 
         // 2. Metrik Agregat Ter-cache (Cache 2 Menit / 120 Detik)
@@ -165,7 +199,14 @@ class DashboardService
                 })
                 ->join('classes', 'class_students.class_id', '=', 'classes.id')
                 ->join('grade_levels', 'classes.grade_level_id', '=', 'grade_levels.id')
-                ->select('grade_levels.id as grade_level_id', 'grade_levels.name', 'grade_levels.sort_order', DB::raw('avg(grades.value) as avg_value'), DB::raw('count(grades.id) as count'));
+                ->select(
+                    'grade_levels.id as grade_level_id',
+                    'grade_levels.name',
+                    'grade_levels.sort_order',
+                    DB::raw('avg(grades.value) as avg_value'),
+                    DB::raw('count(grades.id) as count'),
+                    DB::raw('count(distinct students.id) as students_count')
+                );
             if ($schoolId) {
                 $gradesByLevelQuery->where('students.school_id', $schoolId);
             }
@@ -179,6 +220,7 @@ class DashboardService
                     'sort_order' => (int) $row->sort_order,
                     'average_score' => round((float) $row->avg_value, 2),
                     'grades_count' => (int) $row->count,
+                    'students_count' => (int) $row->students_count,
                 ])
                 ->values()
                 ->all();
@@ -246,6 +288,100 @@ class DashboardService
                 ],
             ];
 
+            // H. Ringkasan PPDB Gelombang Aktif
+            $activeWaveIdsQuery = PPDBWave::where('status', 'aktif');
+            if ($schoolId) {
+                $activeWaveIdsQuery->where('school_id', $schoolId);
+            }
+            $activeWaveIds = $activeWaveIdsQuery->pluck('id');
+
+            $ppdbTargetQuota = $activeWaveIds->isNotEmpty()
+                ? (int) PPDBTrack::whereIn('wave_id', $activeWaveIds)->sum('quota')
+                : 0;
+
+            $ppdbAppQuery = Applicant::query();
+            if ($activeWaveIds->isNotEmpty()) {
+                $ppdbAppQuery->whereIn('wave_id', $activeWaveIds);
+            } elseif ($schoolId) {
+                $ppdbAppQuery->whereHas('wave', fn ($q) => $q->where('school_id', $schoolId));
+            }
+
+            $ppdbSummary = [
+                'target_quota' => $ppdbTargetQuota,
+                'total_applicants' => (clone $ppdbAppQuery)->where('status', '!=', 'draft')->count(),
+                'verified_count' => (clone $ppdbAppQuery)->whereIn('status', ['verified', 'selected', 'waitlist', 'enrolled'])->count(),
+                'accepted_count' => (clone $ppdbAppQuery)->where('decision', 'diterima')->count(),
+                'enrolled_count' => (clone $ppdbAppQuery)->where('status', 'enrolled')->count(),
+            ];
+
+            // I. Laporan Kejadian & Catatan Terkini (tanpa membocorkan catatan privat BK / pelapor anonim)
+            $incidentRows = [];
+
+            $recentCriticalTicketsQuery = Ticket::whereNotIn('status', ['selesai', 'ditolak', 'closed', 'resolved'])
+                ->whereIn('priority', ['darurat', 'tinggi'])
+                ->orderByDesc('created_at');
+            if ($schoolId) {
+                $recentCriticalTicketsQuery->where('school_id', $schoolId);
+            }
+            foreach ($recentCriticalTicketsQuery->take(3)->get() as $ticket) {
+                $label = $ticket->title ?: Str::limit((string) $ticket->description, 60);
+                $codePrefix = $ticket->ticket_number ? " ({$ticket->ticket_number})" : '';
+                $incidentRows[] = [
+                    'id' => 'ticket-'.$ticket->id,
+                    'title' => "Tiket Sarpras{$codePrefix}: {$label}",
+                    'severity' => $ticket->priority === 'darurat' ? 'high' : 'medium',
+                    'timestamp' => $ticket->created_at?->format('d M Y H:i') ?? '-',
+                    '_sort' => $ticket->created_at?->timestamp ?? 0,
+                ];
+            }
+
+            $recentViolationsQuery = StudentPoint::with(['pointType', 'student'])
+                ->whereHas('pointType', fn ($q) => $q->where('kind', 'pelanggaran'))
+                ->where('point_date', '>=', Carbon::now()->subDays(30)->toDateString())
+                ->orderByDesc('point_date')
+                ->orderByDesc('created_at');
+            if ($schoolId) {
+                $recentViolationsQuery->whereHas('student', fn ($q) => $q->where('school_id', $schoolId));
+            }
+            foreach ($recentViolationsQuery->take(3)->get() as $sp) {
+                $typeName = $sp->pointType?->name ?? 'Pelanggaran Disiplin';
+                $studentName = $sp->student?->full_name;
+                $rawSev = strtolower((string) ($sp->pointType?->severity ?? ''));
+                $sev = match ($rawSev) {
+                    'berat', 'tinggi', 'high' => 'high',
+                    'sedang', 'medium' => 'medium',
+                    default => 'low',
+                };
+                $incidentRows[] = [
+                    'id' => 'point-'.$sp->id,
+                    'title' => $studentName ? "Kedisiplinan: {$typeName} ({$studentName})" : "Kedisiplinan: {$typeName}",
+                    'severity' => $sev,
+                    'timestamp' => $sp->point_date ? Carbon::parse($sp->point_date)->format('d M Y') : ($sp->created_at?->format('d M Y') ?? '-'),
+                    '_sort' => $sp->created_at?->timestamp ?? ($sp->point_date ? Carbon::parse($sp->point_date)->timestamp : 0),
+                ];
+            }
+
+            if ($activeCounselingCases > 0) {
+                $incidentRows[] = [
+                    'id' => 'bk-active-summary',
+                    'title' => "Tindak Lanjut BK: {$activeCounselingCases} kasus aktif memerlukan pemantauan",
+                    'severity' => 'medium',
+                    'timestamp' => 'Aktif saat ini',
+                    '_sort' => Carbon::now()->timestamp - 1,
+                ];
+            }
+
+            usort($incidentRows, fn ($a, $b) => $b['_sort'] <=> $a['_sort']);
+            $recentIncidents = array_map(
+                fn ($row) => [
+                    'id' => $row['id'],
+                    'title' => $row['title'],
+                    'severity' => $row['severity'],
+                    'timestamp' => $row['timestamp'],
+                ],
+                array_slice($incidentRows, 0, 5)
+            );
+
             return [
                 'attendance_today' => $attendanceToday,
                 'syllabus_completion' => $syllabusCompletion,
@@ -254,12 +390,15 @@ class DashboardService
                 'student_affairs_follow_up' => $studentAffairsFollowUp,
                 'infrastructure_status' => $infrastructureStatus,
                 'master_summary' => $masterSummary,
+                'ppdb_summary' => $ppdbSummary,
+                'recent_incidents' => $recentIncidents,
                 'cached_at' => Carbon::now()->toIso8601String(),
             ];
         });
 
         return array_merge([
             'cbt_live' => $cbtLive,
+            'pending_approvals' => $pendingApprovals,
         ], $cachedMetrics);
     }
 

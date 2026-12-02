@@ -78,7 +78,7 @@ export default function StudentAffairsHubPage() {
               size="sm"
               onClick={fetchData}
               disabled={isLoading}
-              className="bg-white/10 hover:bg-white/20 text-white border-white/20"
+              className="!bg-white/10 hover:!bg-white/20 !text-white !border-white/25"
             >
               <RefreshCw className={`h-4 w-4 mr-1.5 ${isLoading ? 'animate-spin' : ''}`} />
               Segarkan

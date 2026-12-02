@@ -1,6 +1,16 @@
-import { PHASE_PRODUCTION_BUILD } from 'next/constants.js';
+import crypto from 'node:crypto';
+import { PHASE_DEVELOPMENT_SERVER, PHASE_PRODUCTION_BUILD } from 'next/constants.js';
 
 export default function nextConfigFunction(phase) {
+  // Non-production dev server: bagikan ADMIN_GATEWAY_SECRET acak per-boot
+  // antara Node runtime (/api/admin-session) dan Edge runtime (middleware.ts).
+  if (
+    phase === PHASE_DEVELOPMENT_SERVER &&
+    process.env.NODE_ENV !== 'production' &&
+    (!process.env.ADMIN_GATEWAY_SECRET || process.env.ADMIN_GATEWAY_SECRET.trim().length < 16)
+  ) {
+    process.env.ADMIN_GATEWAY_SECRET = crypto.randomBytes(32).toString('hex');
+  }
   // BATCH 5B - A.4: Guard produksi dilewati HANYA bila perintah persis `next lint` (argv[2] === 'lint')
   const isExactNextLint = process.argv[2] === 'lint';
 

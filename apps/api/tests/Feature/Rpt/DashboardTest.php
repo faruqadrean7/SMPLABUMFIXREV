@@ -3,16 +3,28 @@
 namespace Tests\Feature\Rpt;
 
 use App\Models\AcademicYear;
+use App\Models\Applicant;
 use App\Models\Asset;
 use App\Models\Attendance;
+use App\Models\Booking;
+use App\Models\CounselingCase;
 use App\Models\Exam;
 use App\Models\ExamSession;
+use App\Models\Facility;
 use App\Models\GradeLevel;
 use App\Models\Guardian;
+use App\Models\LeaveRequest;
+use App\Models\Permission;
+use App\Models\PointType;
+use App\Models\PPDBTrack;
+use App\Models\PPDBWave;
 use App\Models\QuestionBank;
+use App\Models\ReportCard;
 use App\Models\Role;
 use App\Models\SchoolClass;
+use App\Models\Semester;
 use App\Models\Student;
+use App\Models\StudentPoint;
 use App\Models\Subject;
 use App\Models\Teacher;
 use App\Models\Ticket;
@@ -429,5 +441,196 @@ class DashboardTest extends TestCase
         $this->assertEquals(1, $data['infrastructure_status']['critical_tickets_count']);
         // Only student 1 from School A should be counted
         $this->assertEquals(1, $data['master_summary']['total_students']);
+    }
+
+    public function test_be_rpt_02_executive_dashboard_ppdb_approvals_and_privacy_safe_incidents(): void
+    {
+        $schoolId = (string) Str::uuid();
+        $rolePrincipal = Role::firstOrCreate(['code' => 'principal'], ['name' => 'Kepala Sekolah', 'is_system' => true]);
+        $perm = Permission::firstOrCreate(['code' => 'executive.dashboard.view'], ['description' => 'Dashboard Eksekutif']);
+        $rolePrincipal->permissions()->syncWithoutDetaching([$perm->id]);
+
+        $principal = User::create([
+            'school_id' => $schoolId,
+            'username' => 'kepsek_rpt_test',
+            'email' => 'kepsek_rpt@sekolah.sch.id',
+            'password_hash' => Hash::make('password123'),
+            'status' => 'active',
+        ]);
+        $principal->roles()->attach($rolePrincipal->id);
+        $this->student1->update(['school_id' => $schoolId]);
+        $this->teacherUser->update(['school_id' => $schoolId]);
+
+        $wave = PPDBWave::create([
+            'school_id' => $schoolId,
+            'name' => 'Gelombang 1 Uji',
+            'open_at' => Carbon::now()->subDays(2),
+            'close_at' => Carbon::now()->addDays(10),
+            'result_publish_at' => Carbon::now()->addDays(15),
+            'status' => 'aktif',
+        ]);
+        $track = PPDBTrack::create([
+            'wave_id' => $wave->id,
+            'code' => 'REG',
+            'name' => 'Reguler',
+            'quota' => 80,
+            'score_formula' => ['rapor_weight' => 100],
+        ]);
+        Applicant::create([
+            'wave_id' => $wave->id,
+            'track_id' => $track->id,
+            'registration_no' => 'PPDB-TEST-001',
+            'nik_enc' => '3573010101110001',
+            'nik_hash' => Applicant::hashNik('3573010101110001'),
+            'full_name' => 'Calon Enrolled',
+            'birth_date' => '2013-05-15',
+            'status' => 'enrolled',
+            'decision' => 'diterima',
+        ]);
+
+        LeaveRequest::create([
+            'student_id' => $this->student1->id,
+            'requested_by' => $this->guardianUser->id,
+            'leave_type' => 'sakit',
+            'start_date' => Carbon::today(),
+            'end_date' => Carbon::today(),
+            'reason' => 'Demam',
+            'status' => 'menunggu',
+        ]);
+
+        $facility = Facility::create([
+            'school_id' => $schoolId,
+            'name' => 'Aula Utama',
+            'code' => 'AULA-1',
+            'category' => 'aula',
+            'capacity' => 100,
+            'requires_approval' => true,
+        ]);
+        Booking::create([
+            'school_id' => $schoolId,
+            'facility_id' => $facility->id,
+            'requested_by' => $this->teacherUser->id,
+            'start_at' => Carbon::now()->addDays(2),
+            'end_at' => Carbon::now()->addDays(2)->addHours(2),
+            'purpose' => 'Rapat komite',
+            'status' => 'diajukan',
+        ]);
+
+        $ay = AcademicYear::create([
+            'school_id' => $schoolId,
+            'name' => '2027/2028',
+            'start_date' => Carbon::now()->addYear()->startOfYear(),
+            'end_date' => Carbon::now()->addYear()->endOfYear(),
+            'is_active' => false,
+        ]);
+        $semester = Semester::create([
+            'academic_year_id' => $ay->id,
+            'name' => 'Ganjil',
+            'start_date' => Carbon::now()->startOfYear(),
+            'end_date' => Carbon::now()->endOfYear(),
+            'is_active' => true,
+        ]);
+        ReportCard::create([
+            'student_id' => $this->student1->id,
+            'semester_id' => $semester->id,
+            'data_snapshot' => ['grades' => []],
+            'verify_token' => 'VERIFY-TEST-'.Str::random(10),
+            'status' => 'terkunci',
+            'locked_at' => Carbon::now(),
+        ]);
+
+        Ticket::create([
+            'school_id' => $schoolId,
+            'ticket_number' => 'TKT-9001',
+            'title' => 'AC Lab Rusak',
+            'reporter_id' => $this->teacherUser->id,
+            'description' => 'AC Lab Komputer tidak dingin',
+            'priority' => 'darurat',
+            'status' => 'pending',
+        ]);
+
+        CounselingCase::create([
+            'student_id' => $this->student1->id,
+            'counselor_id' => $this->teacherUser->id,
+            'category' => 'akademik',
+            'status' => 'aktif',
+            'summary_enc' => 'RAHASIA_KONSELING_TIDAK_BOLEH_BOCOR',
+        ]);
+
+        $pt = PointType::create([
+            'school_id' => $schoolId,
+            'kind' => 'pelanggaran',
+            'name' => 'Terlambat Apel',
+            'points' => -5,
+            'severity' => 'sedang',
+        ]);
+        StudentPoint::create([
+            'student_id' => $this->student1->id,
+            'point_type_id' => $pt->id,
+            'recorded_by' => $this->teacherUser->id,
+            'point_date' => Carbon::today()->toDateString(),
+        ]);
+
+        Sanctum::actingAs($principal);
+        $res = $this->getJson('/api/v1/dashboard/executive');
+        $res->assertStatus(200);
+
+        $data = $res->json('data');
+        $this->assertEquals(80, $data['ppdb_summary']['target_quota']);
+        $this->assertEquals(1, $data['ppdb_summary']['enrolled_count']);
+        $this->assertEquals(3, $data['pending_approvals']['total']);
+        $this->assertEquals(1, $data['pending_approvals']['leave_requests']);
+        $this->assertEquals(1, $data['pending_approvals']['facility_bookings']);
+        $this->assertEquals(1, $data['pending_approvals']['report_cards']);
+        $this->assertNotEmpty($data['recent_incidents']);
+
+        $serializedIncidents = json_encode($data['recent_incidents']);
+        $this->assertStringNotContainsString('RAHASIA_KONSELING_TIDAK_BOLEH_BOCOR', $serializedIncidents);
+        $this->assertStringContainsString('TKT-9001', $serializedIncidents);
+    }
+
+    public function test_be_rpt_02_principal_with_attendance_read_can_view_attendances_and_leave_requests(): void
+    {
+        $rolePrincipal = Role::firstOrCreate(['code' => 'principal'], ['name' => 'Kepala Sekolah', 'is_system' => true]);
+        $perm = Permission::firstOrCreate(['code' => 'academic.attendance.read'], ['description' => 'Melihat presensi']);
+        $rolePrincipal->permissions()->syncWithoutDetaching([$perm->id]);
+
+        $principal = User::create([
+            'username' => 'kepsek_att_read',
+            'email' => 'kepsek_att@sekolah.sch.id',
+            'password_hash' => Hash::make('password123'),
+            'status' => 'active',
+        ]);
+        $principal->roles()->attach($rolePrincipal->id);
+
+        Attendance::create([
+            'student_id' => $this->student1->id,
+            'att_date' => Carbon::today()->toDateString(),
+            'source' => 'gerbang',
+            'status' => 'hadir',
+            'recorded_by' => $this->adminUser->id,
+        ]);
+
+        LeaveRequest::create([
+            'student_id' => $this->student1->id,
+            'requested_by' => $this->guardianUser->id,
+            'leave_type' => 'izin',
+            'start_date' => Carbon::today(),
+            'end_date' => Carbon::today(),
+            'reason' => 'Acara keluarga',
+            'status' => 'menunggu',
+        ]);
+
+        Sanctum::actingAs($principal);
+        $attRes = $this->getJson('/api/v1/attendances');
+        $attRes->assertStatus(200);
+        $this->assertGreaterThanOrEqual(1, $attRes->json('meta.total') ?? count($attRes->json('data') ?? []));
+
+        $recapRes = $this->getJson('/api/v1/attendances/recap');
+        $recapRes->assertStatus(200);
+
+        $leaveRes = $this->getJson('/api/v1/leave-requests');
+        $leaveRes->assertStatus(200);
+        $this->assertGreaterThanOrEqual(1, count($leaveRes->json('data') ?? []));
     }
 }

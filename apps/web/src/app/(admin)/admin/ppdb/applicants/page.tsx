@@ -155,20 +155,27 @@ export default function PPDBApplicantsPage() {
       key: 'actions',
       header: 'Aksi',
       render: (item) => (
-        <Button
-          size="sm"
-          onClick={() => setVerifyingApplicantId(item.id)}
-          className="bg-emerald-600 hover:bg-emerald-700 text-white text-xs h-8 px-3"
+        <PermissionGate
+          permission="ppdb.applicant.verify"
+          fallback={
+            <span className="text-xs text-slate-400 italic">Baca-saja</span>
+          }
         >
-          <FileCheck2 className="mr-1.5 h-3.5 w-3.5" />
-          Periksa Berkas
-        </Button>
+          <Button
+            size="sm"
+            onClick={() => setVerifyingApplicantId(item.id)}
+            className="bg-emerald-600 hover:bg-emerald-700 text-white text-xs h-8 px-3"
+          >
+            <FileCheck2 className="mr-1.5 h-3.5 w-3.5" />
+            Periksa Berkas
+          </Button>
+        </PermissionGate>
       ),
     },
   ];
 
   return (
-    <PermissionGate permission="ppdb.applicant.verify">
+    <PermissionGate permission={['ppdb.applicant.read', 'ppdb.applicant.verify']}>
       <div className="space-y-6">
         {/* Header */}
         <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
