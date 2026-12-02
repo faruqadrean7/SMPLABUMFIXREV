@@ -1,216 +1,127 @@
 # SISTLABUM Batch 2 — Final Release Gate (Read-Only)
 
-**Tanggal:** 2026-11-29  
+**Tanggal Gate:** 2026-11-29  
 **Repository:** `faruqadrean7/SMPLABUMFIXREV`  
 **Branch:** `develop`  
-**Production Baseline (Batch 1):** `c31a2d895767b48e31a5f3cb2aecd5282b645466` (`c31a2d8`)  
-**Mode Pemeriksaan:** Strictly Read-Only (tidak ada perubahan kode, test, migration, konfigurasi, staging, commit, push, maupun deployment)
+**Commit Batch 2 (`HEAD`):** `289da4f324f4f1373bd9ede2584a0bf17d166fdb` (`289da4f`)  
+**Parent & Remote (`origin/develop`):** `78249acbeeaa0ca9e7188f9336d8a6562e19e804` (`78249ac`)  
+**Mode Pemeriksaan:** Strictly Read-Only (tidak ada perubahan kode aplikasi, test, migration, konfigurasi, staging, commit, push, pull, merge, rebase, deployment, restart service, atau modifikasi GitHub Environment).
 
 ---
 
-## 1. Git Integrity
+## Ringkasan Keputusan & Rekomendasi
 
-- **Branch aktif:** `develop`
-- **HEAD:** `c31a2d895767b48e31a5f3cb2aecd5282b645466`
-- **Parent commit:** `f00cec0d88d3067c7b414445c8bbbabe6c469f54`
-- **Keselarasan dengan `origin/develop`:** `c31a2d895767b48e31a5f3cb2aecd5282b645466` (sejajar, belum ada commit baru)
-- **Ancestor check:** `git merge-base --is-ancestor c31a2d895767b48e31a5f3cb2aecd5282b645466 HEAD` → exit `0` (`ANCESTOR_OK`)
-- **Staged files:** `0` (`git diff --cached --name-only` kosong)
-- **Modified (unstaged) files (`42` files, `2602 insertions(+)`, `415 deletions(-)`):**
-  - **Backend app (16 files):**
-    - `apps/api/app/Http/Controllers/Api/V1/AssignmentController.php`
-    - `apps/api/app/Http/Controllers/Api/V1/JournalController.php`
-    - `apps/api/app/Http/Controllers/Api/V1/MaterialController.php`
-    - `apps/api/app/Http/Controllers/Api/V1/QuestionBankController.php`
-    - `apps/api/app/Http/Controllers/Api/V1/QuestionController.php`
-    - `apps/api/app/Http/Controllers/Api/V1/Teacher/TeacherExamController.php`
-    - `apps/api/app/Http/Controllers/Api/V1/Teacher/TeacherLmsController.php`
-    - `apps/api/app/Http/Controllers/Api/V1/TeachingMaterialController.php`
-    - `apps/api/app/Models/Guest.php`
-    - `apps/api/app/Services/AcademicJournalService.php`
-    - `apps/api/app/Services/Cbt/ExamSessionService.php`
-    - `apps/api/app/Services/GuestService.php`
-    - `apps/api/app/Services/LmsService.php`
-    - `apps/api/app/Services/QuestionBankService.php`
-    - `apps/api/app/Services/Storage/FileStorageService.php`
-    - `apps/api/app/Services/TeachingMaterialService.php`
-  - **Frontend web (1 file):**
-    - `apps/web/src/app/(portal)/portal/siswa/ujian/[id]/page.tsx`
-  - **Tests (25 files):**
-    - `apps/api/tests/Concurrency/Tier2PostgreSqlConcurrencyTest.php`
-    - `apps/api/tests/Concurrency/worker.php`
-    - `apps/api/tests/Feature/Academic/JournalTest.php`
-    - `apps/api/tests/Feature/Academic/LmsTest.php`
-    - `apps/api/tests/Feature/Academic/TeachingMaterialAuthorizationTest.php`
-    - `apps/api/tests/Feature/Cbt/CbtAuditHardeningTest.php`
-    - `apps/api/tests/Feature/Cbt/CbtHardeningAndAnswerLeakTest.php`
-    - `apps/api/tests/Feature/Cbt/CbtImportMtk01ExamFlowTest.php`
-    - `apps/api/tests/Feature/Cbt/CbtLoadSimulationTest.php`
-    - `apps/api/tests/Feature/Cbt/CbtOperationalAndSecurityAuditTest.php`
-    - `apps/api/tests/Feature/Cbt/CbtStudentE2EFlowTest.php`
-    - `apps/api/tests/Feature/Cbt/ExamAnomalyHeartbeatTest.php`
-    - `apps/api/tests/Feature/Cbt/ExamAutosaveValidationTest.php`
-    - `apps/api/tests/Feature/Cbt/ExamConcurrencyIntegrityTest.php`
-    - `apps/api/tests/Feature/Cbt/ExamExecutionTest.php`
-    - `apps/api/tests/Feature/Cbt/ExamReviewTest.php`
-    - `apps/api/tests/Feature/Cbt/ExamTimingTest.php`
-    - `apps/api/tests/Feature/Cbt/ExamViolationTest.php`
-    - `apps/api/tests/Feature/Cbt/QuestionBankTest.php`
-    - `apps/api/tests/Feature/Guest/GuestSignatureTest.php`
-    - `apps/api/tests/Feature/Integration/ApiIntegrationReadinessTest.php`
-    - `apps/api/tests/Feature/Integration/Tier2b4CbtNplus1CronTest.php`
-    - `apps/api/tests/Feature/Simulation/Batch5EIntegratedSimulationTest.php`
-    - `apps/api/tests/Feature/Teacher/TeacherLmsAndHomeroomTier2BTest.php`
-    - `apps/api/tests/Feature/Teacher/TeacherMaterialSecurityFeatureTest.php`
-- **Untracked files (`8` files sebelum penulisan dokumen gate ini):**
-  - `apps/api/database/migrations/2026_11_29_000058_add_signature_token_to_guests_table.php` (32 baris)
-  - `apps/api/tests/Feature/Security/Batch2MultiSchoolIsolationTest.php` (726 baris)
-  - `apps/api/tests/Feature/Teacher/TeacherExamAuthorizationHardeningTest.php` (482 baris)
-  - `docs/security/BATCH-2-AUTHORIZATION-AUDIT.md` (272 baris)
-  - `docs/security/BATCH-2-IMPLEMENTATION-PLAN.md` (155 baris)
-  - `docs/security/BATCH-2-FINAL-CODE-REVIEW.md` (349 baris)
-  - `docs/security/BATCH-2-REMEDIATION-REPORT.md` (231 baris)
-  - `docs/security/BATCH-2-FINAL-RELEASE-READINESS.md` (171 baris)
-- **Lingkup, Secret, & PII Check:**
-  - Tidak ada file `.env`, secret production, private key, credential asli, maupun PII nyata (`NO_SECRET_MATCH` pada pemindaian `app/`, `tests/`, `database/` serta `git diff`). Seluruh perubahan murni berada dalam lingkup Batch 2.
+### Rekomendasi Gate
+**`Perlu persetujuan deployment manual`** *(persetujuan eksplisit push sekaligus auto-deploy Batch 2 ke production, atau aktifkan Required Reviewers di GitHub Environment `production` terlebih dahulu).*
+
+> **Alasan Utama:**  
+> Secara kode, otorisasi, isolasi tenant, migrasi aditif `000058`, serta kesiapan host/layanan production, **Batch 2 (`289da4f`) siap dirilis**. Namun hasil kueri langsung GitHub API terhadap environment `production` membuktikan **`protection_rules: []` (TIDAK ADA Required Reviewers)**. Karena [deploy.yml](file:///home/j1nkisaragi/projects/SMPLABUMFIXREV/.github/workflows/deploy.yml) terpicu langsung pada `push` ke `develop`, menjalankan `git push origin develop` akan **secara otomatis menjalankan deployment production + migrasi `000058` tanpa gerbang approval manual di GitHub**.
 
 ---
 
-## 2. Security Review
+## 1. GitHub Environment `production` & Required Reviewers
 
-Seluruh 11 area keamanan Batch 2 telah terverifikasi bersih tanpa bypass, kebocoran token, fail-open, atau regresi akses sah:
-
-1. **Journal IDOR & School Isolation:** `AcademicJournalService` + `JournalController` membatasi guru hanya pada jurnal miliknya, menerapkan `assertJournalSchoolScope()` pada read, create, update, dan delete (termasuk admin ber-permission `academic.schedule.manage` non-`super_admin` dan validasi parent-child jadwal-kelas-mapel-guru).
-2. **FileStorageService Authorization:** Top-level `matchesUserSchool()`, complaint guard scoped ke school, Rule #1 (`admin`, `principal`, `file.manage`) dibatasi oleh `matchesUserSchool()` + `linkedEntitiesMatchUserSchool()`, TTL signed URL `[30, 300]`, Rule #7 memverifikasi `student->school_id`, Rule #8 memeriksa eksplisit tiap entitas akademik/program/pengumuman, serta `getFileUrl()` fail-closed terhadap visibilitas non-`publik`/`public`.
-3. **LMS Authorization (Material, Assignment, Submission, Grading):** `authorizeFileAttachmentOwnership()` memblokir penautan `file_id` lintas user/sekolah; `assertLearningRecordSchoolScope()` diterapkan menyeluruh termasuk pada `deleteMaterial`, `deleteAssignment`, `listSubmissions`, dan `gradeSubmission` (disertai `student->school_id`); `AssignmentController::withoutGradeComponent()` & `linkGradeComponent()` juga terisolasi sekolah.
-4. **TeachingMaterialService Ownership & Scope:** `authorizeCivitasRead()` pada baca, pembatasan revisi/hapus ke pemilik/admin satu sekolah, `assertMaterialSameSchool()` pada detail/`createVersion`/`deleteTeachingMaterial` (cek konsistensi `uploader`, `subject`, `gradeLevel`, `file`, `parent.uploader`), serta validasi `subject`/`gradeLevel` saat create.
-5. **AcademicJournalService School Scope:** Pengguna non-`super_admin` tanpa `school_id` (`null`) terisolasi pada `listJournals` (`whereNull('school_id')`) dan ditolak `403` pada detail/mutasi jadwal bertenant via `assertJournalSchoolScope()`.
-6. **QuestionBank Ownership & Teacher Portal Write Paths (M1):** `QuestionBankService::authorizeTeacherPortalBankAccess()` dan `assertBankSchoolIntegrity()` dipakai terpusat oleh `TeacherExamController` (`storeQuestion`, `storeDirectQuestion`, `storeExam`, serta endpoint bank/soal portal guru) — memblokir non-pemilik bermapel sama, guru lintas sekolah, guru tanpa `TeachingAssignment`, dan pencurian `bank_id` pada `storeExam`.
-7. **Guest Signature Token, Expiry, Persistence & Concurrency:** Token SHA-256 persisten (`signature_token_hash`, masa berlaku 12 jam), verifikasi fail-closed tanpa fallback cache saat token hilang/kedaluwarsa, `lockForUpdate()` PostgreSQL dengan penghangusan atomik pasca-sukses, dan konsistensi rollback transaksi teruji multi-proses (`pg_backend_pid()` berbeda).
-8. **CBT Device Fingerprint & Session Lock:** `ExamSessionService::verifySessionDeviceLock()` mewajibkan `X-Exam-Session-Token` cocok (fail-closed) pada `getSessionQuestions`, `saveAnswer`, `logViolation`, `recordHeartbeat`, dan `finishSession`; `recordHeartbeat()` tidak menimpa `device_fingerprint` dari `null`; klien web (`api-client.ts`, `cbt/page.tsx`, `[id]/page.tsx`) sudah mengirim token & menangani `403`.
-9. **Signed URL & File Download Authorization (L2):** `TeacherLmsController::resolveFileDownloadUrl()` mendelegasikan pembuatan URL ke `FileStorageService::getFileUrl()`, disertai validasi sekolah di `storeMaterial()` dan `submissions()`.
-10. **Homeroom & Subject/Class Assignment Isolation (L1):** `LmsService::authorizeTeacherClassAccess()` memeriksa `(teacher_id, class_id, subject_id)` pada `TeachingAssignment`/`Schedule` untuk guru mapel non-wali kelas (sambil mempertahankan hak penuh wali kelas pada kelas perwaliannya).
-11. **Super-Admin Compatibility:** Kebijakan akses lintas sekolah `super_admin` dipertahankan di seluruh service terkait (`FileStorageService`, `LmsService`, `TeachingMaterialService`, `AcademicJournalService`, `QuestionBankService`, `GuestService`, dan jalur `/api/v1/questions`), tanpa melonggarkan kewajiban profil `Teacher` pada portal `/me/teacher/*`.
+- **Perintah / Endpoint:** `GET https://api.github.com/repos/faruqadrean7/SMPLABUMFIXREV/environments/production` (`HTTP 200`)
+- **Temuan Terverifikasi:**
+  - `id`: `27884126712` (`name: "production"`)
+  - `protection_rules`: `[]` (**kosong — tidak ada Required Reviewers, wait timer, maupun custom protection rules**)
+  - `deployment_branch_policy`: `null`
+  - `can_admins_bypass`: `true`
+- **Status:** **FAIL (sebagai kontrol persetujuan manual)** — tidak ada rem manual pada GitHub Environment `production`. `gh` CLI tidak tersedia (`gh: perintah tidak ditemukan`), namun metadata environment terbaca penuh via API GitHub publik (`HTTP 200`).
 
 ---
 
-## 3. Migration & Deployment Compatibility
+## 2. Workflow CI dan Deploy pada Push `develop`
 
-- **Migration `2026_11_29_000058_add_signature_token_to_guests_table.php`:**
-  - Idempoten (`if (! Schema::hasColumn(...))` di `up()`, `if (Schema::hasColumn(...))` di `down()`).
-  - Menambahkan `signature_token_hash` (`VARCHAR(64) NULL`) dan `signature_token_expires_at` (`TIMESTAMP NULL`) pada tabel `guests`, aman terhadap row eksisting dan kompatibel penuh dengan release Batch 1 (`c31a2d8`).
-- **Urutan Deploy & Failure Behavior (`deploy/kit/bin/release.sh`, `deploy/hooks/pre-activate.sh`, `deploy/hooks/post-activate.sh`, `.github/workflows/deploy.yml`):**
-  - `release.sh` mengunci deploy per app (`flock -w 300 9` via `lock_app`) dan mengeksekusi `pre-activate.sh` **sebelum** `swap_current`.
-  - Di `pre-activate.sh`, `php artisan migrate --force` berjalan sebelum cache warmup & `npm run build`. Jika `pre-activate.sh` gagal setelah migrasi berhasil, `swap_current` tidak dijalankan sehingga `current` tetap melayani Batch 1 (`c31a2d8`).
-  - Bila aktivasi `post-activate.sh` atau `Health check` (`:3100/` & `:8000/api/v1/health`) di `deploy.yml` gagal, `rollback.sh` mengembalikan `current` ke `.previous` (`c31a2d8`) dan membersihkan OPcache FPM melalui `post-activate`.
+- **Audit Konfigurasi:**
+  - [ci.yml](file:///home/j1nkisaragi/projects/SMPLABUMFIXREV/.github/workflows/ci.yml): `on.push` mencakup `develop`, runner `ubuntu-latest`, PostgreSQL ephemeral `postgres:17`, menjalankan test backend & build frontend (`permissions: contents: read`), tanpa langkah deploy.
+  - [deploy.yml](file:///home/j1nkisaragi/projects/SMPLABUMFIXREV/.github/workflows/deploy.yml): `on.push.branches: [develop, main]`, `concurrency: group: deploy-${{ github.ref }}, cancel-in-progress: false`.
+    - `jobs.test` (`runs-on: self-hosted`): backend install, gate blocking (`DB_PORT=5433`, `DB_DATABASE=sistlabum_testing`) meliputi `HealthCheckTest`, `LoginTest`, `Integration`, `PostgreSqlConcurrencyTest` + `--testsuite=Concurrency` (`secrets.PG_CONCURRENCY_PASSWORD`), plus frontend `npm ci`, `typecheck`, `lint`, `build`. Full `php artisan test` bersifat informasional (`continue-on-error: true`).
+    - `jobs.deploy` (`needs: test`, `if: github.ref == 'refs/heads/develop' || github.ref == 'refs/heads/main'`, `runs-on: self-hosted`, `environment: production`): rsync ke `$APP_ROOT/releases/$REL/`, eksekusi `"$DEPLOY_KIT/release.sh" "$APP_NAME" "$REL" --skip-build`, health check `:3100/` dan `:8000/api/v1/health`, serta `Rollback on failure` (`if: failure()`).
+- **Verifikasi Run Terakhir (`GET .../actions/runs?branch=develop&per_page=3`, `HTTP 200`):**
+  - Run `46264652748` (`CI` / `.github/workflows/ci.yml`, SHA `78249ac`, `2026-11-29T12:54:06Z`): `completed` / **`success`**.
+  - Run `46264652630` (`Deploy` / `.github/workflows/deploy.yml`, SHA `78249ac`, `2026-11-29T12:54:06Z`): `completed` / **`success`**.
+  - Run `46237032118` (`CI` / `.github/workflows/ci.yml`, SHA `c31a2d8`, `2026-11-29T07:13:55Z`): `completed` / **`success`**.
+- **Status:** **PASS** (pipeline CI & Deploy pada `develop` terbukti berjalan otomatis dan sukses pada baseline `78249ac`).
 
 ---
 
-## 4. Test Evidence Consolidation
+## 3. Production Current Release & Health Status
 
-> **Catatan Relevansi Working Tree Terkini & Overlap:**  
-> Satu-satunya file kode/test yang diubah setelah run `45/45`, `129/129`, `11/11`, `Vitest`, `TypeScript`, dan `ESLint` adalah `apps/api/tests/Feature/Cbt/CbtImportMtk01ExamFlowTest.php` (+4 baris header test). Tidak ada perubahan sama sekali pada kode produksi PHP, migrasi, atau frontend web setelah run tersebut, sehingga seluruh hasil suite terkait tetap valid; `CbtImportMtk01ExamFlowTest`, suite `85/85`, dan `Pint` dijalankan langsung *sesudah* edit terakhir tersebut. Beberapa file test CBT/LMS/Guest muncul di lebih dari satu kelompok di bawah (`TeacherExamAuthorizationHardeningTest`, `Batch2MultiSchoolIsolationTest`, `GuestSignatureTest`, `LmsTest`, `TeacherLmsAndHomeroomTier2BTest` juga tercakup di `129/129`), sehingga angka tidak dijumlahkan sebagai total tunggal.
+- **Current release symlink:** `/var/www/sistlabum/current` -> `/var/www/sistlabum/releases/20261129130908-78249ac` (`Nov 29 20:10 +0700`)
+- **Previous release marker:** `/var/www/sistlabum/.previous` -> `/var/www/sistlabum/releases/20261129072802-c31a2d8`
+- **Local origin health probes:**
+  - `http://127.0.0.1:3100/` -> **HTTP `200`** (**PASS**)
+  - `http://127.0.0.1:8000/api/v1/health` -> **HTTP `200`**, JSON:
+    `{"status":"ok","timestamp":"2026-11-29T23:55:31+07:00","services":{"database":"ok","redis":"ok"},"version":"1.1.0"}` (**PASS**)
+- **Public domain probe (`https://smplab.fadrean.web.id`):** **UNVERIFIED** (belum di-probe langsung di luar loopback origin `:3100`/`:8000`).
 
-| Kategori / Suite | Status | Jumlah | Durasi & Keterangan Relevansi |
+---
+
+## 4. Status Lima Layanan Production (`systemctl --user`)
+
+Berdasarkan arsitektur operasional ([deploy/OPERATIONS.md](file:///home/j1nkisaragi/projects/SMPLABUMFIXREV/deploy/OPERATIONS.md)), seluruh layanan production berjalan sebagai systemd user units:
+
+| Unit Layanan | Peran | Status Terverifikasi | Kategori |
 |---|---|---|---|
-| **Targeted Batch 2 Remediation (5 files)** (`TeacherExamAuthorizationHardeningTest`, `Batch2MultiSchoolIsolationTest`, `GuestSignatureTest`, `LmsTest`, `TeacherLmsAndHomeroomTier2BTest`) | **PASS** | `45/45` (`291` assertions) | `6.84s` (`DB_PORT=5433`). Relevan (tidak ada kode produksi berubah sesudah run ini). |
-| **Unified Batch 2 Security & Feature Sweep (14 files)** (`Security/*`, `QuestionBankTest`, `CbtAuditHardeningTest`, `CbtOwnershipAndScopeHardeningTest`, LMS/Journal/TeachingMaterial/Guest/Teacher) | **PASS** | `129/129` (`696` assertions) | `27.49s` (`DB_PORT=5433`). Overlap dengan 5 file Targeted Remediation; tetap relevan. |
-| **CBT Execution & Security Tests (10 files)** (`ExamExecutionTest`, `ExamReviewTest`, `ExamTimingTest`, `ExamViolationTest`, `ExamAnomalyHeartbeatTest`, `ExamAutosaveValidationTest`, `ExamConcurrencyIntegrityTest`, `CbtHardeningAndAnswerLeakTest`, `CbtStudentE2EFlowTest`, `CbtOperationalAndSecurityAuditTest`) | **PASS** | `85/85` (`1,666` assertions) | `10.87s` (`DB_PORT=5433`). Dijalankan **setelah** edit terakhir `CbtImportMtk01ExamFlowTest.php`. |
-| **`CbtImportMtk01ExamFlowTest` (isolated)** | **PASS** | `1/1` (`9` assertions) | `2.50s` (`DB_PORT=5433`). Dijalankan **setelah** perbaikan fixture header `X-Exam-Session-Token`. |
-| **PostgreSQL Multi-Process Concurrency (`--testsuite=Concurrency`)** | **PASS** | `11/11` (`136` assertions) | `11.52s` (`PG_CONCURRENCY_PORT=5433 PG_CONCURRENCY_REQUIRED=true`). Termasuk race test `GuestService::attachSignature` dengan 2 `pg_backend_pid()` berbeda. Relevan. |
-| **Laravel Pint (`./vendor/bin/pint --test --dirty`)** | **PASS** | Seluruh file PHP dirty | Dijalankan pada pemeriksaan akhir ini (exit `0`). |
-| **Frontend Vitest (`apps/web`, `npx vitest run`)** | **PASS** | `122` files / `1,059` tests | `106.20s`. Tidak ada file frontend diubah sesudah run ini. |
-| **Frontend TypeScript (`apps/web`, `npm run typecheck`)** | **PASS** | `0` errors | Relevan terhadap working tree terkini. |
-| **Frontend ESLint (`apps/web` file terdampak Batch 2)** | **PASS** | `0` errors (`3` warnings pra-ada) | Pada `src/app/(portal)/portal/siswa/ujian/[id]/page.tsx` (L1251, L1301, L1362). Relevan. |
-| **Pre-existing Baseline Failures (4 kelompok)** (`ExamPublishGradebookTest`, `AcademicIntegrationAuditTest`, `TeacherReadinessFeatureTest`, `TeacherGapRemediationFeatureTest`) | **FAIL (Pre-existing)** | 4 + 2 + 1 + 1 failures | Terbukti gagal identik di baseline `c31a2d8` (worktree terisolasi `/tmp/sistlabum-c31a2d8-pure`, DB `sistlabum_baseline_pure`). |
-| **ERROR** | **NONE** | `0` | Error terakhir pada `CbtImportMtk01ExamFlowTest` sudah terselesaikan (`1/1 PASS`). |
-| **Suite Non-Batch-2 & Build Frontend Lengkap** (`Finance`, `PPDB`, `Bk`, `Sar`, `Hum`, `Std`, `Rpt`, `Unit`, `Cms`, `Core`; `apps/web` `npm run build` & full `npm run lint`) | **NOT RUN** | — | Akan dieksekusi oleh workflow CI/Deploy (`.github/workflows/ci.yml` & `.github/workflows/deploy.yml`) setelah push. |
-| **UNVERIFIED** | **NONE** | `0` | Seluruh kegagalan yang ditemukan telah diverifikasi langsung ke `c31a2d8`; kode produksi & frontend tidak berubah pasca-pengujian terkait. |
+| `sistlabum-caddy` | Reverse proxy port `3100` & `8000` | `active` | **PASS** |
+| `sistlabum-fpm` | PHP-FPM pool (Laravel API) | `active` | **PASS** |
+| `sistlabum-web` | Next.js `next start` (`127.0.0.1:3101`) | `active` | **PASS** |
+| `sistlabum-pg` | PostgreSQL user-space port `5433` | `active` | **PASS** |
+| `sistlabum-queue` | Laravel `queue:work` daemon | `active` | **PASS** |
+
+*Unit pendukung tambahan:* `sistlabum-scheduler.timer`, `sistlabum-backup.timer`, dan `sistlabum-watchdog.timer` seluruhnya berstatus **`active`**. *(System unit `apache2` & `php8.4-fpm` nonaktif karena stack production memakai user-space units di atas.)*
 
 ---
 
-## 5. Final Verdict
+## 5. Migration `000058` & Urutan Aktivasi / Rollback
 
-**READY TO COMMIT**
+- **Status migrasi di release aktif sekarang:** Berkas migrasi terakhir di `/var/www/sistlabum/current/apps/api/database/migrations/` adalah `2026_11_29_000057_create_tahfidz_records_table.php`; migrasi Batch 2 (`2026_11_29_000058_add_signature_token_to_guests_table.php`) belum ada di production dan siap dijalankan saat deploy Batch 2 (**PASS**).
+- **Keamanan skema `000058`:** Menambah kolom **nullable** `signature_token_hash` (`string(64)->nullable()`) dan `signature_token_expires_at` (`timestamp->nullable()`) dengan guard idempoten `Schema::hasColumn()` serta method `down()`. Aman dijalankan sebelum symlink swap (`expand-first`) dan kompatibel mundur bila kode rollback ke `78249ac` (**PASS**).
+- **Kesiapan Deploy Kit & Urutan Aktivasi:**
+  1. Host binary `/home/j1nkisaragi/deploy/bin/release.sh` dan `rollback.sh` terverifikasi ada (`775 j1nkisaragi:j1nkisaragi`) (**PASS**).
+  2. File shared environment `/var/www/sistlabum/shared/api.env` (`640`), `web.env` (`640`), `api-storage`, dan `/var/www/sistlabum/.deploy.lock` terverifikasi ada tanpa membaca isi rahasia (**PASS**).
+  3. Urutan [release.sh](file:///home/j1nkisaragi/projects/SMPLABUMFIXREV/deploy/kit/bin/release.sh) terverifikasi: `lock_app` (`flock -w 300 9`) -> [pre-activate.sh](file:///home/j1nkisaragi/projects/SMPLABUMFIXREV/deploy/hooks/pre-activate.sh#L35) (`composer install --no-dev`, `php artisan migrate --force`, cache config/route/view, `npm ci`, `npm run build`) -> simpan `.previous` -> `swap_current` atomik (`ln -sfn` + `mv -Tf`) -> [post-activate.sh](file:///home/j1nkisaragi/projects/SMPLABUMFIXREV/deploy/hooks/post-activate.sh) (restart `sistlabum-web`, reload `sistlabum-fpm`, health polling 30x `:3100/` & `:8000/api/v1/health`) -> pada kegagalan job deploy, `deploy.yml` memanggil `rollback.sh` (**PASS**).
+- **Hal belum diverifikasi (`UNVERIFIED`):** Kesamaan byte-per-byte isi skrip di `/home/j1nkisaragi/deploy/bin/` terhadap `deploy/kit/bin/` di repo serta kesiapan seluruh akun non-`super_admin` di database production agar tidak memiliki `school_id = null` (aturan M2 menolak pengguna non-`super_admin` tanpa `school_id`).
 
-Seluruh perubahan Batch 2 (Fase 2A–2E, remediasi M1/M2/L1/L2, uji isolasi multi-sekolah, uji konkurensi PostgreSQL, dan perbaikan fixture `CbtImportMtk01ExamFlowTest.php`) konsisten secara keamanan, kompatibel dengan skema/rollback Batch 1, bersih Pint, serta lolos seluruh uji terkait tanpa temuan residual Critical maupun High.
+---
 
-### Daftar File yang Akan Masuk Commit
+## 6. Git State (`HEAD` `289da4f` vs `origin/develop` `78249ac`)
 
-**Modified (42 files):**
-- `apps/api/app/Http/Controllers/Api/V1/AssignmentController.php`
-- `apps/api/app/Http/Controllers/Api/V1/JournalController.php`
-- `apps/api/app/Http/Controllers/Api/V1/MaterialController.php`
-- `apps/api/app/Http/Controllers/Api/V1/QuestionBankController.php`
-- `apps/api/app/Http/Controllers/Api/V1/QuestionController.php`
-- `apps/api/app/Http/Controllers/Api/V1/Teacher/TeacherExamController.php`
-- `apps/api/app/Http/Controllers/Api/V1/Teacher/TeacherLmsController.php`
-- `apps/api/app/Http/Controllers/Api/V1/TeachingMaterialController.php`
-- `apps/api/app/Models/Guest.php`
-- `apps/api/app/Services/AcademicJournalService.php`
-- `apps/api/app/Services/Cbt/ExamSessionService.php`
-- `apps/api/app/Services/GuestService.php`
-- `apps/api/app/Services/LmsService.php`
-- `apps/api/app/Services/QuestionBankService.php`
-- `apps/api/app/Services/Storage/FileStorageService.php`
-- `apps/api/app/Services/TeachingMaterialService.php`
-- `apps/api/tests/Concurrency/Tier2PostgreSqlConcurrencyTest.php`
-- `apps/api/tests/Concurrency/worker.php`
-- `apps/api/tests/Feature/Academic/JournalTest.php`
-- `apps/api/tests/Feature/Academic/LmsTest.php`
-- `apps/api/tests/Feature/Academic/TeachingMaterialAuthorizationTest.php`
-- `apps/api/tests/Feature/Cbt/CbtAuditHardeningTest.php`
-- `apps/api/tests/Feature/Cbt/CbtHardeningAndAnswerLeakTest.php`
-- `apps/api/tests/Feature/Cbt/CbtImportMtk01ExamFlowTest.php`
-- `apps/api/tests/Feature/Cbt/CbtLoadSimulationTest.php`
-- `apps/api/tests/Feature/Cbt/CbtOperationalAndSecurityAuditTest.php`
-- `apps/api/tests/Feature/Cbt/CbtStudentE2EFlowTest.php`
-- `apps/api/tests/Feature/Cbt/ExamAnomalyHeartbeatTest.php`
-- `apps/api/tests/Feature/Cbt/ExamAutosaveValidationTest.php`
-- `apps/api/tests/Feature/Cbt/ExamConcurrencyIntegrityTest.php`
-- `apps/api/tests/Feature/Cbt/ExamExecutionTest.php`
-- `apps/api/tests/Feature/Cbt/ExamReviewTest.php`
-- `apps/api/tests/Feature/Cbt/ExamTimingTest.php`
-- `apps/api/tests/Feature/Cbt/ExamViolationTest.php`
-- `apps/api/tests/Feature/Cbt/QuestionBankTest.php`
-- `apps/api/tests/Feature/Guest/GuestSignatureTest.php`
-- `apps/api/tests/Feature/Integration/ApiIntegrationReadinessTest.php`
-- `apps/api/tests/Feature/Integration/Tier2b4CbtNplus1CronTest.php`
-- `apps/api/tests/Feature/Simulation/Batch5EIntegratedSimulationTest.php`
-- `apps/api/tests/Feature/Teacher/TeacherLmsAndHomeroomTier2BTest.php`
-- `apps/api/tests/Feature/Teacher/TeacherMaterialSecurityFeatureTest.php`
-- `apps/web/src/app/(portal)/portal/siswa/ujian/[id]/page.tsx`
+- Branch aktif: `develop` (`[origin/develop: di depan 1]`) — **PASS**
+- `HEAD`: `289da4f324f4f1373bd9ede2584a0bf17d166fdb` — **PASS**
+- `HEAD^` (parent): `78249acbeeaa0ca9e7188f9336d8a6562e19e804` — **PASS**
+- `origin/develop`: `78249acbeeaa0ca9e7188f9336d8a6562e19e804` (`0` behind, `1` ahead — hanya commit Batch 2 `289da4f`) — **PASS**
+- Integritas patch pasca-rebase: `git range-diff c31a2d8..dd7fbe4 78249ac..HEAD` mengonfirmasi `1: dd7fbe4 = 1: 289da4f` (`51 files changed, 5236 insertions(+), 415 deletions(-)`) — **PASS**
 
-**Added / Untracked (9 files termasuk dokumen gate ini):**
-- `apps/api/database/migrations/2026_11_29_000058_add_signature_token_to_guests_table.php`
-- `apps/api/tests/Feature/Security/Batch2MultiSchoolIsolationTest.php`
-- `apps/api/tests/Feature/Teacher/TeacherExamAuthorizationHardeningTest.php`
-- `docs/security/BATCH-2-AUTHORIZATION-AUDIT.md`
-- `docs/security/BATCH-2-IMPLEMENTATION-PLAN.md`
-- `docs/security/BATCH-2-FINAL-CODE-REVIEW.md`
-- `docs/security/BATCH-2-REMEDIATION-REPORT.md`
-- `docs/security/BATCH-2-FINAL-RELEASE-READINESS.md`
-- `docs/security/BATCH-2-FINAL-RELEASE-GATE.md`
+---
 
-### Ringkasan Perubahan
-- **Fase 2A–2E:** Penutupan IDOR Journal & TeachingMaterial, FileStorage Rule #8 + LMS `file_id`, isolasi guru QuestionBank + akses `withoutGradeComponent`, token tanda tangan tamu persisten SHA-256 (`000058`) + `lockForUpdate()`, dan penguncian ketat `session_lock_token` CBT beserta modal `403` frontend.
-- **Remediasi M1, M2, L1, L2:** Penutupan jalur tulis non-pemilik `TeacherExamController` (`storeQuestion`, `storeDirectQuestion`, `storeExam`), konsistensi isolasi multi-sekolah & penolakan scopeless/parent-child inkonsisten lintas service, subject scope `LmsService::authorizeTeacherClassAccess()`, serta delegasi `TeacherLmsController::resolveFileDownloadUrl()` ke `FileStorageService::getFileUrl()`.
-- **Pengujian:** Penambahan test multi-school (`Batch2MultiSchoolIsolationTest`), test M1 (`TeacherExamAuthorizationHardeningTest`), test konkurensi PostgreSQL `GuestService::attachSignature`, regresi L1/L2, dan sinkronisasi fixture `CbtImportMtk01ExamFlowTest.php`.
+## 7. Working Tree, Staged Files, & Untracked Files
 
-### Daftar Risiko Residual
-1. Akun production non-`super_admin` dengan `school_id = NULL` tidak lagi diizinkan mengakses data bertenant (`403`).
-2. Sesi CBT yang di-reset pengawas (`session_lock_token = NULL`) atau kehilangan `sessionStorage` mewajibkan siswa memasukkan ulang token ruang di modal CBT.
-3. Empat kelompok test pra-ada (`ExamPublishGradebookTest`, `AcademicIntegrationAuditTest`, `TeacherReadinessFeatureTest`, `TeacherGapRemediationFeatureTest`) masih memiliki kegagalan baseline yang berasal dari sebelum Batch 2.
+- **Sebelum penulisan laporan gate ini:**
+  - `git diff --cached --name-only`: kosong (`0` staged files) — **PASS**
+  - `git diff --name-only`: kosong (`0` modified tracked files) — **PASS**
+  - `git status --porcelain`: hanya 3 dokumen laporan audit untracked (`BATCH-2-PUSH-IMPACT-ASSESSMENT.md`, `BATCH-2-POST-REBASE-VALIDATION.md`, `BATCH-2-UPSTREAM-VITEST-BASELINE-VERIFICATION.md`).
+- **Sesudah penulisan laporan gate ini:**
+  - File tracked `docs/security/BATCH-2-FINAL-RELEASE-GATE.md` berubah (`M`) karena diperbarui dengan hasil gate final pasca-rebase ini (bukan perubahan kode aplikasi/test), dan ketiga dokumen laporan di atas tetap berstatus untracked (`??`).
 
-### Rekomendasi Pesan Commit
-```text
-fix(security): harden Batch 2 authorization, multi-school isolation, guest signature, and CBT lock
+---
 
-- Close Journal, TeachingMaterial, LMS file_id, and Private File authorization IDOR paths
-- Enforce strict question bank ownership and TeachingAssignment/school scoping across QuestionBankService & TeacherExamController (M1)
-- Standardize cross-school, scopeless-user, and parent-child school consistency checks across FileStorageService, LmsService, AssignmentController, TeachingMaterialService, AcademicJournalService, and GuestService (M2)
-- Enforce strict subject scoping for non-homeroom teachers in LmsService (L1) and centralize signed download URLs in TeacherLmsController via FileStorageService::getFileUrl() (L2)
-- Persist SHA-256 guest signature_token_hash with 12h expiry and lockForUpdate atomic consumption (migration 000058)
-- Enforce fail-closed session_lock_token verification in CBT sessions and handle 403 lock modal in web exam UI
-- Add multi-school isolation, M1, L1, L2, and multi-process PostgreSQL guest signature concurrency tests
-```
+## 8. Matriks Bukti Uji & Pemeriksaan (`PASS`, `FAIL`, `UNVERIFIED`, `NOT RUN`)
+
+| Kategori | Item & Bukti Terukur |
+|---|---|
+| **PASS** | - Git state `289da4f` di atas `origin/develop` `78249ac` (`0` conflict, `range-diff` identik `=`, `0` staged).<br>- Targeted Batch 2 Auth & Portal PHPUnit (15 file, PG `5433`): **`150/150` passed** (`777` assertions).<br>- PostgreSQL multi-process concurrency (`--testsuite=Concurrency`, PG `5433`): **`11/11` passed** (`136` assertions).<br>- CBT execution, security & `CbtImportMtk01ExamFlowTest` (11 file, PG `5433`): **`86/86` passed** (`1,675` assertions).<br>- Integration, simulation & security sweep (6 file, PG `5433`): **`28/28` passed** (`595` assertions).<br>- Laravel Pint (44 file PHP Batch 2): **PASS** (`0` issues).<br>- Frontend TypeScript (`tsc --noEmit`): **PASS** (`0` errors).<br>- Frontend ESLint (`next lint`): **PASS** (`0` errors, warning pra-ada saja).<br>- Frontend Next.js build (`next build`): **PASS** (`129/129` rute).<br>- Verifikasi 5 layanan production + 3 timer (`systemctl --user`): semua **`active`**; origin health `:3100/` (`200`) & `:8000/api/v1/health` (`200`, `database: ok`, `redis: ok`).<br>- Deploy kit `/home/j1nkisaragi/deploy/bin/`, `/var/www/sistlabum/shared/*`, `.deploy.lock`, dan migrasi aditif `000058` siap. |
+| **FAIL** | - **GitHub Environment `production` protection rules:** `protection_rules: []` (tanpa Required Reviewers -> push ke `develop` langsung memicu auto-deploy ke production tanpa approval gate).<br>- **Vitest full suite (`apps/web`):** `118/122` files (`1,055/1,060` passed), **4 file / 5 test gagal** — **100% terbukti `PRE-EXISTING`** pada upstream `78249ac` di worktree terisolasi (`BATCH-2-UPSTREAM-VITEST-BASELINE-VERIFICATION.md`).<br>- **Laravel Pint (full repo `app/`, `tests/`, `database/`):** `26` file pra-ada di luar Batch 2 gagal style check. |
+| **UNVERIFIED** | - Kesamaan isi baris per baris `/home/j1nkisaragi/deploy/bin/{release,rollback}.sh` terhadap `deploy/kit/bin/` (keberadaan file `775` & suksesnya run `46264652630` terverifikasi).<br>- Health endpoint publik eksternal `https://smplab.fadrean.web.id/api/v1/health` (probe hanya dilakukan langsung ke origin `:3100`/`:8000`).<br>- Ketiadaan akun aktif non-`super_admin` dengan `school_id = null` pada database production (dilarang kueri DB production).<br>- Nilai internal `secrets.PG_CONCURRENCY_PASSWORD` & isi `/var/www/sistlabum/shared/*.env` (tidak dibaca; fungsionalitas tersirat dari run `46264652630`). |
+| **NOT RUN** | - Sapuan penuh seluruh direktori `tests/Feature/` di luar 4 suite fokus Batch 2 (`275` tests) pada commit `289da4f`.<br>- `git push`, deployment, migrasi `000058` di production, dan restart service. |
+
+---
+
+## Langkah Persetujuan untuk Operator
+
+Sebelum `git push origin develop`, operator perlu memutuskan secara eksplisit:
+1. **Keputusan Gate Deployment:** Mengingat `environment: production` tidak memiliki Required Reviewers (`protection_rules: []`), tentukan apakah operator menyetujui **push sekaligus auto-deploy Batch 2 ke production**, atau ingin mengaktifkan Required Reviewers di GitHub UI terlebih dahulu sebelum push.
+2. **Kebersihan Dokumen Gate:** Tentukan apakah pembaruan [BATCH-2-FINAL-RELEASE-GATE.md](file:///home/j1nkisaragi/projects/SMPLABUMFIXREV/docs/security/BATCH-2-FINAL-RELEASE-GATE.md) serta 3 dokumen laporan untracked di `docs/security/` akan di-commit terpisah atau dikeluarkan sebelum push.
+
+Proses dihentikan sesuai batasan read-only dan menunggu persetujuan operator.

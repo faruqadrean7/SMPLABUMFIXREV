@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Api\V1\PPDBAccountController;
+use App\Http\Controllers\Api\V1\PPDBInitialFlowController;
 use App\Http\Controllers\Api\V1\PPDBApplicationController;
 use App\Http\Controllers\Api\V1\PPDBDocumentController;
 use App\Http\Controllers\Api\V1\PPDBEnrollmentController;
@@ -111,4 +112,16 @@ Route::middleware('auth:sanctum')->group(function () {
     // =====================================================================
     Route::get('/ppdb/applications/{id}/receipt', [PPDBReceiptAndStatsController::class, 'receipt']);
     Route::get('/ppdb/stats', [PPDBReceiptAndStatsController::class, 'stats']);
+
+    // =====================================================================
+    // PPDB Flow Baru: Dashboard Seleksi Siswa & Verifikasi/Jadwal Admin
+    // =====================================================================
+    Route::get('/ppdb/student/selection-dashboard', [PPDBInitialFlowController::class, 'studentSelectionDashboard']);
+    Route::post('/ppdb/applications/{id}/issue-account', [PPDBInitialFlowController::class, 'adminIssueAccount'])
+        ->middleware('permission:ppdb.applicant.verify');
+    Route::patch('/ppdb/applications/{id}/selection-stage', [PPDBInitialFlowController::class, 'adminUpdateSelection'])
+        ->middleware('permission:ppdb.selection.run');
 });
+
+// Pendaftaran Awal Publik (tanpa login)
+Route::post('/public/ppdb/initial-register', [PPDBInitialFlowController::class, 'publicRegister'])->middleware('throttle:20,5');
