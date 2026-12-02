@@ -33,7 +33,7 @@ class PpdbFourStageFlowTest extends TestCase
 
         $roleAdmin = Role::ensureSystemRole('super_admin', 'Super Admin');
         foreach (['ppdb.applicant.verify', 'ppdb.selection.run', 'ppdb.wave.manage', 'master.student.read', 'master.student.write'] as $permCode) {
-            $perm = Permission::firstOrCreate(['code' => $permCode], ['module' => 'ppdb', 'description' => $permCode]);
+            $perm = Permission::firstOrCreate(['code' => $permCode], ['description' => $permCode]);
             $roleAdmin->permissions()->syncWithoutDetaching([$perm->id]);
         }
 

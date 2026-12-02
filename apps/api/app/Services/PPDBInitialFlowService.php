@@ -137,11 +137,15 @@ class PPDBInitialFlowService
             $path = $paymentProof->store('ppdb/payment-proofs', 'private');
 
             $file = File::create([
-                'disk' => 'private',
-                'path' => $path,
-                'original_name' => $paymentProof->getClientOriginalName(),
+                'school_id' => $wave->school_id,
+                'owner_id' => null,
+                'owner_type' => 'ppdb_initial_payment',
+                'bucket' => 'private',
+                'object_key' => $path,
                 'mime_type' => $paymentProof->getClientMimeType() ?: $paymentProof->getMimeType(),
                 'size_bytes' => $paymentProof->getSize(),
+                'visibility' => 'private',
+                'checksum' => @hash_file('sha256', $paymentProof->getRealPath()) ?: null,
             ]);
 
             $registrationNo = 'PPDB-'.date('Y').'-'.strtoupper(Str::random(6));
@@ -432,7 +436,7 @@ class PPDBInitialFlowService
                 'document_type' => $d->document_type,
                 'status' => $d->status,
                 'reject_reason' => $d->reject_reason,
-                'original_name' => $d->file?->original_name,
+                'original_name' => $d->file?->object_key ? basename((string) $d->file->object_key) : null,
                 'mime_type' => $d->file?->mime_type,
                 'size_bytes' => $d->file?->size_bytes,
             ])->values(),
@@ -561,12 +565,15 @@ class PPDBInitialFlowService
             if ($paymentProof) {
                 $path = $paymentProof->store('ppdb/reregistration-payments', 'private');
                 $file = File::create([
-                    'disk' => 'private',
-                    'path' => $path,
-                    'original_name' => $paymentProof->getClientOriginalName(),
+                    'school_id' => $applicant->wave?->school_id,
+                    'owner_id' => $actor->id,
+                    'owner_type' => 'ppdb_reregistration_payment',
+                    'bucket' => 'private',
+                    'object_key' => $path,
                     'mime_type' => $paymentProof->getClientMimeType() ?: $paymentProof->getMimeType(),
                     'size_bytes' => $paymentProof->getSize(),
-                    'uploaded_by' => $actor->id,
+                    'visibility' => 'private',
+                    'checksum' => @hash_file('sha256', $paymentProof->getRealPath()) ?: null,
                 ]);
                 $reRegPayload['payment_proof_file_id'] = $file->id;
                 $reRegPayload['payment_status'] = 'pending';

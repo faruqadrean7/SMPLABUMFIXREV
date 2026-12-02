@@ -247,12 +247,13 @@ class PPDBInitialFlowController extends Controller
             throw new HttpException(404, 'Bukti pembayaran tidak ditemukan.');
         }
 
-        $disk = $file->disk ?: 'private';
-        if (! Storage::disk($disk)->exists($file->path)) {
+        $disk = in_array($file->bucket, ['private', 'public', 'local'], true) ? $file->bucket : 'private';
+        $objectKey = (string) $file->object_key;
+        if ($objectKey === '' || ! Storage::disk($disk)->exists($objectKey)) {
             throw new HttpException(404, 'Berkas bukti pembayaran tidak tersedia di penyimpanan.');
         }
 
-        return Storage::disk($disk)->response($file->path, $file->original_name, [
+        return Storage::disk($disk)->response($objectKey, basename($objectKey), [
             'Content-Type' => $file->mime_type ?: 'application/octet-stream',
         ]);
     }

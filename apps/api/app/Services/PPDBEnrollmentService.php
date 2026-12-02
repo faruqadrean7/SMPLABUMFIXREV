@@ -172,7 +172,7 @@ class PPDBEnrollmentService
             $reReg = $applicant->reRegistration;
             $reRegValid = $reReg && in_array($reReg->status, ['dikonfirmasi', 'diverifikasi'], true);
             if (! $forceEnroll && ! $reRegValid && $applicant->status !== 'accepted_final') {
-                throw new HttpException(422, 'Calon siswa belum menyelesaikan daftar ulang');
+                throw new HttpException(422, 'Calon siswa belum melakukan konfirmasi daftar ulang');
             }
 
             // A. Roles Setup (T2B-CONC-02: aman terhadap race condition transaksi PostgreSQL)
