@@ -61,7 +61,9 @@ class PPDBInitialFlowController extends Controller
     {
         $validated = $request->validate([
             'action' => ['nullable', 'in:approve,reject'],
-            'reject_reason' => ['nullable', 'string', 'max:500'],
+            'reject_reason' => ['required_if:action,reject', 'nullable', 'string', 'max:500'],
+        ], [
+            'reject_reason.required_if' => 'Alasan penolakan bukti pembayaran wajib diisi.',
         ]);
 
         $data = $this->service->adminVerifyPaymentAndIssueAccount($id, $validated, $request);
@@ -77,7 +79,7 @@ class PPDBInitialFlowController extends Controller
     }
 
     /**
-     * Tahap 2 (Admin): Atur jadwal ujian & wawancara serta tetapkan hasil seleksi.
+     * Tahap 2 (Admin): Atur jadwal ujian & wawancara, input nilai seleksi, serta tetapkan hasil seleksi.
      */
     public function adminUpdateSelection(Request $request, string $id): JsonResponse
     {
@@ -87,13 +89,26 @@ class PPDBInitialFlowController extends Controller
             'interview_schedule_at' => ['nullable', 'date'],
             'interview_location' => ['nullable', 'string', 'max:200'],
             'selection_status' => ['required', 'in:pending,scheduled,passed,failed'],
+            'exam_score' => ['nullable', 'numeric', 'min:0', 'max:100'],
+            'interview_score' => ['nullable', 'numeric', 'min:0', 'max:100'],
+            'program_test_score' => ['nullable', 'numeric', 'min:0', 'max:100'],
+            'final_selection_score' => ['nullable', 'numeric', 'min:0', 'max:100'],
             'selection_notes' => ['nullable', 'string', 'max:1000'],
+        ], [
+            'exam_score.min' => 'Nilai ujian minimal 0.',
+            'exam_score.max' => 'Nilai ujian maksimal 100.',
+            'interview_score.min' => 'Nilai wawancara minimal 0.',
+            'interview_score.max' => 'Nilai wawancara maksimal 100.',
+            'program_test_score.min' => 'Nilai tes program minimal 0.',
+            'program_test_score.max' => 'Nilai tes program maksimal 100.',
+            'final_selection_score.min' => 'Nilai akhir seleksi minimal 0.',
+            'final_selection_score.max' => 'Nilai akhir seleksi maksimal 100.',
         ]);
 
         $data = $this->service->adminUpdateSelection($id, $validated, $request);
 
         return response()->json([
-            'message' => 'Jadwal dan status seleksi berhasil diperbarui.',
+            'message' => 'Jadwal, nilai ujian, dan status seleksi berhasil diperbarui.',
             'data' => $data,
         ]);
     }

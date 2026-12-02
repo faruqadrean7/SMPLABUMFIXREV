@@ -47,6 +47,11 @@ interface SelectionDashboardData {
   exam_location: string | null;
   interview_schedule_at: string | null;
   interview_location: string | null;
+  exam_score?: number | null;
+  interview_score?: number | null;
+  program_test_score?: number | null;
+  final_selection_score?: number | null;
+  scored_at?: string | null;
   selection_notes: string | null;
   can_re_register: boolean;
   step_data?: {
@@ -457,6 +462,45 @@ export default function PpdbSelectionDashboardPage() {
           <span className="font-semibold">Catatan Panitia Seleksi:</span> {data.selection_notes}
         </div>
       )}
+
+      {/* Hasil Nilai Ujian & Wawancara dari Admin */}
+      {(data.exam_score !== null && data.exam_score !== undefined) ||
+      (data.interview_score !== null && data.interview_score !== undefined) ||
+      (data.final_selection_score !== null && data.final_selection_score !== undefined) ? (
+        <div className="rounded-xl border border-blue-200 bg-white p-5 shadow-sm">
+          <h2 className="text-base font-semibold text-slate-900">Hasil Penilaian Seleksi</h2>
+          <div className="mt-3 grid gap-3 sm:grid-cols-2 md:grid-cols-4">
+            <div className="rounded-lg bg-slate-50 p-3">
+              <p className="text-xs text-slate-500">Nilai Ujian</p>
+              <p className="mt-1 text-xl font-bold text-slate-900">
+                {data.exam_score !== null && data.exam_score !== undefined ? Number(data.exam_score).toFixed(1) : '-'}
+              </p>
+            </div>
+            <div className="rounded-lg bg-slate-50 p-3">
+              <p className="text-xs text-slate-500">Nilai Wawancara</p>
+              <p className="mt-1 text-xl font-bold text-slate-900">
+                {data.interview_score !== null && data.interview_score !== undefined ? Number(data.interview_score).toFixed(1) : '-'}
+              </p>
+            </div>
+            {data.program_test_score !== null && data.program_test_score !== undefined && (
+              <div className="rounded-lg bg-slate-50 p-3">
+                <p className="text-xs text-slate-500">Nilai Tes Program</p>
+                <p className="mt-1 text-xl font-bold text-slate-900">
+                  {Number(data.program_test_score).toFixed(1)}
+                </p>
+              </div>
+            )}
+            <div className="rounded-lg bg-blue-50 p-3 border border-blue-200">
+              <p className="text-xs font-semibold text-blue-800">Nilai Akhir Seleksi</p>
+              <p className="mt-1 text-xl font-bold text-blue-950">
+                {data.final_selection_score !== null && data.final_selection_score !== undefined
+                  ? Number(data.final_selection_score).toFixed(1)
+                  : '-'}
+              </p>
+            </div>
+          </div>
+        </div>
+      ) : null}
 
       {/* Tahap 3: Form Daftar Ulang & Pengisian Data Lengkap (hanya terbuka bila lulus seleksi) */}
       {data.can_re_register && !isEnrolled && (

@@ -29,7 +29,7 @@ class PPDBApplicationService
         $user = $request->user();
         $isAdmin = $user->hasPermission('ppdb.applicant.read');
 
-        $query = Applicant::with(['wave', 'track', 'parents']);
+        $query = Applicant::with(['wave', 'track', 'parents', 'reRegistration', 'documents']);
 
         if (! $isAdmin) {
             // Applicant only sees their own applications
@@ -76,6 +76,7 @@ class PPDBApplicationService
             'wave',
             'track.requirements',
             'parents',
+            'reRegistration',
             'documents.file',
             'documents.verifier',
             'statusHistory.actor',

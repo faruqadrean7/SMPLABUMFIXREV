@@ -321,7 +321,7 @@ class PPDBInitialFlowService
     }
 
     /**
-     * Tahap 2 (Admin): Atur jadwal ujian & wawancara serta tetapkan hasil seleksi.
+     * Tahap 2 (Admin): Atur jadwal ujian & wawancara, input nilai seleksi, serta tetapkan hasil seleksi.
      */
     public function adminUpdateSelection(string $applicantId, array $data, Request $request): array
     {
@@ -332,8 +332,48 @@ class PPDBInitialFlowService
             $applicant = Applicant::with('wave')->lockForUpdate()->findOrFail($applicantId);
             $this->assertSchoolScope($actor, $applicant);
 
+            // Syarat alur: pendaftar harus sudah diverifikasi pembayaran formulir / memiliki akun calon siswa
+            if ($applicant->payment_status !== 'verified' && $applicant->user_id === null) {
+                throw new HttpException(
+                    422,
+                    'Pembayaran formulir pendaftar ini belum diverifikasi. Silakan verifikasi pembayaran terlebih dahulu.'
+                );
+            }
+
             $oldStatus = $applicant->status;
             $selectionStatus = $data['selection_status'];
+
+            $examScore = array_key_exists('exam_score', $data)
+                ? ($data['exam_score'] !== null && $data['exam_score'] !== '' ? round((float) $data['exam_score'], 2) : null)
+                : $applicant->exam_score;
+            $interviewScore = array_key_exists('interview_score', $data)
+                ? ($data['interview_score'] !== null && $data['interview_score'] !== '' ? round((float) $data['interview_score'], 2) : null)
+                : $applicant->interview_score;
+            $programTestScore = array_key_exists('program_test_score', $data)
+                ? ($data['program_test_score'] !== null && $data['program_test_score'] !== '' ? round((float) $data['program_test_score'], 2) : null)
+                : $applicant->program_test_score;
+
+            // Hitung nilai akhir seleksi (manual override atau rata-rata otomatis komponen nilai yang diisi)
+            $hasExplicitFinal = array_key_exists('final_selection_score', $data)
+                && $data['final_selection_score'] !== null
+                && $data['final_selection_score'] !== '';
+
+            if ($hasExplicitFinal) {
+                $finalSelectionScore = round((float) $data['final_selection_score'], 2);
+            } else {
+                $components = array_values(array_filter(
+                    [$examScore, $interviewScore, $programTestScore],
+                    fn ($v) => $v !== null
+                ));
+                $finalSelectionScore = $components !== []
+                    ? round(array_sum($components) / count($components), 2)
+                    : $applicant->final_selection_score;
+            }
+
+            $anyScoreProvided = array_key_exists('exam_score', $data)
+                || array_key_exists('interview_score', $data)
+                || array_key_exists('program_test_score', $data)
+                || $hasExplicitFinal;
 
             $updates = [
                 'exam_schedule_at' => array_key_exists('exam_schedule_at', $data) ? $data['exam_schedule_at'] : $applicant->exam_schedule_at,
@@ -341,8 +381,18 @@ class PPDBInitialFlowService
                 'interview_schedule_at' => array_key_exists('interview_schedule_at', $data) ? $data['interview_schedule_at'] : $applicant->interview_schedule_at,
                 'interview_location' => array_key_exists('interview_location', $data) ? $data['interview_location'] : $applicant->interview_location,
                 'selection_status' => $selectionStatus,
+                'exam_score' => $examScore,
+                'interview_score' => $interviewScore,
+                'program_test_score' => $programTestScore,
+                'final_selection_score' => $finalSelectionScore,
+                'score' => $finalSelectionScore ?? $applicant->score,
                 'selection_notes' => array_key_exists('selection_notes', $data) ? $data['selection_notes'] : $applicant->selection_notes,
             ];
+
+            if ($anyScoreProvided) {
+                $updates['scored_at'] = now();
+                $updates['scored_by'] = $actor->id;
+            }
 
             if ($selectionStatus === 'passed') {
                 $updates['status'] = 'selected';
@@ -354,6 +404,8 @@ class PPDBInitialFlowService
             } elseif ($selectionStatus === 'failed') {
                 $updates['status'] = 'rejected';
                 $updates['decision'] = 'ditolak';
+            } elseif ($selectionStatus === 'scheduled' && $applicant->status === 'submitted') {
+                $updates['status'] = 'verified';
             }
 
             $applicant->update($updates);
@@ -362,16 +414,35 @@ class PPDBInitialFlowService
                 'applicant_id' => $applicant->id,
                 'from_status' => $oldStatus,
                 'to_status' => $applicant->status,
-                'note' => "Pembaruan seleksi: {$selectionStatus}".(! empty($data['selection_notes']) ? " ({$data['selection_notes']})" : ''),
+                'note' => "Pembaruan seleksi & nilai: {$selectionStatus}".(! empty($data['selection_notes']) ? " ({$data['selection_notes']})" : ''),
                 'actor_id' => $actor->id,
             ]);
 
             $this->logAudit($actor->id, 'ppdb.selection_updated', 'Applicant', $applicant->id, ['status' => $oldStatus], [
                 'status' => $applicant->status,
                 'selection_status' => $selectionStatus,
+                'scored' => $anyScoreProvided,
             ], $request);
 
-            return $applicant->fresh(['reRegistration', 'wave', 'track'])->toArray();
+            // Siapkan notifikasi WA tanpa memuat angka nilai sensitif (aturan privasi)
+            $wa = null;
+            if (in_array($selectionStatus, ['scheduled', 'passed', 'failed'], true) && ! empty($applicant->whatsapp_number)) {
+                $loginUrl = rtrim((string) config('app.frontend_url', config('app.url')), '/').'/ppdb/masuk';
+                $waMessage = match ($selectionStatus) {
+                    'passed' => "Halo {$applicant->full_name}, pembaruan status PPDB SMP LAB Malang ({$applicant->registration_no}): "
+                        ."Selamat, Anda LULUS seleksi. Silakan login ke Dashboard Calon Siswa ({$loginUrl}) untuk melanjutkan tahap Daftar Ulang.",
+                    'failed' => "Halo {$applicant->full_name}, hasil seleksi PPDB SMP LAB Malang ({$applicant->registration_no}) telah tersedia. "
+                        ."Silakan login ke Dashboard Calon Siswa ({$loginUrl}) untuk melihat informasi selengkapnya.",
+                    default => "Halo {$applicant->full_name}, jadwal ujian & wawancara PPDB SMP LAB Malang ({$applicant->registration_no}) telah diperbarui. "
+                        ."Silakan login ke Dashboard Calon Siswa ({$loginUrl}) untuk melihat jadwal Anda.",
+                };
+                $wa = self::dispatchWhatsAppHybrid($applicant->whatsapp_number, $waMessage);
+            }
+
+            $result = $applicant->fresh(['reRegistration', 'wave', 'track'])->toArray();
+            $result['whatsapp_notification'] = $wa;
+
+            return $result;
         });
     }
 
@@ -410,6 +481,11 @@ class PPDBInitialFlowService
             'exam_location' => $applicant->exam_location,
             'interview_schedule_at' => $applicant->interview_schedule_at,
             'interview_location' => $applicant->interview_location,
+            'exam_score' => $applicant->exam_score !== null ? (float) $applicant->exam_score : null,
+            'interview_score' => $applicant->interview_score !== null ? (float) $applicant->interview_score : null,
+            'program_test_score' => $applicant->program_test_score !== null ? (float) $applicant->program_test_score : null,
+            'final_selection_score' => $applicant->final_selection_score !== null ? (float) $applicant->final_selection_score : null,
+            'scored_at' => $applicant->scored_at,
             'selection_notes' => $applicant->selection_notes,
             'can_re_register' => $canReRegister,
             'step_data' => $applicant->step_data ?? [],

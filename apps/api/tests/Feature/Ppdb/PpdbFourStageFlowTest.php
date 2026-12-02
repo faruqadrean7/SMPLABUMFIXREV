@@ -122,13 +122,30 @@ class PpdbFourStageFlowTest extends TestCase
             ->assertJsonPath('data.exam_location', 'Ruang Lab Komputer 1')
             ->assertJsonPath('data.can_re_register', false);
 
-        // Admin tetapkan LULUS seleksi
+        // Admin tetapkan nilai ujian, wawancara, tes program & LULUS seleksi
         $passRes = $this->actingAs($this->admin, 'sanctum')
             ->patchJson("/api/v1/ppdb/applications/{$applicantId}/selection-stage", [
                 'selection_status' => 'passed',
+                'exam_score' => 88,
+                'interview_score' => 92,
+                'program_test_score' => 90,
                 'selection_notes' => 'Lulus ujian akademik & tahfidz.',
             ]);
-        $passRes->assertOk();
+        $passRes->assertOk()
+            ->assertJsonPath('data.exam_score', '88.00')
+            ->assertJsonPath('data.interview_score', '92.00')
+            ->assertJsonPath('data.program_test_score', '90.00')
+            ->assertJsonPath('data.final_selection_score', '90.00')
+            ->assertJsonPath('data.score', '90.00');
+
+        // Dashboard calon siswa menampilkan nilai seleksi yang sudah diatur admin
+        $dashScored = $this->actingAs($candidateUser, 'sanctum')
+            ->getJson('/api/v1/ppdb/student/selection-dashboard');
+        $dashScored->assertOk()
+            ->assertJsonPath('data.exam_score', 88)
+            ->assertJsonPath('data.interview_score', 92)
+            ->assertJsonPath('data.final_selection_score', 90)
+            ->assertJsonPath('data.can_re_register', true);
 
         // ============================================================
         // TAHAP 3: Daftar Ulang & Pengisian Data Lengkap (5 Kategori + Bukti Bayar)
@@ -286,5 +303,50 @@ class PpdbFourStageFlowTest extends TestCase
         // Unauthorized tidak bisa issue-account
         $this->postJson('/api/v1/ppdb/applications/00000000-0000-0000-0000-000000000000/issue-account')
             ->assertStatus(401);
+
+        // Aturan bisnis: belum verifikasi pembayaran -> tidak bisa atur nilai ujian, & reject wajib alasan
+        $regRes = $this->post('/api/v1/public/ppdb/initial-register', [
+            'full_name' => 'Fiktif Belum Bayar',
+            'nis' => '11223344',
+            'origin_school' => 'SDN Uji 2 Malang',
+            'program_choice' => 'reguler',
+            'whatsapp_number' => '081233334444',
+            'payment_proof' => UploadedFile::fake()->image('proof2.jpg'),
+        ], ['Accept' => 'application/json']);
+        $regRes->assertCreated();
+        $unverifiedId = $regRes->json('data.id');
+
+        // Coba input nilai ujian sebelum pembayaran diverifikasi -> 422
+        $this->actingAs($this->admin, 'sanctum')
+            ->patchJson("/api/v1/ppdb/applications/{$unverifiedId}/selection-stage", [
+                'selection_status' => 'scheduled',
+                'exam_score' => 85,
+            ])
+            ->assertStatus(422);
+
+        // Tolak bukti bayar tanpa alasan -> 422
+        $this->actingAs($this->admin, 'sanctum')
+            ->postJson("/api/v1/ppdb/applications/{$unverifiedId}/issue-account", [
+                'action' => 'reject',
+            ])
+            ->assertStatus(422);
+
+        // Tolak bukti bayar dengan alasan -> 200 & payment_status = rejected
+        $this->actingAs($this->admin, 'sanctum')
+            ->postJson("/api/v1/ppdb/applications/{$unverifiedId}/issue-account", [
+                'action' => 'reject',
+                'reject_reason' => 'Foto struk buram, nominal tidak terbaca.',
+            ])
+            ->assertOk()
+            ->assertJsonPath('data.payment_status', 'rejected')
+            ->assertJsonPath('data.status', 'revision');
+
+        // Verifikasi nilai ujian di luar rentang 0-100 -> 422
+        $this->actingAs($this->admin, 'sanctum')
+            ->patchJson("/api/v1/ppdb/applications/{$unverifiedId}/selection-stage", [
+                'selection_status' => 'passed',
+                'exam_score' => 150,
+            ])
+            ->assertStatus(422);
     }
 }
