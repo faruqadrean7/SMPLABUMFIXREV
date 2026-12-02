@@ -119,7 +119,7 @@ describe('Tier 3-2 Web Shell, RBAC & CMS Navigation', () => {
     render(<AdminSidebar />);
     expect(screen.getByRole('link', { name: 'Aset & Inventaris QR' })).toHaveAttribute('href', '/admin/assets');
     fireEvent.click(screen.getByRole('button', { name: /Penerimaan Siswa \(PPDB\)/i }));
-    expect(screen.getByRole('link', { name: 'Verifikasi Berkas Calon Siswa' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: '1. Verifikasi Pembayaran' })).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: /Kesiswaan & Disiplin/i }));
     expect(screen.getByRole('link', { name: 'Poin Kedisiplinan & Prestasi' })).toBeInTheDocument();
   });

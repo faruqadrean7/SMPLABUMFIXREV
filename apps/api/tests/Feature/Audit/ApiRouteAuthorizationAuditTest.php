@@ -41,6 +41,8 @@ class ApiRouteAuthorizationAuditTest extends TestCase
             'api/v1/public/ppdb/tracks/{id}',
             'api/v1/public/ppdb/stats',
             'api/v1/public/ppdb/programs',
+            // Jadwal PPDB global (landing publik & dashboard calon siswa)
+            'api/v1/public/ppdb/schedule',
             'api/v1/public/complaints/{code}',
             // P1-25: Pra-login inspeksi token aktivasi sekali pakai untuk wali/siswa PPDB (throttle:30,5, masked email)
             'api/v1/auth/activate-guardian',

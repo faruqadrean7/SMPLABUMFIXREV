@@ -135,96 +135,102 @@ describe('BATCH 3: PPDB End-to-End Remediation & Re-registration Suite', () => {
       expect(calculatedAvg).toBe('89.00');
     });
   });
-
-  describe('4. Applicant Dashboard UI - Re-Registration & Receipt Controls (GAP-PPDB-02)', () => {
-    const renderWithQueryClient = (ui: React.ReactElement) => {
-      return render(<QueryClientProvider client={queryClient}>{ui}</QueryClientProvider>);
-    };
-
-    it('renders Congratulations & Re-Registration Card when applicant is accepted (decision = diterima)', async () => {
-      vi.spyOn(ppdbApi, 'getMe').mockResolvedValue({
-        id: 'u-app-1',
-        username: 'calonsiswa',
-        email: 'calon@gmail.com',
-        phone: '081234567890',
-        status: 'active',
-        roles: ['guest'],
-        applications: [
-          {
-            id: 'app-accepted-1',
-            registration_no: 'REG-2026-999',
-            full_name: 'Budi Santoso',
-            status: 'verified',
-            decision: 'diterima',
-            step_data: {},
-            wave: { id: 'w-1', name: 'Gelombang 1', status: 'open' },
-            track: { id: 't-1', code: 'REG', name: 'Jalur Reguler' },
-            documents: [],
-          },
-        ],
-      });
-
-      renderWithQueryClient(<ApplicantDashboardPage />);
-
-      await waitFor(() => {
-        expect(screen.getByText(/LOLOS SELEKSI RESMI/i)).toBeInTheDocument();
-        expect(screen.getByText(/Selamat! Anda Dinyatakan Diterima/i)).toBeInTheDocument();
-        expect(screen.getByRole('button', { name: /Konfirmasi Daftar Ulang/i })).toBeInTheDocument();
-      });
-
-      // Buka Modal Konfirmasi
-      fireEvent.click(screen.getByRole('button', { name: /Konfirmasi Daftar Ulang/i }));
-
-      expect(screen.getByRole('heading', { name: /Konfirmasi Daftar Ulang/i })).toBeInTheDocument();
-      expect(screen.getAllByText(/Budi Santoso/i).length).toBeGreaterThanOrEqual(1);
-      expect(screen.getAllByText(/REG-2026-999/i).length).toBeGreaterThanOrEqual(1);
+  describe('4. Applicant Dashboard UI - Alur 4 Tahap (dashboard calon siswa)', () => {
+    const dashboardPayload = (overrides: Record<string, unknown> = {}) => ({
+      id: 'app-1',
+      registration_no: 'REG-2026-999',
+      full_name: 'Budi Santoso',
+      nis: '202600123',
+      origin_school: 'SDN Percobaan 1 Malang',
+      program_choice: 'reguler',
+      program_label: 'Reguler',
+      whatsapp_number: '081234567890',
+      status: 'selected',
+      payment_status: 'verified',
+      selection_status: 'passed',
+      exam_schedule_at: '2026-03-07T08:00:00+07:00',
+      exam_location: 'Gedung A',
+      interview_schedule_at: '2026-03-09T09:00:00+07:00',
+      interview_location: 'Ruang BK',
+      exam_score: 85,
+      interview_score: 90,
+      program_test_score: null,
+      final_selection_score: 87.5,
+      selection_notes: null,
+      can_re_register: true,
+      step_data: {},
+      parents: [],
+      documents: [],
+      re_registration: null,
+      student: null,
+      schedule: {
+        academic_year: '2026/2027',
+        registration_start: '2026-01-05',
+        registration_end: '2026-02-28',
+        exam_date: '2026-03-07',
+        exam_time: '08:00',
+        exam_location: 'Gedung A',
+        interview_date: '2026-03-09',
+        interview_time: '09:00',
+        interview_location: 'Ruang BK',
+        announcement_date: '2026-03-14',
+        re_registration_start: '2026-03-16',
+        re_registration_end: '2026-03-21',
+        is_published: true,
+      },
+      ...overrides,
     });
 
-    it('calls downloadReceiptPdf when clicking Cetak Bukti Pendaftaran', async () => {
-      vi.spyOn(ppdbApi, 'getMe').mockResolvedValue({
-        id: 'u-app-1',
-        username: 'calonsiswa',
-        email: 'calon@gmail.com',
-        phone: '081234567890',
-        status: 'active',
-        roles: ['guest'],
-        applications: [
-          {
-            id: 'app-accepted-1',
-            registration_no: 'REG-2026-999',
-            full_name: 'Budi Santoso',
-            status: 'verified',
-            decision: 'diterima',
-            step_data: {},
-            wave: { id: 'w-1', name: 'Gelombang 1', status: 'open' },
-            track: { id: 't-1', code: 'REG', name: 'Jalur Reguler' },
-            documents: [],
-          },
-        ],
+    function mockDashboardFetch(payload: Record<string, unknown>) {
+      vi.stubGlobal(
+        'fetch',
+        vi.fn().mockResolvedValue({
+          ok: true,
+          json: async () => ({ data: payload }),
+        })
+      );
+    }
+
+    it('menampilkan jadwal ujian, wawancara, dan form daftar ulang ketika calon siswa lulus seleksi', async () => {
+      mockDashboardFetch(dashboardPayload());
+
+      render(<ApplicantDashboardPage />);
+
+      await waitFor(() => {
+        expect(screen.getByText('Budi Santoso')).toBeInTheDocument();
       });
 
-      const downloadSpy = vi.spyOn(ppdbApi, 'downloadReceiptPdf').mockResolvedValueOnce(
-        new Blob(['pdf content'], { type: 'application/pdf' })
+      expect(screen.getAllByText(/REG-2026-999/).length).toBeGreaterThanOrEqual(1);
+      expect(screen.getByText(/Jadwal Ujian Seleksi/i)).toBeInTheDocument();
+      expect(screen.getByText(/Jadwal Wawancara/i)).toBeInTheDocument();
+      expect(screen.getByText(/Jadwal Resmi PPDB/i)).toBeInTheDocument();
+      expect(screen.getByText(/Tahap 3: Daftar Ulang/i)).toBeInTheDocument();
+    });
+
+    it('menampilkan status resmi peserta didik beserta NIS setelah aktivasi akun selesai', async () => {
+      mockDashboardFetch(
+        dashboardPayload({
+          status: 'enrolled',
+          can_re_register: false,
+          student: {
+            id: 'stu-1',
+            nis: '202600123',
+            nisn: '0012345678',
+            program_type: 'reguler',
+            status: 'aktif',
+          },
+        })
       );
 
-      // Mock URL.createObjectURL and URL.revokeObjectURL
-      window.URL.createObjectURL = vi.fn().mockReturnValue('blob:http://localhost/receipt.pdf');
-      window.URL.revokeObjectURL = vi.fn();
-      const clickSpy = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
-
-      renderWithQueryClient(<ApplicantDashboardPage />);
+      render(<ApplicantDashboardPage />);
 
       await waitFor(() => {
-        expect(screen.getByRole('button', { name: /Cetak Bukti Pendaftaran/i })).toBeInTheDocument();
+        expect(screen.getByText(/Resmi Diterima Sebagai Peserta Didik/i)).toBeInTheDocument();
       });
 
-      fireEvent.click(screen.getByRole('button', { name: /Cetak Bukti Pendaftaran/i }));
-
-      await waitFor(() => {
-        expect(downloadSpy).toHaveBeenCalledWith('app-accepted-1');
-        expect(clickSpy).toHaveBeenCalled();
-      });
-      clickSpy.mockRestore();
+      expect(screen.getAllByText(/202600123/).length).toBeGreaterThanOrEqual(1);
+      expect(screen.getByRole('link', { name: /Masuk ke Portal Siswa/i })).toBeInTheDocument();
+      expect(screen.queryByText(/Tahap 3: Daftar Ulang/i)).not.toBeInTheDocument();
     });
   });
 });
