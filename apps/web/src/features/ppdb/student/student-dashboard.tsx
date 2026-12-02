@@ -396,10 +396,27 @@ export default function StudentPpdbDashboard() {
   }
 
   if (error && !data) {
+    const noApplicant = error.toLowerCase().includes('tidak ditemukan');
     return (
       <div className="mx-auto max-w-5xl p-6">
         <div className="rounded-xl border border-rose-200 bg-rose-50 p-6 text-sm text-rose-700">
-          {error}
+          <p className="font-semibold">{noApplicant ? 'Belum ada data pendaftaran pada akun ini' : 'Dashboard gagal dimuat'}</p>
+          <p className="mt-1">{error}</p>
+          {noApplicant && (
+            <div className="mt-3 space-y-2 text-rose-800">
+              <p>
+                Akun Dashboard Calon Siswa hanya diterbitkan panitia setelah formulir pendaftaran awal dan bukti
+                pembayaran formulir diverifikasi. Jika Anda belum mendaftar, silakan isi formulir pendaftaran awal
+                terlebih dahulu.
+              </p>
+              <Link
+                href="/ppdb/daftar"
+                className="inline-flex rounded-lg bg-rose-600 px-4 py-2 text-xs font-semibold text-white hover:bg-rose-700"
+              >
+                Isi Formulir Pendaftaran Awal
+              </Link>
+            </div>
+          )}
         </div>
       </div>
     );
