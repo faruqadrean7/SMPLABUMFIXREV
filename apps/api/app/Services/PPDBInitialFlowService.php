@@ -533,6 +533,8 @@ class PPDBInitialFlowService
                 'program_type' => $applicant->convertedStudent->program_type,
                 'status' => $applicant->convertedStudent->status,
             ] : null,
+            // Jadwal PPDB global (buka/tutup daftar, ujian, wawancara, pengumuman, daftar ulang)
+            'schedule' => app(PPDBScheduleService::class)->get(),
         ];
     }
 

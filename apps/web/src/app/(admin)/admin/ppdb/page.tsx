@@ -1,292 +1,191 @@
 'use client';
 
-import React from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
-import { useQuery } from '@tanstack/react-query';
-import { ppdbApi } from '@/features/ppdb/ppdb-api';
-import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/card';
-import { Badge } from '@/components/ui/badge';
-import { Button } from '@/components/ui/button';
 import { PermissionGate } from '@/components/shared/permission-gate';
-import {
-  Users,
-  FileCheck2,
-  Trophy,
-  GitBranch,
-  Layers,
-  ArrowRight,
-  TrendingUp,
-  GraduationCap,
-  Sparkles,
-  PieChart,
-  Globe,
-} from 'lucide-react';
+import { apiFetch } from '@/features/ppdb/api-fetch';
 
-export default function PPDBDashboardPage() {
-  const { data: stats, isLoading, isError, refetch } = useQuery({
-    queryKey: ['ppdb-stats-dashboard'],
-    queryFn: () => ppdbApi.getStats(),
-  });
+interface ApplicantRow {
+  id: string;
+  full_name: string;
+  registration_no: string;
+  status: string;
+  payment_status?: string | null;
+  selection_status?: string | null;
+  user_id?: string | null;
+  created_at?: string | null;
+}
 
-  const totalApplicants = stats?.total_applicants || 0;
-  const submittedApplicants = stats?.submitted_applicants || 0;
-  const verifiedCount = stats?.status_counts?.verified || 0;
-  const acceptedCount = stats?.decision_counts?.diterima || 0;
-  const tracks = stats?.tracks || [];
+const STAGES = [
+  {
+    key: 'payment',
+    step: '01',
+    title: 'Verifikasi Pembayaran',
+    href: '/admin/ppdb/pembayaran',
+    desc: 'Periksa bukti pembayaran formulir, lalu terbitkan akun calon siswa.',
+    accent: 'border-amber-300 bg-amber-50 text-amber-900',
+  },
+  {
+    key: 'selection',
+    step: '02',
+    title: 'Seleksi Ujian & Wawancara',
+    href: '/admin/ppdb/seleksi',
+    desc: 'Atur jadwal ujian/wawancara, masukkan nilai, tetapkan lulus atau tidak.',
+    accent: 'border-blue-300 bg-blue-50 text-blue-900',
+  },
+  {
+    key: 're_registration',
+    step: '03',
+    title: 'Verifikasi Daftar Ulang',
+    href: '/admin/ppdb/daftar-ulang',
+    desc: 'Periksa data lengkap, berkas, dan bukti pembayaran daftar ulang.',
+    accent: 'border-purple-300 bg-purple-50 text-purple-900',
+  },
+  {
+    key: 'activation',
+    step: '04',
+    title: 'Aktivasi & Master Data',
+    href: '/admin/ppdb/aktivasi',
+    desc: 'Aktifkan akun siswa & orang tua, kirim WhatsApp, masukkan ke master data.',
+    accent: 'border-emerald-300 bg-emerald-50 text-emerald-900',
+  },
+] as const;
+
+export default function PpdbOverviewPage() {
+  return (
+    <PermissionGate permission={['ppdb.wave.manage', 'ppdb.applicant.read', 'ppdb.applicant.verify']}>
+      <PpdbOverview />
+    </PermissionGate>
+  );
+}
+
+function PpdbOverview() {
+  const [rows, setRows] = useState<ApplicantRow[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    (async () => {
+      try {
+        const res = await apiFetch('/api/v1/ppdb/applications?limit=200');
+        const json = await res.json();
+        if (!res.ok) throw new Error(json.message ?? 'Gagal memuat data pendaftar.');
+        const data = Array.isArray(json.data) ? json.data : (json.data?.data ?? []);
+        if (active) setRows(data);
+      } catch (err) {
+        if (active) setError(err instanceof Error ? err.message : 'Gagal memuat data pendaftar.');
+      } finally {
+        if (active) setLoading(false);
+      }
+    })();
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const counts = useMemo(() => {
+    const payment = rows.filter((r) => r.payment_status !== 'verified' && !r.user_id).length;
+    const selection = rows.filter(
+      (r) =>
+        Boolean(r.user_id) &&
+        !['selected', 're_registration_submitted', 'revision', 'accepted_final', 'enrolled', 'rejected'].includes(r.status)
+    ).length;
+    const reReg = rows.filter(
+      (r) => Boolean(r.user_id) && ['selected', 're_registration_submitted', 'revision'].includes(r.status)
+    ).length;
+    const activation = rows.filter((r) => r.status === 'accepted_final').length;
+    const enrolled = rows.filter((r) => r.status === 'enrolled').length;
+    return { payment, selection, re_registration: reReg, activation, enrolled, total: rows.length };
+  }, [rows]);
 
   return (
-    <PermissionGate
-      permission={['ppdb.wave.manage', 'ppdb.applicant.read', 'ppdb.applicant.verify']}
-    >
-      <div className="space-y-6">
-        {/* Page Title & Breadcrumb */}
-        <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-          <div>
-            <h1 className="text-2xl font-bold text-gray-900">
-              Penerimaan Peserta Didik Baru (PPDB)
-            </h1>
-            <p className="text-sm text-gray-500">
-              Pusat kendali operasional pendaftaran, verifikasi berkas, seleksi berkuota, dan laporan statistik
-            </p>
-          </div>
-          <div className="flex items-center gap-2">
-            <Link href="/ppdb" target="_blank" rel="noopener noreferrer">
-              <Button variant="outline" size="sm" className="text-xs gap-1.5 border-slate-300">
-                <Globe className="h-4 w-4 text-blue-600" />
-                <span>Buka Portal SPMB Publik</span>
-              </Button>
-            </Link>
-          </div>
+    <div className="space-y-6 p-6">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h1 className="text-2xl font-bold text-slate-900">Penerimaan Peserta Didik Baru (PPDB)</h1>
+          <p className="mt-1 max-w-3xl text-sm text-slate-600">
+            Alur 4 tahap: pendaftaran awal &amp; verifikasi pembayaran → seleksi ujian dan wawancara → daftar ulang &amp;
+            pelengkapan data → aktivasi akun siswa/orang tua dan integrasi master data sekolah.
+          </p>
         </div>
-
-        {/* 4 Primary KPI Cards */}
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          <Card className="border-l-4 border-l-blue-500 shadow-sm">
-            <CardHeader className="flex flex-row items-center justify-between pb-2">
-              <CardTitle className="text-xs font-medium text-gray-500 uppercase tracking-wider">
-                Total Akun Pendaftar
-              </CardTitle>
-              <Users className="h-5 w-5 text-blue-500" />
-            </CardHeader>
-            <CardContent>
-              <div className="text-2xl font-bold text-gray-900">
-                {isLoading ? '...' : totalApplicants}
-              </div>
-              <p className="mt-1 text-xs text-gray-500">
-                Calon siswa yang membuat akun di portal
-              </p>
-            </CardContent>
-          </Card>
-
-          <Card className="border-l-4 border-l-amber-500 shadow-sm">
-            <CardHeader className="flex flex-row items-center justify-between pb-2">
-              <CardTitle className="text-xs font-medium text-gray-500 uppercase tracking-wider">
-                Formulir Masuk
-              </CardTitle>
-              <FileCheck2 className="h-5 w-5 text-amber-500" />
-            </CardHeader>
-            <CardContent>
-              <div className="text-2xl font-bold text-gray-900">
-                {isLoading ? '...' : submittedApplicants}
-              </div>
-              <p className="mt-1 text-xs text-gray-500">
-                Formulir pendaftaran yang telah disubmit
-              </p>
-            </CardContent>
-          </Card>
-
-          <Card className="border-l-4 border-l-emerald-500 shadow-sm">
-            <CardHeader className="flex flex-row items-center justify-between pb-2">
-              <CardTitle className="text-xs font-medium text-gray-500 uppercase tracking-wider">
-                Berkas Terverifikasi
-              </CardTitle>
-              <Sparkles className="h-5 w-5 text-emerald-500" />
-            </CardHeader>
-            <CardContent>
-              <div className="text-2xl font-bold text-gray-900">
-                {isLoading ? '...' : verifiedCount}
-              </div>
-              <p className="mt-1 text-xs text-gray-500">
-                Berkas dinyatakan lengkap dan valid oleh panitia
-              </p>
-            </CardContent>
-          </Card>
-
-          <Card className="border-l-4 border-l-purple-500 shadow-sm">
-            <CardHeader className="flex flex-row items-center justify-between pb-2">
-              <CardTitle className="text-xs font-medium text-gray-500 uppercase tracking-wider">
-                Lolos Seleksi (Diterima)
-              </CardTitle>
-              <Trophy className="h-5 w-5 text-purple-500" />
-            </CardHeader>
-            <CardContent>
-              <div className="text-2xl font-bold text-gray-900">
-                {isLoading ? '...' : acceptedCount}
-              </div>
-              <p className="mt-1 text-xs text-gray-500">
-                Calon siswa yang memenuhi kuota penerimaan
-              </p>
-            </CardContent>
-          </Card>
-        </div>
-
-        {/* Quick Module Navigation Cards */}
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+        <div className="flex flex-wrap gap-2">
           <Link
-            href="/admin/ppdb/waves"
-            className="group flex flex-col justify-between rounded-xl border border-gray-200 bg-white p-5 shadow-sm hover:border-emerald-500 hover:shadow-md transition"
+            href="/admin/ppdb/jadwal"
+            className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
           >
-            <div>
-              <div className="flex items-center gap-3 mb-2">
-                <div className="rounded-lg bg-emerald-50 p-2.5 text-emerald-600 group-hover:bg-emerald-600 group-hover:text-white transition">
-                  <Layers className="h-5 w-5" />
-                </div>
-                <div>
-                  <h3 className="font-semibold text-gray-900 group-hover:text-emerald-600 transition">
-                    Gelombang & Jalur
-                  </h3>
-                </div>
-              </div>
-              <p className="text-xs text-gray-600 mt-2">
-                Konfigurasi jadwal pembukaan, alokasi kuota siswa, syarat berkas dokumen, dan formula skor per jalur.
-              </p>
-            </div>
-            <div className="mt-4 flex items-center gap-1 text-xs font-semibold text-emerald-700">
-              <span>Buka Konfigurasi</span>
-              <ArrowRight className="h-3.5 w-3.5 group-hover:translate-x-1 transition" />
-            </div>
+            Atur Jadwal PPDB
           </Link>
-
           <Link
-            href="/admin/ppdb/applicants"
-            className="group flex flex-col justify-between rounded-xl border border-gray-200 bg-white p-5 shadow-sm hover:border-emerald-500 hover:shadow-md transition"
+            href="/ppdb"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="rounded-lg bg-blue-600 px-3 py-2 text-xs font-semibold text-white hover:bg-blue-700"
           >
-            <div>
-              <div className="flex items-center gap-3 mb-2">
-                <div className="rounded-lg bg-blue-50 p-2.5 text-blue-600 group-hover:bg-blue-600 group-hover:text-white transition">
-                  <FileCheck2 className="h-5 w-5" />
-                </div>
-                <div>
-                  <h3 className="font-semibold text-gray-900 group-hover:text-blue-600 transition">
-                    Verifikasi Berkas
-                  </h3>
-                </div>
-              </div>
-              <p className="text-xs text-gray-600 mt-2">
-                Pemeriksaan biodata calon siswa, validasi dokumen persyaratan, penolakan berkas dengan catatan, dan riwayat audit.
-              </p>
-            </div>
-            <div className="mt-4 flex items-center gap-1 text-xs font-semibold text-blue-700">
-              <span>Buka Verifikasi</span>
-              <ArrowRight className="h-3.5 w-3.5 group-hover:translate-x-1 transition" />
-            </div>
+            Buka Portal PPDB Publik
           </Link>
-
-          <Link
-            href="/admin/ppdb/selection"
-            className="group flex flex-col justify-between rounded-xl border border-gray-200 bg-white p-5 shadow-sm hover:border-emerald-500 hover:shadow-md transition"
-          >
-            <div>
-              <div className="flex items-center gap-3 mb-2">
-                <div className="rounded-lg bg-purple-50 p-2.5 text-purple-600 group-hover:bg-purple-600 group-hover:text-white transition">
-                  <TrendingUp className="h-5 w-5" />
-                </div>
-                <div>
-                  <h3 className="font-semibold text-gray-900 group-hover:text-purple-600 transition">
-                    Seleksi & Perankingan
-                  </h3>
-                </div>
-              </div>
-              <p className="text-xs text-gray-600 mt-2">
-                Pemeringkatan otomatis (diterima, cadangan, ditolak), override keputusan panitia, rilis pengumuman, dan konversi ke siswa aktif.
-              </p>
-            </div>
-            <div className="mt-4 flex items-center gap-1 text-xs font-semibold text-purple-700">
-              <span>Buka Seleksi</span>
-              <ArrowRight className="h-3.5 w-3.5 group-hover:translate-x-1 transition" />
-            </div>
-          </Link>
-        </div>
-
-        {/* Track Statistics Breakdown Table */}
-        <div className="rounded-xl border border-gray-200 bg-white p-5 shadow-sm">
-          <div className="mb-4 flex items-center justify-between">
-            <div className="flex items-center gap-2">
-              <PieChart className="h-5 w-5 text-emerald-600" />
-              <h2 className="font-bold text-gray-900 text-sm">
-                Statistik Keterisian Kuota per Jalur Pendaftaran
-              </h2>
-            </div>
-          </div>
-
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs">
-              <thead className="bg-gray-50 text-gray-600 uppercase tracking-wider">
-                <tr>
-                  <th className="px-4 py-3 font-semibold">Kode Jalur</th>
-                  <th className="px-4 py-3 font-semibold">Nama Jalur</th>
-                  <th className="px-4 py-3 font-semibold">Gelombang</th>
-                  <th className="px-4 py-3 font-semibold text-center">Kuota</th>
-                  <th className="px-4 py-3 font-semibold text-center">Pendaftar</th>
-                  <th className="px-4 py-3 font-semibold text-center">Diverifikasi</th>
-                  <th className="px-4 py-3 font-semibold text-center">Diterima</th>
-                  <th className="px-4 py-3 font-semibold">Keterisian Kuota</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-gray-100 text-gray-800">
-                {isLoading ? (
-                  <tr>
-                    <td colSpan={8} className="py-6 text-center text-gray-400">
-                      Memuat statistik jalur...
-                    </td>
-                  </tr>
-                ) : tracks.length === 0 ? (
-                  <tr>
-                    <td colSpan={8} className="py-6 text-center text-gray-400">
-                      Belum ada data pendaftaran pada jalur PPDB.
-                    </td>
-                  </tr>
-                ) : (
-                  tracks.map((t) => (
-                    <tr key={t.track_id} className="hover:bg-gray-50/70 transition">
-                      <td className="px-4 py-3 font-mono font-bold text-gray-700">{t.code}</td>
-                      <td className="px-4 py-3 font-semibold">{t.name}</td>
-                      <td className="px-4 py-3 text-gray-500">{t.wave_name || '-'}</td>
-                      <td className="px-4 py-3 text-center font-bold text-emerald-800">
-                        {t.quota}
-                      </td>
-                      <td className="px-4 py-3 text-center font-semibold">
-                        {t.submitted_applicants} / {t.total_applicants}
-                      </td>
-                      <td className="px-4 py-3 text-center text-blue-700 font-semibold">
-                        {t.verified_count}
-                      </td>
-                      <td className="px-4 py-3 text-center text-purple-700 font-semibold">
-                        {t.accepted_count}
-                      </td>
-                      <td className="px-4 py-3 min-w-[140px]">
-                        <div className="flex items-center gap-2">
-                          <div className="h-2 flex-1 rounded-full bg-gray-200 overflow-hidden">
-                            <div
-                              className="h-full rounded-full bg-emerald-500 transition-all duration-300"
-                              style={{
-                                width: `${Math.min(100, t.fill_percentage)}%`,
-                              }}
-                            />
-                          </div>
-                          <span className="font-mono text-[11px] font-semibold text-gray-600">
-                            {t.fill_percentage}%
-                          </span>
-                        </div>
-                      </td>
-                    </tr>
-                  ))
-                )}
-              </tbody>
-            </table>
-          </div>
         </div>
       </div>
-    </PermissionGate>
+
+      {error && <div className="rounded-lg border border-rose-200 bg-rose-50 p-3 text-sm text-rose-700">{error}</div>}
+
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        {STAGES.map((stage) => (
+          <Link
+            key={stage.key}
+            href={stage.href}
+            className={`group rounded-xl border p-5 transition hover:shadow-md ${stage.accent}`}
+          >
+            <div className="flex items-start justify-between">
+              <span className="text-[11px] font-bold uppercase tracking-wider opacity-70">Tahap {stage.step}</span>
+              <span className="text-2xl font-bold">{loading ? '...' : counts[stage.key]}</span>
+            </div>
+            <p className="mt-2 text-sm font-bold">{stage.title}</p>
+            <p className="mt-1 text-[11px] leading-relaxed opacity-80">{stage.desc}</p>
+            <p className="mt-3 text-[11px] font-semibold underline-offset-2 group-hover:underline">Buka menu →</p>
+          </Link>
+        ))}
+      </div>
+
+      <div className="grid gap-4 sm:grid-cols-3">
+        <div className="rounded-xl border bg-white p-5 shadow-sm">
+          <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">Total Pendaftar</p>
+          <p className="mt-1 text-2xl font-bold text-slate-900">{loading ? '...' : counts.total}</p>
+          <p className="mt-1 text-[11px] text-slate-500">Termasuk yang belum diverifikasi pembayarannya</p>
+        </div>
+        <div className="rounded-xl border bg-white p-5 shadow-sm">
+          <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">Siap Masuk Master Data</p>
+          <p className="mt-1 text-2xl font-bold text-emerald-700">{loading ? '...' : counts.activation}</p>
+          <p className="mt-1 text-[11px] text-slate-500">Sudah lulus &amp; daftar ulang terverifikasi, menunggu aktivasi</p>
+        </div>
+        <div className="rounded-xl border bg-white p-5 shadow-sm">
+          <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">Resmi Jadi Peserta Didik</p>
+          <p className="mt-1 text-2xl font-bold text-indigo-700">{loading ? '...' : counts.enrolled}</p>
+          <p className="mt-1 text-[11px] text-slate-500">Akun siswa &amp; orang tua aktif, data tersimpan di master data</p>
+        </div>
+      </div>
+
+      <div className="rounded-xl border bg-slate-50 p-5">
+        <h2 className="text-sm font-bold text-slate-900">Urutan kerja panitia</h2>
+        <ol className="mt-3 grid gap-3 text-xs text-slate-700 sm:grid-cols-2 lg:grid-cols-4">
+          <li className="rounded-lg bg-white p-3">
+            <span className="font-bold text-slate-900">1.</span> Buka menu <em>Verifikasi Pembayaran</em>, periksa bukti
+            bayar formulir. Setelah valid, akun calon siswa terbit dan bisa dikirim via WhatsApp.
+          </li>
+          <li className="rounded-lg bg-white p-3">
+            <span className="font-bold text-slate-900">2.</span> Di menu <em>Seleksi</em>, atur jadwal ujian dan
+            wawancara, isi nilai, lalu tetapkan lulus/tidak lulus.
+          </li>
+          <li className="rounded-lg bg-white p-3">
+            <span className="font-bold text-slate-900">3.</span> Calon siswa yang lulus melengkapi data dan membayar
+            daftar ulang; verifikasi di menu <em>Daftar Ulang</em>.
+          </li>
+          <li className="rounded-lg bg-white p-3">
+            <span className="font-bold text-slate-900">4.</span> Terakhir, menu <em>Aktivasi</em> membuat akun siswa dan
+            orang tua serta memasukkan data ke master data sekolah.
+          </li>
+        </ol>
+      </div>
+    </div>
   );
 }

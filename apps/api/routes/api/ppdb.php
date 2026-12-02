@@ -8,6 +8,7 @@ use App\Http\Controllers\Api\V1\PPDBInitialFlowController;
 use App\Http\Controllers\Api\V1\PPDBReceiptAndStatsController;
 use App\Http\Controllers\Api\V1\PPDBRequirementController;
 use App\Http\Controllers\Api\V1\PPDBResultController;
+use App\Http\Controllers\Api\V1\PPDBScheduleController;
 use App\Http\Controllers\Api\V1\PPDBSelectionController;
 use App\Http\Controllers\Api\V1\PPDBTrackController;
 use App\Http\Controllers\Api\V1\PPDBVerificationController;
@@ -22,6 +23,9 @@ Route::get('/public/ppdb/waves/active', [PPDBWaveController::class, 'active']);
 Route::get('/public/ppdb/waves/{id}', [PPDBWaveController::class, 'publicShow']);
 Route::get('/public/ppdb/tracks', [PPDBTrackController::class, 'publicIndex']);
 Route::get('/public/ppdb/tracks/{id}', [PPDBTrackController::class, 'publicShow']);
+
+// Jadwal PPDB global (tampil di landing publik & dashboard calon siswa)
+Route::get('/public/ppdb/schedule', [PPDBScheduleController::class, 'publicShow']);
 
 // =========================================================================
 // BE-PPDB-07: PPDB - Pengumuman Hasil Seleksi Publik
@@ -43,6 +47,10 @@ Route::middleware(['auth:sanctum', 'permission:ppdb.wave.manage'])->group(functi
     Route::get('/ppdb/tracks/{id}', [PPDBTrackController::class, 'show']);
     Route::put('/ppdb/tracks/{id}', [PPDBTrackController::class, 'update']);
     Route::delete('/ppdb/tracks/{id}', [PPDBTrackController::class, 'destroy']);
+
+    // Jadwal PPDB global
+    Route::get('/ppdb/schedule', [PPDBScheduleController::class, 'show']);
+    Route::put('/ppdb/schedule', [PPDBScheduleController::class, 'update']);
 
     // Requirements
     Route::get('/ppdb/requirements', [PPDBRequirementController::class, 'index']);
