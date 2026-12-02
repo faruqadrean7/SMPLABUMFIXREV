@@ -11,6 +11,7 @@ use App\Models\PPDBReRegistration;
 use App\Models\Role;
 use App\Models\SchoolClass;
 use App\Models\Student;
+use App\Models\StudentDocument;
 use App\Models\StudentStatusHistory;
 use App\Models\User;
 use Illuminate\Http\Request;
@@ -159,8 +160,9 @@ class PPDBEnrollmentService
                 }
             }
 
-            // 2. Acceptance Verification
-            $isAccepted = $applicant->decision === 'diterima' || $applicant->status === 'selected';
+            // 2. Acceptance Verification (mendukung alur lama 'selected' dan alur baru 4 tahap 'accepted_final' / 're_registration_submitted')
+            $isAccepted = $applicant->decision === 'diterima'
+                || in_array($applicant->status, ['selected', 're_registration_submitted', 'accepted_final'], true);
             if (! $isAccepted) {
                 throw new HttpException(422, 'Calon siswa belum dinyatakan diterima untuk gelombang seleksi ini');
             }
@@ -168,22 +170,32 @@ class PPDBEnrollmentService
             // 3. Re-registration Check
             $forceEnroll = (bool) ($data['force_enroll'] ?? false);
             $reReg = $applicant->reRegistration;
-            if (! $forceEnroll && (! $reReg || $reReg->status !== 'dikonfirmasi')) {
-                throw new HttpException(422, 'Calon siswa belum melakukan konfirmasi daftar ulang');
+            $reRegValid = $reReg && in_array($reReg->status, ['dikonfirmasi', 'diverifikasi'], true);
+            if (! $forceEnroll && ! $reRegValid && $applicant->status !== 'accepted_final') {
+                throw new HttpException(422, 'Calon siswa belum menyelesaikan daftar ulang');
             }
 
             // A. Roles Setup (T2B-CONC-02: aman terhadap race condition transaksi PostgreSQL)
             $roleStudent = Role::ensureSystemRole('student', 'Siswa');
             $roleGuardian = Role::ensureSystemRole('guardian', 'Orang Tua / Wali Murid');
 
-            // B. Resolve or Create Student User Account
+            // B. Resolve or Create & Activate Official Student User Account
+            $studentPlainPassword = Str::upper(Str::random(2)).Str::lower(Str::random(4)).random_int(10, 99);
+            $studentUser = null;
             $studentUserId = null;
+
             if ($applicant->user_id) {
                 $alreadyUsed = Student::where('user_id', $applicant->user_id)->exists();
-                if (! $alreadyUsed) {
-                    $studentUserId = $applicant->user_id;
-                    $applicant->user?->roles()->syncWithoutDetaching([$roleStudent->id]);
-                    $applicant->user?->flushPermissionCache();
+                if (! $alreadyUsed && $applicant->user) {
+                    $studentUser = $applicant->user;
+                    $studentUser->update([
+                        'status' => 'active',
+                        'password_hash' => Hash::make($studentPlainPassword),
+                        'must_change_password' => true,
+                    ]);
+                    $studentUser->roles()->syncWithoutDetaching([$roleStudent->id]);
+                    $studentUser->flushPermissionCache();
+                    $studentUserId = $studentUser->id;
                 }
             }
 
@@ -194,14 +206,14 @@ class PPDBEnrollmentService
                 }
 
                 $studentActivationToken = Str::random(48);
-                $randomSecret = Str::random(32);
 
                 $studentUser = User::create([
                     'school_id' => $applicant->wave?->school_id,
                     'username' => $studentUsername,
                     'email' => $studentUsername.'@siswa.sistlabum.sch.id',
-                    'phone' => $applicant->step_data['personal']['phone'] ?? null,
-                    'password_hash' => Hash::make($randomSecret),
+                    'phone' => $applicant->step_data['personal']['whatsapp_number']
+                        ?? ($applicant->step_data['personal']['phone'] ?? $applicant->whatsapp_number),
+                    'password_hash' => Hash::make($studentPlainPassword),
                     'status' => 'active',
                     'must_change_password' => true,
                 ]);
@@ -255,13 +267,18 @@ class PPDBEnrollmentService
                 }
             }
 
-            // D. Extract Personal Info
+            // D. Extract Complete Personal, Origin School, & Academic Info
             $personal = $applicant->step_data['personal'] ?? [];
+            $originSchool = $applicant->step_data['origin_school'] ?? [];
+            $grades = $applicant->step_data['grades'] ?? null;
+
             $gender = $personal['gender'] ?? ($personal['jenis_kelamin'] ?? 'L');
             $birthPlace = $personal['birth_place'] ?? ($personal['tempat_lahir'] ?? 'Kota Asal');
+            $birthDate = $applicant->birth_date ?? (! empty($personal['birth_date']) ? Carbon::parse($personal['birth_date']) : Carbon::now()->subYears(12));
             $religion = $personal['religion'] ?? ($personal['agama'] ?? null);
             $address = $personal['address'] ?? ($personal['alamat'] ?? null);
             $entryDate = $data['entry_date'] ?? Carbon::now()->toDateString();
+            $programType = PPDBInitialFlowService::normalizeProgramChoice($data['program_type'] ?? $applicant->program_choice);
 
             // Link photo if uploaded
             $photoDoc = $applicant->documents()
@@ -272,23 +289,58 @@ class PPDBEnrollmentService
                 ->first();
             $photoFileId = $photoDoc?->file_id;
 
-            // E. Create Student
+            // E. Create Complete Student Record in School Database
             $student = Student::create([
                 'school_id' => $applicant->wave?->school_id,
                 'user_id' => $studentUserId,
                 'nis' => $nis,
                 'nisn' => $nisn,
-                'nik_enc' => $applicant->nik_enc,
+                'nik_enc' => $applicant->nik_enc ?: ($personal['nik'] ?? '0000000000000000'),
+                'kk_number_enc' => ! empty($personal['kk_number']) ? (string) $personal['kk_number'] : null,
                 'full_name' => $applicant->full_name,
                 'gender' => in_array($gender, ['L', 'P'], true) ? $gender : 'L',
                 'birth_place' => $birthPlace,
-                'birth_date' => $applicant->birth_date,
+                'birth_date' => $birthDate,
                 'religion' => $religion,
                 'address' => $address,
+                'phone' => $personal['phone'] ?? $applicant->whatsapp_number,
+                'whatsapp_number' => $personal['whatsapp_number'] ?? $applicant->whatsapp_number,
+                'email' => $personal['email'] ?? $studentUser?->email,
+                'nationality' => $personal['nationality'] ?? 'WNI',
+                'child_order' => isset($personal['child_order']) ? (int) $personal['child_order'] : null,
+                'siblings_count' => isset($personal['siblings_count']) ? (int) $personal['siblings_count'] : null,
+                'living_with' => $personal['living_with'] ?? null,
+                'rt_rw' => $personal['rt_rw'] ?? null,
+                'village' => $personal['village'] ?? null,
+                'district' => $personal['district'] ?? null,
+                'city' => $personal['city'] ?? null,
+                'province' => $personal['province'] ?? null,
+                'postal_code' => $personal['postal_code'] ?? null,
+                'origin_school_name' => $originSchool['school_name'] ?? $applicant->origin_school,
+                'origin_school_npsn' => $originSchool['npsn'] ?? null,
+                'origin_school_address' => $originSchool['school_address'] ?? null,
+                'graduation_year' => isset($originSchool['graduation_year']) ? (int) $originSchool['graduation_year'] : null,
+                'ijazah_number' => $originSchool['ijazah_number'] ?? null,
+                'skhun_number' => $originSchool['skhun_number'] ?? null,
+                'previous_academic_scores' => is_array($grades) && $grades !== [] ? $grades : null,
+                'ppdb_applicant_id' => $applicant->id,
+                'ppdb_registration_no' => $applicant->registration_no,
                 'photo_file_id' => $photoFileId,
                 'status' => 'aktif',
+                'program_type' => $programType,
                 'entry_date' => $entryDate,
             ]);
+
+            // E2. Copy all uploaded PPDB requirement documents into student_documents
+            foreach ($applicant->documents as $doc) {
+                StudentDocument::create([
+                    'student_id' => $student->id,
+                    'file_id' => $doc->file_id,
+                    'document_type' => $doc->document_type,
+                    'source_applicant_document_id' => $doc->id,
+                    'uploaded_by' => $currentUser->id,
+                ]);
+            }
 
             // F. Initial Student Status History
             StudentStatusHistory::create([
@@ -298,66 +350,90 @@ class PPDBEnrollmentService
                 'effective_date' => $entryDate,
             ]);
 
-            // G. Process Guardians from Applicant Parents
-            // P1-25: DILARANG auto-attach ke akun Guardian eksisting hanya dari nomor HP yang diinput bebas
-            // oleh pendaftar (mencegah cross-family & cross-school IDOR). Setiap keluarga baru mendapat
-            // akun Guardian terisolasi; tautan saudara kandung dilakukan eksplisit oleh admin sekolah.
+            // G. Process Complete Parents/Guardians + 1 Primary Parent Portal Account
+            // Seluruh data orang tua (Ayah, Ibu, Wali) tersimpan lengkap di tabel guardians & student_guardians.
+            // Sesuai keputusan operasional: dibuat 1 akun Portal Orang Tua utama per siswa untuk mencegah duplikasi login.
             $activationLinks = [];
+            $primaryGuardianCredentials = null;
+
             if ($applicant->parents->isNotEmpty()) {
-                $isFirst = true;
+                $primaryParent = $applicant->parents->firstWhere('is_primary_contact', true)
+                    ?? $applicant->parents->first();
+
                 foreach ($applicant->parents as $parent) {
-                    $parentBase = Str::slug($parent->name, '_') ?: 'ortu';
-                    $guardianUsername = 'ortu_'.$parentBase.'_'.random_int(1000, 9999);
-                    while (User::where('username', $guardianUsername)->exists()) {
+                    $isPrimary = $primaryParent && $parent->id === $primaryParent->id;
+                    $guardianUserId = null;
+
+                    if ($isPrimary) {
+                        $parentBase = Str::slug($parent->name, '_') ?: 'ortu';
                         $guardianUsername = 'ortu_'.$parentBase.'_'.random_int(1000, 9999);
+                        while (User::where('username', $guardianUsername)->exists()) {
+                            $guardianUsername = 'ortu_'.$parentBase.'_'.random_int(1000, 9999);
+                        }
+
+                        $activationToken = Str::random(48);
+                        $guardianPlainPassword = Str::upper(Str::random(2)).Str::lower(Str::random(4)).random_int(10, 99);
+                        $guardianPhone = $parent->whatsapp_number ?: ($parent->phone ?: ('08'.random_int(10000000, 99999999)));
+
+                        $guardianUser = User::create([
+                            'school_id' => $applicant->wave?->school_id,
+                            'username' => $guardianUsername,
+                            'email' => $parent->email ?: ($guardianUsername.'@wali.sistlabum.sch.id'),
+                            'phone' => $guardianPhone,
+                            'password_hash' => Hash::make($guardianPlainPassword),
+                            'status' => 'active',
+                            'must_change_password' => true,
+                        ]);
+
+                        $guardianUser->roles()->attach($roleGuardian->id);
+                        $guardianUserId = $guardianUser->id;
+
+                        Cache::put("guardian_activation:{$guardianUser->id}", $activationToken, 86400 * 7);
+                        Cache::put("guardian_activation_token:{$activationToken}", $guardianUser->id, 86400 * 7);
+
+                        $primaryGuardianCredentials = [
+                            'user_id' => $guardianUser->id,
+                            'full_name' => $parent->name,
+                            'relationship' => $parent->parent_type,
+                            'username' => $guardianUser->username,
+                            'email' => $guardianUser->email,
+                            'password' => $guardianPlainPassword,
+                            'phone' => $guardianPhone,
+                            'activation_token' => $activationToken,
+                            'activation_url' => url('/auth/activate-guardian?token='.$activationToken),
+                        ];
                     }
-
-                    // Decision #6: Aman, tidak menggunakan default password terbuka.
-                    // Menggunakan unguessable secret hash + tautan aktivasi mandiri portal.
-                    $activationToken = Str::random(48);
-                    $randomSecret = Str::random(32);
-
-                    $guardianUser = User::create([
-                        'school_id' => $applicant->wave?->school_id,
-                        'username' => $guardianUsername,
-                        'email' => $guardianUsername.'@wali.sistlabum.sch.id',
-                        'phone' => $parent->phone ?? ('08'.random_int(10000000, 99999999)),
-                        'password_hash' => Hash::make($randomSecret),
-                        'status' => 'active',
-                        'must_change_password' => true,
-                    ]);
-
-                    $guardianUser->roles()->attach($roleGuardian->id);
-
-                    // Simpan token aktivasi di cache selama 7 hari
-                    Cache::put("guardian_activation:{$guardianUser->id}", $activationToken, 86400 * 7);
-                    Cache::put("guardian_activation_token:{$activationToken}", $guardianUser->id, 86400 * 7);
 
                     $guardian = Guardian::create([
                         'school_id' => $applicant->wave?->school_id,
-                        'user_id' => $guardianUser->id,
+                        'user_id' => $guardianUserId,
                         'full_name' => $parent->name,
-                        'phone' => $parent->phone ?? $guardianUser->phone,
+                        'nik_enc' => $parent->nik_enc,
+                        'gender' => $parent->gender,
+                        'birth_place' => $parent->birth_place,
+                        'birth_date' => $parent->birth_date,
+                        'education' => $parent->education,
+                        'phone' => $parent->phone ?? ($parent->whatsapp_number ?? '-'),
+                        'whatsapp_number' => $parent->whatsapp_number ?? $parent->phone,
+                        'email' => $parent->email,
                         'occupation' => $parent->occupation,
-                        'address' => $address,
+                        'income_range' => $parent->income_range,
+                        'address' => $parent->address ?? $address,
+                        'work_address' => $parent->work_address,
+                        'is_alive' => $parent->is_alive ?? true,
                     ]);
 
-                    $activationLinks[] = [
-                        'guardian_id' => $guardian->id,
-                        'user_id' => $guardianUser->id,
-                        'full_name' => $parent->name,
-                        'phone' => $parent->phone,
-                        'activation_token' => $activationToken,
-                        'activation_url' => url('/auth/activate-guardian?token='.$activationToken),
-                    ];
+                    if ($isPrimary && $primaryGuardianCredentials) {
+                        $primaryGuardianCredentials['guardian_id'] = $guardian->id;
+                        $activationLinks[] = $primaryGuardianCredentials;
+                    }
 
                     $student->guardians()->syncWithoutDetaching([
                         $guardian->id => [
                             'relationship' => in_array($parent->parent_type, ['ayah', 'ibu', 'wali'], true) ? $parent->parent_type : 'wali',
-                            'is_primary' => $isFirst,
+                            'is_primary' => $isPrimary,
                         ],
                     ]);
-                    $isFirst = false;
                 }
             }
 
@@ -390,11 +466,40 @@ class PPDBEnrollmentService
                 'applicant_id' => $applicant->id,
                 'from_status' => $oldStatus,
                 'to_status' => 'enrolled',
-                'note' => 'Pendaftar berhasil divalidasi dan dikonversi menjadi siswa dengan NIS '.$student->nis,
+                'note' => 'Pendaftar resmi menjadi peserta didik SMP LAB Malang dengan NIS '.$student->nis,
                 'actor_id' => $currentUser->id,
             ]);
 
-            // J. Audit Log
+            // J. Dispatch Hybrid WhatsApp Notifications for Official Student & Primary Parent Accounts
+            $portalBase = rtrim((string) config('app.frontend_url', config('app.url')), '/');
+            $studentWaMessage = "Selamat {$student->full_name}!\n"
+                ."Anda resmi diterima sebagai Peserta Didik SMP LAB Malang (NIS: {$student->nis}).\n\n"
+                ."Akun Portal Siswa Anda telah AKTIF:\n"
+                ."Link: {$portalBase}/login\n"
+                ."Username / Email: {$studentUser->email}\n"
+                ."Password: {$studentPlainPassword}\n\n"
+                .'Demi keamanan, segera ubah kata sandi setelah login pertama.';
+            $studentWa = PPDBInitialFlowService::dispatchWhatsAppHybrid(
+                $student->whatsapp_number ?: $applicant->whatsapp_number,
+                $studentWaMessage
+            );
+
+            $guardianWa = null;
+            if ($primaryGuardianCredentials) {
+                $guardianWaMessage = "Yth. Bapak/Ibu {$primaryGuardianCredentials['full_name']},\n"
+                    ."Putra/Putri Anda ({$student->full_name}, NIS: {$student->nis}) resmi diterima sebagai Peserta Didik SMP LAB Malang.\n\n"
+                    ."Akun Portal Orang Tua Anda telah AKTIF:\n"
+                    ."Link: {$portalBase}/login\n"
+                    ."Username / Email: {$primaryGuardianCredentials['email']}\n"
+                    ."Password: {$primaryGuardianCredentials['password']}\n\n"
+                    .'Gunakan akun ini untuk memantau perkembangan belajar, presensi, dan informasi sekolah.';
+                $guardianWa = PPDBInitialFlowService::dispatchWhatsAppHybrid(
+                    $primaryGuardianCredentials['phone'],
+                    $guardianWaMessage
+                );
+            }
+
+            // K. Audit Log (tanpa password plaintext!)
             $this->logAudit(
                 $currentUser->id,
                 'ppdb_applicant.enrolled',
@@ -405,17 +510,35 @@ class PPDBEnrollmentService
                     'status' => 'enrolled',
                     'student_id' => $student->id,
                     'nis' => $student->nis,
+                    'program_type' => $programType,
                     'class_id' => $data['class_id'] ?? null,
+                    'student_wa_status' => $studentWa['wa_status'],
+                    'guardian_wa_status' => $guardianWa['wa_status'] ?? null,
                 ],
                 $request
             );
 
             return [
                 'is_idempotent' => false,
-                'message' => 'Pendaftar berhasil dikonversi menjadi siswa baru',
-                'student' => $student->fresh(['user.roles', 'guardians.user', 'classes']),
+                'message' => 'Pendaftar resmi menjadi peserta didik SMP LAB Malang. Akun siswa dan orang tua telah diaktifkan.',
+                'student' => $student->fresh(['user.roles', 'guardians.user', 'classes', 'documents.file']),
                 'applicant' => $applicant->fresh(['statusHistory', 'reRegistration']),
                 'activation_links' => $activationLinks,
+                'credentials' => [
+                    'student' => array_merge([
+                        'username' => $studentUser->username,
+                        'email' => $studentUser->email,
+                        'password' => $studentPlainPassword,
+                    ], $studentWa),
+                    'guardian' => $primaryGuardianCredentials && $guardianWa
+                        ? array_merge([
+                            'full_name' => $primaryGuardianCredentials['full_name'],
+                            'username' => $primaryGuardianCredentials['username'],
+                            'email' => $primaryGuardianCredentials['email'],
+                            'password' => $primaryGuardianCredentials['password'],
+                        ], $guardianWa)
+                        : null,
+                ],
             ];
         });
     }

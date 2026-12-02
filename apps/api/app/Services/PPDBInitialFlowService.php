@@ -1,0 +1,735 @@
+<?php
+
+namespace App\Services;
+
+use App\Models\Applicant;
+use App\Models\ApplicantParent;
+use App\Models\ApplicantStatusHistory;
+use App\Models\AuditLog;
+use App\Models\File;
+use App\Models\PPDBReRegistration;
+use App\Models\PPDBTrack;
+use App\Models\PPDBWave;
+use App\Models\Role;
+use App\Models\User;
+use Illuminate\Http\Request;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Str;
+use Symfony\Component\HttpKernel\Exception\HttpException;
+
+class PPDBInitialFlowService
+{
+    /**
+     * Daftar program tetap SMP LAB Malang (selaras dengan chk_students_program_type).
+     */
+    public const FIXED_PROGRAMS = [
+        'reguler' => 'Reguler',
+        'tahfidz' => 'Tahfidz',
+        'icp' => 'ICP (International Class Program)',
+        'inklusi' => 'Inklusi',
+    ];
+
+    public static function normalizeProgramChoice(?string $value): string
+    {
+        $normalized = strtolower(trim((string) $value));
+        if (str_contains($normalized, 'tahfidz')) {
+            return 'tahfidz';
+        }
+        if (str_contains($normalized, 'icp') || str_contains($normalized, 'internasional') || str_contains($normalized, 'international')) {
+            return 'icp';
+        }
+        if (str_contains($normalized, 'inklusi')) {
+            return 'inklusi';
+        }
+
+        return 'reguler';
+    }
+
+    public static function normalizeWhatsAppNumber(?string $phone): string
+    {
+        $digits = preg_replace('/[^0-9]/', '', (string) $phone);
+        if ($digits === '' || $digits === null) {
+            return '';
+        }
+        if (str_starts_with($digits, '0')) {
+            return '62'.substr($digits, 1);
+        }
+        if (str_starts_with($digits, '8')) {
+            return '62'.$digits;
+        }
+
+        return $digits;
+    }
+
+    /**
+     * Mode Hybrid WhatsApp: kirim otomatis via Gateway bila WHATSAPP_GATEWAY_URL aktif,
+     * dan selalu siapkan URL fallback wa.me untuk admin.
+     */
+    public static function dispatchWhatsAppHybrid(?string $phone, string $message): array
+    {
+        $waNumber = self::normalizeWhatsAppNumber($phone);
+        $waUrl = $waNumber !== '' ? 'https://wa.me/'.$waNumber.'?text='.urlencode($message) : null;
+        $dispatched = false;
+        $gatewayStatus = 'manual_link_only';
+
+        $endpoint = config('services.whatsapp.endpoint');
+        if ($waNumber !== '' && ! empty($endpoint)) {
+            try {
+                $http = Http::timeout((int) config('services.whatsapp.timeout', 10));
+                $token = config('services.whatsapp.token');
+                if (! empty($token)) {
+                    $http = $http->withToken($token);
+                }
+
+                $response = $http->post($endpoint, [
+                    'target' => $waNumber,
+                    'phone' => $waNumber,
+                    'message' => $message,
+                ]);
+
+                if ($response->successful()) {
+                    $dispatched = true;
+                    $gatewayStatus = 'sent_via_gateway';
+                } else {
+                    $gatewayStatus = 'gateway_failed_fallback_manual';
+                }
+            } catch (\Throwable $e) {
+                Log::warning('PPDB WhatsApp gateway unavailable, falling back to manual wa.me link', [
+                    'error' => $e->getMessage(),
+                ]);
+                $gatewayStatus = 'gateway_unreachable_fallback_manual';
+            }
+        }
+
+        return [
+            'whatsapp_number' => $waNumber,
+            'whatsapp_url' => $waUrl,
+            'wa_dispatched' => $dispatched,
+            'wa_status' => $gatewayStatus,
+        ];
+    }
+
+    /**
+     * Tahap 1: Pendaftaran awal publik (tanpa login) + upload bukti bayar formulir ke disk private.
+     */
+    public function publicRegister(array $data, UploadedFile $paymentProof, Request $request): array
+    {
+        $wave = ! empty($data['wave_id'])
+            ? PPDBWave::find($data['wave_id'])
+            : PPDBWave::where('status', 'aktif')->first() ?? PPDBWave::first();
+
+        $track = ! empty($data['track_id'])
+            ? PPDBTrack::find($data['track_id'])
+            : ($wave ? PPDBTrack::where('wave_id', $wave->id)->first() : PPDBTrack::first()) ?? PPDBTrack::first();
+
+        if (! $wave || ! $track) {
+            throw new HttpException(422, 'Gelombang atau jalur PPDB belum tersedia.');
+        }
+
+        $programChoice = self::normalizeProgramChoice($data['program_choice'] ?? 'reguler');
+
+        return DB::transaction(function () use ($data, $paymentProof, $wave, $track, $programChoice, $request) {
+            $path = $paymentProof->store('ppdb/payment-proofs', 'private');
+
+            $file = File::create([
+                'disk' => 'private',
+                'path' => $path,
+                'original_name' => $paymentProof->getClientOriginalName(),
+                'mime_type' => $paymentProof->getClientMimeType() ?: $paymentProof->getMimeType(),
+                'size_bytes' => $paymentProof->getSize(),
+            ]);
+
+            $registrationNo = 'PPDB-'.date('Y').'-'.strtoupper(Str::random(6));
+            while (Applicant::where('registration_no', $registrationNo)->exists()) {
+                $registrationNo = 'PPDB-'.date('Y').'-'.strtoupper(Str::random(6));
+            }
+
+            $applicant = Applicant::create([
+                'wave_id' => $wave->id,
+                'track_id' => $track->id,
+                'registration_no' => $registrationNo,
+                'full_name' => trim($data['full_name']),
+                'nis' => trim($data['nis']),
+                'origin_school' => trim($data['origin_school']),
+                'program_choice' => $programChoice,
+                'whatsapp_number' => trim($data['whatsapp_number']),
+                'payment_proof_file_id' => $file->id,
+                'payment_status' => 'pending',
+                'status' => 'submitted',
+                'selection_status' => 'pending',
+            ]);
+
+            ApplicantStatusHistory::create([
+                'applicant_id' => $applicant->id,
+                'from_status' => 'draft',
+                'to_status' => 'submitted',
+                'note' => 'Pendaftaran awal & bukti pembayaran formulir dikirim oleh calon siswa.',
+            ]);
+
+            $this->logAudit(null, 'ppdb.initial_register', 'Applicant', $applicant->id, null, [
+                'registration_no' => $registrationNo,
+                'program_choice' => $programChoice,
+                'status' => 'submitted',
+            ], $request);
+
+            return [
+                'id' => $applicant->id,
+                'registration_no' => $applicant->registration_no,
+                'full_name' => $applicant->full_name,
+                'program_choice' => $applicant->program_choice,
+                'status' => $applicant->status,
+                'payment_status' => $applicant->payment_status,
+            ];
+        });
+    }
+
+    /**
+     * Tahap 1 (Admin): Verifikasi bukti bayar formulir, buat akun calon siswa, & siapkan/kirim WA.
+     */
+    public function adminVerifyPaymentAndIssueAccount(string $applicantId, array $data, Request $request): array
+    {
+        /** @var User $actor */
+        $actor = $request->user();
+        $action = $data['action'] ?? 'approve';
+
+        return DB::transaction(function () use ($applicantId, $data, $actor, $action, $request) {
+            $applicant = Applicant::with('wave')->lockForUpdate()->findOrFail($applicantId);
+            $this->assertSchoolScope($actor, $applicant);
+
+            if ($action === 'reject') {
+                $reason = trim((string) ($data['reject_reason'] ?? 'Bukti pembayaran formulir tidak valid atau belum lengkap.'));
+                $oldStatus = $applicant->status;
+                $applicant->update([
+                    'payment_status' => 'rejected',
+                    'payment_reject_reason' => $reason,
+                    'status' => 'revision',
+                ]);
+
+                ApplicantStatusHistory::create([
+                    'applicant_id' => $applicant->id,
+                    'from_status' => $oldStatus,
+                    'to_status' => 'revision',
+                    'note' => 'Bukti bayar formulir ditolak: '.$reason,
+                    'actor_id' => $actor->id,
+                ]);
+
+                $waMsg = "Halo {$applicant->full_name}, pendaftaran awal PPDB SMP LAB Malang ({$applicant->registration_no}) "
+                    ."memerlukan perbaikan pada bukti pembayaran formulir.\nCatatan Admin: {$reason}";
+                $wa = self::dispatchWhatsAppHybrid($applicant->whatsapp_number, $waMsg);
+
+                $this->logAudit($actor->id, 'ppdb.initial_payment_rejected', 'Applicant', $applicant->id, ['status' => $oldStatus], [
+                    'status' => 'revision',
+                    'payment_status' => 'rejected',
+                ], $request);
+
+                return array_merge([
+                    'applicant_id' => $applicant->id,
+                    'status' => $applicant->status,
+                    'payment_status' => 'rejected',
+                ], $wa);
+            }
+
+            $roleApplicant = Role::ensureSystemRole('applicant', 'Calon Siswa PPDB');
+            $plainPassword = Str::upper(Str::random(2)).Str::lower(Str::random(4)).random_int(10, 99);
+
+            $user = $applicant->user_id ? User::find($applicant->user_id) : null;
+            if (! $user) {
+                $usernameBase = strtolower(preg_replace('/[^a-zA-Z0-9]/', '', $applicant->registration_no));
+                $username = $usernameBase;
+                $suffix = 1;
+                while (User::withTrashed()->where('username', $username)->exists()) {
+                    $username = $usernameBase.$suffix;
+                    $suffix++;
+                }
+
+                $email = $username.'@ppdb.smplab.sch.id';
+                $user = User::create([
+                    'school_id' => $applicant->wave?->school_id,
+                    'username' => $username,
+                    'email' => $email,
+                    'phone' => $applicant->whatsapp_number,
+                    'password_hash' => Hash::make($plainPassword),
+                    'status' => 'active',
+                    'must_change_password' => true,
+                ]);
+                $user->roles()->syncWithoutDetaching([$roleApplicant->id]);
+            } else {
+                // Re-issue password bila admin meminta kirim ulang akun
+                $user->update([
+                    'password_hash' => Hash::make($plainPassword),
+                    'status' => 'active',
+                    'must_change_password' => true,
+                ]);
+                $user->roles()->syncWithoutDetaching([$roleApplicant->id]);
+            }
+
+            $oldStatus = $applicant->status;
+            $applicant->update([
+                'user_id' => $user->id,
+                'status' => $oldStatus === 'submitted' || $oldStatus === 'revision' ? 'verified' : $oldStatus,
+                'payment_status' => 'verified',
+                'payment_reject_reason' => null,
+                'payment_verified_at' => now(),
+                'payment_verified_by' => $actor->id,
+                'account_issued_at' => now(),
+            ]);
+
+            ApplicantStatusHistory::create([
+                'applicant_id' => $applicant->id,
+                'from_status' => $oldStatus,
+                'to_status' => $applicant->status,
+                'note' => 'Pembayaran formulir diverifikasi & akun calon siswa diterbitkan.',
+                'actor_id' => $actor->id,
+            ]);
+
+            $loginUrl = rtrim((string) config('app.frontend_url', config('app.url')), '/').'/ppdb/masuk';
+            $waMessage = "Halo {$applicant->full_name},\n"
+                ."Pendaftaran awal PPDB SMP LAB Malang ({$applicant->registration_no}) telah DIVERIFIKASI.\n\n"
+                ."Silakan login ke Dashboard Calon Siswa:\n"
+                ."Link: {$loginUrl}\n"
+                ."Username / Email: {$user->email}\n"
+                ."Password: {$plainPassword}\n\n"
+                .'Pantau jadwal ujian & wawancara Anda di dashboard tersebut.';
+
+            $wa = self::dispatchWhatsAppHybrid($applicant->whatsapp_number, $waMessage);
+
+            $this->logAudit($actor->id, 'ppdb.account_issued', 'Applicant', $applicant->id, ['status' => $oldStatus], [
+                'status' => $applicant->status,
+                'user_id' => $user->id,
+                'wa_status' => $wa['wa_status'],
+            ], $request);
+
+            return array_merge([
+                'applicant_id' => $applicant->id,
+                'registration_no' => $applicant->registration_no,
+                'username' => $user->username,
+                'email' => $user->email,
+                'password' => $plainPassword,
+                'status' => $applicant->status,
+                'payment_status' => $applicant->payment_status,
+            ], $wa);
+        });
+    }
+
+    /**
+     * Tahap 2 (Admin): Atur jadwal ujian & wawancara serta tetapkan hasil seleksi.
+     */
+    public function adminUpdateSelection(string $applicantId, array $data, Request $request): array
+    {
+        /** @var User $actor */
+        $actor = $request->user();
+
+        return DB::transaction(function () use ($applicantId, $data, $actor, $request) {
+            $applicant = Applicant::with('wave')->lockForUpdate()->findOrFail($applicantId);
+            $this->assertSchoolScope($actor, $applicant);
+
+            $oldStatus = $applicant->status;
+            $selectionStatus = $data['selection_status'];
+
+            $updates = [
+                'exam_schedule_at' => array_key_exists('exam_schedule_at', $data) ? $data['exam_schedule_at'] : $applicant->exam_schedule_at,
+                'exam_location' => array_key_exists('exam_location', $data) ? $data['exam_location'] : $applicant->exam_location,
+                'interview_schedule_at' => array_key_exists('interview_schedule_at', $data) ? $data['interview_schedule_at'] : $applicant->interview_schedule_at,
+                'interview_location' => array_key_exists('interview_location', $data) ? $data['interview_location'] : $applicant->interview_location,
+                'selection_status' => $selectionStatus,
+                'selection_notes' => array_key_exists('selection_notes', $data) ? $data['selection_notes'] : $applicant->selection_notes,
+            ];
+
+            if ($selectionStatus === 'passed') {
+                $updates['status'] = 'selected';
+                $updates['decision'] = 'diterima';
+                PPDBReRegistration::firstOrCreate(
+                    ['applicant_id' => $applicant->id],
+                    ['status' => 'menunggu', 'payment_status' => 'pending']
+                );
+            } elseif ($selectionStatus === 'failed') {
+                $updates['status'] = 'rejected';
+                $updates['decision'] = 'ditolak';
+            }
+
+            $applicant->update($updates);
+
+            ApplicantStatusHistory::create([
+                'applicant_id' => $applicant->id,
+                'from_status' => $oldStatus,
+                'to_status' => $applicant->status,
+                'note' => "Pembaruan seleksi: {$selectionStatus}".(! empty($data['selection_notes']) ? " ({$data['selection_notes']})" : ''),
+                'actor_id' => $actor->id,
+            ]);
+
+            $this->logAudit($actor->id, 'ppdb.selection_updated', 'Applicant', $applicant->id, ['status' => $oldStatus], [
+                'status' => $applicant->status,
+                'selection_status' => $selectionStatus,
+            ], $request);
+
+            return $applicant->fresh(['reRegistration', 'wave', 'track'])->toArray();
+        });
+    }
+
+    /**
+     * Tahap 2 & 3 (Calon Siswa): Dashboard progresif (jadwal ujian/wawancara, status seleksi, daftar ulang).
+     */
+    public function studentSelectionDashboard(Request $request): array
+    {
+        $user = $request->user();
+        $applicant = Applicant::with(['wave', 'track', 'parents', 'documents.file', 'reRegistration', 'convertedStudent.guardians'])
+            ->where('user_id', $user->id)
+            ->latest('created_at')
+            ->first();
+
+        if (! $applicant) {
+            throw new HttpException(404, 'Data calon siswa tidak ditemukan.');
+        }
+
+        $canReRegister = $applicant->selection_status === 'passed'
+            || in_array($applicant->status, ['selected', 'revision', 're_registration_submitted', 'accepted_final', 'enrolled'], true);
+
+        return [
+            'id' => $applicant->id,
+            'registration_no' => $applicant->registration_no,
+            'full_name' => $applicant->full_name,
+            'nis' => $applicant->nis,
+            'origin_school' => $applicant->origin_school,
+            'program_choice' => $applicant->program_choice,
+            'program_label' => self::FIXED_PROGRAMS[$applicant->program_choice] ?? ucfirst((string) $applicant->program_choice),
+            'whatsapp_number' => $applicant->whatsapp_number,
+            'status' => $applicant->status,
+            'payment_status' => $applicant->payment_status,
+            'payment_reject_reason' => $applicant->payment_reject_reason,
+            'selection_status' => $applicant->selection_status ?? 'pending',
+            'exam_schedule_at' => $applicant->exam_schedule_at,
+            'exam_location' => $applicant->exam_location,
+            'interview_schedule_at' => $applicant->interview_schedule_at,
+            'interview_location' => $applicant->interview_location,
+            'selection_notes' => $applicant->selection_notes,
+            'can_re_register' => $canReRegister,
+            'step_data' => $applicant->step_data ?? [],
+            'parents' => $applicant->parents->map(fn (ApplicantParent $p) => [
+                'id' => $p->id,
+                'parent_type' => $p->parent_type,
+                'name' => $p->name,
+                'gender' => $p->gender,
+                'birth_place' => $p->birth_place,
+                'birth_date' => $p->birth_date?->toDateString(),
+                'education' => $p->education,
+                'occupation' => $p->occupation,
+                'income_range' => $p->income_range,
+                'phone' => $p->phone,
+                'whatsapp_number' => $p->whatsapp_number,
+                'email' => $p->email,
+                'address' => $p->address,
+                'work_address' => $p->work_address,
+                'is_alive' => (bool) $p->is_alive,
+                'is_primary_contact' => (bool) $p->is_primary_contact,
+            ])->values(),
+            'documents' => $applicant->documents->map(fn ($d) => [
+                'id' => $d->id,
+                'document_type' => $d->document_type,
+                'status' => $d->status,
+                'reject_reason' => $d->reject_reason,
+                'original_name' => $d->file?->original_name,
+                'mime_type' => $d->file?->mime_type,
+                'size_bytes' => $d->file?->size_bytes,
+            ])->values(),
+            're_registration' => $applicant->reRegistration ? [
+                'id' => $applicant->reRegistration->id,
+                'status' => $applicant->reRegistration->status,
+                'confirmed_at' => $applicant->reRegistration->confirmed_at,
+                'payment_status' => $applicant->reRegistration->payment_status,
+                'payment_amount' => $applicant->reRegistration->payment_amount,
+                'has_payment_proof' => (bool) $applicant->reRegistration->payment_proof_file_id,
+                'payment_reject_reason' => $applicant->reRegistration->payment_reject_reason,
+                'notes' => $applicant->reRegistration->notes,
+            ] : null,
+            'student' => $applicant->convertedStudent ? [
+                'id' => $applicant->convertedStudent->id,
+                'nis' => $applicant->convertedStudent->nis,
+                'nisn' => $applicant->convertedStudent->nisn,
+                'program_type' => $applicant->convertedStudent->program_type,
+                'status' => $applicant->convertedStudent->status,
+            ] : null,
+        ];
+    }
+
+    /**
+     * Tahap 3 (Calon Siswa): Simpan/kirim data lengkap 5 kategori + bukti pembayaran daftar ulang.
+     */
+    public function submitReRegistrationCompleteData(
+        string $applicantId,
+        array $data,
+        ?UploadedFile $paymentProof,
+        Request $request
+    ): array {
+        /** @var User $actor */
+        $actor = $request->user();
+
+        return DB::transaction(function () use ($applicantId, $data, $paymentProof, $actor, $request) {
+            $applicant = Applicant::with(['wave', 'reRegistration'])->lockForUpdate()->findOrFail($applicantId);
+
+            if ($applicant->user_id !== $actor->id && ! $actor->hasPermission('ppdb.applicant.verify')) {
+                throw new HttpException(403, 'Anda tidak berwenang mengubah data daftar ulang pendaftar ini.');
+            }
+            if ($applicant->user_id !== $actor->id) {
+                $this->assertSchoolScope($actor, $applicant);
+            }
+
+            $eligible = $applicant->selection_status === 'passed'
+                || in_array($applicant->status, ['selected', 'revision', 're_registration_submitted'], true);
+            if (! $eligible) {
+                throw new HttpException(422, 'Hanya calon siswa yang lulus seleksi yang dapat mengisi data daftar ulang.');
+            }
+
+            if ($applicant->status === 'enrolled') {
+                throw new HttpException(422, 'Pendaftar sudah resmi terdaftar sebagai peserta didik.');
+            }
+
+            $stepData = $applicant->step_data ?? [];
+            $personal = $data['personal'] ?? ($stepData['personal'] ?? []);
+            $originSchool = $data['origin_school'] ?? ($stepData['origin_school'] ?? []);
+            $grades = $data['grades'] ?? ($stepData['grades'] ?? []);
+
+            $stepData['personal'] = $personal;
+            $stepData['origin_school'] = $originSchool;
+            $stepData['grades'] = $grades;
+
+            $applicantUpdates = [
+                'step_data' => $stepData,
+            ];
+
+            if (! empty($personal['full_name'])) {
+                $applicantUpdates['full_name'] = trim((string) $personal['full_name']);
+            }
+            if (! empty($personal['birth_date'])) {
+                $applicantUpdates['birth_date'] = $personal['birth_date'];
+            }
+            if (! empty($personal['nik'])) {
+                $applicantUpdates['nik_enc'] = (string) $personal['nik'];
+            }
+            if (! empty($originSchool['school_name'])) {
+                $applicantUpdates['origin_school'] = trim((string) $originSchool['school_name']);
+            }
+
+            // Simpan data orang tua lengkap (Ayah, Ibu, Wali) ke applicant_parents
+            if (! empty($data['parents']) && is_array($data['parents'])) {
+                $stepData['parents'] = $data['parents'];
+                $applicantUpdates['step_data'] = $stepData;
+
+                ApplicantParent::where('applicant_id', $applicant->id)->delete();
+                $hasPrimary = collect($data['parents'])->contains(fn ($p) => ! empty($p['is_primary_contact']));
+
+                foreach ($data['parents'] as $idx => $parentData) {
+                    if (empty($parentData['name'])) {
+                        continue;
+                    }
+                    ApplicantParent::create([
+                        'applicant_id' => $applicant->id,
+                        'parent_type' => in_array($parentData['parent_type'] ?? '', ['ayah', 'ibu', 'wali'], true)
+                            ? $parentData['parent_type']
+                            : 'wali',
+                        'name' => trim((string) $parentData['name']),
+                        'nik_enc' => ! empty($parentData['nik']) ? (string) $parentData['nik'] : null,
+                        'gender' => $parentData['gender'] ?? (($parentData['parent_type'] ?? '') === 'ibu' ? 'P' : 'L'),
+                        'birth_place' => $parentData['birth_place'] ?? null,
+                        'birth_date' => $parentData['birth_date'] ?? null,
+                        'education' => $parentData['education'] ?? null,
+                        'occupation' => $parentData['occupation'] ?? null,
+                        'income_range' => $parentData['income_range'] ?? null,
+                        'phone' => $parentData['phone'] ?? ($parentData['whatsapp_number'] ?? null),
+                        'whatsapp_number' => $parentData['whatsapp_number'] ?? ($parentData['phone'] ?? null),
+                        'email' => $parentData['email'] ?? null,
+                        'address' => $parentData['address'] ?? ($personal['address'] ?? null),
+                        'work_address' => $parentData['work_address'] ?? null,
+                        'is_alive' => array_key_exists('is_alive', $parentData) ? (bool) $parentData['is_alive'] : true,
+                        'is_primary_contact' => $hasPrimary ? (bool) ($parentData['is_primary_contact'] ?? false) : ($idx === 0),
+                    ]);
+                }
+            }
+
+            $reRegPayload = [
+                'notes' => $data['notes'] ?? $applicant->reRegistration?->notes,
+            ];
+
+            if (isset($data['payment_amount'])) {
+                $reRegPayload['payment_amount'] = $data['payment_amount'];
+            }
+
+            if ($paymentProof) {
+                $path = $paymentProof->store('ppdb/reregistration-payments', 'private');
+                $file = File::create([
+                    'disk' => 'private',
+                    'path' => $path,
+                    'original_name' => $paymentProof->getClientOriginalName(),
+                    'mime_type' => $paymentProof->getClientMimeType() ?: $paymentProof->getMimeType(),
+                    'size_bytes' => $paymentProof->getSize(),
+                    'uploaded_by' => $actor->id,
+                ]);
+                $reRegPayload['payment_proof_file_id'] = $file->id;
+                $reRegPayload['payment_status'] = 'pending';
+                $reRegPayload['payment_reject_reason'] = null;
+            }
+
+            $isDraft = (bool) ($data['is_draft'] ?? false);
+            $oldStatus = $applicant->status;
+
+            if (! $isDraft) {
+                $reRegPayload['status'] = 'dikonfirmasi';
+                $reRegPayload['confirmed_at'] = Carbon::now();
+                $applicantUpdates['status'] = 're_registration_submitted';
+            }
+
+            $applicant->update($applicantUpdates);
+
+            $reReg = PPDBReRegistration::updateOrCreate(
+                ['applicant_id' => $applicant->id],
+                $reRegPayload
+            );
+
+            if (! $isDraft) {
+                ApplicantStatusHistory::create([
+                    'applicant_id' => $applicant->id,
+                    'from_status' => $oldStatus,
+                    'to_status' => 're_registration_submitted',
+                    'note' => 'Data lengkap daftar ulang dan bukti pembayaran dikirim oleh calon siswa.',
+                    'actor_id' => $actor->id,
+                ]);
+
+                $this->logAudit($actor->id, 'ppdb.reregistration_submitted', 'Applicant', $applicant->id, ['status' => $oldStatus], [
+                    'status' => 're_registration_submitted',
+                    're_registration_id' => $reReg->id,
+                ], $request);
+            }
+
+            return [
+                'applicant' => $applicant->fresh(['parents', 'documents.file', 'reRegistration']),
+                're_registration' => $reReg->fresh(),
+            ];
+        });
+    }
+
+    /**
+     * Tahap 3 (Admin): Verifikasi kelengkapan data, dokumen, dan pembayaran daftar ulang -> Diterima Resmi.
+     */
+    public function adminVerifyReRegistration(string $applicantId, array $data, Request $request): array
+    {
+        /** @var User $actor */
+        $actor = $request->user();
+        $decision = $data['decision']; // approve | revision
+
+        return DB::transaction(function () use ($applicantId, $data, $actor, $decision, $request) {
+            $applicant = Applicant::with(['wave', 'reRegistration'])->lockForUpdate()->findOrFail($applicantId);
+            $this->assertSchoolScope($actor, $applicant);
+
+            $reReg = $applicant->reRegistration ?? PPDBReRegistration::create([
+                'applicant_id' => $applicant->id,
+                'status' => 'menunggu',
+            ]);
+
+            $oldStatus = $applicant->status;
+
+            if ($decision === 'revision') {
+                $reason = trim((string) ($data['notes'] ?? 'Mohon lengkapi data/dokumen atau bukti bayar daftar ulang.'));
+                $applicant->update(['status' => 'revision']);
+                $reReg->update([
+                    'status' => 'revisi',
+                    'payment_status' => ($data['reject_payment'] ?? false) ? 'rejected' : $reReg->payment_status,
+                    'payment_reject_reason' => ($data['reject_payment'] ?? false) ? $reason : $reReg->payment_reject_reason,
+                    'notes' => $reason,
+                ]);
+
+                ApplicantStatusHistory::create([
+                    'applicant_id' => $applicant->id,
+                    'from_status' => $oldStatus,
+                    'to_status' => 'revision',
+                    'note' => 'Daftar ulang memerlukan revisi: '.$reason,
+                    'actor_id' => $actor->id,
+                ]);
+
+                $this->logAudit($actor->id, 'ppdb.reregistration_revision', 'Applicant', $applicant->id, ['status' => $oldStatus], [
+                    'status' => 'revision',
+                    'notes' => $reason,
+                ], $request);
+
+                return [
+                    'applicant' => $applicant->fresh(['reRegistration']),
+                    're_registration' => $reReg->fresh(),
+                ];
+            }
+
+            // Approve -> Diterima Resmi (siap Tahap 4 Aktivasi Akun & Integrasi Data Sekolah)
+            $applicant->update([
+                'status' => 'accepted_final',
+                'decision' => 'diterima',
+            ]);
+
+            $reReg->update([
+                'status' => 'diverifikasi',
+                'payment_status' => 'verified',
+                'payment_verified_at' => now(),
+                'payment_verified_by' => $actor->id,
+                'payment_reject_reason' => null,
+                'data_verified_at' => now(),
+                'data_verified_by' => $actor->id,
+                'notes' => $data['notes'] ?? 'Seluruh data, berkas, dan pembayaran daftar ulang telah diverifikasi.',
+            ]);
+
+            ApplicantStatusHistory::create([
+                'applicant_id' => $applicant->id,
+                'from_status' => $oldStatus,
+                'to_status' => 'accepted_final',
+                'note' => 'Daftar ulang disetujui. Calon siswa resmi diterima di SMP LAB Malang.',
+                'actor_id' => $actor->id,
+            ]);
+
+            $this->logAudit($actor->id, 'ppdb.accepted_final', 'Applicant', $applicant->id, ['status' => $oldStatus], [
+                'status' => 'accepted_final',
+            ], $request);
+
+            return [
+                'applicant' => $applicant->fresh(['reRegistration', 'parents', 'documents']),
+                're_registration' => $reReg->fresh(),
+            ];
+        });
+    }
+
+    protected function assertSchoolScope(User $actor, Applicant $applicant): void
+    {
+        if (
+            ! $actor->hasRole('super_admin')
+            && ! empty($actor->school_id)
+            && ! empty($applicant->wave?->school_id)
+            && (string) $applicant->wave->school_id !== (string) $actor->school_id
+        ) {
+            throw new HttpException(403, 'Akses ditolak: Pendaftar berada di luar sekolah penugasan Anda.');
+        }
+    }
+
+    protected function logAudit(
+        ?string $actorId,
+        string $action,
+        string $entity,
+        ?string $entityId,
+        ?array $oldValue,
+        ?array $newValue,
+        Request $request
+    ): void {
+        try {
+            AuditLog::create([
+                'actor_id' => $actorId,
+                'action' => $action,
+                'entity' => $entity,
+                'entity_id' => $entityId,
+                'old_value' => $oldValue,
+                'new_value' => $newValue,
+                'ip' => $request->ip(),
+                'user_agent' => $request->userAgent(),
+            ]);
+        } catch (\Throwable $e) {
+            report($e);
+        }
+    }
+}

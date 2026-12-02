@@ -12,7 +12,7 @@ export default function PpdbInitialRegisterPage() {
   const [fullName, setFullName] = useState('');
   const [nis, setNis] = useState('');
   const [originSchool, setOriginSchool] = useState('');
-  const [programChoice, setProgramChoice] = useState('Reguler');
+  const [programChoice, setProgramChoice] = useState('reguler');
   const [whatsappNumber, setWhatsappNumber] = useState('');
   const [paymentProof, setPaymentProof] = useState<File | null>(null);
 
@@ -133,10 +133,10 @@ export default function PpdbInitialRegisterPage() {
               onChange={(e) => setProgramChoice(e.target.value)}
               className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
             >
-              <option value="Reguler">Reguler</option>
-              <option value="Tahfidz">Tahfidz</option>
-              <option value="Bilingual">Bilingual</option>
-              <option value="Prestasi">Prestasi</option>
+              <option value="reguler">Reguler</option>
+              <option value="tahfidz">Tahfidz</option>
+              <option value="icp">ICP (International Class Program)</option>
+              <option value="inklusi">Inklusi</option>
             </select>
           </div>
 

@@ -84,11 +84,13 @@ class StudentService
     public function getStudent(string $id, Request $request): Student
     {
         $student = Student::with([
+            'user',
             'photoFile',
             'classes' => function ($q) {
                 $q->whereNull('class_students.left_at');
             },
-            'guardians',
+            'guardians.user',
+            'documents.file',
             'statusHistory' => function ($q) {
                 $q->orderBy('effective_date', 'desc')->orderBy('created_at', 'desc');
             },
@@ -212,10 +214,18 @@ class StudentService
             if (isset($data['nik'])) {
                 $student->nik_enc = $data['nik'];
             }
+            if (isset($data['kk_number'])) {
+                $student->kk_number_enc = $data['kk_number'];
+            }
 
             $fields = [
                 'nis', 'nisn', 'full_name', 'gender', 'birth_place',
-                'birth_date', 'religion', 'address', 'photo_file_id',
+                'birth_date', 'religion', 'address', 'phone', 'whatsapp_number',
+                'email', 'nationality', 'child_order', 'siblings_count',
+                'living_with', 'rt_rw', 'village', 'district', 'city',
+                'province', 'postal_code', 'origin_school_name', 'origin_school_npsn',
+                'origin_school_address', 'graduation_year', 'ijazah_number',
+                'skhun_number', 'previous_academic_scores', 'photo_file_id',
                 'entry_date', 'graduated_at', 'program_type',
             ];
 

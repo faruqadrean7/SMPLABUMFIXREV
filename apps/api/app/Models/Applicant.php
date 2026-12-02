@@ -24,11 +24,27 @@ class Applicant extends Model
         'nik_enc',
         'nik_hash',
         'full_name',
+        'nis',
+        'origin_school',
+        'program_choice',
+        'whatsapp_number',
+        'payment_proof_file_id',
+        'payment_status',
+        'payment_reject_reason',
+        'payment_verified_at',
+        'payment_verified_by',
+        'account_issued_at',
         'birth_date',
         'status',
         'score',
         'rank',
         'decision',
+        'exam_schedule_at',
+        'exam_location',
+        'interview_schedule_at',
+        'interview_location',
+        'selection_status',
+        'selection_notes',
         're_registration_deadline_at',
         'step_data',
     ];
@@ -42,6 +58,10 @@ class Applicant extends Model
     {
         return [
             'birth_date' => 'date',
+            'payment_verified_at' => 'datetime',
+            'account_issued_at' => 'datetime',
+            'exam_schedule_at' => 'datetime',
+            'interview_schedule_at' => 'datetime',
             're_registration_deadline_at' => 'datetime',
             'score' => 'decimal:2',
             'step_data' => 'array',
@@ -87,5 +107,10 @@ class Applicant extends Model
     public function reRegistration(): HasOne
     {
         return $this->hasOne(PPDBReRegistration::class);
+    }
+
+    public function paymentProofFile(): BelongsTo
+    {
+        return $this->belongsTo(File::class, 'payment_proof_file_id');
     }
 }

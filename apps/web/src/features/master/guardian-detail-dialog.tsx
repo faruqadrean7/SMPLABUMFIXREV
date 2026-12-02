@@ -140,12 +140,34 @@ export function GuardianDetailDialog({
 
         {/* Informasi Kontak & Domisili */}
         <div className="mt-4 space-y-4 text-xs text-slate-600">
-          <div className="grid grid-cols-2 gap-3 p-3 rounded-lg bg-slate-50 border border-slate-100">
+          <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 p-3 rounded-lg bg-slate-50 border border-slate-100">
+            <div>
+              <span className="text-[11px] text-slate-400 block font-medium">WhatsApp / HP</span>
+              <span className="font-semibold text-slate-800">{currentGuardian.whatsapp_number || currentGuardian.phone || '-'}</span>
+            </div>
+            <div>
+              <span className="text-[11px] text-slate-400 block font-medium">Email</span>
+              <span className="font-semibold text-slate-800">{currentGuardian.email || '-'}</span>
+            </div>
+            <div>
+              <span className="text-[11px] text-slate-400 block font-medium">Pendidikan Terakhir</span>
+              <span className="font-semibold text-slate-800">{currentGuardian.education || '-'}</span>
+            </div>
             <div>
               <span className="text-[11px] text-slate-400 block font-medium">Pekerjaan</span>
               <span className="font-semibold text-slate-800">{currentGuardian.occupation || '-'}</span>
             </div>
             <div>
+              <span className="text-[11px] text-slate-400 block font-medium">Penghasilan</span>
+              <span className="font-semibold text-slate-800">{currentGuardian.income_range || '-'}</span>
+            </div>
+            <div>
+              <span className="text-[11px] text-slate-400 block font-medium">Akun Portal Ortu</span>
+              <span className="font-semibold text-slate-800">
+                {currentGuardian.user_id ? 'Aktif (Pemegang Akun Utama)' : 'Data Profil Saja'}
+              </span>
+            </div>
+            <div className="col-span-2 sm:col-span-3">
               <span className="text-[11px] text-slate-400 block font-medium">Alamat Domisili</span>
               <span className="font-semibold text-slate-800">{currentGuardian.address || '-'}</span>
             </div>

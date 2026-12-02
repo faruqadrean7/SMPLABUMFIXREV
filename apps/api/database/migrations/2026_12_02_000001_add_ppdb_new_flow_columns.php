@@ -9,7 +9,7 @@ return new class extends Migration
     public function up(): void
     {
         Schema::table('applicants', function (Blueprint $table) {
-            $table->string('nik_enc', 255)->nullable()->change();
+            $table->text('nik_enc')->nullable()->change();
             $table->date('birth_date')->nullable()->change();
 
             $table->string('nis', 50)->nullable()->after('full_name');

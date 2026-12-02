@@ -85,6 +85,37 @@ export interface StudentItem {
   birth_date: string;
   religion?: string | null;
   address?: string | null;
+  phone?: string | null;
+  whatsapp_number?: string | null;
+  email?: string | null;
+  nationality?: string | null;
+  child_order?: number | null;
+  siblings_count?: number | null;
+  living_with?: string | null;
+  rt_rw?: string | null;
+  village?: string | null;
+  district?: string | null;
+  city?: string | null;
+  province?: string | null;
+  postal_code?: string | null;
+  origin_school_name?: string | null;
+  origin_school_npsn?: string | null;
+  origin_school_address?: string | null;
+  graduation_year?: number | null;
+  ijazah_number?: string | null;
+  skhun_number?: string | null;
+  previous_academic_scores?: Record<string, string | number | null> | null;
+  ppdb_registration_no?: string | null;
+  documents?: Array<{
+    id: string;
+    document_type: string;
+    file?: {
+      id: string;
+      original_name?: string;
+      mime_type?: string;
+      size_bytes?: number;
+    } | null;
+  }>;
   photo_file_id?: string | null;
   photo_file?: {
     id: string;
@@ -434,9 +465,18 @@ export interface GuardianItem {
   school_id?: string;
   user_id?: string | null;
   full_name: string;
+  gender?: 'L' | 'P' | null;
+  birth_place?: string | null;
+  birth_date?: string | null;
+  education?: string | null;
   phone: string;
+  whatsapp_number?: string | null;
+  email?: string | null;
   occupation?: string | null;
+  income_range?: string | null;
   address?: string | null;
+  work_address?: string | null;
+  is_alive?: boolean;
   user?: {
     id: string;
     username: string;

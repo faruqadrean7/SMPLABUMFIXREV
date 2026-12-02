@@ -1,10 +1,10 @@
 <?php
 
 use App\Http\Controllers\Api\V1\PPDBAccountController;
-use App\Http\Controllers\Api\V1\PPDBInitialFlowController;
 use App\Http\Controllers\Api\V1\PPDBApplicationController;
 use App\Http\Controllers\Api\V1\PPDBDocumentController;
 use App\Http\Controllers\Api\V1\PPDBEnrollmentController;
+use App\Http\Controllers\Api\V1\PPDBInitialFlowController;
 use App\Http\Controllers\Api\V1\PPDBReceiptAndStatsController;
 use App\Http\Controllers\Api\V1\PPDBRequirementController;
 use App\Http\Controllers\Api\V1\PPDBResultController;
@@ -114,14 +114,21 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::get('/ppdb/stats', [PPDBReceiptAndStatsController::class, 'stats']);
 
     // =====================================================================
-    // PPDB Flow Baru: Dashboard Seleksi Siswa & Verifikasi/Jadwal Admin
+    // PPDB Flow Baru 4 Tahap: Pendaftaran Awal, Seleksi, Daftar Ulang, & Bukti Bayar
     // =====================================================================
     Route::get('/ppdb/student/selection-dashboard', [PPDBInitialFlowController::class, 'studentSelectionDashboard']);
+    Route::post('/ppdb/applications/{id}/re-registration-data', [PPDBInitialFlowController::class, 'submitReRegistrationData']);
+    Route::get('/ppdb/applications/{id}/payment-proof/{type}', [PPDBInitialFlowController::class, 'downloadPaymentProof'])
+        ->whereIn('type', ['initial', 're-registration']);
+
     Route::post('/ppdb/applications/{id}/issue-account', [PPDBInitialFlowController::class, 'adminIssueAccount'])
         ->middleware('permission:ppdb.applicant.verify');
     Route::patch('/ppdb/applications/{id}/selection-stage', [PPDBInitialFlowController::class, 'adminUpdateSelection'])
         ->middleware('permission:ppdb.selection.run');
+    Route::patch('/ppdb/applications/{id}/re-registration/verify', [PPDBInitialFlowController::class, 'adminVerifyReRegistration'])
+        ->middleware('permission:ppdb.applicant.verify');
 });
 
-// Pendaftaran Awal Publik (tanpa login)
+// Pendaftaran Awal Publik (tanpa login) & Daftar Program Tetap
+Route::get('/public/ppdb/programs', [PPDBInitialFlowController::class, 'fixedPrograms']);
 Route::post('/public/ppdb/initial-register', [PPDBInitialFlowController::class, 'publicRegister'])->middleware('throttle:20,5');
