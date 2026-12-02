@@ -55,17 +55,9 @@ if [[ "$ENV_ONLY" == "1" ]]; then
   exit 0
 fi
 
-# ------------------------------------------------------------- APP_KEY backend
-say "3/4 APP_KEY backend"
-if grep -qE '^APP_KEY=\s*$' apps/api/.env 2>/dev/null; then
-  ( cd apps/api && php artisan key:generate --force >/dev/null )
-  info "APP_KEY dibuat"
-else
-  info "APP_KEY sudah terisi"
-fi
-
 # -------------------------------------------------------------- dependencies
-say "4/4 Dependensi"
+# Wajib sebelum `artisan`: artisan butuh vendor/autoload.php.
+say "3/4 Dependensi"
 if [[ -d apps/api/vendor ]]; then
   info "apps/api/vendor sudah ada — composer install dilewati"
 else
@@ -76,6 +68,15 @@ if [[ -d apps/web/node_modules ]]; then
   info "apps/web/node_modules sudah ada — npm ci dilewati"
 else
   ( cd apps/web && npm ci --no-audit --no-fund )
+fi
+
+# ------------------------------------------------------------- APP_KEY backend
+say "4/4 APP_KEY backend"
+if grep -qE '^APP_KEY=\s*$' apps/api/.env 2>/dev/null; then
+  ( cd apps/api && php artisan key:generate --force >/dev/null )
+  info "APP_KEY dibuat"
+else
+  info "APP_KEY sudah terisi"
 fi
 
 cat <<'NEXT'
