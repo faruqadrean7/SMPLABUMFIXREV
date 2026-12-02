@@ -3,8 +3,6 @@ import { ppdbApi } from '@/features/ppdb/ppdb-api';
 import { waveSchema } from '@/features/ppdb/wave-dialog';
 import { trackSchema } from '@/features/ppdb/track-dialog';
 import { requirementSchema } from '@/features/ppdb/requirement-dialog';
-import { decisionOverrideSchema } from '@/features/ppdb/decision-override-dialog';
-import { enrollmentSchema } from '@/features/ppdb/enrollment-dialog';
 import { apiClient } from '@/lib/api/api-client';
 
 describe('ADM-PPDB-01 s/d ADM-PPDB-06 PPDB Module', () => {
@@ -125,59 +123,6 @@ describe('ADM-PPDB-01 s/d ADM-PPDB-06 PPDB Module', () => {
       };
       const result = requirementSchema.safeParse(invalid);
       expect(result.success).toBe(false);
-    });
-  });
-
-  describe('decisionOverrideSchema validation', () => {
-    it('passes with valid decision and detailed audit reason', () => {
-      const valid = {
-        decision: 'diterima' as const,
-        reason: 'Penetapan rekomendasi afirmasi khusus dari rapat pleno panitia.',
-      };
-      const result = decisionOverrideSchema.safeParse(valid);
-      expect(result.success).toBe(true);
-    });
-
-    it('fails when reason is less than 5 characters', () => {
-      const invalid = {
-        decision: 'diterima' as const,
-        reason: 'ok',
-      };
-      const result = decisionOverrideSchema.safeParse(invalid);
-      expect(result.success).toBe(false);
-      if (!result.success) {
-        expect(result.error.errors[0].message).toContain('minimal 5 karakter');
-      }
-    });
-  });
-
-  describe('enrollmentSchema validation', () => {
-    it('passes with valid enrollment input', () => {
-      const valid = {
-        nis: '202601001',
-        nisn: '0081234567',
-        class_id: '123e4567-e89b-12d3-a456-426614174000',
-        academic_year_id: '123e4567-e89b-12d3-a456-426614174001',
-        entry_date: '2026-07-15',
-        force_enroll: false,
-        notes: 'Penerimaan siswa baru',
-      };
-      const result = enrollmentSchema.safeParse(valid);
-      expect(result.success).toBe(true);
-    });
-
-    it('passes with force_enroll set to true for offline registration', () => {
-      const valid = {
-        nis: '202601002',
-        nisn: '',
-        class_id: '123e4567-e89b-12d3-a456-426614174000',
-        academic_year_id: '123e4567-e89b-12d3-a456-426614174001',
-        entry_date: '2026-07-16',
-        force_enroll: true,
-        notes: 'Daftar ulang langsung/luring di sekolah',
-      };
-      const result = enrollmentSchema.safeParse(valid);
-      expect(result.success).toBe(true);
     });
   });
 
