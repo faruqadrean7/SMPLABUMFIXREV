@@ -3,9 +3,13 @@
 namespace Tests\Concurrency;
 
 use App\Models\AcademicYear;
+use App\Models\ActivityDocument;
 use App\Models\Applicant;
 use App\Models\AuditLog;
+use App\Models\Booking;
 use App\Models\ClassStudent;
+use App\Models\Extracurricular;
+use App\Models\Facility;
 use App\Models\FeeType;
 use App\Models\File;
 use App\Models\Grade;
@@ -27,6 +31,7 @@ use App\Models\Semester;
 use App\Models\Student;
 use App\Models\StudentProgramProfile;
 use App\Models\Subject;
+use App\Models\Teacher;
 use App\Models\User;
 use App\Services\GradeRecorder;
 use App\Services\GuestService;
@@ -107,6 +112,18 @@ class Tier2PostgreSqlConcurrencyTest extends TestCase
 
     /** @var list<string> */
     private array $createdExtraSchoolIds = [];
+
+    /** @var list<string> */
+    private array $createdExtracurricularIds = [];
+
+    /** @var list<string> */
+    private array $createdFileIds = [];
+
+    /** @var list<string> */
+    private array $createdFacilityIds = [];
+
+    /** @var list<string> */
+    private array $createdTeacherIds = [];
 
     protected function setUp(): void
     {
@@ -291,6 +308,15 @@ class Tier2PostgreSqlConcurrencyTest extends TestCase
                     DB::table('academic_years')->whereIn('id', $this->createdAcademicYearIds)->delete();
                 }
 
+                if (! empty($this->createdFacilityIds)) {
+                    DB::table('bookings')->whereIn('facility_id', $this->createdFacilityIds)->delete();
+                    DB::table('facilities')->whereIn('id', $this->createdFacilityIds)->delete();
+                }
+
+                if (! empty($this->createdTeacherIds)) {
+                    DB::table('teachers')->whereIn('id', $this->createdTeacherIds)->delete();
+                }
+
                 $uniqueUserIds = array_values(array_unique($this->createdUserIds));
                 if (! empty($uniqueUserIds)) {
                     DB::table('audit_logs')->whereIn('actor_id', $uniqueUserIds)->delete();
@@ -323,6 +349,17 @@ class Tier2PostgreSqlConcurrencyTest extends TestCase
 
                 if (! empty($this->createdRoleCodes)) {
                     DB::table('roles')->whereIn('code', $this->createdRoleCodes)->delete();
+                }
+
+                if (! empty($this->createdExtracurricularIds)) {
+                    DB::table('activity_documents')->whereIn('extracurricular_id', $this->createdExtracurricularIds)->delete();
+                    DB::table('extracurricular_members')->whereIn('extracurricular_id', $this->createdExtracurricularIds)->delete();
+                    DB::table('extracurricular_journals')->whereIn('extracurricular_id', $this->createdExtracurricularIds)->delete();
+                    DB::table('extracurriculars')->whereIn('id', $this->createdExtracurricularIds)->delete();
+                }
+
+                if (! empty($this->createdFileIds)) {
+                    DB::table('files')->whereIn('id', $this->createdFileIds)->delete();
                 }
 
                 if (! empty($this->createdExtraSchoolIds)) {
@@ -1307,5 +1344,293 @@ class Tier2PostgreSqlConcurrencyTest extends TestCase
         $this->assertCount(1, $profileA2->meta_data['monthly_reports'] ?? []);
         $this->assertSame('Desember 2026', $profileA2->meta_data['monthly_reports'][0]['period'] ?? null);
         $this->assertEmpty($profileA2->meta_data['special_reports'] ?? []);
+    }
+
+    /**
+     * Batch 4 Phase 4 (F-07 Concurrency):
+     * Dua OS worker paralel menjalankan upsertTahfidzProfile ke siswa Tahfidz tanpa profil awal ->
+     * tidak terjadi duplicate unique constraint 23505, sedangkan aktor lintas sekolah ditolak 403.
+     */
+    public function test_batch4_conc_upsert_tahfidz_profile_is_atomic_under_parallel_pg_lock(): void
+    {
+        $suffix = Str::lower(Str::random(6));
+        $roleTahfidz = Role::firstOrCreate(['code' => 'tahfidz_teacher'], ['name' => 'Guru Tahfidz', 'is_system' => true]);
+
+        $schoolB = School::create([
+            'name' => 'SMP Tahfidz B '.$suffix,
+            'npsn' => (string) random_int(10000000, 99999999),
+            'level' => 'smp',
+            'status' => 'active',
+        ]);
+        $this->createdExtraSchoolIds[] = $schoolB->id;
+
+        $teacherA = User::create([
+            'school_id' => $this->school->id,
+            'username' => 'b4_thf_a_'.$suffix,
+            'email' => 'b4_thf_a_'.$suffix.'@sekolah.sch.id',
+            'password_hash' => Hash::make('Password123!'),
+            'status' => 'active',
+        ]);
+        $teacherA->roles()->attach($roleTahfidz->id);
+        $this->createdUserIds[] = $teacherA->id;
+
+        $teacherB = User::create([
+            'school_id' => $schoolB->id,
+            'username' => 'b4_thf_b_'.$suffix,
+            'email' => 'b4_thf_b_'.$suffix.'@sekolah.sch.id',
+            'password_hash' => Hash::make('Password123!'),
+            'status' => 'active',
+        ]);
+        $teacherB->roles()->attach($roleTahfidz->id);
+        $this->createdUserIds[] = $teacherB->id;
+
+        $studentUserA = User::create([
+            'school_id' => $this->school->id,
+            'username' => 'b4_stu_thf_'.$suffix,
+            'email' => 'b4_stu_thf_'.$suffix.'@siswa.sch.id',
+            'password_hash' => Hash::make('Password123!'),
+            'status' => 'active',
+        ]);
+        $this->createdUserIds[] = $studentUserA->id;
+
+        $studentA = Student::create([
+            'school_id' => $this->school->id,
+            'user_id' => $studentUserA->id,
+            'nis' => '87'.random_int(1000000, 9999999),
+            'nisn' => '00'.random_int(10000000, 99999999),
+            'nik_enc' => '35730404'.random_int(10000000, 99999999),
+            'full_name' => 'Santri Tahfidz Conc '.$suffix,
+            'gender' => 'L',
+            'birth_place' => 'Malang',
+            'birth_date' => '2012-07-12',
+            'status' => 'aktif',
+            'entry_date' => '2026-07-15',
+            'program_type' => 'tahfidz',
+        ]);
+        $this->createdStudentIds[] = $studentA->id;
+
+        $res = $this->runParallelWorkers([
+            [
+                'action' => 'upsert_tahfidz_profile',
+                'actor_id' => $teacherA->id,
+                'student_id' => $studentA->id,
+                'data' => [
+                    'target_juz' => 5,
+                    'current_juz' => 2,
+                    'current_surah' => 'Al-Mulk',
+                ],
+            ],
+            [
+                'action' => 'upsert_tahfidz_profile',
+                'actor_id' => $teacherA->id,
+                'student_id' => $studentA->id,
+                'data' => [
+                    'target_juz' => 5,
+                    'last_tasmi_grade' => 'Mumtaz',
+                    'progress_summary' => 'Siap uji tasmi juz 30',
+                ],
+            ],
+            [
+                'action' => 'upsert_tahfidz_profile',
+                'actor_id' => $teacherB->id,
+                'student_id' => $studentA->id,
+                'data' => [
+                    'target_juz' => 9,
+                ],
+            ],
+        ]);
+        $this->assertDistinctPgPids($res, 3);
+
+        $succeeded = array_values(array_filter($res, fn ($r) => ($r['ok'] ?? false) === true));
+        $failed = array_values(array_filter($res, fn ($r) => ($r['ok'] ?? false) === false));
+        $this->assertCount(2, $succeeded, 'Kedua worker sah harus commit tanpa tabrakan unique key: '.json_encode($res));
+        $this->assertCount(1, $failed);
+        $this->assertSame(403, $failed[0]['status_code'] ?? null);
+
+        $profile = StudentProgramProfile::where('student_id', $studentA->id)->firstOrFail();
+        $this->assertSame('tahfidz', $profile->program_type);
+        $this->assertSame(5, (int) ($profile->meta_data['target_juz'] ?? 0));
+    }
+
+    /**
+     * Batch 4 Phase 4 (F-06 Concurrency):
+     * Eksekusi paralel attach_activity_document dan mutasi kepemilikan file mengandalkan lockForUpdate() pada File:
+     * tidak boleh menghasilkan ActivityDocument tertaut ke file milik pengguna lain.
+     */
+    public function test_batch4_conc_file_attachment_authorization_is_serialized_under_pg_lock(): void
+    {
+        $suffix = Str::lower(Str::random(6));
+        $roleKesiswaan = Role::firstOrCreate(['code' => 'kesiswaan'], ['name' => 'Kesiswaan', 'is_system' => true]);
+
+        $actorA = User::create([
+            'school_id' => $this->school->id,
+            'username' => 'b4_file_a_'.$suffix,
+            'email' => 'b4_file_a_'.$suffix.'@sekolah.sch.id',
+            'password_hash' => Hash::make('Password123!'),
+            'status' => 'active',
+        ]);
+        $actorA->roles()->attach($roleKesiswaan->id);
+        $this->createdUserIds[] = $actorA->id;
+
+        $otherUser = User::create([
+            'school_id' => $this->school->id,
+            'username' => 'b4_file_o_'.$suffix,
+            'email' => 'b4_file_o_'.$suffix.'@sekolah.sch.id',
+            'password_hash' => Hash::make('Password123!'),
+            'status' => 'active',
+        ]);
+        $this->createdUserIds[] = $otherUser->id;
+
+        $ekskul = Extracurricular::create([
+            'school_id' => $this->school->id,
+            'name' => 'Pramuka Conc '.$suffix,
+            'category' => 'wajib',
+            'quota' => 30,
+            'is_active' => true,
+        ]);
+        $this->createdExtracurricularIds[] = $ekskul->id;
+
+        $file = File::create([
+            'school_id' => $this->school->id,
+            'owner_id' => $actorA->id,
+            'owner_type' => 'User',
+            'bucket' => 'private',
+            'object_key' => 'docs/conc_'.$suffix.'.pdf',
+            'mime_type' => 'application/pdf',
+            'size_bytes' => 1024,
+            'visibility' => 'privat',
+        ]);
+        $this->createdFileIds[] = $file->id;
+
+        $res = $this->runParallelWorkers([
+            [
+                'action' => 'attach_activity_document',
+                'actor_id' => $actorA->id,
+                'data' => [
+                    'extracurricular_id' => $ekskul->id,
+                    'file_id' => $file->id,
+                    'doc_type' => 'proposal',
+                    'title' => 'Proposal Konkuren',
+                ],
+            ],
+            [
+                'action' => 'flip_file_owner',
+                'file_id' => $file->id,
+                'new_owner_id' => $otherUser->id,
+                'new_owner_type' => 'User',
+            ],
+        ]);
+        $this->assertDistinctPgPids($res, 2);
+
+        $attachResult = $res[0];
+        $flipResult = $res[1];
+        $this->assertTrue($flipResult['ok'] ?? false, 'Worker flip owner harus selesai bersih: '.json_encode($res));
+
+        $docCount = ActivityDocument::where('extracurricular_id', $ekskul->id)->where('file_id', $file->id)->count();
+        if (($attachResult['ok'] ?? false) === true) {
+            // Worker 1 memperoleh lock File terlebih dulu saat owner masih actorA, baru Worker 2 mengubah owner
+            $this->assertSame(1, $docCount);
+        } else {
+            // Worker 2 memperoleh lock File terlebih dulu -> Worker 1 wajib menolak 403
+            $this->assertSame(403, $attachResult['status_code'] ?? null);
+            $this->assertSame(0, $docCount);
+        }
+    }
+
+    /**
+     * Batch 6A (P1-A Concurrency):
+     * Dua guru mengirim permintaan booking fasilitas paralel untuk slot bertabrakan (ISO UTC `Z`).
+     * Lock Facility::lockForUpdate() memastikan tepat 1 pemenang (201) dan 1 penolakan (409 CONFLICT).
+     */
+    public function test_batch6a_conc_teacher_facility_booking_serializes_under_pg_lock(): void
+    {
+        $suffix = Str::lower(Str::random(6));
+        $roleTeacher = Role::firstOrCreate(['code' => 'teacher'], ['name' => 'Guru', 'is_system' => true]);
+
+        $teacherUser1 = User::create([
+            'school_id' => $this->school->id,
+            'username' => 'b6a_guru1_'.$suffix,
+            'email' => 'b6a_guru1_'.$suffix.'@sekolah.sch.id',
+            'password_hash' => Hash::make('Password123!'),
+            'status' => 'active',
+        ]);
+        $teacherUser1->roles()->attach($roleTeacher->id);
+        $this->createdUserIds[] = $teacherUser1->id;
+
+        $teacher1 = Teacher::create([
+            'school_id' => $this->school->id,
+            'user_id' => $teacherUser1->id,
+            'nip' => '1988'.random_int(10000000000000, 99999999999999),
+            'full_name' => 'Guru Booking 1 '.$suffix,
+            'status' => 'aktif',
+        ]);
+        $this->createdTeacherIds[] = $teacher1->id;
+
+        $teacherUser2 = User::create([
+            'school_id' => $this->school->id,
+            'username' => 'b6a_guru2_'.$suffix,
+            'email' => 'b6a_guru2_'.$suffix.'@sekolah.sch.id',
+            'password_hash' => Hash::make('Password123!'),
+            'status' => 'active',
+        ]);
+        $teacherUser2->roles()->attach($roleTeacher->id);
+        $this->createdUserIds[] = $teacherUser2->id;
+
+        $teacher2 = Teacher::create([
+            'school_id' => $this->school->id,
+            'user_id' => $teacherUser2->id,
+            'nip' => '1989'.random_int(10000000000000, 99999999999999),
+            'full_name' => 'Guru Booking 2 '.$suffix,
+            'status' => 'aktif',
+        ]);
+        $this->createdTeacherIds[] = $teacher2->id;
+
+        $facility = Facility::create([
+            'school_id' => $this->school->id,
+            'code' => 'LAB-CONC-'.$suffix,
+            'name' => 'Lab Concurrency '.$suffix,
+            'facility_type' => 'ruang',
+            'capacity' => 35,
+            'status' => 'tersedia',
+            'is_active' => true,
+        ]);
+        $this->createdFacilityIds[] = $facility->id;
+
+        $startIso = now('Asia/Jakarta')->addDays(5)->setTime(9, 0, 0)->toISOString();
+        $endIso = now('Asia/Jakarta')->addDays(5)->setTime(11, 0, 0)->toISOString();
+        $overlapStartIso = now('Asia/Jakarta')->addDays(5)->setTime(10, 0, 0)->toISOString();
+        $overlapEndIso = now('Asia/Jakarta')->addDays(5)->setTime(12, 0, 0)->toISOString();
+
+        $res = $this->runParallelWorkers([
+            [
+                'action' => 'book_teacher_facility',
+                'actor_id' => $teacherUser1->id,
+                'data' => [
+                    'facility_id' => $facility->id,
+                    'start_at' => $startIso,
+                    'end_at' => $endIso,
+                    'purpose' => 'Simulasi Paralel Guru 1',
+                ],
+            ],
+            [
+                'action' => 'book_teacher_facility',
+                'actor_id' => $teacherUser2->id,
+                'data' => [
+                    'facility_id' => $facility->id,
+                    'start_at' => $overlapStartIso,
+                    'end_at' => $overlapEndIso,
+                    'purpose' => 'Simulasi Paralel Guru 2',
+                ],
+            ],
+        ]);
+        $this->assertDistinctPgPids($res, 2);
+
+        $winners = array_values(array_filter($res, fn (array $r) => ($r['ok'] ?? false) === true));
+        $losers = array_values(array_filter($res, fn (array $r) => ($r['ok'] ?? false) === false));
+
+        $this->assertCount(1, $winners, 'Tepat 1 booking harus menang: '.json_encode($res));
+        $this->assertCount(1, $losers, 'Tepat 1 booking bentrok harus ditolak: '.json_encode($res));
+        $this->assertSame(409, $losers[0]['status_code'] ?? null);
+        $this->assertSame(1, Booking::where('facility_id', $facility->id)->count());
     }
 }

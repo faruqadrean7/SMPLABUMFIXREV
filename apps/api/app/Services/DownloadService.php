@@ -111,16 +111,16 @@ class DownloadService
         $schoolId = $user->hasRole('super_admin')
             ? ($data['school_id'] ?? $user->school_id)
             : $user->school_id;
-
         $requirePublic = ($data['visibility'] ?? null) === 'publik';
-        $this->fileStorageService->authorizeFileAttachment(
-            (string) $data['file_id'],
-            $user,
-            $schoolId,
-            $requirePublic
-        );
 
-        return DB::transaction(function () use ($data, $schoolId, $user, $request) {
+        return DB::transaction(function () use ($data, $schoolId, $requirePublic, $user, $request) {
+            $this->fileStorageService->authorizeFileAttachment(
+                (string) $data['file_id'],
+                $user,
+                $schoolId,
+                $requirePublic
+            );
+
             $download = Download::create([
                 'school_id' => $schoolId,
                 'title' => $data['title'],

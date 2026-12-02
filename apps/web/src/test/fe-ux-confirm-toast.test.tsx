@@ -169,8 +169,9 @@ describe('FE-UX-01: Frontend UX Alert and Confirm Replacements', () => {
         forbiddenCalls: ['alert(', 'confirm('],
       },
       {
-        relPath: 'app/(ppdb)/ppdb/dashboard/page.tsx',
-        expectedImports: ['ConfirmDialog'],
+        // Dashboard calon siswa PPDB 4 tahap (komponen di features/ppdb/student).
+        relPath: 'features/ppdb/student/student-dashboard.tsx',
+        expectedImports: [],
         forbiddenCalls: ['alert(', 'confirm('],
       },
     ];

@@ -99,18 +99,22 @@ export function StudentDashboardView() {
   return (
     <div className="flex flex-col gap-3.5 text-slate-900 portal-fade-up">
       {/* Playful hero greeting with Labi */}
-      <div className="siswa-hero siswa-card relative flex flex-col sm:flex-row sm:items-center gap-3.5 sm:gap-4 overflow-hidden p-4 sm:p-5 text-white shadow-md">
+      <div className="relative flex flex-col sm:flex-row sm:items-center gap-3.5 sm:gap-4 overflow-hidden rounded-2xl bg-gradient-to-r from-[#1d4ed8] via-[#2563eb] to-[#38bdf8] p-5 sm:p-6 text-white shadow-lg shadow-blue-900/15">
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute -right-10 -top-10 h-40 w-40 rounded-full bg-white/15 blur-xl"
+          className="pointer-events-none absolute -right-12 -top-12 h-48 w-48 rounded-full bg-white/15 blur-2xl"
         />
-        <div className="relative flex items-center gap-3.5 min-w-0 flex-1">
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute right-6 bottom-0 h-28 w-44 rounded-t-3xl bg-white/10 backdrop-blur-xs hidden md:block"
+        />
+        <div className="relative flex items-center gap-4 min-w-0 flex-1">
           <div className="shrink-0">
-            <Labi expression="wave" size={68} className="shrink-0" />
+            <Labi expression="wave" size={72} className="shrink-0 drop-shadow-md" />
           </div>
           <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-2">
-              <h1 className="truncate text-lg sm:text-xl font-extrabold tracking-tight">Halo, {name.split(' ')[0]}! 🌞</h1>
+              <h1 className="truncate text-xl sm:text-2xl font-extrabold tracking-tight">Halo, {name.split(' ')[0]}! 👋</h1>
               {data?.programBadge && (
                 <span className="inline-flex items-center gap-1 rounded-full border border-white/40 bg-white/20 px-2.5 py-0.5 text-[11px] font-bold text-white backdrop-blur-xs">
                   <Sparkles className="w-3 h-3 text-amber-200" />
@@ -118,8 +122,8 @@ export function StudentDashboardView() {
                 </span>
               )}
             </div>
-            <p className="mt-1 text-xs sm:text-sm font-medium text-white/90">{className} &middot; NIS {data?.nis || '-'}</p>
-            <div className="mt-2 inline-block rounded-2xl border border-white/30 bg-white/20 px-3 py-1.5 text-xs sm:text-sm font-semibold backdrop-blur-xs">
+            <p className="mt-1 text-xs sm:text-sm font-medium text-blue-50">{className} &middot; NIS {data?.nis || '-'}</p>
+            <div className="mt-2.5 inline-block rounded-full border border-white/30 bg-white/20 px-3.5 py-1.5 text-xs sm:text-sm font-semibold backdrop-blur-xs shadow-2xs">
               {greeting}
             </div>
           </div>
@@ -134,7 +138,7 @@ export function StudentDashboardView() {
             <Link
               key={q.href}
               href={q.href}
-              className="snap-start shrink-0 min-w-[148px] sm:min-w-0 bg-white/95 border border-indigo-100/80 rounded-2xl p-2.5 shadow-2xs portal-card-hover flex items-center gap-2.5 group"
+              className="snap-start shrink-0 min-w-[148px] sm:min-w-0 portal-card portal-card-hover p-2.5 flex items-center gap-2.5 group"
             >
               <div className={`w-9 h-9 rounded-xl border flex items-center justify-center shrink-0 ${q.tone}`}>
                 <QIcon className="w-4 h-4" />
@@ -151,10 +155,45 @@ export function StudentDashboardView() {
       </div>
 
       <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
-        <Link href="/siswa/jadwal"><StatTile icon={CalendarCheck} label="Kehadiran" value={data?.attendanceRate == null ? '—' : data.attendanceRate + '%'} tone="mint" /></Link>
-        <Link href="/siswa/tugas"><StatTile icon={CheckSquare} label="Tugas aktif" value={activeTasks.length} tone="coral" /></Link>
-        <Link href="/siswa/cbt"><StatTile icon={MonitorPlay} label="Ujian mendatang" value={upcomingExams.length} tone="sun" /></Link>
-        <Link href="/siswa/poin"><StatTile icon={Award} label="Poin prestasi" value={data?.totalAchievements ?? 0} tone="grape" /></Link>
+        <StatTile
+          icon={CalendarCheck}
+          label="Kehadiran"
+          value={data?.attendanceRate == null ? '—' : data.attendanceRate + '%'}
+          sub="Rekap presensi kelas"
+          tone="mint"
+          href="/siswa/jadwal"
+          cta="Lihat jadwal"
+        />
+        <StatTile
+          icon={CheckSquare}
+          label="Tugas aktif"
+          value={activeTasks.length}
+          unit="tugas"
+          sub="Belum dikumpulkan"
+          tone="coral"
+          href="/siswa/tugas"
+          cta="Buka tugas"
+        />
+        <StatTile
+          icon={MonitorPlay}
+          label="Ujian mendatang"
+          value={upcomingExams.length}
+          unit="ujian"
+          sub="Jadwal CBT"
+          tone="sun"
+          href="/siswa/cbt"
+          cta="Buka CBT"
+        />
+        <StatTile
+          icon={Award}
+          label="Poin prestasi"
+          value={data?.totalAchievements ?? 0}
+          unit="poin"
+          sub="Catatan positif"
+          tone="grape"
+          href="/siswa/poin"
+          cta="Lihat poin"
+        />
       </div>
 
       {/* Widget Khusus Program Belajar Siswa */}
@@ -305,7 +344,7 @@ function SectionCard({
   children: React.ReactNode;
 }) {
   return (
-    <div className="siswa-card border-2 border-indigo-50/90 bg-white/95 p-3.5 sm:p-4 shadow-sm">
+    <div className="portal-card p-3.5 sm:p-4">
       <div className="flex items-center justify-between gap-2 pb-2.5 border-b border-slate-100">
         <div className="flex items-center gap-2.5 min-w-0">
           <div className={`w-8 h-8 rounded-xl border flex items-center justify-center shrink-0 ${SISWA_SECTION_TONES[tone]}`}>{icon}</div>

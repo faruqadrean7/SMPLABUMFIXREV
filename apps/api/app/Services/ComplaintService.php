@@ -8,6 +8,7 @@ use App\Models\ComplaintEvent;
 use App\Models\File;
 use App\Models\Notification;
 use App\Models\User;
+use App\Services\Storage\FileStorageService;
 use App\Support\PaginationHelper;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Http\Request;
@@ -336,16 +337,13 @@ class ComplaintService
             $complaint->reporter_user_id = null;
         }
 
-        // AC5 & P1-09: Sertakan signed URL berumur pendek (<= 5 menit) + uid bertanda tangan untuk atribusi audit unduhan
+        // AC5 & P1-09 & L2: Sertakan signed URL berumur pendek (<= 5 menit) melalui satu otoritas terpusat FileStorageService
         if ($complaint->attachments->isNotEmpty()) {
-            $complaint->attachments->each(function (File $file) use ($currentUser) {
-                $signedUrl = URL::temporarySignedRoute(
-                    'files.download.signed',
-                    Carbon::now()->addSeconds(300),
-                    ['id' => $file->id, 'uid' => $currentUser->id]
-                );
-                $file->setAttribute('signed_url', $signedUrl);
-                $file->setAttribute('expires_at', Carbon::now()->addSeconds(300)->toIso8601String());
+            $storageService = app(FileStorageService::class);
+            $complaint->attachments->each(function (File $file) use ($currentUser, $storageService) {
+                $urlData = $storageService->getFileUrl($file->id, $currentUser, 300);
+                $file->setAttribute('signed_url', $urlData['url']);
+                $file->setAttribute('expires_at', $urlData['expires_at']);
             });
 
             $this->logAudit(

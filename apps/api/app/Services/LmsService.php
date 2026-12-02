@@ -18,6 +18,7 @@ use App\Models\Subject;
 use App\Models\Teacher;
 use App\Models\TeachingAssignment;
 use App\Models\User;
+use App\Services\Storage\FileStorageService;
 use App\Support\PaginationHelper;
 use Carbon\Carbon;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
@@ -1087,7 +1088,19 @@ class LmsService
     protected function authorizeFileAttachmentOwnership(string $fileId, User $user, ?Student $student = null): void
     {
         $file = File::findOrFail($fileId);
+        if (empty($file->object_key)) {
+            throw new HttpException(404, 'Berkas tidak ditemukan atau tidak tersedia.');
+        }
+
         $this->assertSameSchool($user, $file->school_id);
+
+        if ($student === null && app(FileStorageService::class)->isSensitiveDomainFile($file)) {
+            throw new HttpException(403, 'Akses ditolak: Berkas modul sensitif tidak dapat ditautkan melalui jalur ini.');
+        }
+
+        if ($student !== null && in_array($file->owner_type, ['complaint', 'complaint_pending', 'Applicant', 'Teacher', 'Guest', 'question_import'], true)) {
+            throw new HttpException(403, 'Akses ditolak: Berkas modul sensitif tidak dapat ditautkan melalui jalur ini.');
+        }
 
         if ($this->checkIsAdmin($user)) {
             return;
@@ -1098,7 +1111,7 @@ class LmsService
             $allowedOwnerIds[] = (string) $student->id;
         }
 
-        if (! in_array((string) $file->owner_id, $allowedOwnerIds, true)) {
+        if (empty($file->owner_id) || ! in_array((string) $file->owner_id, $allowedOwnerIds, true)) {
             throw new HttpException(403, 'Akses ditolak: Anda hanya dapat menautkan berkas milik Anda sendiri.');
         }
     }

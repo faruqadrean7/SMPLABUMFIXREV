@@ -1,167 +1,368 @@
 name: Deploy
 
 on:
-  push:
+  workflow_run:
+    workflows: ["CI"]
+    types: [completed]
     branches: [develop, main]
   workflow_dispatch:
+    inputs:
+      expected_sha:
+        description: "Commit SHA 40-hex yang sudah lulus CI (wajib sama dengan ref target)"
+        required: false
+        type: string
 
+permissions:
+  contents: read
+
+# Kunci global per environment production agar develop dan main tidak pernah deploy paralel.
 concurrency:
-  group: deploy-${{ github.ref }}
+  group: deploy-production
   cancel-in-progress: false
 
 env:
   APP_NAME: sistlabum
   APP_ROOT: /var/www/sistlabum
-  DEPLOY_KIT: /home/j1nkisaragi/deploy/bin
 
 jobs:
   # ------------------------------------------------------------------
-  # 1. Gerbang: tidak ada deploy kalau test merah.
+  # 1. Verifikasi CI pada commit SHA yang identik sebelum menyentuh runner produksi.
+  # ------------------------------------------------------------------
+  ci_gate:
+    name: Verify CI Gate (Exact SHA)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read
+      checks: read
+    if: >-
+      (github.event_name == 'workflow_run'
+       && github.event.workflow_run.event == 'push'
+       && github.event.workflow_run.conclusion == 'success'
+       && (github.event.workflow_run.head_branch == 'develop' || github.event.workflow_run.head_branch == 'main'))
+      || (github.event_name == 'workflow_dispatch'
+          && (github.ref == 'refs/heads/develop' || github.ref == 'refs/heads/main'))
+    outputs:
+      target_sha: ${{ steps.verify.outputs.target_sha }}
+      target_branch: ${{ steps.verify.outputs.target_branch }}
+    steps:
+      - name: Verifikasi status CI dan kecocokan SHA
+        id: verify
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT_NAME: ${{ github.event_name }}
+          REPO_SLUG: ${{ github.repository }}
+          DISPATCH_REF: ${{ github.ref }}
+          DISPATCH_SHA: ${{ github.sha }}
+          INPUT_SHA: ${{ inputs.expected_sha }}
+          WF_RUN_ID: ${{ github.event.workflow_run.id }}
+          WF_SHA: ${{ github.event.workflow_run.head_sha }}
+          WF_BRANCH: ${{ github.event.workflow_run.head_branch }}
+          WF_CONCLUSION: ${{ github.event.workflow_run.conclusion }}
+          WF_EVENT: ${{ github.event.workflow_run.event }}
+        run: |
+          set -euo pipefail
+
+          python3 - <<'PY'
+          import json, os, re, sys, urllib.request
+
+          event_name = os.environ["EVENT_NAME"]
+          repo = os.environ["REPO_SLUG"]
+          token = os.environ["GH_TOKEN"]
+          required_jobs = {
+              "Backend (PostgreSQL & Concurrency)",
+              "Frontend (Typecheck, Lint & Build)",
+          }
+
+          def gh_get(path: str):
+              req = urllib.request.Request(
+                  f"https://api.github.com/repos/{repo}{path}",
+                  headers={
+                      "Accept": "application/vnd.github+json",
+                      "Authorization": f"Bearer {token}",
+                      "X-GitHub-Api-Version": "2022-11-28",
+                  },
+              )
+              with urllib.request.urlopen(req, timeout=15) as resp:
+                  return json.loads(resp.read().decode())
+
+          if event_name == "workflow_run":
+              target_sha = os.environ["WF_SHA"]
+              target_branch = os.environ["WF_BRANCH"]
+              if not re.fullmatch(r"[0-9a-f]{40}", target_sha):
+                  sys.exit(f"Invalid workflow_run head_sha: {target_sha}")
+              if os.environ["WF_EVENT"] != "push" or os.environ["WF_CONCLUSION"] != "success":
+                  sys.exit("workflow_run event must be push with conclusion=success")
+              if target_branch not in {"develop", "main"}:
+                  sys.exit(f"Disallowed target branch: {target_branch}")
+              run_id = os.environ["WF_RUN_ID"]
+              if not re.fullmatch(r"[0-9]+", run_id):
+                  sys.exit(f"Invalid workflow_run id: {run_id}")
+              run_info = gh_get(f"/actions/runs/{run_id}")
+              if (
+                  run_info.get("path") != ".github/workflows/ci.yml"
+                  or run_info.get("head_sha") != target_sha
+                  or run_info.get("conclusion") != "success"
+              ):
+                  sys.exit("CI run verification mismatch on workflow path, head_sha, or conclusion")
+          elif event_name == "workflow_dispatch":
+              target_branch = os.environ["DISPATCH_REF"].removeprefix("refs/heads/")
+              if target_branch not in {"develop", "main"}:
+                  sys.exit(f"Disallowed dispatch branch: {target_branch}")
+              target_sha = os.environ["DISPATCH_SHA"]
+              input_sha = os.environ.get("INPUT_SHA", "").strip()
+              if input_sha:
+                  if not re.fullmatch(r"[0-9a-f]{40}", input_sha):
+                      sys.exit(f"expected_sha must be 40-char lowercase hex: {input_sha}")
+                  if input_sha != target_sha:
+                      sys.exit(f"expected_sha ({input_sha}) does not match ref tip ({target_sha})")
+              if not re.fullmatch(r"[0-9a-f]{40}", target_sha):
+                  sys.exit(f"Invalid dispatch sha: {target_sha}")
+              runs = gh_get(f"/actions/runs?head_sha={target_sha}&status=completed&per_page=20").get("workflow_runs", [])
+              matching = [
+                  r for r in runs
+                  if r.get("path") == ".github/workflows/ci.yml"
+                  and r.get("event") in {"push", "workflow_dispatch"}
+                  and r.get("head_sha") == target_sha
+                  and r.get("conclusion") == "success"
+              ]
+              if not matching:
+                  sys.exit(f"No passing CI workflow run found for exact SHA {target_sha}")
+              run_id = str(matching[0]["id"])
+          else:
+              sys.exit(f"Unsupported event: {event_name}")
+
+          jobs = gh_get(f"/actions/runs/{run_id}/jobs?per_page=50").get("jobs", [])
+          passed_jobs = {j.get("name") for j in jobs if j.get("conclusion") == "success"}
+          missing = sorted(required_jobs - passed_jobs)
+          if missing:
+              sys.exit(f"Required CI jobs did not pass for SHA {target_sha}: {missing}")
+
+          with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as out:
+              out.write(f"target_sha={target_sha}\n")
+              out.write(f"target_branch={target_branch}\n")
+          print(f"CI gate verified for exact SHA {target_sha} on {target_branch} (run_id={run_id})")
+          PY
+
+  # ------------------------------------------------------------------
+  # 2. Verifikasi pada self-hosted runner menggunakan SHA identik dan DB uji terisolasi.
   # ------------------------------------------------------------------
   test:
-    name: Test
+    name: Test (Self-Hosted Parity & Debt Gate)
+    needs: ci_gate
     runs-on: self-hosted
+    timeout-minutes: 25
+    permissions:
+      contents: read
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.ci_gate.outputs.target_sha }}
 
-      - name: Versi runtime
+      - name: Pastikan commit SHA identik dengan hasil CI
+        shell: bash
+        env:
+          EXPECTED_SHA: ${{ needs.ci_gate.outputs.target_sha }}
         run: |
-          php -v | head -1
-          node -v
-          composer -V | head -1
+          set -euo pipefail
+          ACTUAL_SHA="$(git rev-parse HEAD)"
+          if [[ "$ACTUAL_SHA" != "$EXPECTED_SHA" ]]; then
+            echo "SHA mismatch: expected $EXPECTED_SHA, got $ACTUAL_SHA" >&2
+            exit 1
+          fi
 
-      - name: Backend — install
-        working-directory: apps/api
-        run: composer install --no-interaction --prefer-dist --no-progress
+      - name: Deployment safety & workflow governance — test suite
+        shell: bash
+        run: |
+          bash deploy/tests/test_deployment_safety.sh
+          bash deploy/tests/test_workflow_governance.sh
 
-      - name: Backend — siapkan env
+      - name: Backend — install & siapkan env
         working-directory: apps/api
         run: |
+          composer install --no-interaction --prefer-dist --no-progress
           cp .env.example .env
           php artisan key:generate --force
 
-      - name: Backend — test (gerbang wajib)
-        working-directory: apps/api
-        env:
-          DB_CONNECTION: pgsql
-          DB_HOST: 127.0.0.1
-          DB_PORT: 5433
-          DB_DATABASE: sistlabum_testing
-          DB_USERNAME: postgres
-          DB_PASSWORD: ""
-        run: |
-          php artisan test \
-            tests/Feature/HealthCheckTest.php \
-            tests/Feature/Auth/LoginTest.php \
-            tests/Feature/Integration
-
-      - name: Backend — PostgreSQL concurrency tests (gerbang wajib)
+      - name: Backend — test wajib & transisi debt gate (DB terisolasi per run)
         working-directory: apps/api
         shell: bash
         env:
           DB_CONNECTION: pgsql
-          PG_CONCURRENCY_HOST: ${{ vars.PG_CONCURRENCY_HOST || '127.0.0.1' }}
-          PG_CONCURRENCY_PORT: ${{ vars.PG_CONCURRENCY_PORT || '5433' }}
-          PG_CONCURRENCY_USERNAME: ${{ vars.PG_CONCURRENCY_USERNAME || 'postgres' }}
-          PG_CONCURRENCY_PASSWORD: ${{ secrets.PG_CONCURRENCY_PASSWORD }}
+          PG_HOST: ${{ vars.PG_CONCURRENCY_HOST || '127.0.0.1' }}
+          PG_PORT: ${{ vars.PG_CONCURRENCY_PORT || '5433' }}
+          PG_USERNAME: ${{ vars.PG_CONCURRENCY_USERNAME || 'postgres' }}
+          PG_PASSWORD: ${{ secrets.PG_CONCURRENCY_PASSWORD }}
           PG_CONCURRENCY_REQUIRED: "true"
+          RUN_ID: ${{ github.run_id }}
+          RUN_ATTEMPT: ${{ github.run_attempt }}
         run: |
           set -euo pipefail
 
-          if [[ ! "${GITHUB_RUN_ID:-}" =~ ^[0-9]+$ ]] || [[ ! "${GITHUB_RUN_ATTEMPT:-}" =~ ^[0-9]+$ ]]; then
-            echo "GITHUB_RUN_ID dan GITHUB_RUN_ATTEMPT wajib numerik untuk isolasi database concurrency." >&2
+          if [[ ! "${RUN_ID:-}" =~ ^[0-9]+$ ]] || [[ ! "${RUN_ATTEMPT:-}" =~ ^[0-9]+$ ]]; then
+            echo "RUN_ID dan RUN_ATTEMPT wajib numerik." >&2
             exit 1
           fi
 
-          DB_NAME="sistlabum_conc_${GITHUB_RUN_ID}_${GITHUB_RUN_ATTEMPT}"
-          if [[ ! "${DB_NAME}" =~ ^sistlabum_conc_[0-9]+_[0-9]+$ ]]; then
-            echo "Nama database concurrency tidak valid: ${DB_NAME}" >&2
-            exit 1
-          fi
+          TEST_DB="sistlabum_test_${RUN_ID}_${RUN_ATTEMPT}"
+          CONC_DB="sistlabum_conc_${RUN_ID}_${RUN_ATTEMPT}"
+          export PGPASSWORD="${PG_PASSWORD:-}"
+          PHPUNIT_CI_CFG="$(mktemp /tmp/phpunit-ci-XXXXXX.xml)"
+          JUNIT_LOG="$(mktemp /tmp/phpunit-junit-XXXXXX.xml)"
 
-          export PG_CONCURRENCY_DATABASE="${DB_NAME}"
-          export DB_HOST="${PG_CONCURRENCY_HOST}"
-          export DB_PORT="${PG_CONCURRENCY_PORT}"
-          export DB_USERNAME="${PG_CONCURRENCY_USERNAME}"
-          export DB_PASSWORD="${PG_CONCURRENCY_PASSWORD:-}"
-          export DB_DATABASE="${PG_CONCURRENCY_DATABASE}"
-          export PGPASSWORD="${PG_CONCURRENCY_PASSWORD:-}"
-
-          CREATED_CONCURRENCY_DB="false"
-          cleanup() {
-            if [[ "${CREATED_CONCURRENCY_DB}" == "true" ]]; then
-              psql -h "${PG_CONCURRENCY_HOST}" -p "${PG_CONCURRENCY_PORT}" -U "${PG_CONCURRENCY_USERNAME}" -d postgres \
-                -v ON_ERROR_STOP=0 -v target_db="${PG_CONCURRENCY_DATABASE}" <<'SQL' >/dev/null 2>&1 || true
+          cleanup_dbs() {
+            rm -f "$PHPUNIT_CI_CFG" "$JUNIT_LOG"
+            for target in "$TEST_DB" "$CONC_DB"; do
+              psql -h "$PG_HOST" -p "$PG_PORT" -U "$PG_USERNAME" -d postgres \
+                -v ON_ERROR_STOP=0 -v target_db="$target" <<'SQL' >/dev/null 2>&1 || true
           SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname = :'target_db' AND pid <> pg_backend_pid();
           DROP DATABASE :"target_db";
           SQL
-            fi
+            done
           }
+          trap cleanup_dbs EXIT
 
-          psql -h "${PG_CONCURRENCY_HOST}" -p "${PG_CONCURRENCY_PORT}" -U "${PG_CONCURRENCY_USERNAME}" -d postgres \
-            -v ON_ERROR_STOP=1 -v target_db="${PG_CONCURRENCY_DATABASE}" <<'SQL'
+          for target in "$TEST_DB" "$CONC_DB"; do
+            psql -h "$PG_HOST" -p "$PG_PORT" -U "$PG_USERNAME" -d postgres \
+              -v ON_ERROR_STOP=1 -v target_db="$target" <<'SQL'
           CREATE DATABASE :"target_db";
           SQL
-          CREATED_CONCURRENCY_DB="true"
-          trap cleanup EXIT
+          done
+
+          export DB_HOST="$PG_HOST"
+          export DB_PORT="$PG_PORT"
+          export DB_USERNAME="$PG_USERNAME"
+          export DB_PASSWORD="${PG_PASSWORD:-}"
+          export DB_DATABASE="$TEST_DB"
+
+          # Generate per-run PHPUnit XML override with absolute paths so -c /tmp/... resolves apps/api files in PHPUnit 12+.
+          python3 - "$PHPUNIT_CI_CFG" <<'PY'
+          import os, sys, xml.etree.ElementTree as ET
+          tree = ET.parse("phpunit.xml")
+          root = tree.getroot()
+          if "bootstrap" in root.attrib and root.attrib["bootstrap"].strip():
+              root.attrib["bootstrap"] = os.path.abspath(root.attrib["bootstrap"].strip())
+          for elem in root.findall("./testsuites//directory") + root.findall("./testsuites//file") + root.findall("./source//directory") + root.findall("./source//file"):
+              if elem.text and elem.text.strip():
+                  elem.text = os.path.abspath(elem.text.strip())
+          overrides = {
+              "DB_HOST": os.environ["DB_HOST"],
+              "DB_PORT": os.environ["DB_PORT"],
+              "DB_DATABASE": os.environ["DB_DATABASE"],
+              "DB_USERNAME": os.environ["DB_USERNAME"],
+              "DB_PASSWORD": os.environ["DB_PASSWORD"],
+          }
+          for elem in root.findall("./php/*"):
+              if elem.tag in ("env", "server") and elem.attrib.get("name") in overrides:
+                  elem.attrib["value"] = overrides[elem.attrib["name"]]
+          tree.write(sys.argv[1], encoding="utf-8", xml_declaration=True)
+          PY
+
+          php artisan migrate --force
+
+          # 1. Gerbang wajib (P0/P1 + Batch 1-6A regression suites — mutlak memblokir deploy)
+          ./vendor/bin/phpunit -c "$PHPUNIT_CI_CFG" --colors=never \
+            tests/Feature/HealthCheckTest.php \
+            tests/Feature/Auth/LoginTest.php \
+            tests/Feature/Auth/RoleEnsureSystemRoleTest.php \
+            tests/Feature/Academic/GradeRecorderTransactionTest.php \
+            tests/Feature/Sys/QueueAfterCommitTest.php \
+            tests/Feature/Audit/ApiRouteAuthorizationAuditTest.php \
+            tests/Feature/Security/Batch3SecurityHardeningTest.php \
+            tests/Feature/Security/Batch4SecurityHardeningTest.php \
+            tests/Feature/Security/Batch6aP1RemediationTest.php \
+            tests/Feature/Security/Batch2MultiSchoolIsolationTest.php \
+            tests/Feature/Teacher/TeacherFacilityBookingFeatureTest.php \
+            tests/Feature/Teacher/TeacherGapRemediationFeatureTest.php \
+            tests/Feature/Backend/Phase4RouteHarmonizationTest.php \
+            tests/Feature/Sar/FacilityAndBookingTest.php \
+            tests/Feature/Sar/FacilityBookingConcurrencyTest.php \
+            tests/Feature/Cbt/QuestionBankTest.php \
+            tests/Feature/Integration
+
+          # 2. Full suite transisi dengan No-New-Failure Gate (hanya 27 item P2/P3 manifest yang diizinkan hingga sunset)
+          set +e
+          ./vendor/bin/phpunit -c "$PHPUNIT_CI_CFG" --testsuite=Unit,Feature --log-junit "$JUNIT_LOG" --colors=never
+          PHPUNIT_EXIT=$?
+          set -e
+          php ../../deploy/ci/check-test-debt.php "$JUNIT_LOG" ../../deploy/ci/backend-test-debt-manifest.json
+          if [[ $PHPUNIT_EXIT -ne 0 ]]; then
+            echo "Catatan: full suite memiliki item transisi P2/P3 yang sesuai manifest tanpa kegagalan baru."
+          fi
+
+          # 3. PostgreSQL concurrency tests pada database terisolasi terpisah
+          export PG_CONCURRENCY_HOST="$PG_HOST"
+          export PG_CONCURRENCY_PORT="$PG_PORT"
+          export PG_CONCURRENCY_USERNAME="$PG_USERNAME"
+          export PG_CONCURRENCY_PASSWORD="${PG_PASSWORD:-}"
+          export PG_CONCURRENCY_DATABASE="$CONC_DB"
+          export DB_DATABASE="$CONC_DB"
 
           php artisan migrate --force
           php artisan test tests/Feature/Ntf/PostgreSqlConcurrencyTest.php
           php artisan test --testsuite=Concurrency
 
-      # Suite penuh masih punya 26 test merah (seeder & kontrak error).
-      # Ditampilkan sebagai informasi supaya tidak memblokir deploy,
-      # sampai test-test itu diperbaiki. Hapus continue-on-error setelah hijau.
-      - name: Backend — full suite (informasional)
-        working-directory: apps/api
-        continue-on-error: true
-        env:
-          DB_CONNECTION: pgsql
-          DB_HOST: 127.0.0.1
-          DB_PORT: 5433
-          DB_DATABASE: sistlabum_testing
-          DB_USERNAME: postgres
-          DB_PASSWORD: ""
-        run: php artisan test
-
-      - name: Frontend — install
-        working-directory: apps/web
-        run: npm ci --no-audit --no-fund
-
-      - name: Frontend — typecheck & lint
-        working-directory: apps/web
-        run: |
-          npm run typecheck
-          npm run lint
-
-      - name: Frontend — build
+      - name: Frontend — install, typecheck, lint & build
         working-directory: apps/web
         env:
           NEXT_PUBLIC_API_BASE_URL: /api/v1
           NEXT_PUBLIC_APP_NAME: SISTLABUM
           ADMIN_LOGIN_PATH: /admin-masuk
-        run: npm run build
+        run: |
+          npm ci --no-audit --no-fund
+          npm run typecheck
+          npm run lint
+          npm run build
 
   # ------------------------------------------------------------------
-  # 2. Deploy lokal: runner ada di VPS yang sama, jadi tanpa SSH.
+  # 3. Deploy lokal: hanya berjalan untuk SHA yang telah lolos ci_gate & test.
   # ------------------------------------------------------------------
   deploy:
     name: Deploy
-    needs: test
-    if: github.ref == 'refs/heads/develop' || github.ref == 'refs/heads/main'
+    needs: [ci_gate, test]
+    if: needs.ci_gate.outputs.target_branch == 'develop' || needs.ci_gate.outputs.target_branch == 'main'
     runs-on: self-hosted
+    timeout-minutes: 15
+    permissions:
+      contents: read
     environment: production
+    env:
+      REQUIRE_QUEUE_WORKER: "1"
+      REQUIRE_STACK_SERVICES: "1"
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.ci_gate.outputs.target_sha }}
+
+      - name: Pastikan commit SHA deploy identik dengan SHA teruji
+        shell: bash
+        env:
+          EXPECTED_SHA: ${{ needs.ci_gate.outputs.target_sha }}
+        run: |
+          set -euo pipefail
+          ACTUAL_SHA="$(git rev-parse HEAD)"
+          if [[ "$ACTUAL_SHA" != "$EXPECTED_SHA" ]]; then
+            echo "Deploy SHA mismatch: expected $EXPECTED_SHA, got $ACTUAL_SHA" >&2
+            exit 1
+          fi
 
       - name: Tentukan release
+        shell: bash
+        env:
+          TARGET_SHA: ${{ needs.ci_gate.outputs.target_sha }}
         run: |
-          REL="$(date -u +%Y%m%d%H%M%S)-${GITHUB_SHA::7}"
+          set -euo pipefail
+          SHORT_SHA="${TARGET_SHA:0:7}"
+          REL="$(date -u +%Y%m%d%H%M%S)-${SHORT_SHA}"
           echo "REL=$REL" >> "$GITHUB_ENV"
-          echo "release: $REL"
+          echo "release: $REL (sha: $TARGET_SHA)"
 
       - name: Upload ke release baru
+        shell: bash
         run: |
+          set -euo pipefail
           mkdir -p "$APP_ROOT/releases/$REL"
           rsync -a --delete \
             --exclude '.git' \
@@ -175,18 +376,30 @@ jobs:
             --exclude '*.env.local' \
             ./ "$APP_ROOT/releases/$REL/"
 
-      - name: Aktifkan release
+      - name: Aktifkan release (dengan pre-migrate backup & queue restart)
+        shell: bash
         run: |
-          "$DEPLOY_KIT/release.sh" "$APP_NAME" "$REL" --skip-build
+          set -euo pipefail
+          ./deploy/kit/bin/release.sh "$APP_NAME" "$REL" --skip-build
 
-      - name: Health check
+      - name: Health check pasca-aktivasi
+        shell: bash
         run: |
+          set -euo pipefail
           sleep 3
           curl -fsS -m 15 http://127.0.0.1:3100/ > /dev/null
-          curl -fsS -m 15 http://127.0.0.1:8000/api/v1/health | grep -q '"database":"ok"'
-          echo "sehat"
+          health_body="$(curl -fsS -m 15 http://127.0.0.1:8000/api/v1/health)"
+          grep -q '"database"[[:space:]]*:[[:space:]]*"ok"' <<<"$health_body"
+          grep -q '"redis"[[:space:]]*:[[:space:]]*"ok"' <<<"$health_body"
+          echo "sehat (database=ok, redis=ok)"
 
-      - name: Rollback bila gagal
+      - name: Rollback bila aktivasi sudah terjadi dan gagal
         if: failure()
+        shell: bash
         run: |
-          "$DEPLOY_KIT/rollback.sh" "$APP_NAME" || true
+          set -euo pipefail
+          if [[ -n "${REL:-}" ]]; then
+            ./deploy/kit/bin/rollback.sh "$APP_NAME" --if-activated --target "$REL"
+          else
+            echo "rollback skipped: release id belum terbentuk" >&2
+          fi

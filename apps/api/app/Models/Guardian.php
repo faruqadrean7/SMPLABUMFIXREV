@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Traits\HasNikBlindIndex;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -11,16 +12,41 @@ use Illuminate\Database\Eloquent\SoftDeletes;
 
 class Guardian extends Model
 {
-    use HasFactory, HasUuids, SoftDeletes;
+    use HasFactory, HasNikBlindIndex, HasUuids, SoftDeletes;
 
     protected $fillable = [
         'school_id',
         'user_id',
         'full_name',
+        'nik_enc',
+        'nik_hash',
+        'gender',
+        'birth_place',
+        'birth_date',
+        'education',
         'phone',
+        'whatsapp_number',
+        'email',
         'occupation',
+        'income_range',
         'address',
+        'work_address',
+        'is_alive',
     ];
+
+    protected $hidden = [
+        'nik_enc',
+        'nik_hash',
+    ];
+
+    protected function casts(): array
+    {
+        return [
+            'birth_date' => 'date',
+            'is_alive' => 'boolean',
+            'nik_enc' => 'encrypted',
+        ];
+    }
 
     public function user(): BelongsTo
     {

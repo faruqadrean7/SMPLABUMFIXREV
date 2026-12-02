@@ -94,12 +94,73 @@ export function StudentDetailDialog({ isOpen, onClose, student }: StudentDetailD
                   {student.entry_date ? new Date(student.entry_date).toLocaleDateString('id-ID') : '-'}
                 </span>
               </div>
-              <div className="sm:col-span-2">
-                <span className="text-[11px] text-slate-400 block">Alamat Domisili</span>
-                <span className="font-medium text-slate-800">{student.address || '-'}</span>
+              <div>
+                <span className="text-[11px] text-slate-400 block">Program</span>
+                <span className="font-semibold uppercase text-slate-800">{student.program_type || 'reguler'}</span>
+              </div>
+              <div>
+                <span className="text-[11px] text-slate-400 block">WhatsApp / HP</span>
+                <span className="font-medium text-slate-800">{student.whatsapp_number || student.phone || '-'}</span>
+              </div>
+              <div>
+                <span className="text-[11px] text-slate-400 block">Email</span>
+                <span className="font-medium text-slate-800">{student.email || '-'}</span>
+              </div>
+              <div>
+                <span className="text-[11px] text-slate-400 block">Anak ke- / Saudara</span>
+                <span className="font-medium text-slate-800">
+                  {student.child_order ?? '-'} dari {student.siblings_count ?? '-'} bersaudara
+                </span>
+              </div>
+              <div>
+                <span className="text-[11px] text-slate-400 block">No. Registrasi PPDB</span>
+                <span className="font-mono font-medium text-slate-800">{student.ppdb_registration_no || '-'}</span>
+              </div>
+              <div className="sm:col-span-3">
+                <span className="text-[11px] text-slate-400 block">Alamat Domisili Lengkap</span>
+                <span className="font-medium text-slate-800">
+                  {[student.address, student.rt_rw ? `RT/RW ${student.rt_rw}` : null, student.village, student.district, student.city, student.province, student.postal_code]
+                    .filter(Boolean)
+                    .join(', ') || '-'}
+                </span>
               </div>
             </div>
           </div>
+
+          {/* Asal Sekolah & Nilai Akademik Awal (PPDB) */}
+          {(student.origin_school_name || student.previous_academic_scores) && (
+            <div>
+              <h3 className="font-semibold text-slate-900 mb-2 flex items-center gap-1.5 text-xs">
+                <MapPin className="h-3.5 w-3.5 text-indigo-600" />
+                <span>Asal Sekolah &amp; Nilai Akademik Awal</span>
+              </h3>
+              <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 p-3 rounded-lg bg-slate-50 border border-slate-100">
+                <div>
+                  <span className="text-[11px] text-slate-400 block">Sekolah Asal</span>
+                  <span className="font-medium text-slate-800">{student.origin_school_name || '-'}</span>
+                </div>
+                <div>
+                  <span className="text-[11px] text-slate-400 block">NPSN / Tahun Lulus</span>
+                  <span className="font-medium text-slate-800">
+                    {student.origin_school_npsn || '-'} • {student.graduation_year || '-'}
+                  </span>
+                </div>
+                <div>
+                  <span className="text-[11px] text-slate-400 block">No. Ijazah</span>
+                  <span className="font-medium text-slate-800">{student.ijazah_number || '-'}</span>
+                </div>
+                {student.previous_academic_scores && (
+                  <div className="sm:col-span-3 flex flex-wrap gap-2 pt-1">
+                    {Object.entries(student.previous_academic_scores).map(([k, v]) => (
+                      <span key={k} className="rounded bg-white border px-2 py-0.5 text-[11px] text-slate-700">
+                        <span className="capitalize">{k.replace(/_/g, ' ')}:</span> <strong>{String(v ?? '-')}</strong>
+                      </span>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
 
           {/* Rombel / Kelas Aktif */}
           <div>
@@ -142,15 +203,27 @@ export function StudentDetailDialog({ isOpen, onClose, student }: StudentDetailD
             {student.guardians && student.guardians.length > 0 ? (
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 {student.guardians.map((g) => (
-                  <div key={g.id} className="p-3 rounded-lg border border-slate-200 bg-slate-50">
-                    <div className="flex items-center justify-between">
+                  <div key={g.id} className="p-3 rounded-lg border border-slate-200 bg-slate-50 space-y-1">
+                    <div className="flex items-center justify-between gap-2">
                       <span className="font-semibold text-slate-900">{g.full_name}</span>
-                      <Badge variant="info" className="text-[10px] capitalize">
-                        {g.pivot?.relationship || 'Wali'}
-                      </Badge>
+                      <div className="flex items-center gap-1">
+                        {g.user_id && (
+                          <Badge variant="success" className="text-[10px]">
+                            Akun Portal Utama
+                          </Badge>
+                        )}
+                        <Badge variant="info" className="text-[10px] capitalize">
+                          {g.pivot?.relationship || 'Wali'}
+                        </Badge>
+                      </div>
                     </div>
-                    <p className="text-[11px] text-slate-500 mt-1">Telepon: {g.phone}</p>
-                    {g.occupation && <p className="text-[11px] text-slate-400">Profesi: {g.occupation}</p>}
+                    <p className="text-[11px] text-slate-600">WA / HP: {g.whatsapp_number || g.phone}</p>
+                    {g.email && <p className="text-[11px] text-slate-500">Email: {g.email}</p>}
+                    <p className="text-[11px] text-slate-500">
+                      Pendidikan: {g.education || '-'} • Profesi: {g.occupation || '-'}
+                    </p>
+                    {g.income_range && <p className="text-[11px] text-slate-500">Penghasilan: {g.income_range}</p>}
+                    {g.address && <p className="text-[11px] text-slate-400">Alamat: {g.address}</p>}
                   </div>
                 ))}
               </div>
@@ -160,6 +233,23 @@ export function StudentDetailDialog({ isOpen, onClose, student }: StudentDetailD
               </p>
             )}
           </div>
+
+          {/* Berkas & Dokumen Siswa (Hasil PPDB) */}
+          {student.documents && student.documents.length > 0 && (
+            <div>
+              <h3 className="font-semibold text-slate-900 mb-2 flex items-center gap-1.5 text-xs">
+                <Calendar className="h-3.5 w-3.5 text-emerald-600" />
+                <span>Berkas Persyaratan Tersimpan ({student.documents.length})</span>
+              </h3>
+              <div className="flex flex-wrap gap-2">
+                {student.documents.map((doc) => (
+                  <span key={doc.id} className="rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1 text-[11px] font-medium text-slate-700">
+                    {doc.document_type}{doc.file?.original_name ? ` (${doc.file.original_name})` : ''}
+                  </span>
+                ))}
+              </div>
+            </div>
+          )}
 
           {/* Riwayat Mutasi Status */}
           {student.statusHistory && student.statusHistory.length > 0 && (

@@ -9,6 +9,7 @@ import { ErrorState } from '@/components/shared/error-state';
 import { EmptyState } from '@/components/shared/empty-state';
 import { StudentReportPortalSection } from '@/components/shared/student-report-portal-section';
 import { TahfidzRecordsView } from '@/components/shared/tahfidz-records-view';
+import { ChildSwitcher, OrtuPageHeader, OrtuPanel } from '@/features/portal/ortu/ortu-ui';
 
 export default function OrtuNilaiPage() {
   const [activeTab, setActiveTab] = useState<'nilai' | 'progress' | 'semester' | 'tahfidz'>('nilai');
@@ -26,33 +27,16 @@ export default function OrtuNilaiPage() {
 
   return (
     <div className="flex flex-col gap-3.5 text-slate-900">
-      <div className="bg-white border border-slate-200 rounded-xl p-4 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <div className="min-w-0">
-          <h1 className="text-lg font-extrabold tracking-tight">Nilai Akademik &amp; Rapor Resmi</h1>
-          <p className="text-xs text-slate-600 mt-0.5">
+      <OrtuPageHeader
+        icon={<FileCheck2 className="h-4 w-4" />}
+        title="Nilai Akademik & Rapor Resmi"
+        description={
+          <>
             {activeChild?.name} &middot; {activeChild?.class_name}
-          </p>
-        </div>
-        {children.length > 1 && (
-          <div className="flex flex-wrap gap-1.5">
-            {children.map((c) => (
-              <button
-                key={c.id}
-                type="button"
-                onClick={() => setActiveChildId(c.id)}
-                className={
-                  'px-3 py-1.5 rounded-lg text-xs font-bold border transition-colors ' +
-                  (c.id === activeChildId
-                    ? 'bg-blue-900 text-white border-blue-900'
-                    : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-100')
-                }
-              >
-                {c.name}
-              </button>
-            ))}
-          </div>
-        )}
-      </div>
+          </>
+        }
+        right={<ChildSwitcher items={children} activeId={activeChildId} onSelect={setActiveChildId} />}
+      />
 
       <div className="flex flex-wrap gap-2">
         {[
@@ -65,10 +49,10 @@ export default function OrtuNilaiPage() {
             key={tab.key}
             type="button"
             onClick={() => setActiveTab(tab.key)}
-            className={`inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-bold border transition-colors cursor-pointer ${
+            className={`inline-flex cursor-pointer items-center gap-1.5 rounded-full px-3.5 py-2 text-xs font-bold transition ${
               activeTab === tab.key
-                ? 'bg-emerald-800 text-white border-emerald-800 shadow-xs'
-                : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'
+                ? 'bg-emerald-800 text-white shadow-sm'
+                : 'bg-white text-slate-700 ring-1 ring-slate-200 hover:bg-slate-50'
             }`}
           >
             <FileCheck2 className="h-3.5 w-3.5" />
@@ -77,7 +61,7 @@ export default function OrtuNilaiPage() {
         ))}
       </div>
 
-      <div className="bg-white border border-slate-200 rounded-xl p-3.5 shadow-xs">
+      <OrtuPanel tone="sky" icon={<FileCheck2 className="h-4 w-4" />} title="Rincian Nilai & Rapor">
         {activeTab === 'nilai' && (
           <>
             {grades.length === 0 ? (
@@ -144,7 +128,7 @@ export default function OrtuNilaiPage() {
             showSummaryBanner
           />
         )}
-      </div>
+      </OrtuPanel>
     </div>
   );
 }

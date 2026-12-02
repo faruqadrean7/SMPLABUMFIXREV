@@ -94,12 +94,14 @@
   background: linear-gradient(120deg, var(--siswa-sky), var(--siswa-indigo));
 }
 
-/* Colorful stat tiles (consumed by StatTile in Task 4) */
-.portal-siswa .tile-coral { background: linear-gradient(135deg, #fb7185, #f43f5e); }
-.portal-siswa .tile-sun   { background: linear-gradient(135deg, #fbbf24, #f59e0b); }
-.portal-siswa .tile-mint  { background: linear-gradient(135deg, #34d399, #10b981); }
-.portal-siswa .tile-grape { background: linear-gradient(135deg, #a78bfa, #7c3aed); }
-.portal-siswa .tile-sky   { background: linear-gradient(135deg, #38bdf8, #0ea5e9); }
+/* Tone chips for the unified stat card (consumed by StatTile).
+   The `.tile-*` class now tints the icon chip, not the card body, so all
+   three portals share one white card shape. */
+.portal-siswa .portal-chip.tile-coral { background: #fff1f2; color: #e11d48; border-color: #fecdd3; }
+.portal-siswa .portal-chip.tile-sun { background: #fffbeb; color: #b45309; border-color: #fde68a; }
+.portal-siswa .portal-chip.tile-mint { background: #ecfdf5; color: #047857; border-color: #a7f3d0; }
+.portal-siswa .portal-chip.tile-grape { background: #f5f3ff; color: #6d28d9; border-color: #ddd6fe; }
+.portal-siswa .portal-chip.tile-sky { background: #f0f9ff; color: #0369a1; border-color: #bae6fd; }
 
 /* Playful card + gentle hover lift (disabled under reduced motion) */
 .portal-siswa .siswa-card { border-radius: 1.25rem; }
@@ -148,6 +150,15 @@
 
 .portal-fade-up {
   animation: portal-fade-up 0.24s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+/* One card shape for portal siswa, guru, dan ortu.
+   Role color lives in the icon chip / accent, never in the card body. */
+.portal-card {
+  border-radius: 1rem;
+  background-color: #ffffff;
+  border: 1px solid rgb(226 232 240 / 0.85);
+  box-shadow: 0 1px 2px rgb(15 23 42 / 0.05);
 }
 
 .portal-card-hover {

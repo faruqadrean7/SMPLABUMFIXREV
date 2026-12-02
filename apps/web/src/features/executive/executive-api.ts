@@ -32,10 +32,10 @@ export function mapExecutiveDashboardPayload(raw: Record<string, any>): Executiv
     recentViolationsCount: Number(raw.student_affairs_follow_up?.recent_violations_count ?? 0),
     openTicketsCount: Number(raw.infrastructure_status?.critical_tickets_count ?? raw.openTicketsCount ?? 0),
     heavilyDamagedAssets: Number(raw.infrastructure_status?.heavily_damaged_assets ?? 0),
-    ppdbEnrolledCount: Number(raw.ppdb_summary?.enrolled_count ?? raw.ppdbEnrolledCount ?? 0),
+    ppdbEnrolledCount: Number(raw.ppdb_summary?.enrolled_count ?? raw.ppdb_enrolled_count ?? raw.ppdbEnrolledCount ?? 0),
     ppdbAcceptedCount: Number(raw.ppdb_summary?.accepted_count ?? 0),
     ppdbTotalApplicants: Number(raw.ppdb_summary?.total_applicants ?? 0),
-    ppdbTargetQuota: Number(raw.ppdb_summary?.target_quota ?? raw.ppdbTargetQuota ?? 0),
+    ppdbTargetQuota: raw.ppdb_summary?.target_quota ?? raw.ppdb_target_quota ?? raw.ppdbTargetQuota ?? null,
     pendingApprovalsCount: Number(raw.pending_approvals?.total ?? raw.pendingApprovalsCount ?? 0),
     pendingApprovalsBreakdown: raw.pending_approvals
       ? {
@@ -115,4 +115,3 @@ export const executiveApi = {
     };
   },
 };
-

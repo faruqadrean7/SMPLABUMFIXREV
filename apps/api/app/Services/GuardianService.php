@@ -126,9 +126,19 @@ class GuardianService
                 'school_id' => $schoolId,
                 'user_id' => $userId,
                 'full_name' => $data['full_name'],
+                'nik_enc' => ! empty($data['nik']) ? (string) $data['nik'] : null,
+                'gender' => $data['gender'] ?? null,
+                'birth_place' => $data['birth_place'] ?? null,
+                'birth_date' => $data['birth_date'] ?? null,
+                'education' => $data['education'] ?? null,
                 'phone' => $data['phone'],
+                'whatsapp_number' => $data['whatsapp_number'] ?? $data['phone'],
+                'email' => $data['email'] ?? null,
                 'occupation' => $data['occupation'] ?? null,
+                'income_range' => $data['income_range'] ?? null,
                 'address' => $data['address'] ?? null,
+                'work_address' => $data['work_address'] ?? null,
+                'is_alive' => array_key_exists('is_alive', $data) ? (bool) $data['is_alive'] : true,
             ]);
 
             $this->logAudit(
@@ -223,7 +233,15 @@ class GuardianService
             $guardian = Guardian::findOrFail($id);
             $oldValue = $guardian->toArray();
 
-            $fields = ['full_name', 'phone', 'occupation', 'address', 'user_id'];
+            if (! empty($data['nik'])) {
+                $guardian->nik_enc = (string) $data['nik'];
+            }
+
+            $fields = [
+                'full_name', 'gender', 'birth_place', 'birth_date', 'education',
+                'phone', 'whatsapp_number', 'email', 'occupation', 'income_range',
+                'address', 'work_address', 'is_alive', 'user_id',
+            ];
             foreach ($fields as $field) {
                 if (array_key_exists($field, $data)) {
                     $guardian->{$field} = $data[$field];

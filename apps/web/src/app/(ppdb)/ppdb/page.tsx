@@ -6,6 +6,7 @@ import Image from 'next/image';
 import { FadeIn, StaggerContainer, StaggerItem } from '@/components/ui/Motion';
 import { useQuery } from '@tanstack/react-query';
 import { ppdbApi } from '@/features/ppdb/ppdb-api';
+import { PpdbScheduleBanner } from '@/features/ppdb/public/ppdb-schedule-banner';
 import { PPDBWaveItem, PPDBTrackItem, PPDBPublicResult } from '@/types/ppdb';
 import { formatTanggalIndo } from '@/lib/utils';
 import {
@@ -540,10 +541,10 @@ export default function PublicPPDBPage() {
           <FadeIn direction="up">
             <div className="mb-10">
               <h2 className="font-pub-heading text-2xl sm:text-3xl font-bold text-[#062940]">
-                Alur Pendaftaran
+                Alur Pendaftaran — 4 Tahap
               </h2>
               <p className="text-gray-500 text-xs sm:text-sm mt-1 leading-relaxed">
-                Ikuti 5 langkah mudah untuk mendaftarkan putra/putri Anda.
+                Pendaftaran, seleksi ujian &amp; wawancara, daftar ulang, sampai resmi menjadi peserta didik SMP Laboratorium UM.
               </p>
             </div>
           </FadeIn>
@@ -553,33 +554,33 @@ export default function PublicPPDBPage() {
             {[
               {
                 step: '01',
-                icon: Users,
-                title: 'Buat Akun',
-                desc: 'Registrasi mandiri email/WhatsApp + verifikasi OTP',
+                icon: FileText,
+                title: 'Formulir Pendaftaran',
+                desc: 'Isi nama, NIS, asal sekolah, program pilihan, nomor WhatsApp, dan unggah bukti pembayaran formulir',
               },
               {
                 step: '02',
-                icon: FileText,
-                title: 'Isi Biodata',
-                desc: 'Input NIK, NISN, data pribadi, dan profil orang tua',
+                icon: CheckCircle2,
+                title: 'Verifikasi & Akun',
+                desc: 'Panitia memverifikasi pembayaran, lalu akun Dashboard Calon Siswa dikirim melalui WhatsApp',
               },
               {
                 step: '03',
-                icon: UploadCloud,
-                title: 'Unggah Berkas',
-                desc: 'KK, Akta Kelahiran, Pas Foto, dan Rapor (PDF/JPG)',
+                icon: Users,
+                title: 'Ujian & Wawancara',
+                desc: 'Ikuti ujian seleksi dan wawancara sesuai jadwal yang tampil di dashboard',
               },
               {
                 step: '04',
-                icon: CheckCircle2,
-                title: 'Verifikasi',
-                desc: 'Panitia memeriksa keabsahan dokumen (online)',
+                icon: UploadCloud,
+                title: 'Pengumuman & Daftar Ulang',
+                desc: 'Jika lulus: lengkapi data diri, orang tua, asal sekolah, nilai, berkas, dan bayar daftar ulang',
               },
               {
                 step: '05',
                 icon: GraduationCap,
-                title: 'Pengumuman & Daftar Ulang',
-                desc: 'Cetak tanda bukti kelulusan & verifikasi fisik',
+                title: 'Aktivasi Akun Resmi',
+                desc: 'Akun siswa & orang tua diterbitkan, data masuk master data sekolah — resmi jadi peserta didik',
               },
             ].map((item, idx, arr) => {
               const StepIcon = item.icon;
@@ -614,6 +615,8 @@ export default function PublicPPDBPage() {
               );
             })}
           </StaggerContainer>
+
+          <PpdbScheduleBanner />
         </div>
       </section>
 

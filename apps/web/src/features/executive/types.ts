@@ -11,7 +11,7 @@ export interface ExecutiveKpiMetrics {
   ppdbEnrolledCount: number;
   ppdbAcceptedCount?: number;
   ppdbTotalApplicants?: number;
-  ppdbTargetQuota: number;
+  ppdbTargetQuota: number | null;
   pendingApprovalsCount: number;
   pendingApprovalsBreakdown?: {
     leaveRequests: number;

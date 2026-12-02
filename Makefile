@@ -1,12 +1,15 @@
 # Perintah operasional SISTLABUM
+# Path relatif terhadap root repo supaya target `make` tetap jalan di clone mana pun.
 SHELL := /bin/bash
-API := /home/j1nkisaragi/projects/SMPLABUMFIXREV/apps/api
-WEB := /home/j1nkisaragi/projects/SMPLABUMFIXREV/apps/web
+ROOT := $(patsubst %/,%,$(dir $(abspath $(lastword $(MAKEFILE_LIST)))))
+API := $(ROOT)/apps/api
+WEB := $(ROOT)/apps/web
 UNITS := sistlabum-caddy sistlabum-fpm sistlabum-web sistlabum-pg sistlabum-queue
 
-.PHONY: help status health logs backup test restart deploy-check cache clear
+.PHONY: help setup status health logs backup test restart deploy-check cache clear
 
 help:
+	@echo "make setup        siapkan .env + dependensi dari clone bersih"
 	@echo "make status       ringkasan service + timer"
 	@echo "make health       cek web, API, database"
 	@echo "make logs         ikuti log semua service"
@@ -16,13 +19,16 @@ help:
 	@echo "make cache        config:clear + config:cache"
 	@echo "make deploy-check cek release aktif + symlink"
 
+setup:
+	@bash $(ROOT)/scripts/bootstrap-dev.sh
+
 status:
 	@systemctl --user list-units 'sistlabum*' --no-legend --no-pager | awk '{printf "%-34s %-9s %s\n", $$1, $$3, $$4}'
 	@echo
 	@systemctl --user list-timers 'sistlabum*' --no-pager | head -8
 
 health:
-	@printf 'web  : %s\n' "$$(curl -s -o /dev/null -w '%{http_code}' -m 10 http://127.0.0.1:3100/)"
+	@printf 'web  : %s\n' "$$(curl -s -o /dev/null -w '%{http_code}' -m 10 http://127.0.0.1:3101/)"
 	@printf 'api  : %s\n' "$$(curl -s -o /dev/null -w '%{http_code}' -m 10 http://127.0.0.1:8000/api/v1/health)"
 	@curl -s -m 10 http://127.0.0.1:8000/api/v1/health | head -c 160; echo
 	@/usr/lib/postgresql/17/bin/pg_isready -h 127.0.0.1 -p 5433

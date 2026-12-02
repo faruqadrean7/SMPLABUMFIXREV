@@ -1,522 +1,327 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import { FormEvent, useEffect, useState } from 'react';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
-import { ppdbApi } from '@/features/ppdb/ppdb-api';
-import { tokenStorage } from '@/lib/auth/token-storage';
-import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import {
-  School,
-  User,
-  Mail,
-  Phone,
-  Lock,
-  IdCard,
-  ArrowRight,
-  ShieldCheck,
-  CheckCircle2,
-  AlertCircle,
-  Loader2,
-  KeyRound,
-  RotateCw,
-} from 'lucide-react';
 
-export default function RegisterApplicantPage() {
-  const router = useRouter();
+interface RegisterResult {
+  id: string;
+  registration_no: string;
+  status: string;
+}
 
-  // Form State
-  const [formData, setFormData] = useState({
-    full_name: '',
-    email: '',
-    phone: '',
-    nik: '',
-    password: '',
-    password_confirmation: '',
-  });
+interface ProgramOption {
+  code: string;
+  label: string;
+}
 
-  // State Feedback & Validation
-  const [isSubmitting, setIsSubmitting] = useState(false);
-  const [errorMessage, setErrorMessage] = useState<string | null>(null);
-  const [isHydrated, setIsHydrated] = useState(false);
+interface ScheduleInfo {
+  academic_year?: string;
+  registration_start?: string;
+  registration_end?: string;
+  registration_fee_note?: string;
+  notes?: string;
+  is_published?: boolean;
+}
+
+const FALLBACK_PROGRAMS: ProgramOption[] = [
+  { code: 'reguler', label: 'Reguler' },
+  { code: 'tahfidz', label: 'Tahfidz' },
+  { code: 'icp', label: 'ICP (International Class Program)' },
+  { code: 'inklusi', label: 'Inklusi' },
+];
+
+function formatDate(value?: string): string | null {
+  if (!value) return null;
+  const date = new Date(`${value.slice(0, 10)}T00:00:00`);
+  if (Number.isNaN(date.getTime())) return value;
+  return date.toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' });
+}
+
+export default function PpdbInitialRegisterPage() {
+  const [fullName, setFullName] = useState('');
+  const [nis, setNis] = useState('');
+  const [originSchool, setOriginSchool] = useState('');
+  const [programChoice, setProgramChoice] = useState('reguler');
+  const [whatsappNumber, setWhatsappNumber] = useState('');
+  const [paymentProof, setPaymentProof] = useState<File | null>(null);
+
+  const [programs, setPrograms] = useState<ProgramOption[]>(FALLBACK_PROGRAMS);
+  const [schedule, setSchedule] = useState<ScheduleInfo | null>(null);
+
+  const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [result, setResult] = useState<RegisterResult | null>(null);
 
   useEffect(() => {
-    setIsHydrated(true);
+    fetch('/api/v1/public/ppdb/programs', { headers: { Accept: 'application/json' } })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((json) => {
+        if (Array.isArray(json?.data) && json.data.length > 0) setPrograms(json.data);
+      })
+      .catch(() => undefined);
+
+    fetch('/api/v1/public/ppdb/schedule', { headers: { Accept: 'application/json' } })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((json) => setSchedule(json?.data ?? null))
+      .catch(() => undefined);
   }, []);
-  const [nikCheckStatus, setNikCheckStatus] = useState<{ checked: boolean; available?: boolean; message?: string }>({
-    checked: false,
-  });
 
-  // OTP Modal State
-  const [showOtpModal, setShowOtpModal] = useState(false);
-  const [otpCode, setOtpCode] = useState('');
-  const [isVerifyingOtp, setIsVerifyingOtp] = useState(false);
-  const [otpError, setOtpError] = useState<string | null>(null);
-  const [otpSuccessMessage, setOtpSuccessMessage] = useState<string | null>(null);
-  const [resendCooldown, setResendCooldown] = useState(0);
-
-  // Handle Input Changes
-  const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const { name, value } = e.target;
-    setFormData((prev) => ({ ...prev, [name]: value }));
-    setErrorMessage(null);
-    if (name === 'nik') {
-      setNikCheckStatus({ checked: false });
-    }
-  };
-
-  // Cek Ketersediaan NIK
-  const handleCheckNik = async () => {
-    if (!formData.nik || formData.nik.length < 16) {
-      setNikCheckStatus({
-        checked: true,
-        available: false,
-        message: 'NIK harus terdiri dari 16 digit angka.',
-      });
-      return;
-    }
-
-    try {
-      const res = await ppdbApi.checkNik(formData.nik);
-      if (res.is_available) {
-        setNikCheckStatus({
-          checked: true,
-          available: true,
-          message: 'NIK valid dan belum terdaftar dalam sistem.',
-        });
-      } else {
-        setNikCheckStatus({
-          checked: true,
-          available: false,
-          message: `NIK ini sudah terdaftar (${res.existing_registration_no || 'Pendaftaran Aktif'}).`,
-        });
-      }
-    } catch {
-      setNikCheckStatus({
-        checked: true,
-        available: false,
-        message: 'Gagal memverifikasi NIK ke server. Coba lagi.',
-      });
-    }
-  };
-
-  // Submit Registrasi
-  const handleSubmit = async (e: React.FormEvent) => {
+  async function handleSubmit(e: FormEvent) {
     e.preventDefault();
-    setErrorMessage(null);
+    setError(null);
 
-    // Validasi Sisi Klien
-    if (!formData.full_name.trim()) {
-      setErrorMessage('Nama lengkap calon siswa wajib diisi.');
-      return;
-    }
-    if (!formData.email.trim() || !formData.email.includes('@')) {
-      setErrorMessage('Alamat email aktif wajib diisi.');
-      return;
-    }
-    if (!formData.phone.trim() || formData.phone.length < 10) {
-      setErrorMessage('Nomor WhatsApp/HP aktif wajib minimal 10 digit.');
-      return;
-    }
-    if (formData.password.length < 8) {
-      setErrorMessage('Kata sandi minimal 8 karakter.');
-      return;
-    }
-    if (formData.password !== formData.password_confirmation) {
-      setErrorMessage('Konfirmasi kata sandi tidak cocok.');
+    if (!paymentProof) {
+      setError('Mohon unggah bukti pembayaran formulir pendaftaran.');
       return;
     }
 
-    setIsSubmitting(true);
+    setSubmitting(true);
     try {
-      const res = await ppdbApi.register({
-        full_name: formData.full_name.trim(),
-        email: formData.email.trim().toLowerCase(),
-        phone: formData.phone.trim(),
-        nik: formData.nik.trim() || undefined,
-        password: formData.password,
-        password_confirmation: formData.password_confirmation,
+      const formData = new FormData();
+      formData.append('full_name', fullName);
+      formData.append('nis', nis);
+      formData.append('origin_school', originSchool);
+      formData.append('program_choice', programChoice);
+      formData.append('whatsapp_number', whatsappNumber);
+      formData.append('payment_proof', paymentProof);
+
+      const res = await fetch('/api/v1/public/ppdb/initial-register', {
+        method: 'POST',
+        body: formData,
+        headers: { Accept: 'application/json' },
       });
 
-      // Tampilkan Modal OTP
-      setShowOtpModal(true);
-      setResendCooldown(60);
-      if (res.otp) {
-        setOtpCode(res.otp); // Lingkungan testing/local menampilkan kode langsung
+      const json = await res.json();
+      if (!res.ok) {
+        throw new Error(json.message ?? 'Pendaftaran gagal dikirim.');
       }
 
-      // Interval hitung mundur resend OTP
-      const timer = setInterval(() => {
-        setResendCooldown((prev) => {
-          if (prev <= 1) {
-            clearInterval(timer);
-            return 0;
-          }
-          return prev - 1;
-        });
-      }, 1000);
-    } catch (err: any) {
-      const msg = err.response?.data?.message || err.response?.data?.error?.message || err.message || 'Gagal mendaftar. Silakan periksa kembali isian Anda.';
-      setErrorMessage(msg);
+      setResult(json.data);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Terjadi kesalahan saat mengirim pendaftaran.');
     } finally {
-      setIsSubmitting(false);
+      setSubmitting(false);
     }
-  };
+  }
 
-  // Verifikasi OTP
-  const handleVerifyOtp = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setOtpError(null);
-
-    if (!otpCode || otpCode.trim().length !== 6) {
-      setOtpError('Masukkan 6 digit kode OTP yang dikirimkan.');
-      return;
-    }
-
-    setIsVerifyingOtp(true);
-    try {
-      const res = await ppdbApi.verifyOtp({
-        email: formData.email.trim().toLowerCase(),
-        otp: otpCode.trim(),
-      });
-
-      // Simpan token melalui tokenStorage terpusat (GAP-PPDB-01)
-      if (res.accessToken && typeof window !== 'undefined') {
-        tokenStorage.setTokens(res.accessToken);
-        localStorage.removeItem('auth_token');
-        localStorage.setItem('user_role', 'guest');
-      }
-
-      setOtpSuccessMessage('Verifikasi berhasil! Mengalihkan ke dashboard pendaftar...');
-      setTimeout(() => {
-        router.push('/ppdb/dashboard');
-      }, 1200);
-    } catch (err: any) {
-      const msg = err.response?.data?.message || err.response?.data?.error?.message || 'Kode OTP tidak valid atau sudah kedaluwarsa.';
-      setOtpError(msg);
-    } finally {
-      setIsVerifyingOtp(false);
-    }
-  };
-
-  // Kirim Ulang OTP
-  const handleResendOtp = async () => {
-    if (resendCooldown > 0) return;
-    try {
-      const res = await ppdbApi.resendOtp(formData.email.trim().toLowerCase());
-      if (res.otp) {
-        setOtpCode(res.otp);
-      }
-      setResendCooldown(60);
-      const timer = setInterval(() => {
-        setResendCooldown((prev) => {
-          if (prev <= 1) {
-            clearInterval(timer);
-            return 0;
-          }
-          return prev - 1;
-        });
-      }, 1000);
-    } catch (err: any) {
-      setOtpError(err.response?.data?.message || 'Gagal mengirim ulang OTP.');
-    }
-  };
-
-  return (
-    <main className="min-h-screen bg-gradient-to-b from-slate-50 to-blue-50/30 py-12 px-4 sm:px-6 lg:px-8">
-      <div className="max-w-xl mx-auto">
-        {/* Header Branding */}
-        <div className="text-center mb-8">
-          <Link
-            href="/ppdb"
-            className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-blue-100/80 text-brand-blue text-xs font-semibold mb-4 hover:bg-blue-200/80 transition-colors"
-          >
-            <School className="h-4 w-4" />
-            Portal SPMB P2LP Universitas Negeri Malang
-          </Link>
-          <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight">
-            Pendaftaran Akun Calon Siswa
-          </h1>
-          <p className="mt-2 text-sm text-slate-600">
-            Buat akun untuk mengisi formulir pendaftaran, unggah berkas, dan memantau status seleksi PPDB 2026/2027.
-          </p>
-        </div>
-
-        {/* Card Form */}
-        <div className="bg-white rounded-2xl shadow-elevated border border-slate-200 p-6 sm:p-8">
-          {errorMessage && (
-            <div className="mb-6 p-4 rounded-xl bg-red-50 border border-red-200 flex items-start gap-3 text-sm text-red-800">
-              <AlertCircle className="h-5 w-5 text-red-600 shrink-0 mt-0.5" />
-              <div>
-                <p className="font-semibold">Pendaftaran Belum Dapat Dilanjutkan</p>
-                <p className="mt-0.5 text-xs text-red-700">{errorMessage}</p>
-              </div>
+  if (result) {
+    return (
+      <div className="mx-auto w-full max-w-2xl px-4 py-12 sm:px-8">
+        <div className="rounded-2xl border border-emerald-200 bg-white shadow-sm overflow-hidden">
+          <div className="bg-emerald-600 px-6 py-5 text-white">
+            <p className="text-xs font-semibold uppercase tracking-wider text-emerald-100">Pendaftaran Terkirim</p>
+            <h1 className="mt-1 font-pub-heading text-2xl font-bold">Formulir Pendaftaran Berhasil Dikirim</h1>
+          </div>
+          <div className="space-y-4 p-6">
+            <div className="rounded-xl border border-dashed border-emerald-300 bg-emerald-50 p-4 text-center">
+              <p className="text-xs font-medium text-emerald-700">Nomor Pendaftaran Anda</p>
+              <p className="mt-1 font-mono text-2xl font-bold tracking-wide text-emerald-900">{result.registration_no}</p>
+              <p className="mt-1 text-[11px] text-emerald-700">Simpan nomor ini — dipakai untuk menanyakan status ke panitia.</p>
             </div>
-          )}
 
-          <form onSubmit={handleSubmit} method="POST" className="space-y-4">
-            {/* Nama Lengkap */}
             <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">
-                Nama Lengkap Calon Siswa <span className="text-red-500">*</span>
-              </label>
-              <div className="relative">
-                <User className="absolute left-3.5 top-3 h-4 w-4 text-slate-400" />
-                <Input
-                  name="full_name"
-                  type="text"
-                  placeholder="Contoh: Muhammad Farhan Al-Fatih"
-                  value={formData.full_name}
-                  onChange={handleChange}
-                  className="pl-10"
-                  required
-                />
-              </div>
-              <p className="text-[11px] text-slate-500 mt-1">Sesuai nama pada Akta Kelahiran atau Ijazah/Rapor.</p>
+              <h2 className="text-sm font-bold text-slate-900">Langkah selanjutnya</h2>
+              <ol className="mt-2 space-y-2 text-sm text-slate-700">
+                <li className="flex gap-2">
+                  <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-slate-900 text-[11px] font-bold text-white">1</span>
+                  Panitia memeriksa kelengkapan data dan bukti pembayaran formulir Anda.
+                </li>
+                <li className="flex gap-2">
+                  <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-slate-900 text-[11px] font-bold text-white">2</span>
+                  Akun dan kata sandi Dashboard Calon Siswa dikirim melalui WhatsApp ke nomor yang Anda daftarkan.
+                </li>
+                <li className="flex gap-2">
+                  <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-slate-900 text-[11px] font-bold text-white">3</span>
+                  Login ke dashboard untuk melihat jadwal ujian, wawancara, dan status seleksi.
+                </li>
+              </ol>
             </div>
 
-            {/* Email Aktif */}
-            <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">
-                Alamat Email Aktif <span className="text-red-500">*</span>
-              </label>
-              <div className="relative">
-                <Mail className="absolute left-3.5 top-3 h-4 w-4 text-slate-400" />
-                <Input
-                  name="email"
-                  type="email"
-                  placeholder="nama.anda@gmail.com"
-                  value={formData.email}
-                  onChange={handleChange}
-                  className="pl-10"
-                  required
-                />
-              </div>
-              <p className="text-[11px] text-slate-500 mt-1">Digunakan untuk menerima notifikasi status kelulusan & OTP.</p>
-            </div>
-
-            {/* Nomor HP / WhatsApp */}
-            <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">
-                Nomor WhatsApp / HP Aktif <span className="text-red-500">*</span>
-              </label>
-              <div className="relative">
-                <Phone className="absolute left-3.5 top-3 h-4 w-4 text-slate-400" />
-                <Input
-                  name="phone"
-                  type="tel"
-                  placeholder="081234567890"
-                  value={formData.phone}
-                  onChange={handleChange}
-                  className="pl-10"
-                  required
-                />
-              </div>
-              <p className="text-[11px] text-slate-500 mt-1">Bisa nomor siswa atau nomor wali murid.</p>
-            </div>
-
-            {/* NIK (Nomor Induk Kependudukan) */}
-            <div>
-              <div className="flex items-center justify-between mb-1">
-                <label className="block text-xs font-semibold text-slate-700">
-                  NIK Calon Siswa (16 Digit)
-                </label>
-                <button
-                  type="button"
-                  onClick={handleCheckNik}
-                  className="text-xs text-brand-blue hover:underline font-medium"
-                >
-                  Cek Ketersediaan NIK
-                </button>
-              </div>
-              <div className="relative">
-                <IdCard className="absolute left-3.5 top-3 h-4 w-4 text-slate-400" />
-                <Input
-                  name="nik"
-                  type="text"
-                  maxLength={16}
-                  placeholder="357901xxxxxxxxxx"
-                  value={formData.nik}
-                  onChange={handleChange}
-                  className="pl-10"
-                />
-              </div>
-              {nikCheckStatus.checked && (
-                <div
-                  className={`mt-1.5 flex items-center gap-1.5 text-xs ${
-                    nikCheckStatus.available ? 'text-emerald-700' : 'text-red-600'
-                  }`}
-                >
-                  {nikCheckStatus.available ? (
-                    <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" />
-                  ) : (
-                    <AlertCircle className="h-3.5 w-3.5 text-red-500" />
-                  )}
-                  <span>{nikCheckStatus.message}</span>
-                </div>
-              )}
-            </div>
-
-            {/* Password */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2">
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">
-                  Kata Sandi Baru <span className="text-red-500">*</span>
-                </label>
-                <div className="relative">
-                  <Lock className="absolute left-3.5 top-3 h-4 w-4 text-slate-400" />
-                  <Input
-                    name="password"
-                    type="password"
-                    placeholder="Min. 8 karakter"
-                    value={formData.password}
-                    onChange={handleChange}
-                    className="pl-10"
-                    required
-                  />
-                </div>
-              </div>
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">
-                  Ulangi Kata Sandi <span className="text-red-500">*</span>
-                </label>
-                <div className="relative">
-                  <Lock className="absolute left-3.5 top-3 h-4 w-4 text-slate-400" />
-                  <Input
-                    name="password_confirmation"
-                    type="password"
-                    placeholder="Ketik ulang sandi"
-                    value={formData.password_confirmation}
-                    onChange={handleChange}
-                    className="pl-10"
-                    required
-                  />
-                </div>
-              </div>
-            </div>
-
-            {/* Ketentuan Privasi */}
-            <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-600 flex items-start gap-2.5">
-              <ShieldCheck className="h-4 w-4 text-brand-teal shrink-0 mt-0.5" />
-              <span>
-                Dengan mendaftar, Anda menyetujui bahwa data yang diisikan adalah benar untuk keperluan seleksi resmi PPDB SMP-SMA Lab UM.
-              </span>
-            </div>
-
-            {/* Tombol Buat Akun */}
-            <Button
-              type="submit"
-              disabled={!isHydrated || isSubmitting}
-              className="w-full h-11 bg-brand-blue hover:bg-blue-700 text-white font-semibold rounded-xl text-sm shadow-md flex items-center justify-center gap-2 mt-2"
-            >
-              {isSubmitting ? (
-                <>
-                  <Loader2 className="h-4 w-4 animate-spin" />
-                  Memproses Pendaftaran...
-                </>
-              ) : (
-                <>
-                  Daftarkan Akun PPDB
-                  <ArrowRight className="h-4 w-4" />
-                </>
-              )}
-            </Button>
-          </form>
-
-          {/* Footer Card */}
-          <div className="mt-6 pt-5 border-t border-slate-100 text-center">
-            <p className="text-xs text-slate-600">
-              Sudah memiliki akun pendaftar?{' '}
-              <Link href="/ppdb/masuk" className="text-brand-blue font-semibold hover:underline">
-                Masuk ke Portal Pendaftar
+            <div className="flex flex-wrap gap-2 pt-2">
+              <Link
+                href="/ppdb/masuk"
+                className="rounded-lg bg-[#0A3D62] px-4 py-2 text-sm font-semibold text-white hover:bg-[#062940]"
+              >
+                Ke Halaman Masuk
               </Link>
-            </p>
+              <Link href="/ppdb" className="rounded-lg border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50">
+                Kembali ke Portal PPDB
+              </Link>
+            </div>
           </div>
         </div>
       </div>
+    );
+  }
 
-      {/* Modal Dialog Verifikasi OTP */}
-      {showOtpModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4">
-          <div className="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border border-slate-200 animate-in fade-in zoom-in-95 duration-200">
-            <div className="text-center mb-5">
-              <div className="inline-flex h-12 w-12 items-center justify-center rounded-full bg-blue-100 text-brand-blue mb-3">
-                <KeyRound className="h-6 w-6" />
-              </div>
-              <h3 className="text-lg font-bold text-slate-900">Verifikasi Kode OTP</h3>
-              <p className="text-xs text-slate-600 mt-1">
-                Kode verifikasi 6-digit telah dikirimkan ke <span className="font-semibold text-slate-800">{formData.email}</span>.
-              </p>
-            </div>
+  return (
+    <div className="mx-auto w-full max-w-6xl px-4 py-10 sm:px-8">
+      <div className="mb-6">
+        <Link href="/ppdb" className="text-xs font-semibold text-[#0A3D62] hover:underline">
+          ← Kembali ke Portal PPDB
+        </Link>
+        <h1 className="mt-2 font-pub-heading text-2xl font-bold text-[#062940] sm:text-3xl">
+          Formulir Pendaftaran Awal PPDB
+        </h1>
+        <p className="mt-1 text-sm text-slate-600">
+          Isi data calon siswa dan unggah bukti pembayaran formulir pendaftaran. Data yang Anda kirim langsung masuk ke
+          dashboard panitia PPDB.
+        </p>
+      </div>
 
-            {otpError && (
-              <div className="mb-4 p-3 rounded-lg bg-red-50 border border-red-200 text-xs text-red-700 flex items-center gap-2">
-                <AlertCircle className="h-4 w-4 text-red-600 shrink-0" />
-                <span>{otpError}</span>
-              </div>
-            )}
-
-            {otpSuccessMessage && (
-              <div className="mb-4 p-3 rounded-lg bg-emerald-50 border border-emerald-200 text-xs text-emerald-800 flex items-center gap-2">
-                <CheckCircle2 className="h-4 w-4 text-emerald-600 shrink-0" />
-                <span>{otpSuccessMessage}</span>
-              </div>
-            )}
-
-            <form onSubmit={handleVerifyOtp} method="POST" className="space-y-4">
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1.5 text-center">
-                  Masukkan 6 Digit Kode OTP
-                </label>
-                <Input
-                  type="text"
-                  maxLength={6}
-                  placeholder="Contoh: 123456"
-                  value={otpCode}
-                  onChange={(e) => setOtpCode(e.target.value.replace(/\D/g, ''))}
-                  className="text-center tracking-widest text-xl font-bold font-mono h-12"
-                  autoFocus
-                  required
-                />
-              </div>
-
-              <Button
-                type="submit"
-                disabled={!isHydrated || isVerifyingOtp || !otpCode || otpCode.length !== 6}
-                className="w-full h-11 bg-brand-blue hover:bg-blue-700 text-white font-semibold rounded-xl text-sm shadow-md flex items-center justify-center gap-2"
-              >
-                {isVerifyingOtp ? (
-                  <>
-                    <Loader2 className="h-4 w-4 animate-spin" />
-                    Memverifikasi...
-                  </>
-                ) : (
-                  <>
-                    <CheckCircle2 className="h-4 w-4" />
-                    Aktivasi Akun & Masuk
-                  </>
-                )}
-              </Button>
-            </form>
-
-            <div className="mt-5 pt-4 border-t border-slate-100 flex items-center justify-between text-xs text-slate-600">
-              <span>Tidak menerima kode?</span>
-              <button
-                type="button"
-                onClick={handleResendOtp}
-                disabled={resendCooldown > 0}
-                className={`inline-flex items-center gap-1 font-semibold ${
-                  resendCooldown > 0 ? 'text-slate-400 cursor-not-allowed' : 'text-brand-blue hover:underline'
-                }`}
-              >
-                <RotateCw className="h-3 w-3" />
-                {resendCooldown > 0 ? `Kirim ulang (${resendCooldown}s)` : 'Kirim Ulang Kode'}
-              </button>
-            </div>
+      <div className="grid gap-6 lg:grid-cols-[1fr_1.5fr]">
+        {/* Panel informasi */}
+        <aside className="space-y-4">
+          <div className="rounded-2xl border bg-white p-5 shadow-sm">
+            <h2 className="text-sm font-bold uppercase tracking-wider text-slate-500">Tahap 1 — Pendaftaran Awal</h2>
+            <ol className="mt-3 space-y-3 text-xs text-slate-700">
+              <li className="flex gap-2">
+                <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[#0A3D62] text-[11px] font-bold text-white">1</span>
+                Lengkapi 5 data calon siswa dan unggah bukti pembayaran formulir.
+              </li>
+              <li className="flex gap-2">
+                <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[#0A3D62] text-[11px] font-bold text-white">2</span>
+                Panitia memverifikasi data dan pembayaran.
+              </li>
+              <li className="flex gap-2">
+                <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[#0A3D62] text-[11px] font-bold text-white">3</span>
+                Akun Dashboard Calon Siswa dikirim melalui WhatsApp.
+              </li>
+            </ol>
           </div>
+
+          {(schedule?.registration_fee_note || schedule?.registration_start || schedule?.notes) && (
+            <div className="rounded-2xl border border-amber-200 bg-amber-50 p-5">
+              <h2 className="text-xs font-bold uppercase tracking-wider text-amber-800">Informasi Panitia</h2>
+              {schedule?.registration_start && (
+                <p className="mt-2 text-xs text-amber-900">
+                  <span className="font-semibold">Periode pendaftaran:</span> {formatDate(schedule.registration_start)}
+                  {schedule.registration_end ? ` — ${formatDate(schedule.registration_end)}` : ''}
+                </p>
+              )}
+              {schedule?.registration_fee_note && (
+                <p className="mt-1 text-xs text-amber-900">
+                  <span className="font-semibold">Biaya formulir:</span> {schedule.registration_fee_note}
+                </p>
+              )}
+              {schedule?.notes && <p className="mt-2 text-[11px] leading-relaxed text-amber-800">{schedule.notes}</p>}
+            </div>
+          )}
+
+          <div className="rounded-2xl border bg-slate-50 p-5">
+            <h2 className="text-xs font-bold uppercase tracking-wider text-slate-500">Berkas yang diunggah</h2>
+            <p className="mt-2 text-xs text-slate-600">
+              Bukti pembayaran formulir pendaftaran (foto/scan struk transfer). Format JPG, PNG, atau PDF, maksimal 5 MB.
+              Berkas lain dilengkapi pada tahap daftar ulang.
+            </p>
+          </div>
+        </aside>
+
+        {/* Formulir */}
+        <div className="rounded-2xl border bg-white p-6 shadow-sm">
+          {error && (
+            <div className="mb-4 rounded-lg border border-rose-200 bg-rose-50 p-3 text-sm text-rose-700">{error}</div>
+          )}
+
+          <form onSubmit={handleSubmit} className="space-y-4">
+            <div className="grid gap-4 sm:grid-cols-2">
+              <label className="text-sm font-medium text-slate-700 sm:col-span-2">
+                Nama Lengkap <span className="text-rose-500">*</span>
+                <input
+                  type="text"
+                  required
+                  value={fullName}
+                  onChange={(e) => setFullName(e.target.value)}
+                  className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-[#0A3D62] focus:outline-none"
+                  placeholder="Contoh: Ahmad Fauzi"
+                />
+              </label>
+
+              <label className="text-sm font-medium text-slate-700">
+                NIS (Nomor Induk Siswa) <span className="text-rose-500">*</span>
+                <input
+                  type="text"
+                  required
+                  value={nis}
+                  onChange={(e) => setNis(e.target.value)}
+                  className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-[#0A3D62] focus:outline-none"
+                  placeholder="Masukkan NIS"
+                />
+              </label>
+
+              <label className="text-sm font-medium text-slate-700">
+                Asal Sekolah <span className="text-rose-500">*</span>
+                <input
+                  type="text"
+                  required
+                  value={originSchool}
+                  onChange={(e) => setOriginSchool(e.target.value)}
+                  className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-[#0A3D62] focus:outline-none"
+                  placeholder="Contoh: SDN Percobaan 1 Malang"
+                />
+              </label>
+
+              <label className="text-sm font-medium text-slate-700">
+                Program yang Dipilih <span className="text-rose-500">*</span>
+                <select
+                  value={programChoice}
+                  onChange={(e) => setProgramChoice(e.target.value)}
+                  className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-[#0A3D62] focus:outline-none"
+                >
+                  {programs.map((p) => (
+                    <option key={p.code} value={p.code}>
+                      {p.label}
+                    </option>
+                  ))}
+                </select>
+              </label>
+
+              <label className="text-sm font-medium text-slate-700">
+                Nomor HP / WhatsApp <span className="text-rose-500">*</span>
+                <input
+                  type="tel"
+                  required
+                  value={whatsappNumber}
+                  onChange={(e) => setWhatsappNumber(e.target.value)}
+                  className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-[#0A3D62] focus:outline-none"
+                  placeholder="Contoh: 081234567890"
+                />
+                <span className="mt-1 block text-[11px] font-normal text-slate-500">
+                  Akun dan kata sandi akan dikirim ke nomor WhatsApp ini.
+                </span>
+              </label>
+            </div>
+
+            <div className="rounded-xl border-2 border-dashed border-slate-300 bg-slate-50 p-4">
+              <label className="block text-sm font-medium text-slate-700">
+                Upload Bukti Pembayaran Formulir <span className="text-rose-500">*</span>
+              </label>
+              <input
+                type="file"
+                required
+                accept=".jpg,.jpeg,.png,.pdf"
+                onChange={(e) => setPaymentProof(e.target.files?.[0] ?? null)}
+                className="mt-2 block w-full text-sm text-slate-600 file:mr-3 file:rounded-lg file:border-0 file:bg-[#0A3D62] file:px-3 file:py-2 file:text-xs file:font-semibold file:text-white hover:file:bg-[#062940]"
+              />
+              <p className="mt-2 text-[11px] text-slate-500">JPG, PNG, atau PDF — maksimal 5 MB.</p>
+              {paymentProof && (
+                <p className="mt-2 truncate text-[11px] font-medium text-emerald-700">Dipilih: {paymentProof.name}</p>
+              )}
+            </div>
+
+            <button
+              type="submit"
+              disabled={submitting}
+              className="w-full rounded-lg bg-[#0A3D62] px-4 py-3 text-sm font-semibold text-white hover:bg-[#062940] disabled:opacity-50"
+            >
+              {submitting ? 'Mengirim Pendaftaran...' : 'Kirim Pendaftaran'}
+            </button>
+            <p className="text-center text-[11px] text-slate-500">
+              Dengan mengirim formulir, Anda menyetujui data digunakan untuk proses seleksi PPDB SMP Laboratorium UM.
+            </p>
+          </form>
         </div>
-      )}
-    </main>
+      </div>
+    </div>
   );
 }

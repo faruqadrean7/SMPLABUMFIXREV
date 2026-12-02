@@ -5,6 +5,8 @@ import { useGuardian } from '@/lib/guardian-context';
 import { LoadingSpinner } from '@/components/shared/loading-spinner';
 import { ErrorState } from '@/components/shared/error-state';
 import { ParentFinanceTab } from '@/features/finance/components/parent-finance-tab';
+import { Wallet } from 'lucide-react';
+import { ChildSwitcher, OrtuPageHeader, OrtuPanel } from '@/features/portal/ortu/ortu-ui';
 
 export default function OrtuBiayaPage() {
   const { guardian, activeChild, activeChildId, setActiveChildId, isLoading, isError, refetchAll } = useGuardian();
@@ -15,35 +17,25 @@ export default function OrtuBiayaPage() {
 
   return (
     <div className="flex flex-col gap-4 text-slate-900">
-      <div className="bg-white border border-slate-200 rounded-xl p-4 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <div className="min-w-0">
-          <h1 className="text-lg font-extrabold tracking-tight">Tagihan &amp; Pembayaran SPP Sekolah</h1>
-          <p className="text-xs text-slate-600 mt-0.5">
+      <OrtuPageHeader
+        icon={<Wallet className="h-4 w-4" />}
+        title="Tagihan & Pembayaran SPP Sekolah"
+        description={
+          <>
             {activeChild?.name} &middot; Informasi Virtual Account, panduan transfer, dan unggah slip konfirmasi.
-          </p>
-        </div>
-        {children.length > 1 && (
-          <div className="flex flex-wrap gap-1.5">
-            {children.map((c) => (
-              <button
-                key={c.id}
-                type="button"
-                onClick={() => setActiveChildId(c.id)}
-                className={'px-3 py-1.5 rounded-lg text-xs font-bold border transition-colors ' + (c.id === activeChildId ? 'bg-blue-900 text-white border-blue-900' : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-100')}
-              >
-                {c.name}
-              </button>
-            ))}
-          </div>
-        )}
-      </div>
+          </>
+        }
+        right={<ChildSwitcher items={children} activeId={activeChildId} onSelect={setActiveChildId} />}
+      />
 
       {activeChildId ? (
         <ParentFinanceTab childId={activeChildId} />
       ) : (
-        <div className="bg-white border border-slate-200 rounded-xl p-6 text-center text-xs text-slate-500">
-          Pilih data siswa untuk melihat tagihan dan konfirmasi pembayaran.
-        </div>
+        <OrtuPanel tone="amber" icon={<Wallet className="h-4 w-4" />} title="Tagihan & Pembayaran">
+          <p className="py-4 text-center text-xs text-slate-500">
+            Pilih data siswa untuk melihat tagihan dan konfirmasi pembayaran.
+          </p>
+        </OrtuPanel>
       )}
     </div>
   );

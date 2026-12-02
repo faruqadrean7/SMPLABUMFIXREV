@@ -101,7 +101,7 @@ export default function ChildDetailPage() {
   return (
     <div className="space-y-6">
       {/* Top Breadcrumb & Profile Banner */}
-      <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-xs">
+      <div className="rounded-2xl bg-white p-5 shadow-sm shadow-slate-900/5 ring-1 ring-slate-900/5 sm:p-6">
         <div className="flex items-center gap-2 mb-4">
           <Link
             href="/portal/ortu"
@@ -114,7 +114,7 @@ export default function ChildDetailPage() {
 
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
           <div className="flex items-center gap-4">
-            <div className="h-16 w-16 rounded-2xl bg-blue-100 flex items-center justify-center text-brand-blue font-black text-2xl shadow-xs">
+            <div className="flex h-16 w-16 items-center justify-center rounded-2xl bg-emerald-600 text-2xl font-black text-white shadow-sm">
               {child.name.charAt(0)}
             </div>
             <div>
@@ -122,7 +122,7 @@ export default function ChildDetailPage() {
                 <h1 className="text-xl sm:text-2xl font-black text-slate-900 tracking-tight">
                   {child.name}
                 </h1>
-                <Badge className="bg-blue-50 text-brand-blue border-blue-200 font-bold text-xs">
+                <Badge className="border-emerald-200 bg-emerald-50 font-bold text-xs text-emerald-800">
                   {child.className}
                 </Badge>
               </div>
@@ -164,7 +164,7 @@ export default function ChildDetailPage() {
                 'flex items-center gap-2 px-4 py-3 text-xs sm:text-sm font-bold border-b-2 transition-all whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-blue',
                 isActive
                   ? 'border-brand-blue text-brand-blue'
-                  : 'border-transparent text-slate-500 hover:text-slate-900 hover:border-slate-300'
+                  : 'border-transparent text-slate-500 hover:text-slate-900 hover:shadow-md'
               )}
             >
               <Icon className="h-4 w-4" />
@@ -240,7 +240,7 @@ export default function ChildDetailPage() {
                             ? 'bg-emerald-50 text-status-success border-emerald-200'
                             : rec.status === 'sick'
                             ? 'bg-amber-50 text-amber-700 border-amber-200'
-                            : 'bg-blue-50 text-blue-700 border-blue-200'
+                            : 'bg-emerald-50 text-emerald-700 border-emerald-200'
                         }
                       >
                         {rec.status === 'present' ? 'Hadir' : rec.status === 'sick' ? 'Sakit' : 'Izin'}
@@ -308,7 +308,7 @@ export default function ChildDetailPage() {
               </div>
 
               {reportCard.homeroomNote && (
-                <Card className="border-blue-200 bg-blue-50/50">
+                <Card className="border-emerald-200 bg-emerald-50/50">
                   <CardContent className="pt-6 text-xs text-slate-700 italic">
                     <span className="font-bold not-italic block text-slate-900 mb-1">Catatan Wali Kelas:</span>
                     &quot;{reportCard.homeroomNote}&quot;

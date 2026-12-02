@@ -170,22 +170,22 @@ function GuardianShell({ children }: { children: React.ReactNode }) {
 
       {/* ─── SIDEBAR ─── */}
       <aside
-        className={`w-72 max-w-[85vw] border-r border-slate-200/90 bg-white flex flex-col fixed inset-y-0 left-0 z-50 shadow-xl transition-transform duration-300 ease-out lg:z-30 lg:translate-x-0 lg:shadow-xs ${
+        className={`w-72 max-w-[85vw] border-r border-emerald-900/50 bg-emerald-950 flex flex-col fixed inset-y-0 left-0 z-50 shadow-xl transition-transform duration-300 ease-out lg:z-30 lg:translate-x-0 lg:shadow-xs ${
           isSidebarOpen ? 'translate-x-0' : '-translate-x-full'
         }`}
         aria-label="Menu navigasi orang tua"
       >
         {/* Brand Header */}
-        <div className="px-5 py-4 border-b border-slate-100 flex items-center gap-3 bg-white">
+        <div className="flex items-center gap-3 border-b border-white/10 px-5 py-4">
           <SchoolLogo size={40} className="shadow-xs" />
           <div className="min-w-0 flex-1">
-            <h1 className="font-bold text-sm text-slate-900 tracking-tight leading-tight">LABSCHOOL UM</h1>
-            <p className="text-xs text-slate-500 font-medium truncate">Portal Wali Murid</p>
+            <h1 className="text-sm font-bold leading-tight tracking-tight text-white">LABSCHOOL UM</h1>
+            <p className="truncate text-xs font-medium text-emerald-200/80">Portal Wali Murid</p>
           </div>
           <button
             type="button"
             onClick={() => setIsSidebarOpen(false)}
-            className="lg:hidden p-2 -mr-1 rounded-xl text-slate-500 hover:bg-slate-100 hover:text-slate-800 transition-colors"
+            className="-mr-1 rounded-xl p-2 text-emerald-100 transition-colors hover:bg-white/10 hover:text-white lg:hidden"
             aria-label="Tutup menu"
           >
             <X className="w-5 h-5" />
@@ -193,37 +193,37 @@ function GuardianShell({ children }: { children: React.ReactNode }) {
         </div>
 
         {/* Child Selector in Sidebar */}
-        <div className="px-4 py-3 border-b border-slate-100">
+        <div className="border-b border-white/10 px-4 py-3">
           <div className="flex items-center justify-between mb-2">
-            <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">Siswa Dipantau</span>
-            <span className="text-xs font-medium text-slate-500">{guardian.children.length} Anak</span>
+            <span className="text-[11px] font-semibold uppercase tracking-wider text-emerald-300/80">Siswa Dipantau</span>
+            <span className="text-xs font-medium text-emerald-200/80">{guardian.children.length} Anak</span>
           </div>
 
           <div className="relative">
             <button
               onClick={() => setIsChildDropdownOpen(!isChildDropdownOpen)}
-              className="w-full flex items-center justify-between p-2 rounded-xl bg-slate-50 hover:bg-slate-100/90 border border-slate-200 transition-colors text-left"
+              className="flex w-full items-center justify-between rounded-xl border border-white/10 bg-white/10 p-2 text-left transition-colors hover:bg-white/15"
             >
               <div className="flex items-center gap-2.5 min-w-0">
                 {activeChild.avatar_url ? (
                   <img
                     src={activeChild.avatar_url}
                     alt={activeChild.name}
-                    className="w-8 h-8 rounded-full object-cover border border-slate-200 shrink-0"
+                    className="h-8 w-8 shrink-0 rounded-full border border-white/20 object-cover"
                   />
                 ) : (
-                  <div className="w-8 h-8 rounded-full bg-emerald-800 text-white font-bold text-xs flex items-center justify-center shrink-0">
+                  <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-emerald-600 text-xs font-bold text-white">
                     {activeChild.initials}
                   </div>
                 )}
                 <div className="min-w-0 flex-1">
-                  <p className="text-sm font-semibold text-slate-900 truncate">{activeChild.name}</p>
-                  <p className="text-xs text-slate-500 truncate font-normal">
+                  <p className="truncate text-sm font-semibold text-white">{activeChild.name}</p>
+                  <p className="truncate text-xs font-normal text-emerald-200/80">
                     {activeChild.class_name} • NIS: {activeChild.nis}
                   </p>
                 </div>
               </div>
-              <ChevronDown className="w-4 h-4 text-slate-400 shrink-0 ml-1" />
+              <ChevronDown className="ml-1 h-4 w-4 shrink-0 text-emerald-200" />
             </button>
 
             {isChildDropdownOpen && (
@@ -269,8 +269,8 @@ function GuardianShell({ children }: { children: React.ReactNode }) {
         </div>
 
         {/* Navigation Menu */}
-        <nav className="flex-1 px-3 py-2.5 space-y-1 overflow-y-auto">
-          <div className="px-3.5 py-1.5 text-[11px] font-semibold uppercase tracking-wider text-slate-400">Menu Utama Ortu</div>
+        <nav className="flex-1 space-y-1 overflow-y-auto px-3 py-2.5">
+          <div className="px-3.5 py-1.5 text-[11px] font-semibold uppercase tracking-wider text-emerald-300/70">Menu Utama Ortu</div>
           {navLinks.map((link) => {
             const Icon = link.icon;
             const isActive =
@@ -281,20 +281,20 @@ function GuardianShell({ children }: { children: React.ReactNode }) {
               <Link
                 key={link.href}
                 href={link.href}
-                className={`flex items-center justify-between px-3.5 py-2.5 rounded-xl text-sm transition-all ${
+                className={`flex items-center justify-between rounded-xl px-3.5 py-2.5 text-sm transition-all ${
                   isActive
-                    ? 'ortu-hero text-white font-semibold shadow-sm'
-                    : 'text-slate-600 hover:bg-emerald-50/70 hover:text-emerald-900 font-medium'
+                    ? 'bg-emerald-800 font-semibold text-white shadow-sm ring-1 ring-white/10'
+                    : 'font-medium text-emerald-100/85 hover:bg-white/10 hover:text-white'
                 }`}
               >
                 <div className="flex items-center gap-3 min-w-0">
-                  <Icon className={`w-4 h-4 shrink-0 ${isActive ? 'text-white' : 'text-slate-500'}`} />
+                  <Icon className={`h-4 w-4 shrink-0 ${isActive ? 'text-white' : 'text-emerald-300/90'}`} />
                   <span className="leading-snug">{link.name}</span>
                 </div>
                 {link.badge && (
                   <span
                     className={`ml-2 px-2.5 py-0.5 rounded-full text-xs font-semibold shrink-0 ${
-                      isActive ? 'bg-white text-emerald-950 font-bold shadow-2xs' : link.badgeColor
+                      isActive ? 'bg-white font-bold text-emerald-950 shadow-2xs' : link.badgeColor
                     }`}
                   >
                     {link.badge}
@@ -306,27 +306,27 @@ function GuardianShell({ children }: { children: React.ReactNode }) {
         </nav>
 
         {/* Bottom Sidebar Profil, RoleSwitcher Berbasis Izin, & Logout */}
-        <div className="p-3 border-t border-slate-200 bg-white space-y-2.5">
-          <div className="flex items-center gap-2.5 p-2 rounded-xl bg-slate-50 border border-slate-200">
+        <div className="space-y-2.5 border-t border-white/10 p-3">
+          <div className="flex items-center gap-2.5 rounded-2xl border border-white/10 bg-white/10 p-2">
             {guardian.avatar_url ? (
               <img
                 src={guardian.avatar_url}
                 alt={guardian.name}
-                className="w-9 h-9 rounded-full object-cover border border-slate-200 shrink-0"
+                className="h-9 w-9 shrink-0 rounded-full border border-white/20 object-cover"
               />
             ) : (
-              <div className="w-9 h-9 rounded-full bg-slate-800 text-white font-bold flex items-center justify-center text-xs shrink-0">
+              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-emerald-600 text-xs font-bold text-white">
                 {guardian.name.slice(0, 2).toUpperCase()}
               </div>
             )}
             <div className="min-w-0 flex-1">
-              <p className="text-xs font-semibold text-slate-900 truncate">{guardian.name}</p>
-              <p className="text-[11px] text-slate-500 truncate">Wali Murid</p>
+              <p className="truncate text-xs font-semibold text-white">{guardian.name}</p>
+              <p className="truncate text-[11px] text-emerald-200/80">Wali Murid</p>
             </div>
             <button
               type="button"
               onClick={() => logout()}
-              className="p-1.5 rounded-lg text-rose-600 hover:bg-rose-50 transition-colors shrink-0 cursor-pointer"
+              className="shrink-0 cursor-pointer rounded-lg p-1.5 text-rose-300 transition-colors hover:bg-rose-500/20 hover:text-rose-200"
               aria-label="Keluar Sesi Orang Tua"
               title="Keluar Sesi Orang Tua"
             >

@@ -38,6 +38,64 @@ class DashboardController extends Controller
         }
     }
 
+    public function executiveOverview(Request $request): JsonResponse
+    {
+        return $this->handleModularExecutive(fn () => $this->service->getExecutiveOverview($request), 'overview');
+    }
+
+    public function executiveAttendance(Request $request): JsonResponse
+    {
+        return $this->handleModularExecutive(fn () => $this->service->getExecutiveAttendance($request), 'kehadiran');
+    }
+
+    public function executiveAcademic(Request $request): JsonResponse
+    {
+        return $this->handleModularExecutive(fn () => $this->service->getExecutiveAcademic($request), 'akademik');
+    }
+
+    public function executiveApprovals(Request $request): JsonResponse
+    {
+        return $this->handleModularExecutive(fn () => $this->service->getExecutiveApprovals($request), 'persetujuan');
+    }
+
+    public function executiveAlerts(Request $request): JsonResponse
+    {
+        return $this->handleModularExecutive(fn () => $this->service->getExecutiveAlerts($request), 'peringatan');
+    }
+
+    public function executiveActivity(Request $request): JsonResponse
+    {
+        return $this->handleModularExecutive(fn () => $this->service->getExecutiveActivity($request), 'aktivitas');
+    }
+
+    public function executiveDrilldown(Request $request): JsonResponse
+    {
+        return $this->handleModularExecutive(fn () => $this->service->getExecutiveDrilldown($request), 'detail');
+    }
+
+    public function executiveTrends(Request $request): JsonResponse
+    {
+        return $this->handleModularExecutive(fn () => $this->service->getExecutiveTrends($request), 'tren');
+    }
+
+    public function executiveFilters(Request $request): JsonResponse
+    {
+        return $this->handleModularExecutive(fn () => $this->service->getExecutiveFilters($request), 'filter');
+    }
+
+    protected function handleModularExecutive(callable $fn, string $label): JsonResponse
+    {
+        try {
+            return $this->successResponse($fn());
+        } catch (HttpException $e) {
+            return $this->errorResponse($e->getMessage(), 'HTTP_ERROR', $e->getStatusCode());
+        } catch (Throwable $e) {
+            report($e);
+
+            return $this->errorResponse("Terjadi kesalahan saat memuat modul {$label}.", 'INTERNAL_ERROR', 500);
+        }
+    }
+
     /**
      * BE-RPT-02: Dashboard Guru.
      * GET /api/v1/dashboard/teacher

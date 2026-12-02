@@ -510,51 +510,53 @@ class FileStorageService
 
         if ($studentId) {
             $student = Student::find($studentId);
-            if ($student) {
-                if (! $this->matchesUserSchool($user, $student->school_id)) {
-                    throw new HttpException(403, 'Akses ditolak: Berkas siswa berada di luar sekolah penugasan Anda.');
-                }
+            if (! $student) {
+                throw new HttpException(403, 'Akses ditolak: Data siswa pemilik berkas tidak tersedia.');
+            }
 
-                // a. Siswa pemilik berkas
-                if ($user->hasRole('student') && (string) $student->user_id === (string) $user->id) {
+            if (! $this->matchesUserSchool($user, $student->school_id)) {
+                throw new HttpException(403, 'Akses ditolak: Berkas siswa berada di luar sekolah penugasan Anda.');
+            }
+
+            // a. Siswa pemilik berkas
+            if ($user->hasRole('student') && (string) $student->user_id === (string) $user->id) {
+                return;
+            }
+
+            // b. Orang tua dari siswa bersangkutan
+            if ($user->hasRole('guardian')) {
+                $guardian = Guardian::where('user_id', $user->id)->first();
+                if ($guardian && $guardian->students()->where('students.id', $student->id)->exists()) {
                     return;
                 }
-
-                // b. Orang tua dari siswa bersangkutan
-                if ($user->hasRole('guardian')) {
-                    $guardian = Guardian::where('user_id', $user->id)->first();
-                    if ($guardian && $guardian->students()->where('students.id', $student->id)->exists()) {
-                        return;
-                    }
-                    throw new HttpException(403, 'Akses ditolak: Anda tidak memiliki wewenang mengakses berkas siswa ini.');
-                }
-
-                // c. Guru & Wali Kelas: Hanya dapat mengakses bila mengajar atau menjadi wali kelas siswa bersangkutan (Anti-IDOR)
-                if ($user->hasRole(['teacher', 'homeroom']) || $user->teacher()->exists()) {
-                    $teacher = Teacher::where('user_id', $user->id)->first();
-                    if ($teacher) {
-                        $studentClassIds = $student->classes()->pluck('classes.id');
-                        $isHomeroom = SchoolClass::whereIn('id', $studentClassIds)
-                            ->where('homeroom_teacher_id', $teacher->id)
-                            ->exists();
-                        $teaches = TeachingAssignment::where('teacher_id', $teacher->id)
-                            ->whereIn('class_id', $studentClassIds)
-                            ->exists();
-
-                        if ($isHomeroom || $teaches) {
-                            return;
-                        }
-                    }
-                    throw new HttpException(403, 'Akses ditolak: Anda tidak memiliki wewenang untuk mengakses lampiran siswa di luar kelas wewenang Anda.');
-                }
-
-                // d. Guru BK (counselor) memiliki akses konseling seluruh siswa di sekolahnya
-                if ($user->hasRole('counselor')) {
-                    return;
-                }
-
                 throw new HttpException(403, 'Akses ditolak: Anda tidak memiliki wewenang mengakses berkas siswa ini.');
             }
+
+            // c. Guru & Wali Kelas: Hanya dapat mengakses bila mengajar atau menjadi wali kelas siswa bersangkutan (Anti-IDOR)
+            if ($user->hasRole(['teacher', 'homeroom']) || $user->teacher()->exists()) {
+                $teacher = Teacher::where('user_id', $user->id)->first();
+                if ($teacher) {
+                    $studentClassIds = $student->classes()->pluck('classes.id');
+                    $isHomeroom = SchoolClass::whereIn('id', $studentClassIds)
+                        ->where('homeroom_teacher_id', $teacher->id)
+                        ->exists();
+                    $teaches = TeachingAssignment::where('teacher_id', $teacher->id)
+                        ->whereIn('class_id', $studentClassIds)
+                        ->exists();
+
+                    if ($isHomeroom || $teaches) {
+                        return;
+                    }
+                }
+                throw new HttpException(403, 'Akses ditolak: Anda tidak memiliki wewenang untuk mengakses lampiran siswa di luar kelas wewenang Anda.');
+            }
+
+            // d. Guru BK (counselor) memiliki akses konseling seluruh siswa di sekolahnya
+            if ($user->hasRole('counselor')) {
+                return;
+            }
+
+            throw new HttpException(403, 'Akses ditolak: Anda tidak memiliki wewenang mengakses berkas siswa ini.');
         }
 
         // 8. Berkas materi/tugas/pengumuman akademik (diperiksa eksplisit per entitas, kelas, program, dan sekolah)
@@ -752,24 +754,34 @@ class FileStorageService
         string $fileId,
         User $user,
         ?string $resourceSchoolId = null,
-        bool $requirePublicVisibility = false
+        bool $requirePublicVisibility = false,
+        bool $allowSensitiveDomain = false
     ): File {
-        $file = File::find($fileId);
+        $file = File::where('id', $fileId)->lockForUpdate()->first();
         if (! $file || empty($file->object_key)) {
             throw new HttpException(404, 'Berkas tidak ditemukan atau tidak tersedia.');
         }
 
-        if ($this->isSensitiveDomainFile($file)) {
+        if (! $allowSensitiveDomain && $this->isSensitiveDomainFile($file)) {
             throw new HttpException(403, 'Akses ditolak: Berkas modul sensitif tidak dapat ditautkan melalui jalur ini.');
         }
 
-        if (! $user->hasRole('super_admin')) {
-            if (! empty($file->school_id) && ! empty($resourceSchoolId) && (string) $file->school_id !== (string) $resourceSchoolId) {
-                throw new HttpException(403, 'Akses ditolak: Sekolah berkas dan resource tujuan tidak konsisten.');
-            }
+        if (! empty($file->school_id) && ! empty($resourceSchoolId) && (string) $file->school_id !== (string) $resourceSchoolId) {
+            throw new HttpException(403, 'Akses ditolak: Sekolah berkas dan resource tujuan tidak konsisten.');
+        }
 
+        $ownerUser = null;
+        if (! empty($file->owner_id) && in_array($file->owner_type, [null, 'User', User::class], true)) {
+            $ownerUser = User::withTrashed()->find($file->owner_id);
+            if ($ownerUser && ! empty($resourceSchoolId) && ! empty($ownerUser->school_id) && (string) $ownerUser->school_id !== (string) $resourceSchoolId) {
+                throw new HttpException(403, 'Akses ditolak: Pemilik berkas dan resource tujuan berasal dari sekolah yang berbeda.');
+            }
+        }
+
+        if (! $user->hasRole('super_admin')) {
             if (! $this->matchesUserSchool($user, $file->school_id)
                 || ! $this->matchesUserSchool($user, $resourceSchoolId)
+                || ($ownerUser && ! $this->matchesUserSchool($user, $ownerUser->school_id))
                 || ! $this->linkedEntitiesMatchUserSchool($file, $user)) {
                 throw new HttpException(403, 'Akses ditolak: Berkas berada di luar sekolah penugasan Anda.');
             }
@@ -784,6 +796,10 @@ class FileStorageService
             return $file;
         }
 
+        if ($ownerUser && $ownerUser->trashed()) {
+            throw new HttpException(403, 'Akses ditolak: Pemilik berkas sudah tidak aktif atau telah dihapus.');
+        }
+
         if (empty($file->owner_id) || (string) $file->owner_id !== (string) $user->id) {
             throw new HttpException(403, 'Akses ditolak: Anda hanya dapat menautkan berkas milik Anda sendiri.');
         }
@@ -791,9 +807,22 @@ class FileStorageService
         return $file;
     }
 
-    protected function isSensitiveDomainFile(File $file): bool
+    public function isSensitiveDomainFile(File $file): bool
     {
-        if (in_array($file->owner_type, ['complaint', 'complaint_pending', 'Applicant'], true)) {
+        if (in_array($file->owner_type, [
+            'complaint',
+            'complaint_pending',
+            'Applicant',
+            'Student',
+            Student::class,
+            'Teacher',
+            'Guest',
+            'question_import',
+        ], true)) {
+            return true;
+        }
+
+        if (in_array($file->bucket, ['leave-attachments', 'payment-proofs', 'private-complaints', 'salary-slips'], true)) {
             return true;
         }
 

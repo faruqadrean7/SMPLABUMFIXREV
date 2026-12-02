@@ -131,9 +131,12 @@ export const ADMIN_NAV_SECTIONS: NavSection[] = [
         permission: ['ppdb.wave.manage', 'ppdb.applicant.read', 'ppdb.applicant.verify'],
         children: [
           { title: 'Ringkasan PPDB', href: '/admin/ppdb', icon: 'UserPlus', permission: ['ppdb.wave.manage', 'ppdb.applicant.read', 'ppdb.applicant.verify'] },
+          { title: '1. Verifikasi Pembayaran', href: '/admin/ppdb/pembayaran', icon: 'CreditCard', permission: ['ppdb.applicant.read', 'ppdb.applicant.verify'] },
+          { title: '2. Seleksi Ujian & Wawancara', href: '/admin/ppdb/seleksi', icon: 'TrendingUp', permission: 'ppdb.selection.run' },
+          { title: '3. Verifikasi Daftar Ulang', href: '/admin/ppdb/daftar-ulang', icon: 'FileText', permission: ['ppdb.applicant.read', 'ppdb.applicant.verify'] },
+          { title: '4. Aktivasi & Master Data', href: '/admin/ppdb/aktivasi', icon: 'UserCheck', permission: ['ppdb.applicant.read', 'ppdb.applicant.verify'] },
+          { title: 'Jadwal PPDB', href: '/admin/ppdb/jadwal', icon: 'CalendarDays', permission: 'ppdb.wave.manage' },
           { title: 'Gelombang & Jalur', href: '/admin/ppdb/waves', icon: 'Settings', permission: 'ppdb.wave.manage' },
-          { title: 'Verifikasi Berkas Calon Siswa', href: '/admin/ppdb/applicants', icon: 'CheckSquare', permission: ['ppdb.applicant.read', 'ppdb.applicant.verify'] },
-          { title: 'Seleksi & Perankingan', href: '/admin/ppdb/selection', icon: 'TrendingUp', permission: 'ppdb.selection.run' },
         ],
       },
       {

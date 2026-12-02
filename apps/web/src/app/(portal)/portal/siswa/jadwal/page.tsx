@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import Image from 'next/image';
 import { 
   Calendar as CalendarIcon, 
@@ -25,6 +25,13 @@ import { StudentError } from '@/features/portal/mascot/student-states';
 
 export default function StudentJadwalPage() {
   const [activeMainTab, setActiveMainTab] = useState<'jadwal' | 'kalender'>('jadwal');
+
+  // Dukungan tautan langsung dari menu (mis. ?tab=kalender).
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const tab = new URLSearchParams(window.location.search).get('tab');
+    if (tab === 'kalender' || tab === 'jadwal') setActiveMainTab(tab);
+  }, []);
   const [scheduleViewMode, setScheduleViewMode] = useState<'timeline' | 'matriks'>('timeline');
   const [selectedDay, setSelectedDay] = useState<'Senin' | 'Selasa' | 'Rabu' | 'Kamis' | 'Jumat'>('Senin');
 

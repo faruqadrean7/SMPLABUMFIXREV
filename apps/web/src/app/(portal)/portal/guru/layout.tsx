@@ -200,22 +200,22 @@ export default function TeacherLayout({ children }: { children: React.ReactNode 
 
         {/* ─── SIDEBAR ─── */}
         <aside
-          className={`w-72 max-w-[85vw] border-r border-slate-200/90 bg-white flex flex-col fixed inset-y-0 left-0 z-50 shadow-xl transition-transform duration-300 ease-out lg:z-30 lg:translate-x-0 lg:shadow-xs ${
+          className={`w-72 max-w-[85vw] border-r border-white/10 bg-gradient-to-b from-[#12634F] via-[#104C40] to-[#0D3D33] text-white flex flex-col fixed inset-y-0 left-0 z-50 shadow-xl transition-transform duration-300 ease-out lg:z-30 lg:translate-x-0 ${
             isSidebarOpen ? 'translate-x-0' : '-translate-x-full'
           }`}
           aria-label="Menu navigasi guru"
         >
           {/* Brand Header */}
-          <div className="px-5 py-4 border-b border-slate-100 flex items-center gap-3 bg-white">
+          <div className="px-5 py-4 border-b border-white/10 flex items-center gap-3">
             <SchoolLogo size={40} className="shadow-xs" />
             <div className="min-w-0 flex-1">
-              <h1 className="font-extrabold text-sm text-slate-900 tracking-tight leading-tight">LABSCHOOL UM</h1>
-              <p className="text-xs text-slate-500 font-medium truncate">Portal Pembelajaran Guru</p>
+              <h1 className="font-extrabold text-sm text-white tracking-tight leading-tight">LABSCHOOL UM</h1>
+              <p className="text-xs text-emerald-200/90 font-medium truncate">Portal Pembelajaran Guru</p>
             </div>
             <button
               type="button"
               onClick={() => setIsSidebarOpen(false)}
-              className="lg:hidden p-2 -mr-1 rounded-xl text-slate-500 hover:bg-slate-100 hover:text-slate-800 transition-colors"
+              className="lg:hidden p-2 -mr-1 rounded-xl text-emerald-100 hover:bg-white/10 hover:text-white transition-colors"
               aria-label="Tutup menu"
             >
               <X className="w-5 h-5" />
@@ -226,7 +226,7 @@ export default function TeacherLayout({ children }: { children: React.ReactNode 
           <nav className="flex-1 px-3 py-3 space-y-4 overflow-y-auto">
             {navSections.map((section) => (
               <div key={section.title} className="space-y-1">
-                <div className="px-3.5 py-1 text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+                <div className="px-3.5 py-1 text-[10px] font-bold uppercase tracking-wider text-emerald-200/70">
                   {section.title}
                 </div>
                 {section.items.map((link) => {
@@ -240,20 +240,20 @@ export default function TeacherLayout({ children }: { children: React.ReactNode 
                     <Link
                       key={link.href}
                       href={link.href}
-                      className={`flex items-center justify-between px-3.5 py-2 rounded-xl text-sm transition-all ${
+                      className={`flex items-center justify-between px-3.5 py-2.5 rounded-xl text-sm transition-all ${
                         isActive
-                          ? 'bg-blue-900 text-white font-semibold shadow-xs'
-                          : 'text-slate-600 hover:bg-slate-100/90 hover:text-slate-900 font-medium'
+                          ? 'bg-[#2FA77B] text-white font-semibold shadow-sm'
+                          : 'text-emerald-50/85 hover:bg-white/10 hover:text-white font-medium'
                       }`}
                     >
                       <div className="flex items-center gap-3 min-w-0">
-                        <Icon className={`w-4 h-4 shrink-0 ${isActive ? 'text-white' : 'text-slate-500'}`} />
+                        <Icon className={`w-4 h-4 shrink-0 ${isActive ? 'text-white' : 'text-emerald-200/80'}`} />
                         <span className="leading-snug truncate">{link.name}</span>
                       </div>
                       {link.badge && (
                         <span
                           className={`ml-2 px-2 py-0.5 rounded-full text-[11px] font-semibold shrink-0 ${
-                            isActive ? 'bg-white text-blue-950 font-bold shadow-2xs' : link.badgeColor || 'bg-slate-200 text-slate-800'
+                            isActive ? 'bg-white text-[#104C40] font-bold shadow-2xs' : link.badgeColor || 'bg-white/15 text-white'
                           }`}
                         >
                           {link.badge}
@@ -267,27 +267,27 @@ export default function TeacherLayout({ children }: { children: React.ReactNode 
           </nav>
 
           {/* Footer Profil & Switcher Berbasis Izin */}
-          <div className="p-3 border-t border-slate-200 bg-white space-y-2.5">
-            <div className="flex items-center gap-2.5 px-2 py-1.5 rounded-xl bg-slate-50 border border-slate-200">
+          <div className="p-3 border-t border-white/10 bg-[#0D3D33]/80 space-y-2.5">
+            <div className="flex items-center gap-2.5 px-2.5 py-2 rounded-2xl bg-white/10 border border-white/15">
               {avatarUrl ? (
                 <img
                   src={avatarUrl}
                   alt={teacherDisplayName}
-                  className="w-9 h-9 rounded-full object-cover border border-slate-200 shrink-0"
+                  className="w-9 h-9 rounded-full object-cover border border-white/25 shrink-0"
                 />
               ) : (
-                <div className="w-9 h-9 rounded-full bg-blue-900 text-white font-bold flex items-center justify-center text-xs shrink-0">
+                <div className="w-9 h-9 rounded-full bg-[#2FA77B] text-white font-bold flex items-center justify-center text-xs shrink-0">
                   {initials}
                 </div>
               )}
               <div className="min-w-0 flex-1">
-                <p className="text-xs font-semibold text-slate-900 truncate">{teacherDisplayName}</p>
-                <p className="text-[11px] text-slate-500 truncate">{roleLabel}</p>
+                <p className="text-xs font-semibold text-white truncate">{teacherDisplayName}</p>
+                <p className="text-[11px] text-emerald-200/80 truncate">{roleLabel}</p>
               </div>
               <button
                 type="button"
                 onClick={() => logout()}
-                className="p-1.5 rounded-lg text-rose-600 hover:bg-rose-50 transition-colors shrink-0 cursor-pointer"
+                className="p-1.5 rounded-lg text-rose-300 hover:bg-rose-500/20 hover:text-rose-200 transition-colors shrink-0 cursor-pointer"
                 aria-label="Keluar Akun"
                 title="Keluar Sesi Guru"
               >
@@ -354,8 +354,8 @@ export default function TeacherLayout({ children }: { children: React.ReactNode 
               </div>
 
               {/* Status Solid Pill */}
-              <span className="hidden md:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-bold bg-emerald-800 text-white shadow-2xs">
-                <ShieldCheck className="w-3.5 h-3.5 text-emerald-200" />
+              <span className="hidden md:inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-emerald-50 text-[#12634F] border border-emerald-200">
+                <span className="w-2 h-2 rounded-full bg-[#2FA77B]" aria-hidden="true" />
                 <span>Sistem KBM Aktif</span>
               </span>
 

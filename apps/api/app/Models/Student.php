@@ -24,12 +24,35 @@ class Student extends Model
         'nisn',
         'nik_enc',
         'nik_hash',
+        'kk_number_enc',
         'full_name',
         'gender',
         'birth_place',
         'birth_date',
         'religion',
         'address',
+        'phone',
+        'whatsapp_number',
+        'email',
+        'nationality',
+        'child_order',
+        'siblings_count',
+        'living_with',
+        'rt_rw',
+        'village',
+        'district',
+        'city',
+        'province',
+        'postal_code',
+        'origin_school_name',
+        'origin_school_npsn',
+        'origin_school_address',
+        'graduation_year',
+        'ijazah_number',
+        'skhun_number',
+        'previous_academic_scores',
+        'ppdb_applicant_id',
+        'ppdb_registration_no',
         'photo_file_id',
         'status',
         'program_type',
@@ -40,6 +63,7 @@ class Student extends Model
     protected $hidden = [
         'nik_enc',
         'nik_hash',
+        'kk_number_enc',
     ];
 
     protected function casts(): array
@@ -48,7 +72,12 @@ class Student extends Model
             'birth_date' => 'date',
             'entry_date' => 'date',
             'graduated_at' => 'date',
+            'child_order' => 'integer',
+            'siblings_count' => 'integer',
+            'graduation_year' => 'integer',
+            'previous_academic_scores' => 'array',
             'nik_enc' => 'encrypted', // Enkripsi at-rest otomatis via Laravel crypt
+            'kk_number_enc' => 'encrypted',
         ];
     }
 
@@ -60,6 +89,16 @@ class Student extends Model
     public function photoFile(): BelongsTo
     {
         return $this->belongsTo(File::class, 'photo_file_id');
+    }
+
+    public function ppdbApplicant(): BelongsTo
+    {
+        return $this->belongsTo(Applicant::class, 'ppdb_applicant_id');
+    }
+
+    public function documents(): HasMany
+    {
+        return $this->hasMany(StudentDocument::class, 'student_id');
     }
 
     public function guardians(): BelongsToMany

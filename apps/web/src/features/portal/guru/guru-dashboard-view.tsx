@@ -129,42 +129,61 @@ export function GuruDashboardView() {
       label: 'Data Siswa',
       sub: `${totalStudents} siswa aktif`,
       icon: Users,
-      tone: 'bg-amber-50 text-amber-700 border-amber-200',
+      tone: 'bg-cyan-50 text-cyan-700 border-cyan-200',
+    },
+    {
+      href: '/guru/tugas',
+      label: 'Tugas & Penilaian',
+      sub: 'Kelola tugas kelas',
+      icon: CheckSquare,
+      tone: 'bg-purple-50 text-purple-700 border-purple-200',
+    },
+    {
+      href: '/guru/materi',
+      label: 'Modul Ajar',
+      sub: 'Bahan ajar & RPP',
+      icon: BookOpen,
+      tone: 'bg-lime-50 text-lime-700 border-lime-200',
     },
   ];
 
   return (
     <div className="flex flex-col gap-3.5 text-slate-900 portal-fade-up">
       {/* Hero identitas guru */}
-      <div className="guru-hero relative overflow-hidden rounded-2xl p-4 sm:p-5 text-white shadow-md">
+      <div className="relative overflow-hidden rounded-2xl border border-[#D4E8E0] bg-gradient-to-r from-[#E6F4EF] via-[#F4FBF8] to-white p-5 sm:p-6 min-h-[140px] flex items-center text-[#172B3A] shadow-xs">
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute -right-10 -top-10 h-44 w-44 rounded-full bg-white/10 blur-xl"
+          className="pointer-events-none absolute -left-8 -bottom-8 h-36 w-36 rounded-full bg-[#2FA77B]/15 blur-2xl"
         />
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute right-24 -bottom-12 h-32 w-32 rounded-full bg-indigo-400/15 blur-lg"
+          className="pointer-events-none absolute right-6 bottom-0 h-28 w-44 rounded-t-3xl bg-[#12634F]/5 hidden md:block"
         />
-        <div className="relative flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+        <div className="relative w-full flex flex-col lg:flex-row lg:items-center justify-between gap-4">
           <div className="flex items-start sm:items-center gap-3.5 min-w-0">
-            <div className="w-12 h-12 sm:w-14 sm:h-14 rounded-2xl bg-white/15 border border-white/25 backdrop-blur-xs text-white font-extrabold flex items-center justify-center text-base sm:text-lg shrink-0 shadow-xs">
+            <div className="w-12 h-12 sm:w-14 sm:h-14 rounded-2xl bg-[#12634F] text-white font-extrabold flex items-center justify-center text-base sm:text-lg shrink-0 shadow-sm">
               {initials}
             </div>
             <div className="min-w-0 flex-1">
-              <div className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-blue-200 uppercase tracking-wider mb-1">
-                <Sparkles className="w-3.5 h-3.5 text-amber-300" />
+              <div className="inline-flex items-center gap-1.5 text-[11px] font-bold text-[#12634F] uppercase tracking-wider mb-1">
+                <Sparkles className="w-3.5 h-3.5 text-[#2FA77B]" />
                 <span>Ruang Kerja Pendidik</span>
               </div>
               <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
-                <h1 className="text-lg sm:text-xl font-extrabold tracking-tight truncate">{teacherName}</h1>
-                <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-white/20 border border-white/30 text-white">
+                <h1 className="text-lg sm:text-xl font-extrabold tracking-tight text-[#172B3A] truncate">
+                  <span className="font-medium text-[#718096]">Selamat Datang, </span>
+                  <span>{teacherName}</span>
+                </h1>
+                <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-[#12634F]/10 border border-[#12634F]/20 text-[#12634F]">
                   {roleLabel}
                 </span>
-                <span className="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-slate-950/35 border border-white/15 text-blue-100 font-mono">
-                  NIP: {nip}
-                </span>
+                {nip !== '-' && (
+                  <span className="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-white border border-[#E5ECE9] text-[#718096] font-mono">
+                    NIP: {nip}
+                  </span>
+                )}
               </div>
-              <p className="mt-1.5 text-xs sm:text-sm text-blue-100/90 font-medium">
+              <p className="mt-1.5 text-xs sm:text-sm text-[#718096] font-medium">
                 {todayCount} sesi mengajar hari ini &middot; {classes.length} rombel diampu
               </p>
             </div>
@@ -173,23 +192,23 @@ export function GuruDashboardView() {
           <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2 shrink-0">
             <Link
               href="/guru/jurnal"
-              className="px-3.5 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-extrabold flex items-center justify-center gap-1.5 shadow-xs transition-colors"
+              className="px-3.5 py-2 rounded-xl bg-[#12634F] hover:bg-[#104C40] text-white text-xs font-bold flex items-center justify-center gap-1.5 shadow-xs transition-colors"
             >
               <CalendarCheck className="w-4 h-4 shrink-0" />
               <span className="truncate">Jurnal &amp; Presensi</span>
             </Link>
             <Link
               href="/guru/nilai"
-              className="px-3.5 py-2 rounded-xl bg-white text-slate-900 hover:bg-blue-50 text-xs font-extrabold flex items-center justify-center gap-1.5 shadow-xs transition-colors"
+              className="px-3.5 py-2 rounded-xl bg-white border border-[#E5ECE9] text-[#172B3A] hover:bg-emerald-50 text-xs font-bold flex items-center justify-center gap-1.5 shadow-2xs transition-colors"
             >
-              <FileSpreadsheet className="w-4 h-4 shrink-0 text-blue-900" />
+              <FileSpreadsheet className="w-4 h-4 shrink-0 text-[#12634F]" />
               <span className="truncate">Buku Nilai</span>
             </Link>
             <Link
               href="/guru/tugas"
-              className="col-span-2 sm:col-span-1 px-3.5 py-2 rounded-xl bg-white/15 hover:bg-white/25 border border-white/25 text-white text-xs font-bold flex items-center justify-center gap-1.5 backdrop-blur-xs transition-colors"
+              className="col-span-2 sm:col-span-1 px-3.5 py-2 rounded-xl bg-white/80 hover:bg-white border border-[#E5ECE9] text-[#172B3A] text-xs font-bold flex items-center justify-center gap-1.5 transition-colors"
             >
-              <CheckSquare className="w-4 h-4 shrink-0" />
+              <CheckSquare className="w-4 h-4 shrink-0 text-[#2FA77B]" />
               <span>Tugas ({assignments.length})</span>
             </Link>
           </div>
@@ -197,14 +216,14 @@ export function GuruDashboardView() {
       </div>
 
       {/* Pintasan cepat mobile-first */}
-      <div className="flex sm:grid sm:grid-cols-3 lg:grid-cols-5 gap-2.5 overflow-x-auto pb-1 sm:pb-0 snap-x">
+      <div className="flex sm:grid sm:grid-cols-4 lg:grid-cols-7 gap-2.5 overflow-x-auto pb-1 sm:pb-0 snap-x">
         {quickLinks.map((q) => {
           const QIcon = q.icon;
           return (
             <Link
               key={q.href}
               href={q.href}
-              className="snap-start shrink-0 min-w-[155px] sm:min-w-0 bg-white/95 border border-slate-200/90 rounded-xl p-2.5 shadow-2xs portal-card-hover flex items-center gap-2.5 group"
+              className="snap-start shrink-0 min-w-[155px] sm:min-w-0 portal-card portal-card-hover p-2.5 flex items-center gap-2.5 group"
             >
               <div className={`w-9 h-9 rounded-xl border flex items-center justify-center shrink-0 ${q.tone}`}>
                 <QIcon className="w-4 h-4" />
@@ -463,19 +482,19 @@ function MetricCard({
 }) {
   const t = METRIC_TONE_STYLES[tone];
   return (
-    <div className={`bg-white/95 border border-slate-200/90 rounded-2xl p-3.5 shadow-2xs portal-card-hover ${t.accentBorder} flex flex-col justify-between`}>
-      <div className="flex items-center justify-between gap-2 pb-2 border-b border-slate-100">
-        <span className="text-[11px] sm:text-xs font-bold text-slate-600 uppercase tracking-wider truncate">{label}</span>
+    <div className={`portal-card portal-card-hover p-3.5 ${t.accentBorder} flex flex-col justify-between`}>
+      <div className="flex items-center gap-2">
         <div className={`w-8 h-8 rounded-xl border flex items-center justify-center shrink-0 ${t.iconWrap}`}>{icon}</div>
+        <span className="min-w-0 truncate text-[11px] sm:text-xs font-bold text-slate-500 uppercase tracking-wider">{label}</span>
       </div>
-      <div className="my-2">
+      <div className="mt-2.5">
         <div className="flex items-baseline gap-1.5">
-          <span className="text-2xl sm:text-3xl font-extrabold tracking-tight tabular-nums">{value}</span>
-          <span className="text-xs sm:text-sm font-bold text-slate-500">{unit}</span>
+          <span className="text-2xl sm:text-3xl font-extrabold leading-none tracking-tight tabular-nums text-slate-900">{value}</span>
+          <span className="text-xs sm:text-sm font-bold text-slate-400">{unit}</span>
         </div>
         <p className="text-xs text-slate-500 font-medium mt-0.5 truncate">{sub}</p>
       </div>
-      <div className="pt-2 border-t border-slate-100">
+      <div className="mt-2.5 border-t border-slate-100 pt-2">
         <Link href={href} className={`text-xs font-bold text-slate-700 flex items-center justify-between group transition-colors ${t.ctaHover}`}>
           <span>{cta}</span>
           <ArrowRight className="w-3.5 h-3.5 text-slate-400 group-hover:translate-x-0.5 transition-all" />
@@ -502,7 +521,7 @@ function SectionCard({
 }) {
   const t = METRIC_TONE_STYLES[tone];
   return (
-    <div className="bg-white/95 border border-slate-200/90 rounded-2xl p-3.5 sm:p-4 shadow-2xs">
+    <div className="portal-card p-3.5 sm:p-4">
       <div className="flex items-center justify-between gap-2 pb-2.5 border-b border-slate-100">
         <div className="flex items-center gap-2.5 min-w-0">
           <div className={`w-8 h-8 rounded-xl border flex items-center justify-center shrink-0 ${t.iconWrap}`}>{icon}</div>

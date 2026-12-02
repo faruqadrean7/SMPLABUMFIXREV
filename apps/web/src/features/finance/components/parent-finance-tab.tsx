@@ -183,7 +183,7 @@ export function ParentFinanceTab({ childId }: { childId: string }) {
 
   if (isLoading) {
     return (
-      <div className="min-h-[250px] flex items-center justify-center bg-white rounded-2xl border border-slate-200">
+      <div className="min-h-[250px] flex items-center justify-center rounded-2xl bg-white shadow-sm shadow-slate-900/5 ring-1 ring-slate-900/5">
         <LoadingSpinner label="Memuat data tagihan & riwayat keuangan..." size="lg" />
       </div>
     );
@@ -203,7 +203,7 @@ export function ParentFinanceTab({ childId }: { childId: string }) {
     <div className="space-y-6">
       {/* Panel Panduan & Cara Pembayaran Pihak Ketiga */}
       {paymentProviders.length > 0 && (
-        <Card className="border-blue-100 bg-blue-50/40">
+        <Card className="border-emerald-100 bg-emerald-50/40">
           <CardHeader className="pb-2">
             <CardTitle className="text-sm font-bold text-slate-900 flex items-center gap-2">
               <BookOpen className="h-4 w-4 text-brand-blue" />
@@ -216,7 +216,7 @@ export function ParentFinanceTab({ childId }: { childId: string }) {
           <CardContent className="pt-0">
             <div className="space-y-3 mt-1">
               {paymentProviders.map((p) => (
-                <div key={p.id} className="p-3 bg-white rounded-xl border border-blue-100 text-xs shadow-2xs space-y-1.5">
+                <div key={p.id} className="p-3 bg-white rounded-xl border border-emerald-100 text-xs shadow-2xs space-y-1.5">
                   <div className="font-bold text-slate-900 text-sm flex items-center justify-between">
                     <span>{p.name}</span>
                     {p.info_url && (
@@ -287,7 +287,7 @@ export function ParentFinanceTab({ childId }: { childId: string }) {
                     {inv.va_number && (
                       <div className="mt-2 flex items-center gap-2">
                         <span className="text-xs text-slate-600 font-semibold">Nomor Virtual Account (VA):</span>
-                        <span className="font-mono font-bold text-sm bg-blue-50 text-brand-blue px-2.5 py-0.5 rounded-md border border-blue-200">
+                        <span className="font-mono font-bold text-sm bg-emerald-50 text-brand-blue px-2.5 py-0.5 rounded-md border border-emerald-200">
                           {inv.va_number}
                         </span>
                         <Button
@@ -644,7 +644,7 @@ export function ParentFinanceTab({ childId }: { childId: string }) {
                 </div>
               </div>
 
-              <div className="p-3 bg-blue-50/50 rounded-lg border border-blue-100 space-y-1">
+              <div className="p-3 bg-emerald-50/50 rounded-lg border border-emerald-100 space-y-1">
                 <span className="text-slate-500 block">Jumlah Uang:</span>
                 <div className="text-lg font-bold text-slate-900">{formatRupiah(receiptData.amount)}</div>
                 <div className="italic text-slate-700 font-medium capitalize">

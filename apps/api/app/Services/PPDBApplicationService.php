@@ -29,7 +29,7 @@ class PPDBApplicationService
         $user = $request->user();
         $isAdmin = $user->hasPermission('ppdb.applicant.read');
 
-        $query = Applicant::with(['wave', 'track', 'parents']);
+        $query = Applicant::with(['wave', 'track', 'parents', 'reRegistration', 'documents']);
 
         if (! $isAdmin) {
             // Applicant only sees their own applications
@@ -59,7 +59,32 @@ class PPDBApplicationService
             });
         }
 
-        $perPage = max(1, min(100, (int) $request->query('limit', 15)));
+        // Tahap pipeline 4 tahap (dipakai menu admin PPDB).
+        if ($request->filled('stage')) {
+            switch ($request->query('stage')) {
+                case 'payment':
+                    $query->where(function ($q) {
+                        $q->where('payment_status', '!=', 'verified')->orWhereNull('payment_status');
+                    })->whereNull('user_id');
+                    break;
+                case 'selection':
+                    $query->whereNotNull('user_id')
+                        ->whereNotIn('status', ['selected', 're_registration_submitted', 'revision', 'accepted_final', 'enrolled', 'rejected']);
+                    break;
+                case 're_registration':
+                    $query->whereNotNull('user_id')
+                        ->whereIn('status', ['selected', 're_registration_submitted', 'revision']);
+                    break;
+                case 'activation':
+                    $query->where('status', 'accepted_final');
+                    break;
+                case 'enrolled':
+                    $query->where('status', 'enrolled');
+                    break;
+            }
+        }
+
+        $perPage = max(1, min(200, (int) $request->query('limit', 15)));
 
         return $query->orderBy('created_at', 'desc')->paginate($perPage);
     }
@@ -76,6 +101,7 @@ class PPDBApplicationService
             'wave',
             'track.requirements',
             'parents',
+            'reRegistration',
             'documents.file',
             'documents.verifier',
             'statusHistory.actor',

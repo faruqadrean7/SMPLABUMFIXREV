@@ -8,6 +8,7 @@ use App\Models\GradeLevel;
 use App\Models\Subject;
 use App\Models\TeachingMaterial;
 use App\Models\User;
+use App\Services\Storage\FileStorageService;
 use App\Support\PaginationHelper;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Http\Request;
@@ -409,6 +410,13 @@ class TeachingMaterialService
     protected function authorizeFileAttachmentOwnership(string $fileId, User $user): void
     {
         $file = File::findOrFail($fileId);
+        if (empty($file->object_key)) {
+            throw new HttpException(404, 'Berkas tidak ditemukan atau tidak tersedia.');
+        }
+
+        if (app(FileStorageService::class)->isSensitiveDomainFile($file)) {
+            throw new HttpException(403, 'Akses ditolak: Berkas modul sensitif tidak dapat ditautkan melalui jalur ini.');
+        }
 
         if (! $user->hasRole('super_admin') && ! empty($file->school_id) && (string) $file->school_id !== (string) $user->school_id) {
             throw new HttpException(403, 'Akses ditolak: Berkas berada di luar sekolah penugasan Anda.');
@@ -418,7 +426,7 @@ class TeachingMaterialService
             return;
         }
 
-        if ((string) $file->owner_id !== (string) $user->id) {
+        if (empty($file->owner_id) || (string) $file->owner_id !== (string) $user->id) {
             throw new HttpException(403, 'Akses ditolak: Anda tidak berwenang melampirkan berkas milik pengguna lain.');
         }
     }

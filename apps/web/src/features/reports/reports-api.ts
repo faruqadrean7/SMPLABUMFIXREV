@@ -5,6 +5,14 @@ import {
   ReportType,
   ReportFilterParams,
   ReportResponse,
+  ExecutiveFilterOptions,
+  ExecutiveTrends,
+  ApprovalQueue,
+  AlertCenterData,
+  ActivityFeedData,
+  DashboardFilterParams,
+  DrilldownMetric,
+  DrilldownResponse,
 } from './types';
 
 export const reportsApi = {
@@ -14,6 +22,61 @@ export const reportsApi = {
 
   getExecutiveDashboard: async (): Promise<ApiResponse<ExecutiveDashboardData>> => {
     const res = await apiClient.get<ApiResponse<ExecutiveDashboardData>>('/dashboard/executive');
+    return res.data;
+  },
+
+  getExecutiveOverview: async (params?: { school_id?: string; academic_year_id?: string; semester_id?: string }): Promise<ApiResponse<Pick<ExecutiveDashboardData, 'cbt_live' | 'master_summary' | 'cached_at'>>> => {
+    const res = await apiClient.get<ApiResponse<Pick<ExecutiveDashboardData, 'cbt_live' | 'master_summary' | 'cached_at'>>>('/dashboard/executive/overview', { params });
+    return res.data;
+  },
+
+  getExecutiveAttendance: async (params?: { school_id?: string; academic_year_id?: string; semester_id?: string }): Promise<ApiResponse<ExecutiveDashboardData['attendance_today']>> => {
+    const res = await apiClient.get<ApiResponse<ExecutiveDashboardData['attendance_today']>>('/dashboard/executive/attendance', { params });
+    return res.data;
+  },
+
+  getExecutiveAcademic: async (params?: { school_id?: string; academic_year_id?: string; semester_id?: string }): Promise<ApiResponse<Pick<ExecutiveDashboardData, 'syllabus_completion' | 'teacher_grading_completion' | 'grades_by_grade_level'>>> => {
+    const res = await apiClient.get<ApiResponse<Pick<ExecutiveDashboardData, 'syllabus_completion' | 'teacher_grading_completion' | 'grades_by_grade_level'>>>('/dashboard/executive/academic', { params });
+    return res.data;
+  },
+
+  getExecutiveApprovals: async (params?: DashboardFilterParams & { per_page?: number }): Promise<ApiResponse<ApprovalQueue>> => {
+    const res = await apiClient.get<ApiResponse<ApprovalQueue>>('/dashboard/executive/approvals', { params });
+    return res.data;
+  },
+
+  getExecutiveFilters: async (): Promise<ApiResponse<ExecutiveFilterOptions>> => {
+    const res = await apiClient.get<ApiResponse<ExecutiveFilterOptions>>('/dashboard/executive/filters');
+    return res.data;
+  },
+
+  getExecutiveTrends: async (params?: DashboardFilterParams & { days?: number }): Promise<ApiResponse<ExecutiveTrends>> => {
+    const res = await apiClient.get<ApiResponse<ExecutiveTrends>>('/dashboard/executive/trends', { params });
+    return res.data;
+  },
+
+  reviewApproval: async (id: string, payload: { action: 'approve' | 'reject'; notes?: string }) => {
+    const res = await apiClient.post(`/approvals/${id}/review`, payload);
+    return res.data;
+  },
+
+  getExecutiveAlerts: async (params?: DashboardFilterParams): Promise<ApiResponse<AlertCenterData>> => {
+    const res = await apiClient.get<ApiResponse<AlertCenterData>>('/dashboard/executive/alerts', { params });
+    return res.data;
+  },
+
+  getExecutiveActivity: async (params?: DashboardFilterParams & { page?: number; per_page?: number; action?: string; entity?: string }): Promise<ApiResponse<ActivityFeedData>> => {
+    const res = await apiClient.get<ApiResponse<ActivityFeedData>>('/dashboard/executive/activity', { params });
+    return res.data;
+  },
+
+  getExecutiveDrilldown: async (
+    metric: DrilldownMetric,
+    params?: DashboardFilterParams & { page?: number; per_page?: number }
+  ): Promise<ApiResponse<DrilldownResponse>> => {
+    const res = await apiClient.get<ApiResponse<DrilldownResponse>>('/dashboard/executive/drilldown', {
+      params: { ...params, metric },
+    });
     return res.data;
   },
 

@@ -4,9 +4,11 @@ use App\Http\Controllers\Api\V1\PPDBAccountController;
 use App\Http\Controllers\Api\V1\PPDBApplicationController;
 use App\Http\Controllers\Api\V1\PPDBDocumentController;
 use App\Http\Controllers\Api\V1\PPDBEnrollmentController;
+use App\Http\Controllers\Api\V1\PPDBInitialFlowController;
 use App\Http\Controllers\Api\V1\PPDBReceiptAndStatsController;
 use App\Http\Controllers\Api\V1\PPDBRequirementController;
 use App\Http\Controllers\Api\V1\PPDBResultController;
+use App\Http\Controllers\Api\V1\PPDBScheduleController;
 use App\Http\Controllers\Api\V1\PPDBSelectionController;
 use App\Http\Controllers\Api\V1\PPDBTrackController;
 use App\Http\Controllers\Api\V1\PPDBVerificationController;
@@ -21,6 +23,9 @@ Route::get('/public/ppdb/waves/active', [PPDBWaveController::class, 'active']);
 Route::get('/public/ppdb/waves/{id}', [PPDBWaveController::class, 'publicShow']);
 Route::get('/public/ppdb/tracks', [PPDBTrackController::class, 'publicIndex']);
 Route::get('/public/ppdb/tracks/{id}', [PPDBTrackController::class, 'publicShow']);
+
+// Jadwal PPDB global (tampil di landing publik & dashboard calon siswa)
+Route::get('/public/ppdb/schedule', [PPDBScheduleController::class, 'publicShow']);
 
 // =========================================================================
 // BE-PPDB-07: PPDB - Pengumuman Hasil Seleksi Publik
@@ -45,6 +50,10 @@ Route::middleware(['auth:sanctum', 'permission:ppdb.wave.manage'])->group(functi
     Route::post('/ppdb/tracks', [PPDBTrackController::class, 'store']);
     Route::put('/ppdb/tracks/{id}', [PPDBTrackController::class, 'update']);
     Route::delete('/ppdb/tracks/{id}', [PPDBTrackController::class, 'destroy']);
+
+    // Jadwal PPDB global
+    Route::get('/ppdb/schedule', [PPDBScheduleController::class, 'show']);
+    Route::put('/ppdb/schedule', [PPDBScheduleController::class, 'update']);
 
     // Requirements
     Route::get('/ppdb/requirements', [PPDBRequirementController::class, 'index']);
@@ -114,4 +123,23 @@ Route::middleware('auth:sanctum')->group(function () {
     // =====================================================================
     Route::get('/ppdb/applications/{id}/receipt', [PPDBReceiptAndStatsController::class, 'receipt']);
     Route::get('/ppdb/stats', [PPDBReceiptAndStatsController::class, 'stats']);
+
+    // =====================================================================
+    // PPDB Flow Baru 4 Tahap: Pendaftaran Awal, Seleksi, Daftar Ulang, & Bukti Bayar
+    // =====================================================================
+    Route::get('/ppdb/student/selection-dashboard', [PPDBInitialFlowController::class, 'studentSelectionDashboard']);
+    Route::post('/ppdb/applications/{id}/re-registration-data', [PPDBInitialFlowController::class, 'submitReRegistrationData']);
+    Route::get('/ppdb/applications/{id}/payment-proof/{type}', [PPDBInitialFlowController::class, 'downloadPaymentProof'])
+        ->whereIn('type', ['initial', 're-registration']);
+
+    Route::post('/ppdb/applications/{id}/issue-account', [PPDBInitialFlowController::class, 'adminIssueAccount'])
+        ->middleware('permission:ppdb.applicant.verify');
+    Route::patch('/ppdb/applications/{id}/selection-stage', [PPDBInitialFlowController::class, 'adminUpdateSelection'])
+        ->middleware('permission:ppdb.selection.run');
+    Route::patch('/ppdb/applications/{id}/re-registration/verify', [PPDBInitialFlowController::class, 'adminVerifyReRegistration'])
+        ->middleware('permission:ppdb.applicant.verify');
 });
+
+// Pendaftaran Awal Publik (tanpa login) & Daftar Program Tetap
+Route::get('/public/ppdb/programs', [PPDBInitialFlowController::class, 'fixedPrograms']);
+Route::post('/public/ppdb/initial-register', [PPDBInitialFlowController::class, 'publicRegister'])->middleware('throttle:20,5');

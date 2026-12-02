@@ -1,0 +1,275 @@
+<?php
+
+namespace App\Http\Controllers\Api\V1;
+
+use App\Http\Controllers\Controller;
+use App\Models\Applicant;
+use App\Models\File;
+use App\Services\PPDBInitialFlowService;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Storage;
+use Symfony\Component\HttpFoundation\StreamedResponse;
+use Symfony\Component\HttpKernel\Exception\HttpException;
+
+class PPDBInitialFlowController extends Controller
+{
+    public function __construct(
+        protected PPDBInitialFlowService $service
+    ) {}
+
+    /**
+     * Daftar program tetap SMP LAB Malang untuk dropdown publik & admin.
+     */
+    public function fixedPrograms(): JsonResponse
+    {
+        $items = collect(PPDBInitialFlowService::FIXED_PROGRAMS)
+            ->map(fn (string $label, string $code) => ['code' => $code, 'label' => $label])
+            ->values();
+
+        return response()->json(['data' => $items]);
+    }
+
+    /**
+     * Tahap 1: Pendaftaran awal calon siswa (tanpa login) + upload bukti bayar formulir.
+     */
+    public function publicRegister(Request $request): JsonResponse
+    {
+        $validated = $request->validate([
+            'full_name' => ['required', 'string', 'max:200'],
+            'nis' => ['required', 'string', 'max:50'],
+            'origin_school' => ['required', 'string', 'max:200'],
+            'program_choice' => ['required', 'string', 'in:reguler,tahfidz,icp,inklusi,Reguler,Tahfidz,ICP,Inklusi'],
+            'whatsapp_number' => ['required', 'string', 'max:30'],
+            'payment_proof' => ['required', 'file', 'mimes:jpg,jpeg,png,pdf', 'max:5120'],
+            'wave_id' => ['nullable', 'uuid'],
+            'track_id' => ['nullable', 'uuid'],
+        ]);
+
+        $data = $this->service->publicRegister($validated, $request->file('payment_proof'), $request);
+
+        return response()->json([
+            'message' => 'Pendaftaran awal berhasil dikirim. Admin akan memverifikasi pembayaran dan mengirimkan akun melalui WhatsApp.',
+            'data' => $data,
+        ], 201);
+    }
+
+    /**
+     * Tahap 1 (Admin): Verifikasi bukti pembayaran awal, buat/kirim ulang akun calon siswa via WA.
+     */
+    public function adminIssueAccount(Request $request, string $id): JsonResponse
+    {
+        $validated = $request->validate([
+            'action' => ['nullable', 'in:approve,reject'],
+            'reject_reason' => ['required_if:action,reject', 'nullable', 'string', 'max:500'],
+        ], [
+            'reject_reason.required_if' => 'Alasan penolakan bukti pembayaran wajib diisi.',
+        ]);
+
+        $data = $this->service->adminVerifyPaymentAndIssueAccount($id, $validated, $request);
+
+        $message = ($validated['action'] ?? 'approve') === 'reject'
+            ? 'Bukti pembayaran formulir ditolak dan catatan perbaikan telah disiapkan.'
+            : 'Pembayaran formulir diverifikasi, akun calon siswa diterbitkan dan siap dikirim via WhatsApp.';
+
+        return response()->json([
+            'message' => $message,
+            'data' => $data,
+        ]);
+    }
+
+    /**
+     * Tahap 2 (Admin): Atur jadwal ujian & wawancara, input nilai seleksi, serta tetapkan hasil seleksi.
+     */
+    public function adminUpdateSelection(Request $request, string $id): JsonResponse
+    {
+        $validated = $request->validate([
+            'exam_schedule_at' => ['nullable', 'date'],
+            'exam_location' => ['nullable', 'string', 'max:200'],
+            'interview_schedule_at' => ['nullable', 'date'],
+            'interview_location' => ['nullable', 'string', 'max:200'],
+            'selection_status' => ['required', 'in:pending,scheduled,passed,failed'],
+            'exam_score' => ['nullable', 'numeric', 'min:0', 'max:100'],
+            'interview_score' => ['nullable', 'numeric', 'min:0', 'max:100'],
+            'program_test_score' => ['nullable', 'numeric', 'min:0', 'max:100'],
+            'final_selection_score' => ['nullable', 'numeric', 'min:0', 'max:100'],
+            'selection_notes' => ['nullable', 'string', 'max:1000'],
+        ], [
+            'exam_score.min' => 'Nilai ujian minimal 0.',
+            'exam_score.max' => 'Nilai ujian maksimal 100.',
+            'interview_score.min' => 'Nilai wawancara minimal 0.',
+            'interview_score.max' => 'Nilai wawancara maksimal 100.',
+            'program_test_score.min' => 'Nilai tes program minimal 0.',
+            'program_test_score.max' => 'Nilai tes program maksimal 100.',
+            'final_selection_score.min' => 'Nilai akhir seleksi minimal 0.',
+            'final_selection_score.max' => 'Nilai akhir seleksi maksimal 100.',
+        ]);
+
+        $data = $this->service->adminUpdateSelection($id, $validated, $request);
+
+        return response()->json([
+            'message' => 'Jadwal, nilai ujian, dan status seleksi berhasil diperbarui.',
+            'data' => $data,
+        ]);
+    }
+
+    /**
+     * Tahap 2 & 3 (Calon Siswa): Dashboard calon siswa (jadwal, status seleksi, daftar ulang).
+     */
+    public function studentSelectionDashboard(Request $request): JsonResponse
+    {
+        $data = $this->service->studentSelectionDashboard($request);
+
+        return response()->json(['data' => $data]);
+    }
+
+    /**
+     * Tahap 3 (Calon Siswa): Simpan draf / kirim data lengkap 5 kategori + bukti pembayaran daftar ulang.
+     */
+    public function submitReRegistrationData(Request $request, string $id): JsonResponse
+    {
+        // Mendukung payload JSON langsung maupun multipart/form-data (payload string JSON + payment_proof file)
+        $payload = $request->all();
+        foreach (['personal', 'parents', 'origin_school', 'grades'] as $jsonField) {
+            if (isset($payload[$jsonField]) && is_string($payload[$jsonField])) {
+                $decoded = json_decode($payload[$jsonField], true);
+                if (json_last_error() === JSON_ERROR_NONE) {
+                    $payload[$jsonField] = $decoded;
+                }
+            }
+        }
+        $request->merge($payload);
+
+        $validated = $request->validate([
+            'is_draft' => ['nullable', 'boolean'],
+            'notes' => ['nullable', 'string', 'max:1000'],
+            'payment_amount' => ['nullable', 'numeric', 'min:0'],
+            'payment_proof' => ['nullable', 'file', 'mimes:jpg,jpeg,png,pdf', 'max:5120'],
+            'personal' => ['nullable', 'array'],
+            'personal.full_name' => ['nullable', 'string', 'max:200'],
+            'personal.nik' => ['nullable', 'string', 'max:30'],
+            'personal.kk_number' => ['nullable', 'string', 'max:30'],
+            'personal.nisn' => ['nullable', 'string', 'max:30'],
+            'personal.gender' => ['nullable', 'in:L,P'],
+            'personal.birth_place' => ['nullable', 'string', 'max:100'],
+            'personal.birth_date' => ['nullable', 'date'],
+            'personal.religion' => ['nullable', 'string', 'max:50'],
+            'personal.phone' => ['nullable', 'string', 'max:30'],
+            'personal.whatsapp_number' => ['nullable', 'string', 'max:30'],
+            'personal.email' => ['nullable', 'email', 'max:150'],
+            'personal.nationality' => ['nullable', 'string', 'max:50'],
+            'personal.child_order' => ['nullable', 'integer', 'min:1', 'max:30'],
+            'personal.siblings_count' => ['nullable', 'integer', 'min:0', 'max:30'],
+            'personal.living_with' => ['nullable', 'string', 'max:50'],
+            'personal.address' => ['nullable', 'string', 'max:500'],
+            'personal.rt_rw' => ['nullable', 'string', 'max:20'],
+            'personal.village' => ['nullable', 'string', 'max:100'],
+            'personal.district' => ['nullable', 'string', 'max:100'],
+            'personal.city' => ['nullable', 'string', 'max:100'],
+            'personal.province' => ['nullable', 'string', 'max:100'],
+            'personal.postal_code' => ['nullable', 'string', 'max:15'],
+            'parents' => ['nullable', 'array'],
+            'parents.*.parent_type' => ['required_with:parents', 'in:ayah,ibu,wali'],
+            'parents.*.name' => ['required_with:parents', 'string', 'max:200'],
+            'parents.*.nik' => ['nullable', 'string', 'max:30'],
+            'parents.*.gender' => ['nullable', 'in:L,P'],
+            'parents.*.birth_place' => ['nullable', 'string', 'max:100'],
+            'parents.*.birth_date' => ['nullable', 'date'],
+            'parents.*.education' => ['nullable', 'string', 'max:50'],
+            'parents.*.occupation' => ['nullable', 'string', 'max:100'],
+            'parents.*.income_range' => ['nullable', 'string', 'max:100'],
+            'parents.*.phone' => ['nullable', 'string', 'max:30'],
+            'parents.*.whatsapp_number' => ['nullable', 'string', 'max:30'],
+            'parents.*.email' => ['nullable', 'email', 'max:150'],
+            'parents.*.address' => ['nullable', 'string', 'max:500'],
+            'parents.*.work_address' => ['nullable', 'string', 'max:500'],
+            'parents.*.is_alive' => ['nullable', 'boolean'],
+            'parents.*.is_primary_contact' => ['nullable', 'boolean'],
+            'origin_school' => ['nullable', 'array'],
+            'origin_school.school_name' => ['nullable', 'string', 'max:200'],
+            'origin_school.npsn' => ['nullable', 'string', 'max:30'],
+            'origin_school.school_address' => ['nullable', 'string', 'max:500'],
+            'origin_school.graduation_year' => ['nullable', 'integer', 'min:2010', 'max:2100'],
+            'origin_school.ijazah_number' => ['nullable', 'string', 'max:100'],
+            'origin_school.skhun_number' => ['nullable', 'string', 'max:100'],
+            'grades' => ['nullable', 'array'],
+        ]);
+
+        $result = $this->service->submitReRegistrationCompleteData(
+            $id,
+            $validated,
+            $request->file('payment_proof'),
+            $request
+        );
+
+        return response()->json([
+            'message' => ($validated['is_draft'] ?? false)
+                ? 'Draf data daftar ulang berhasil disimpan.'
+                : 'Data lengkap daftar ulang berhasil dikirim untuk diverifikasi admin.',
+            'data' => $result,
+        ]);
+    }
+
+    /**
+     * Tahap 3 (Admin): Verifikasi daftar ulang (data lengkap, berkas, & bayar daftar ulang).
+     */
+    public function adminVerifyReRegistration(Request $request, string $id): JsonResponse
+    {
+        $validated = $request->validate([
+            'decision' => ['required', 'in:approve,revision'],
+            'notes' => ['nullable', 'string', 'max:1000'],
+            'reject_payment' => ['nullable', 'boolean'],
+        ]);
+
+        $result = $this->service->adminVerifyReRegistration($id, $validated, $request);
+
+        return response()->json([
+            'message' => $validated['decision'] === 'approve'
+                ? 'Daftar ulang diverifikasi. Siswa dinyatakan resmi diterima dan siap aktivasi akun.'
+                : 'Permintaan revisi daftar ulang berhasil dikirim ke calon siswa.',
+            'data' => $result,
+        ]);
+    }
+
+    /**
+     * Download/preview bukti pembayaran (formulir awal atau daftar ulang) secara terproteksi.
+     */
+    public function downloadPaymentProof(Request $request, string $id, string $type): StreamedResponse
+    {
+        $actor = $request->user();
+        $applicant = Applicant::with(['wave', 'paymentProofFile', 'reRegistration.paymentProofFile'])->findOrFail($id);
+
+        if ($applicant->user_id !== $actor->id) {
+            if (! $actor->hasPermission('ppdb.applicant.verify')) {
+                throw new HttpException(403, 'Anda tidak memiliki izin mengakses bukti pembayaran ini.');
+            }
+            if (
+                ! $actor->hasRole('super_admin')
+                && ! empty($actor->school_id)
+                && ! empty($applicant->wave?->school_id)
+                && (string) $applicant->wave->school_id !== (string) $actor->school_id
+            ) {
+                throw new HttpException(403, 'Akses ditolak: Pendaftar berada di luar sekolah penugasan Anda.');
+            }
+        }
+
+        /** @var File|null $file */
+        $file = $type === 're-registration'
+            ? $applicant->reRegistration?->paymentProofFile
+            : $applicant->paymentProofFile;
+
+        if (! $file) {
+            throw new HttpException(404, 'Bukti pembayaran tidak ditemukan.');
+        }
+
+        $disk = in_array($file->bucket, ['private', 'public', 'local'], true) ? $file->bucket : 'private';
+        $objectKey = (string) $file->object_key;
+        if ($objectKey === '' || ! Storage::disk($disk)->exists($objectKey)) {
+            throw new HttpException(404, 'Berkas bukti pembayaran tidak tersedia di penyimpanan.');
+        }
+
+        return Storage::disk($disk)->response($objectKey, basename($objectKey), [
+            'Content-Type' => $file->mime_type ?: 'application/octet-stream',
+        ]);
+    }
+}

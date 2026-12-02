@@ -9,10 +9,13 @@ import {
   Award,
   ArrowRight,
   BookOpen,
+  CalendarDays,
   ChevronRight,
   GraduationCap,
   HeartHandshake,
+  Megaphone,
   Sparkles,
+  UserRound,
   Users,
 } from 'lucide-react';
 import { useGuardian } from '@/lib/guardian-context';
@@ -28,6 +31,39 @@ function formatDate(value?: string): string {
   if (Number.isNaN(d.getTime())) return value;
   return d.toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' });
 }
+
+/**
+ * Tema kartu mengikuti palet dashboard orang tua:
+ * hijau tua untuk struktur, aksen per modul (hijau, biru, oranye, ungu).
+ */
+const TONE = {
+  emerald: {
+    chip: 'bg-emerald-50 text-emerald-700 border-emerald-200',
+    blob: 'bg-emerald-100/70',
+    link: 'text-emerald-700 hover:text-emerald-800',
+    bar: 'bg-emerald-500',
+  },
+  sky: {
+    chip: 'bg-sky-50 text-sky-700 border-sky-200',
+    blob: 'bg-sky-100/70',
+    link: 'text-sky-700 hover:text-sky-800',
+    bar: 'bg-sky-500',
+  },
+  amber: {
+    chip: 'bg-orange-50 text-orange-700 border-orange-200',
+    blob: 'bg-orange-100/70',
+    link: 'text-orange-700 hover:text-orange-800',
+    bar: 'bg-orange-500',
+  },
+  violet: {
+    chip: 'bg-violet-50 text-violet-700 border-violet-200',
+    blob: 'bg-violet-100/70',
+    link: 'text-violet-700 hover:text-violet-800',
+    bar: 'bg-violet-500',
+  },
+} as const;
+
+type Tone = keyof typeof TONE;
 
 export function GuardianDashboardView() {
   const {
@@ -105,103 +141,95 @@ export function GuardianDashboardView() {
       label: 'Presensi & Izin',
       sub: attendancePct !== null ? `${attendancePct}% hadir` : 'Pantau harian',
       icon: CalendarCheck,
-      tone: 'bg-emerald-50 text-emerald-700 border-emerald-200',
+      tone: 'emerald' as Tone,
     },
     {
       href: '/ortu/nilai',
       label: 'Capaian Nilai',
       sub: `${gradedList.length} mapel`,
       icon: FileSpreadsheet,
-      tone: 'bg-indigo-50 text-indigo-700 border-indigo-200',
+      tone: 'sky' as Tone,
     },
     {
       href: '/ortu/biaya',
       label: 'Biaya & SPP',
       sub: outstandingFees.length === 0 ? 'Semua lunas' : `${outstandingFees.length} tagihan`,
       icon: Wallet,
-      tone: 'bg-amber-50 text-amber-700 border-amber-200',
+      tone: 'amber' as Tone,
     },
     {
       href: '/ortu/poin',
       label: 'Poin & Sikap',
       sub: `${prestasiCount} prestasi`,
       icon: Award,
-      tone: 'bg-violet-50 text-violet-700 border-violet-200',
+      tone: 'violet' as Tone,
     },
     {
       href: '/ortu/konseling',
       label: 'Konseling',
       sub: 'Wali kelas & BK',
       icon: HeartHandshake,
-      tone: 'bg-rose-50 text-rose-700 border-rose-200',
+      tone: 'emerald' as Tone,
     },
   ];
 
   return (
-    <div className="flex flex-col gap-3.5 text-slate-900 portal-fade-up">
-      {/* Hero + pemilih anak */}
-      <div className="ortu-hero relative overflow-hidden rounded-2xl p-4 sm:p-5 text-white shadow-md">
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute -right-10 -top-10 h-44 w-44 rounded-full bg-white/10 blur-xl"
-        />
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute right-24 -bottom-12 h-32 w-32 rounded-full bg-teal-300/15 blur-lg"
-        />
-        <div className="relative flex flex-col gap-3.5">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <div className="flex items-center gap-3.5 min-w-0">
-              {activeChild?.avatar_url ? (
-                <img
-                  src={activeChild.avatar_url}
-                  alt={activeChild.name}
-                  className="w-12 h-12 sm:w-14 sm:h-14 rounded-2xl object-cover border-2 border-white/40 shadow-xs shrink-0"
-                />
-              ) : (
-                <div className="w-12 h-12 sm:w-14 sm:h-14 rounded-2xl bg-white/15 border border-white/25 backdrop-blur-xs text-white font-extrabold flex items-center justify-center text-base sm:text-lg shrink-0 shadow-xs">
-                  {childInitials}
-                </div>
-              )}
-              <div className="min-w-0 flex-1">
-                <div className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-emerald-100 uppercase tracking-wider">
-                  <Sparkles className="w-3.5 h-3.5 text-amber-300" />
+    <div className="flex flex-col gap-4 text-slate-900 portal-fade-up">
+      {/* Banner sambutan */}
+      <div className="ortu-hero relative overflow-hidden rounded-2xl px-4 py-5 sm:px-6 sm:py-6 text-white shadow-lg shadow-emerald-900/10">
+        <div aria-hidden="true" className="pointer-events-none absolute -right-14 -top-16 h-56 w-56 rounded-full bg-white/10 blur-2xl" />
+        <div aria-hidden="true" className="pointer-events-none absolute right-16 -bottom-20 h-44 w-44 rounded-full bg-teal-300/20 blur-2xl" />
+        <div aria-hidden="true" className="pointer-events-none absolute right-6 bottom-0 hidden sm:block opacity-25">
+          <GraduationCap className="h-28 w-28" strokeWidth={1} />
+        </div>
+
+        <div className="relative flex flex-col gap-4">
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+            <div className="min-w-0">
+              <div className="flex items-center gap-1.5">
+                <span aria-hidden="true" className="h-0.5 w-6 rounded-full bg-amber-300" />
+                <p className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.14em] text-emerald-100">
+                  <Sparkles className="h-3.5 w-3.5 text-amber-300" aria-hidden="true" />
                   <span>Selamat datang, {guardian?.name || 'Wali Murid'}</span>
-                </div>
-                <h1 className="text-lg sm:text-xl font-extrabold tracking-tight truncate mt-0.5">
-                  {activeChild?.name}
-                </h1>
-                <div className="mt-1 flex flex-wrap items-center gap-1.5 text-xs text-emerald-50">
-                  <span className="px-2 py-0.5 rounded-full bg-white/15 border border-white/25 font-semibold">
-                    {activeChild?.class_name}
+                </p>
+              </div>
+
+              <h1 className="mt-1.5 truncate text-2xl font-extrabold tracking-tight sm:text-[28px]">
+                {activeChild?.name}
+              </h1>
+
+              <div className="mt-2.5 flex flex-wrap items-center gap-2 text-xs">
+                {activeChild?.class_name ? (
+                  <span className="rounded-full bg-white/15 px-2.5 py-1 font-semibold text-white ring-1 ring-white/25">
+                    {activeChild.class_name}
                   </span>
-                  {activeChild?.grade_level && (
-                    <span className="px-2 py-0.5 rounded-full bg-emerald-950/35 border border-white/15 font-medium">
-                      {activeChild.grade_level}
-                    </span>
-                  )}
-                  {activeChild?.homeroom_teacher && (
-                    <span className="text-emerald-100/90 truncate">
-                      &middot; Wali Kelas: {activeChild.homeroom_teacher}
-                    </span>
-                  )}
-                </div>
+                ) : null}
+                {activeChild?.grade_level ? (
+                  <span className="rounded-full bg-emerald-950/30 px-2.5 py-1 font-medium text-emerald-50 ring-1 ring-white/15">
+                    {activeChild.grade_level}
+                  </span>
+                ) : null}
+                {activeChild?.homeroom_teacher ? (
+                  <span className="text-emerald-50/90">
+                    Wali Kelas: <span className="font-semibold text-white">{activeChild.homeroom_teacher}</span>
+                  </span>
+                ) : null}
               </div>
             </div>
 
             <Link
               href={`/ortu/anak/${activeChildId}`}
-              className="self-start sm:self-center px-3.5 py-2 rounded-xl bg-white text-emerald-950 hover:bg-emerald-50 text-xs font-extrabold inline-flex items-center gap-1.5 shadow-xs shrink-0 transition-colors"
+              className="inline-flex shrink-0 items-center gap-1.5 self-start rounded-xl bg-white px-3.5 py-2 text-xs font-bold text-emerald-900 shadow-sm transition hover:bg-emerald-50 sm:self-center"
             >
-              <GraduationCap className="w-4 h-4 text-emerald-700" />
+              <GraduationCap className="h-4 w-4 text-emerald-700" aria-hidden="true" />
               <span>Profil &amp; Rapor</span>
             </Link>
           </div>
 
           {children.length > 1 && (
-            <div className="pt-3 border-t border-white/15 flex items-center gap-2 overflow-x-auto pb-0.5">
-              <span className="inline-flex items-center gap-1 text-[11px] font-bold text-emerald-100 uppercase tracking-wider shrink-0">
-                <Users className="w-3.5 h-3.5" />
+            <div className="flex items-center gap-2 overflow-x-auto border-t border-white/15 pt-3 pb-0.5">
+              <span className="inline-flex shrink-0 items-center gap-1 text-[11px] font-bold uppercase tracking-wider text-emerald-100">
+                <Users className="h-3.5 w-3.5" aria-hidden="true" />
                 Pilih Anak:
               </span>
               {children.map((c) => (
@@ -210,10 +238,10 @@ export function GuardianDashboardView() {
                   type="button"
                   onClick={() => setActiveChildId(c.id)}
                   className={
-                    'px-3 py-1.5 rounded-full text-xs font-bold border transition-colors shrink-0 ' +
+                    'shrink-0 rounded-full px-3 py-1.5 text-xs font-bold transition ' +
                     (c.id === activeChildId
-                      ? 'bg-white text-emerald-950 border-white shadow-xs'
-                      : 'bg-white/10 text-white border-white/25 hover:bg-white/20')
+                      ? 'bg-white text-emerald-900 shadow-sm'
+                      : 'bg-white/10 text-white ring-1 ring-white/25 hover:bg-white/20')
                   }
                 >
                   {c.name} ({c.class_name})
@@ -224,103 +252,158 @@ export function GuardianDashboardView() {
         </div>
       </div>
 
-      {/* Pintasan cepat mobile-first */}
-      <div className="flex sm:grid sm:grid-cols-3 lg:grid-cols-5 gap-2.5 overflow-x-auto pb-1 sm:pb-0 snap-x">
+      {/* Pintasan cepat */}
+      <div className="flex snap-x gap-2.5 overflow-x-auto pb-1 sm:grid sm:grid-cols-3 sm:overflow-visible sm:pb-0 lg:grid-cols-5">
         {quickLinks.map((q) => {
           const QIcon = q.icon;
+          const t = TONE[q.tone];
           return (
             <Link
               key={q.href}
               href={q.href}
-              className="snap-start shrink-0 min-w-[150px] sm:min-w-0 bg-white/95 border border-slate-200/90 rounded-xl p-2.5 shadow-2xs portal-card-hover flex items-center gap-2.5 group"
+              className="group flex min-w-[152px] shrink-0 snap-start items-center gap-2.5 portal-card portal-card-hover px-3 py-2.5 sm:min-w-0"
             >
-              <div className={`w-9 h-9 rounded-xl border flex items-center justify-center shrink-0 ${q.tone}`}>
-                <QIcon className="w-4 h-4" />
-              </div>
-              <div className="min-w-0 flex-1">
-                <p className="text-xs font-bold text-slate-900 truncate group-hover:text-emerald-800 transition-colors">
+              <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border ${t.chip}`}>
+                <QIcon className="h-4 w-4" aria-hidden="true" />
+              </span>
+              <span className="min-w-0 flex-1">
+                <span className="block truncate text-xs font-bold leading-tight text-slate-800 group-hover:text-emerald-800">
                   {q.label}
-                </p>
-                <p className="text-[11px] text-slate-500 truncate">{q.sub}</p>
-              </div>
+                </span>
+                <span className="block truncate text-[11px] text-slate-500">{q.sub}</span>
+              </span>
             </Link>
           );
         })}
       </div>
 
-      {/* Metrik ringkas anak aktif (live) */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-        <MetricCard
-          tone="indigo"
-          icon={<FileSpreadsheet className="w-4 h-4" />}
-          label="Rata-rata Nilai"
-          value={avgFinal !== null ? String(avgFinal) : '-'}
-          unit="/ 100"
-          sub={gradedList.length + ' mapel dinilai'}
-          progress={avgFinal !== null ? Math.min(100, Math.max(0, avgFinal)) : undefined}
-          href={`/ortu/anak/${activeChildId}`}
-          cta="Lihat rapor"
-        />
+      {/* Metrik ringkas */}
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <MetricCard
           tone="emerald"
-          icon={<CalendarCheck className="w-4 h-4" />}
+          icon={<FileSpreadsheet className="h-4 w-4" />}
+          label="Rata-rata Nilai"
+          value={avgFinal !== null ? String(avgFinal) : '–'}
+          unit={avgFinal !== null ? '/ 100' : ''}
+          sub={`${gradedList.length} mapel dinilai`}
+          progress={avgFinal !== null ? Math.min(100, Math.max(0, avgFinal)) : undefined}
+          href={`/ortu/anak/${activeChildId}`}
+          cta="Lihat Rapor"
+        />
+        <MetricCard
+          tone="sky"
+          icon={<CalendarCheck className="h-4 w-4" />}
           label="Kehadiran"
-          value={attendancePct !== null ? attendancePct + '%' : '-'}
+          value={attendancePct !== null ? `${attendancePct}%` : '–'}
           unit=""
-          sub={hadirCount + ' dari ' + attendanceDays.length + ' hari'}
+          sub={`${hadirCount} dari ${attendanceDays.length} hari`}
           progress={attendancePct !== null ? Math.min(100, Math.max(0, attendancePct)) : undefined}
           href="/ortu/presensi"
-          cta="Detail presensi"
+          cta="Detail Presensi"
         />
         <MetricCard
           tone="amber"
-          icon={<Wallet className="w-4 h-4" />}
+          icon={<Wallet className="h-4 w-4" />}
           label="Tagihan"
           value={String(outstandingFees.length)}
           unit="item"
           sub={outstandingFees.length === 0 ? 'Bebas tanggungan' : 'Perlu diselesaikan'}
           href="/ortu/biaya"
-          cta="Lihat tagihan"
+          cta="Lihat Tagihan"
         />
         <MetricCard
           tone="violet"
-          icon={<Award className="w-4 h-4" />}
+          icon={<Award className="h-4 w-4" />}
           label="Poin Sikap"
           value={String(prestasiCount)}
           unit="prestasi"
-          sub={pelanggaranCount + ' pelanggaran'}
+          sub={`${pelanggaranCount} pelanggaran`}
           href="/ortu/poin"
-          cta="Lihat poin"
+          cta="Lihat Poin"
         />
       </div>
 
-      {/* RUANG AMAN & LAPOR PERUNDUNGAN (FE-REPORT-02) */}
+      {/* Ruang aman & lapor perundungan (FE-REPORT-02) */}
       <SafetyCounselingCard role="guardian" />
 
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-3.5">
-        {/* Kiri: anak + nilai terbaru */}
-        <div className="lg:col-span-7 flex flex-col gap-3">
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
+        {/* Kolom utama */}
+        <div className="flex flex-col gap-4 lg:col-span-7">
           <SectionCard
             tone="emerald"
-            icon={<GraduationCap className="w-4 h-4" />}
-            title="Profil Akademik Anak"
-            subtitle={activeChild?.homeroom_teacher ? ('Wali kelas: ' + activeChild.homeroom_teacher) : undefined}
-            action={<Link href={`/ortu/anak/${activeChildId}`} className="text-xs font-bold text-emerald-800 hover:underline inline-flex items-center gap-1">Detail lengkap <ChevronRight className="w-3.5 h-3.5" /></Link>}
+            icon={<Megaphone className="h-4 w-4" />}
+            title="Pengumuman"
           >
-            <div className="grid grid-cols-2 gap-2 text-xs">
-              <Info label="NISN" value={activeChild?.nisn || '-'} />
-              <Info label="NIS" value={activeChild?.nis || '-'} />
-              <Info label="Kelas" value={activeChild?.class_name || '-'} />
-              <Info label="Fase" value={activeChild?.curriculum_phase || '-'} />
-            </div>
+            {announcementsQuery.isLoading ? (
+              <LoadingSpinner label="Memuat pengumuman..." size="sm" />
+            ) : announcements.length === 0 ? (
+              <EmptyState title="Belum ada pengumuman" description="Belum ada pengumuman terbaru dari sekolah." />
+            ) : (
+              <div className="space-y-3">
+                {announcements.map((ann) => (
+                  <article key={ann.id} className="rounded-xl bg-white p-3 ring-1 ring-slate-900/5">
+                    <div className="flex items-start gap-2">
+                      <span aria-hidden="true" className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-emerald-600" />
+                      <div className="min-w-0">
+                        <h3 className="text-sm font-bold leading-snug text-slate-900">{ann.title}</h3>
+                        <p className="mt-1 line-clamp-2 text-xs leading-relaxed text-slate-600">
+                          {ann.content || ann.body}
+                        </p>
+                        <p className="mt-1.5 inline-flex items-center gap-1 text-[11px] font-medium text-slate-500">
+                          <CalendarDays className="h-3 w-3" aria-hidden="true" />
+                          {formatDate(ann.publish_at || ann.published_at || ann.created_at)}
+                        </p>
+                      </div>
+                    </div>
+                  </article>
+                ))}
+              </div>
+            )}
           </SectionCard>
 
           <SectionCard
-            tone="indigo"
-            icon={<FileSpreadsheet className="w-4 h-4" />}
+            tone="amber"
+            icon={<Wallet className="h-4 w-4" />}
+            title="Status Tagihan"
+            subtitle="Administrasi keuangan sekolah"
+            action={
+              <Link href="/ortu/biaya" className="inline-flex items-center gap-1 text-xs font-bold text-orange-700 hover:text-orange-800">
+                Lihat Semua <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+              </Link>
+            }
+          >
+            {outstandingFees.length === 0 ? (
+              <EmptyState title="Bebas tanggungan" description="Tidak ada tagihan yang perlu diselesaikan saat ini." />
+            ) : (
+              <div className="space-y-2">
+                {outstandingFees.slice(0, 4).map((f) => (
+                  <div
+                    key={f.id}
+                    className="flex flex-wrap items-center justify-between gap-2 rounded-xl border-l-4 border-l-orange-500 bg-orange-50/40 px-3 py-2.5"
+                  >
+                    <div className="min-w-0">
+                      <h4 className="truncate text-sm font-bold text-slate-900">{f.item_name}</h4>
+                      <p className="text-[11px] text-slate-500">
+                        {f.period_label} &middot; {f.status}
+                      </p>
+                    </div>
+                    <span className="shrink-0 text-sm font-bold tabular-nums text-slate-900">{f.nominal_text}</span>
+                  </div>
+                ))}
+              </div>
+            )}
+          </SectionCard>
+
+          <SectionCard
+            tone="sky"
+            icon={<FileSpreadsheet className="h-4 w-4" />}
             title="Ringkasan Nilai Mata Pelajaran"
             subtitle="Nilai akhir per mapel semester berjalan"
-            action={<Link href={`/ortu/anak/${activeChildId}`} className="text-xs font-bold text-indigo-700 hover:underline inline-flex items-center gap-1">Semua nilai <ChevronRight className="w-3.5 h-3.5" /></Link>}
+            action={
+              <Link href={`/ortu/anak/${activeChildId}`} className="inline-flex items-center gap-1 text-xs font-bold text-sky-700 hover:text-sky-800">
+                Semua Nilai <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+              </Link>
+            }
           >
             {gradedList.length === 0 ? (
               <EmptyState title="Nilai belum tersedia" description="Guru belum menginput nilai untuk periode ini." />
@@ -330,22 +413,27 @@ export function GuardianDashboardView() {
                   const scorePct = Math.min(100, Math.max(0, g.final_score || 0));
                   const isTuntas = g.status === 'Tuntas';
                   return (
-                    <div key={g.subject_code} className="p-2.5 rounded-xl border border-slate-200 bg-white hover:border-indigo-200 transition-colors">
+                    <div key={g.subject_code} className="rounded-xl px-3 py-2.5 ring-1 ring-slate-900/5 transition hover:bg-slate-50">
                       <div className="flex items-center justify-between gap-2">
                         <div className="min-w-0">
-                          <p className="text-sm font-semibold text-slate-900 truncate">{g.subject_name}</p>
-                          <p className="text-[11px] text-slate-500 truncate">{g.teacher_name}</p>
+                          <p className="truncate text-sm font-semibold text-slate-900">{g.subject_name}</p>
+                          <p className="truncate text-[11px] text-slate-500">{g.teacher_name}</p>
                         </div>
-                        <div className="flex items-center gap-2 shrink-0">
+                        <div className="flex shrink-0 items-center gap-2">
                           <span className="text-sm font-extrabold tabular-nums text-slate-900">{g.final_score}</span>
-                          <span className={'px-2 py-0.5 rounded-md text-[10px] font-bold ' + (isTuntas ? 'bg-emerald-700 text-white' : 'bg-amber-600 text-white')}>
+                          <span
+                            className={
+                              'rounded-md px-2 py-0.5 text-[10px] font-bold ' +
+                              (isTuntas ? 'bg-emerald-600 text-white' : 'bg-orange-500 text-white')
+                            }
+                          >
                             {g.predicate}
                           </span>
                         </div>
                       </div>
-                      <div className="mt-2 h-1.5 w-full rounded-full bg-slate-100 overflow-hidden">
+                      <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-slate-100">
                         <div
-                          className={`h-full rounded-full ${isTuntas ? 'bg-emerald-500' : 'bg-amber-500'}`}
+                          className={`h-full rounded-full ${isTuntas ? 'bg-emerald-500' : 'bg-orange-500'}`}
                           style={{ width: `${scorePct}%` }}
                         />
                       </div>
@@ -357,48 +445,54 @@ export function GuardianDashboardView() {
           </SectionCard>
         </div>
 
-        {/* Kanan: tagihan + pengumuman */}
-        <div className="lg:col-span-5 flex flex-col gap-3">
+        {/* Kolom samping */}
+        <div className="flex flex-col gap-4 lg:col-span-5">
           <SectionCard
-            tone="amber"
-            icon={<Wallet className="w-4 h-4" />}
-            title="Status Tagihan"
-            subtitle="Administrasi keuangan sekolah"
-            action={<Link href="/ortu/biaya" className="text-xs font-bold text-amber-800 hover:underline">Kelola</Link>}
+            tone="emerald"
+            icon={<UserRound className="h-4 w-4" />}
+            title="Profil Akademik Anak"
+            action={
+              <Link href={`/ortu/anak/${activeChildId}`} className="inline-flex items-center gap-1 text-xs font-bold text-emerald-700 hover:text-emerald-800">
+                Detail Lengkap <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+              </Link>
+            }
           >
-            {outstandingFees.length === 0 ? (
-              <EmptyState title="Bebas tanggungan" description="Tidak ada tagihan yang perlu diselesaikan saat ini." />
-            ) : (
-              <div className="space-y-2">
-                {outstandingFees.slice(0, 4).map((f) => (
-                  <div key={f.id} className="p-2.5 rounded-xl border border-slate-200 bg-white border-l-4 border-l-amber-600 hover:bg-amber-50/30 transition-colors">
-                    <div className="flex flex-wrap items-center justify-between gap-1.5">
-                      <h4 className="text-xs font-bold truncate">{f.item_name}</h4>
-                      <span className="text-xs font-bold text-slate-900 font-mono shrink-0">{f.nominal_text}</span>
-                    </div>
-                    <p className="text-[11px] text-slate-500 mt-0.5">{f.period_label} &middot; {f.status}</p>
-                  </div>
-                ))}
+            <div className="flex items-center gap-3">
+              {activeChild?.avatar_url ? (
+                <img
+                  src={activeChild.avatar_url}
+                  alt={activeChild.name}
+                  className="h-12 w-12 rounded-full object-cover ring-2 ring-emerald-100"
+                />
+              ) : (
+                <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-emerald-600 text-sm font-extrabold text-white">
+                  {childInitials}
+                </div>
+              )}
+              <div className="min-w-0">
+                <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Peserta Didik</p>
+                <p className="truncate text-sm font-bold text-slate-900">
+                  {activeChild?.class_name} &bull; {activeChild?.grade_level}
+                </p>
+                <p className="truncate text-xs text-slate-500">{activeChild?.curriculum_phase}</p>
               </div>
-            )}
-          </SectionCard>
+            </div>
 
-          <SectionCard tone="violet" icon={<BookOpen className="w-4 h-4" />} title="Pengumuman Sekolah" subtitle="Informasi terbaru">
-            {announcementsQuery.isLoading ? (
-              <LoadingSpinner label="Memuat pengumuman..." size="sm" />
-            ) : announcements.length === 0 ? (
-              <EmptyState title="Belum ada pengumuman" description="Belum ada pengumuman terbaru dari sekolah." />
-            ) : (
-              <div className="space-y-2">
-                {announcements.map((ann) => (
-                  <div key={ann.id} className="p-2.5 rounded-xl border border-slate-200 bg-white border-l-4 border-l-emerald-700 hover:bg-slate-50/70 transition-colors">
-                    <span className="text-[11px] font-semibold text-slate-500 font-mono">{formatDate(ann.publish_at || ann.published_at || ann.created_at)}</span>
-                    <h4 className="text-xs font-bold mt-0.5 leading-snug">{ann.title}</h4>
-                    <p className="text-xs text-slate-600 mt-0.5 line-clamp-2">{ann.content || ann.body}</p>
-                  </div>
-                ))}
-              </div>
-            )}
+            <div className="mt-3 grid grid-cols-2 gap-2 border-t border-slate-100 pt-3">
+              <Info label="NISN" value={activeChild?.nisn || '-'} />
+              <Info label="NIS" value={activeChild?.nis || '-'} />
+            </div>
+            <div className="mt-2 grid grid-cols-2 gap-2 border-t border-slate-100 pt-3">
+              <Info label="Fase" value={activeChild?.curriculum_phase || '-'} />
+              <Info label="Kelas" value={activeChild?.class_name || '-'} />
+            </div>
+
+            {activeChild?.homeroom_teacher ? (
+              <p className="mt-3 flex items-center gap-1.5 border-t border-slate-100 pt-3 text-xs text-slate-600">
+                <BookOpen className="h-3.5 w-3.5 text-emerald-600" aria-hidden="true" />
+                Wali Kelas: <span className="font-semibold text-slate-800">{activeChild.homeroom_teacher}</span>
+              </p>
+            ) : null}
           </SectionCard>
         </div>
       </div>
@@ -408,41 +502,12 @@ export function GuardianDashboardView() {
 
 function Info({ label, value }: { label: string; value: string }) {
   return (
-    <div className="p-2.5 rounded-xl bg-slate-50/90 border border-slate-200/90">
-      <span className="text-[10px] font-bold text-slate-500 uppercase tracking-wider">{label}</span>
-      <p className="font-semibold text-slate-900 mt-0.5 truncate">{value}</p>
+    <div className="min-w-0">
+      <span className="block text-[10px] font-bold uppercase tracking-wider text-slate-400">{label}</span>
+      <p className="mt-0.5 truncate text-xs font-semibold text-slate-800">{value}</p>
     </div>
   );
 }
-
-const ORTU_TONE_STYLES = {
-  emerald: {
-    iconWrap: 'bg-emerald-50 text-emerald-700 border-emerald-200',
-    accentBorder: 'hover:border-emerald-300',
-    bar: 'bg-emerald-500',
-    ctaHover: 'hover:text-emerald-800 group-hover:text-emerald-800',
-  },
-  indigo: {
-    iconWrap: 'bg-indigo-50 text-indigo-700 border-indigo-200',
-    accentBorder: 'hover:border-indigo-300',
-    bar: 'bg-indigo-500',
-    ctaHover: 'hover:text-indigo-800 group-hover:text-indigo-800',
-  },
-  amber: {
-    iconWrap: 'bg-amber-50 text-amber-700 border-amber-200',
-    accentBorder: 'hover:border-amber-300',
-    bar: 'bg-amber-500',
-    ctaHover: 'hover:text-amber-800 group-hover:text-amber-800',
-  },
-  violet: {
-    iconWrap: 'bg-violet-50 text-violet-700 border-violet-200',
-    accentBorder: 'hover:border-violet-300',
-    bar: 'bg-violet-500',
-    ctaHover: 'hover:text-violet-800 group-hover:text-violet-800',
-  },
-} as const;
-
-type OrtuTone = keyof typeof ORTU_TONE_STYLES;
 
 function MetricCard({
   icon,
@@ -463,31 +528,37 @@ function MetricCard({
   progress?: number;
   href: string;
   cta: string;
-  tone?: OrtuTone;
+  tone?: Tone;
 }) {
-  const t = ORTU_TONE_STYLES[tone];
+  const t = TONE[tone];
   return (
-    <div className={`bg-white/95 border border-slate-200/90 rounded-2xl p-3.5 shadow-2xs portal-card-hover ${t.accentBorder} flex flex-col justify-between`}>
-      <div className="flex items-center justify-between gap-2 pb-2 border-b border-slate-100">
-        <span className="text-[11px] sm:text-xs font-bold text-slate-600 uppercase tracking-wider truncate">{label}</span>
-        <div className={`w-8 h-8 rounded-xl border flex items-center justify-center shrink-0 ${t.iconWrap}`}>{icon}</div>
+    <div className="portal-card portal-card-hover relative flex flex-col justify-between overflow-hidden p-3.5">
+      <div aria-hidden="true" className={`pointer-events-none absolute -right-8 -top-10 h-24 w-24 rounded-full ${t.blob}`} />
+
+      <div className="relative flex items-center gap-2">
+        <span className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border ${t.chip}`}>{icon}</span>
+        <span className="min-w-0 truncate text-[11px] font-bold uppercase tracking-wider text-slate-500 sm:text-xs">
+          {label}
+        </span>
       </div>
-      <div className="my-2">
+
+      <div className="relative mt-2.5">
         <div className="flex items-baseline gap-1">
-          <span className="text-2xl sm:text-3xl font-extrabold tracking-tight tabular-nums">{value}</span>
-          {unit && <span className="text-xs sm:text-sm font-bold text-slate-500">{unit}</span>}
+          <span className="text-2xl font-extrabold leading-none tracking-tight tabular-nums text-slate-900 sm:text-3xl">{value}</span>
+          {unit && <span className="text-xs font-bold text-slate-400">{unit}</span>}
         </div>
-        <p className="text-xs text-slate-500 font-medium mt-0.5 truncate">{sub}</p>
+        <p className="mt-0.5 truncate text-xs font-medium text-slate-500">{sub}</p>
         {typeof progress === 'number' && (
-          <div className="mt-2 h-1.5 w-full rounded-full bg-slate-100 overflow-hidden">
+          <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-slate-100">
             <div className={`h-full rounded-full ${t.bar}`} style={{ width: `${progress}%` }} />
           </div>
         )}
       </div>
-      <div className="pt-2 border-t border-slate-100">
-        <Link href={href} className={`text-xs font-bold text-slate-700 flex items-center justify-between group transition-colors ${t.ctaHover}`}>
+
+      <div className="relative mt-2.5 border-t border-slate-100 pt-2">
+        <Link href={href} className={`flex items-center justify-between text-xs font-bold ${t.link} transition`}>
           <span>{cta}</span>
-          <ArrowRight className="w-3.5 h-3.5 text-slate-400 group-hover:translate-x-0.5 transition-all" />
+          <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
         </Link>
       </div>
     </div>
@@ -506,23 +577,26 @@ function SectionCard({
   title: string;
   subtitle?: string;
   action?: React.ReactNode;
-  tone?: OrtuTone;
+  tone?: Tone;
   children: React.ReactNode;
 }) {
-  const t = ORTU_TONE_STYLES[tone];
+  const t = TONE[tone];
+
   return (
-    <div className="bg-white/95 border border-slate-200/90 rounded-2xl p-3.5 sm:p-4 shadow-2xs">
-      <div className="flex items-center justify-between gap-2 pb-2.5 border-b border-slate-100">
-        <div className="flex items-center gap-2.5 min-w-0">
-          <div className={`w-8 h-8 rounded-xl border flex items-center justify-center shrink-0 ${t.iconWrap}`}>{icon}</div>
+    <section className="portal-card overflow-hidden">
+      <header className="flex items-center justify-between gap-2 border-b border-slate-100 px-4 py-3">
+        <div className="flex min-w-0 items-center gap-2.5">
+          <span className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border ${t.chip}`}>
+            {icon}
+          </span>
           <div className="min-w-0">
-            <h2 className="text-sm font-bold tracking-tight truncate">{title}</h2>
-            {subtitle && <p className="text-xs text-slate-500 truncate">{subtitle}</p>}
+            <h2 className="truncate text-sm font-bold tracking-tight text-slate-900">{title}</h2>
+            {subtitle && <p className="truncate text-xs text-slate-500">{subtitle}</p>}
           </div>
         </div>
-        <div className="shrink-0">{action}</div>
-      </div>
-      <div className="mt-3">{children}</div>
-    </div>
+        {action ? <div className="shrink-0">{action}</div> : null}
+      </header>
+      <div className="p-3.5">{children}</div>
+    </section>
   );
 }

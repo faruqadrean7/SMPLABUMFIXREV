@@ -1,6 +1,8 @@
 <?php
 
 declare(strict_types=1);
+use App\Http\Controllers\Api\V1\Teacher\TeacherHomeroomController;
+use App\Models\File;
 use App\Models\Invoice;
 use App\Models\Payment;
 use App\Models\Role;
@@ -10,6 +12,7 @@ use App\Services\GradeRecorder;
 use App\Services\GuestService;
 use App\Services\PPDBEnrollmentService;
 use App\Services\ProgramKhususService;
+use App\Services\Std\ExtracurricularService;
 use Illuminate\Contracts\Console\Kernel;
 use Illuminate\Http\Request;
 use Illuminate\Http\UploadedFile;
@@ -237,6 +240,58 @@ try {
             'profile_id' => $profile->id,
             'program_type' => $profile->program_type,
             'monthly_reports_count' => count($meta['monthly_reports'] ?? []),
+        ];
+    } elseif ($action === 'upsert_tahfidz_profile') {
+        /** @var ProgramKhususService $programService */
+        $programService = $app->make(ProgramKhususService::class);
+        $actor = User::findOrFail($payload['actor_id']);
+        $studentId = (string) $payload['student_id'];
+        $reqData = is_array($payload['data'] ?? null) ? $payload['data'] : [];
+        $request = Request::create("/api/v1/program/tahfidz/profiles/{$studentId}", 'PATCH', $reqData);
+        $request->setUserResolver(fn () => $actor);
+        $result = $programService->upsertTahfidzProfile($actor, $studentId, $reqData, $request);
+    } elseif ($action === 'attach_activity_document') {
+        /** @var ExtracurricularService $ekskulService */
+        $ekskulService = $app->make(ExtracurricularService::class);
+        $actor = User::findOrFail($payload['actor_id']);
+        $reqData = is_array($payload['data'] ?? null) ? $payload['data'] : [];
+        $request = Request::create('/api/v1/activity-documents', 'POST', $reqData);
+        $request->setUserResolver(fn () => $actor);
+        $doc = $ekskulService->createDocument($reqData, $request);
+        $result = [
+            'document_id' => $doc->id,
+            'file_id' => $doc->file_id,
+        ];
+    } elseif ($action === 'flip_file_owner') {
+        $fileId = (string) $payload['file_id'];
+        $newOwnerId = $payload['new_owner_id'] !== null ? (string) $payload['new_owner_id'] : null;
+        $newOwnerType = $payload['new_owner_type'] ?? null;
+        $result = DB::transaction(function () use ($fileId, $newOwnerId, $newOwnerType) {
+            $lockedFile = File::where('id', $fileId)->lockForUpdate()->firstOrFail();
+            $lockedFile->owner_id = $newOwnerId;
+            if ($newOwnerType !== null) {
+                $lockedFile->owner_type = $newOwnerType;
+            }
+            $lockedFile->save();
+
+            return ['owner_id' => $lockedFile->owner_id, 'owner_type' => $lockedFile->owner_type];
+        });
+    } elseif ($action === 'book_teacher_facility') {
+        /** @var TeacherHomeroomController $controller */
+        $controller = $app->make(TeacherHomeroomController::class);
+        $actor = User::findOrFail($payload['actor_id']);
+        $reqData = is_array($payload['data'] ?? null) ? $payload['data'] : [];
+        $request = Request::create('/api/v1/me/teacher/facility-bookings', 'POST', $reqData);
+        $request->setUserResolver(fn () => $actor);
+        $response = $controller->storeFacilityBooking($request);
+        $statusCode = $response->getStatusCode();
+        $decoded = json_decode((string) $response->getContent(), true);
+        if ($statusCode >= 400) {
+            throw new HttpException($statusCode, (string) ($decoded['error']['message'] ?? 'Booking error'));
+        }
+        $result = [
+            'status_code' => $statusCode,
+            'booking_id' => $decoded['data']['id'] ?? null,
         ];
     } else {
         throw new RuntimeException("Unknown concurrency worker action: {$action}");

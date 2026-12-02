@@ -7,6 +7,8 @@ use App\Models\ExamQuestion;
 use App\Models\Question;
 use App\Models\QuestionBank;
 use App\Models\QuestionOption;
+use App\Models\School;
+use App\Models\Subject;
 use App\Models\Teacher;
 use App\Models\TeachingAssignment;
 use App\Models\User;
@@ -56,6 +58,11 @@ class QuestionBankService
     {
         /** @var User $currentUser */
         $currentUser = $request->user();
+        if (! $this->isTrustedCliImport($request)) {
+            $this->assertCanAccessBankScope($currentUser);
+        }
+
+        $this->assertSubjectSchoolIntegrity($data['subject_id'] ?? null, $currentUser);
 
         $bank = QuestionBank::create([
             'name' => $data['name'],
@@ -102,6 +109,8 @@ class QuestionBankService
         $bank = QuestionBank::findOrFail($id);
         if ($request->user()) {
             $this->verifyBankAccess($bank, $request->user(), true);
+            $targetSubjectId = $data['subject_id'] ?? $bank->subject_id;
+            $this->assertSubjectSchoolIntegrity($targetSubjectId, $request->user());
         }
         $oldData = $bank->only(['name', 'subject_id', 'grade_level_id']);
 
@@ -407,7 +416,7 @@ class QuestionBankService
     {
         $bank = QuestionBank::findOrFail($data['bank_id']);
         if ($request->user()) {
-            $this->verifyBankAccess($bank, $request->user(), true);
+            $this->verifyBankAccess($bank, $request->user(), true, $this->isTrustedCliImport($request));
         }
         $createdList = [];
 
@@ -461,16 +470,49 @@ class QuestionBankService
 
     protected function isCbtAdmin(User $user): bool
     {
-        return $user->hasRole(['admin', 'super_admin', 'admin_tu', 'admin_kurikulum', 'curriculum', 'principal', 'cbt_operator']);
+        if ($user->hasRole('super_admin')) {
+            return true;
+        }
+
+        // Do not grant access by role name alone; require explicit cbt.bank.write permission
+        // and never bypass teacher ownership boundaries when a teacher profile is attached.
+        if (! $user->hasPermission('cbt.bank.write') || $user->teacher) {
+            return false;
+        }
+
+        return $user->hasRole(['admin', 'admin_tu', 'admin_kurikulum', 'curriculum', 'principal', 'cbt_operator']);
+    }
+
+    protected function isTrustedCliImport(?Request $request): bool
+    {
+        return $request !== null
+            && $request->attributes->get('trusted_cli_import') === true
+            && $request->path() === 'cli/cbt-import';
+    }
+
+    protected function assertSubjectSchoolIntegrity(?string $subjectId, User $user): void
+    {
+        if ($user->hasRole('super_admin') || empty($subjectId)) {
+            return;
+        }
+
+        if (empty($user->school_id) && School::query()->exists()) {
+            throw new HttpException(403, 'Akses ditolak: Akun Anda belum memiliki cakupan sekolah.');
+        }
+
+        $subject = Subject::find($subjectId);
+        if ($subject && ! empty($subject->school_id) && (string) $subject->school_id !== (string) $user->school_id) {
+            throw new HttpException(403, 'Akses ditolak: Mata pelajaran berada di luar sekolah penugasan Anda.');
+        }
     }
 
     protected function assertCanAccessBankScope(User $user): void
     {
-        if ($this->isCbtAdmin($user) || $user->teacher) {
+        if ($user->hasRole('super_admin') || $user->hasPermission('cbt.bank.write')) {
             return;
         }
 
-        throw new HttpException(403, 'Akses ditolak: Hanya guru atau administrator CBT yang dapat mengakses bank soal.');
+        throw new HttpException(403, 'Akses ditolak: Anda tidak memiliki izin mengelola bank soal.');
     }
 
     protected function applyBankScopeToQuery($query, User $user): void
@@ -483,6 +525,10 @@ class QuestionBankService
                     $q->whereDoesntHave('subject')
                         ->orWhereHas('subject', fn ($sq) => $sq->whereNull('school_id')->orWhere('school_id', $user->school_id));
                 });
+            } elseif (School::query()->exists()) {
+                $query->whereRaw('1 = 0');
+
+                return;
             } else {
                 $query->whereNull('school_id')
                     ->where(function ($q) {
@@ -516,6 +562,10 @@ class QuestionBankService
     {
         if ($user->hasRole('super_admin')) {
             return;
+        }
+
+        if (empty($user->school_id) && School::query()->exists()) {
+            throw new HttpException(403, 'Akses ditolak: Akun Anda belum memiliki cakupan sekolah.');
         }
 
         $bank->loadMissing('subject:id,school_id');
@@ -579,10 +629,13 @@ class QuestionBankService
     }
 
     /**
-     * SEC-CBT-09: Verifikasi hak akses guru terhadap bank soal (pemilik atau pengampu mapel).
+     * SEC-CBT-09: Verifikasi hak akses guru/operator terhadap bank soal (izin cbt.bank.write, cakupan sekolah, & kepemilikan).
      */
-    protected function verifyBankAccess(QuestionBank $bank, User $user, bool $requireWriteOwnership = false): void
+    protected function verifyBankAccess(QuestionBank $bank, User $user, bool $requireWriteOwnership = false, bool $allowCliImport = false): void
     {
+        if (! $allowCliImport) {
+            $this->assertCanAccessBankScope($user);
+        }
         $this->assertBankSchoolIntegrity($bank, $user, $user->teacher);
 
         // P1-11: Hanya role administratif/operator CBT yang boleh akses global; cbt.exam.manage milik guru tidak bypass kepemilikan
