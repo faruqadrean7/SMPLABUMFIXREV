@@ -17,6 +17,7 @@ import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
 import { LoadingSpinner } from '@/components/shared/loading-spinner';
 import { EmptyState } from '@/components/shared/empty-state';
+import { ErrorState } from '@/components/shared/error-state';
 import {
   CheckSquare,
   ArrowLeft,
@@ -33,16 +34,19 @@ import {
   Building,
 } from 'lucide-react';
 
+const EMPTY_APPROVALS: ApprovalItem[] = [];
+
 export default function KepsekApprovalsPage() {
   const { user } = useAuth();
   const canManageApprovals = hasPermission(user, 'executive.approval.manage');
 
-  const { data: initialApprovals = [], isLoading } = useApprovals();
+  const { data: initialApprovals = EMPTY_APPROVALS, isLoading, isError, refetch } = useApprovals();
   const reviewMutation = useReviewApproval();
 
   const [approvals, setApprovals] = useState<ApprovalItem[]>([]);
   const [filterStatus, setFilterStatus] = useState<string>('all');
   const [feedback, setFeedback] = useState<string | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
 
   // Rejection modal state
   const [rejectingItem, setRejectingItem] = useState<ApprovalItem | null>(null);
@@ -50,16 +54,20 @@ export default function KepsekApprovalsPage() {
   const [rejectionError, setRejectionError] = useState<string | null>(null);
 
   React.useEffect(() => {
-    if (initialApprovals.length > 0) {
-      setApprovals(initialApprovals);
-    }
+    setApprovals((prev) => {
+      const reviewedLocally = prev.filter((item) => item.status !== 'pending');
+      const reviewedIds = new Set(reviewedLocally.map((item) => item.id));
+      const freshPending = initialApprovals.filter((item) => !reviewedIds.has(item.id));
+      return [...freshPending, ...reviewedLocally];
+    });
   }, [initialApprovals]);
 
   const handleApprove = async (item: ApprovalItem) => {
     if (!canManageApprovals) {
-      setFeedback('Aksi ditolak: Akun Anda tidak memiliki hak otorisasi pengesahan.');
+      setActionError('Aksi ditolak: Akun Anda tidak memiliki hak otorisasi pengesahan.');
       return;
     }
+    setActionError(null);
     try {
       const res = await reviewMutation.mutateAsync({
         id: item.id,
@@ -80,8 +88,9 @@ export default function KepsekApprovalsPage() {
       );
       setFeedback(`Pengajuan ${item.code} (${item.title}) berhasil disetujui.`);
       setTimeout(() => setFeedback(null), 4000);
-    } catch {
-      setFeedback('Terjadi kendala saat menyetujui berkas.');
+    } catch (err: unknown) {
+      const message = err instanceof Error ? err.message : 'Terjadi kendala saat menyetujui berkas.';
+      setActionError(message);
     }
   };
 
@@ -280,11 +289,24 @@ export default function KepsekApprovalsPage() {
         </div>
       )}
 
+      {actionError && (
+        <div className="p-4 bg-red-50 border border-red-200 text-red-800 rounded-xl text-xs font-semibold flex items-center gap-2">
+          <AlertCircle className="h-4 w-4 shrink-0 text-red-600" />
+          <span>{actionError}</span>
+        </div>
+      )}
+
       {/* Konten Utama: Daftar Persetujuan */}
       {isLoading ? (
         <div className="min-h-[40vh] flex items-center justify-center">
           <LoadingSpinner label="Memuat antrean pengajuan pimpinan..." size="lg" />
         </div>
+      ) : isError ? (
+        <ErrorState
+          title="Gagal Memuat Antrean Persetujuan"
+          message="Terjadi kendala saat mengambil daftar pengajuan persetujuan dari server."
+          onRetry={() => refetch()}
+        />
       ) : filteredApprovals.length === 0 ? (
         <EmptyState
           title="Tidak Ada Pengajuan Sesuai Filter"

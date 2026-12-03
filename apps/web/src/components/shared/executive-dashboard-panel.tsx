@@ -20,6 +20,9 @@ import {
   BarChart3,
   Clock,
   Shield,
+  MonitorCheck,
+  BookOpen,
+  ClipboardCheck,
 } from 'lucide-react';
 
 interface ExecutiveDashboardPanelProps {
@@ -97,7 +100,11 @@ export function ExecutiveDashboardPanel({
           ) : null}
           {canViewReports && (
             <Link href={reportsHref}>
-              <Button variant="outline" size="sm" className="gap-2 border-white/20 text-white hover:bg-white/10 font-bold">
+              <Button
+                variant="outline"
+                size="sm"
+                className="gap-2 bg-white/10 border-white/30 text-white hover:bg-white/20 hover:text-white font-bold"
+              >
                 <TrendingUp className="h-4 w-4" />
                 <span>Pusat Laporan</span>
               </Button>
@@ -214,7 +221,8 @@ export function ExecutiveDashboardPanel({
               </p>
             )}
             <p className="text-xs text-slate-500">
-              Seleksi dan verifikasi berkas dilakukan secara objektif oleh Panitia SPMB sekolah.
+              Pendaftar aktif: <strong className="text-slate-700">{metrics.ppdbTotalApplicants ?? 0}</strong> • Diterima:{' '}
+              <strong className="text-slate-700">{metrics.ppdbAcceptedCount ?? 0}</strong>
             </p>
           </CardContent>
         </Card>
@@ -290,8 +298,10 @@ export function ExecutiveDashboardPanel({
                   <h4 className="text-sm font-bold text-amber-900">
                     Ada {metrics.pendingApprovalsCount} Pengajuan Menunggu Tinjauan
                   </h4>
-                  <p className="text-xs text-amber-750 mt-0.5">
-                    Mencakup pengesahan rapor, izin cuti guru/staf, dan permohonan logistik sekolah.
+                  <p className="text-xs text-amber-800 mt-0.5">
+                    {metrics.pendingApprovalsBreakdown
+                      ? `Izin & Cuti: ${metrics.pendingApprovalsBreakdown.leaveRequests} • Sarpras: ${metrics.pendingApprovalsBreakdown.facilityBookings} • E-Rapor: ${metrics.pendingApprovalsBreakdown.reportCards}`
+                      : 'Mencakup pengesahan rapor, izin cuti guru/staf, dan permohonan fasilitas sekolah.'}
                   </p>
                   {canManageApprovals && (
                     <Link href={approvalsHref} className="inline-block mt-3">
@@ -368,6 +378,68 @@ export function ExecutiveDashboardPanel({
           </CardContent>
         </Card>
       </div>
+
+      {/* Ringkasan Operasional Akademik & Ujian */}
+      {(metrics.cbtLive || metrics.syllabusCompletion || metrics.teacherGradingCompletion) && (
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+          {metrics.cbtLive && (
+            <Card className="border-slate-200">
+              <CardHeader className="flex flex-row items-center justify-between pb-2 space-y-0">
+                <CardTitle className="text-xs font-bold text-slate-500 uppercase tracking-wider">
+                  Ujian CBT Berlangsung
+                </CardTitle>
+                <MonitorCheck className="h-4 w-4 text-brand-blue" />
+              </CardHeader>
+              <CardContent>
+                <div className="text-xl font-black text-slate-900">
+                  {metrics.cbtLive.activeStudentsCount} siswa aktif
+                </div>
+                <p className="text-xs text-slate-500 mt-1">
+                  {metrics.cbtLive.ongoingExamsCount} jadwal ujian • {metrics.cbtLive.activeRoomsCount} sesi berjalan
+                </p>
+              </CardContent>
+            </Card>
+          )}
+
+          {metrics.syllabusCompletion && (
+            <Card className="border-slate-200">
+              <CardHeader className="flex flex-row items-center justify-between pb-2 space-y-0">
+                <CardTitle className="text-xs font-bold text-slate-500 uppercase tracking-wider">
+                  Keterisian Jurnal KBM
+                </CardTitle>
+                <BookOpen className="h-4 w-4 text-emerald-600" />
+              </CardHeader>
+              <CardContent>
+                <div className="text-xl font-black text-slate-900">
+                  {metrics.syllabusCompletion.completionRate}%
+                </div>
+                <p className="text-xs text-slate-500 mt-1">
+                  {metrics.syllabusCompletion.activeWithJournals} dari {metrics.syllabusCompletion.totalSchedules} jadwal memiliki jurnal
+                </p>
+              </CardContent>
+            </Card>
+          )}
+
+          {metrics.teacherGradingCompletion && (
+            <Card className="border-slate-200">
+              <CardHeader className="flex flex-row items-center justify-between pb-2 space-y-0">
+                <CardTitle className="text-xs font-bold text-slate-500 uppercase tracking-wider">
+                  Ketuntasan Input Nilai
+                </CardTitle>
+                <ClipboardCheck className="h-4 w-4 text-indigo-600" />
+              </CardHeader>
+              <CardContent>
+                <div className="text-xl font-black text-slate-900">
+                  {metrics.teacherGradingCompletion.completionRate}%
+                </div>
+                <p className="text-xs text-slate-500 mt-1">
+                  {metrics.teacherGradingCompletion.completedComponents} dari {metrics.teacherGradingCompletion.totalComponents} komponen nilai terisi
+                </p>
+              </CardContent>
+            </Card>
+          )}
+        </div>
+      )}
     </div>
   );
 }

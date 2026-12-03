@@ -17,6 +17,7 @@ import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
 import { LoadingSpinner } from '@/components/shared/loading-spinner';
 import { EmptyState } from '@/components/shared/empty-state';
+import { ErrorState } from '@/components/shared/error-state';
 import {
   CheckSquare,
   ArrowLeft,
@@ -34,17 +35,20 @@ import {
   Shield,
 } from 'lucide-react';
 
+const EMPTY_APPROVALS: ApprovalItem[] = [];
+
 export default function ExecutiveApprovalsPage() {
   const { user } = useAuth();
   const isReadOnly = isReadOnlyRole(user?.roles);
   const canManageApprovals = hasPermission(user, 'executive.approval.manage') && !isReadOnly;
 
-  const { data: initialApprovals = [], isLoading } = useApprovals();
+  const { data: initialApprovals = EMPTY_APPROVALS, isLoading, isError, refetch } = useApprovals();
   const reviewMutation = useReviewApproval();
 
   const [approvals, setApprovals] = useState<ApprovalItem[]>([]);
   const [filterStatus, setFilterStatus] = useState<string>('all');
   const [feedback, setFeedback] = useState<string | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
 
   // Rejection modal state
   const [rejectingItem, setRejectingItem] = useState<ApprovalItem | null>(null);
@@ -52,16 +56,20 @@ export default function ExecutiveApprovalsPage() {
   const [rejectionError, setRejectionError] = useState<string | null>(null);
 
   React.useEffect(() => {
-    if (initialApprovals.length > 0) {
-      setApprovals(initialApprovals);
-    }
+    setApprovals((prev) => {
+      const reviewedLocally = prev.filter((item) => item.status !== 'pending');
+      const reviewedIds = new Set(reviewedLocally.map((item) => item.id));
+      const freshPending = initialApprovals.filter((item) => !reviewedIds.has(item.id));
+      return [...freshPending, ...reviewedLocally];
+    });
   }, [initialApprovals]);
 
   const handleApprove = async (item: ApprovalItem) => {
     if (!canManageApprovals) {
-      setFeedback('Aksi ditolak: Peran akun Anda bersifat baca-saja tanpa hak pengesahan.');
+      setActionError('Aksi ditolak: Peran akun Anda bersifat baca-saja tanpa hak pengesahan.');
       return;
     }
+    setActionError(null);
     try {
       const res = await reviewMutation.mutateAsync({
         id: item.id,
@@ -83,8 +91,8 @@ export default function ExecutiveApprovalsPage() {
       setFeedback(`Pengajuan ${item.code} berhasil disetujui.`);
       setTimeout(() => setFeedback(null), 4000);
     } catch (err: unknown) {
-      const message = err instanceof Error ? err.message : 'Gagal menyetujui pengajuan.';
-      setFeedback(`Gagal memproses persetujuan: ${message}`);
+      const message = err instanceof Error ? err.message : 'Terjadi kendala saat menyetujui berkas.';
+      setActionError(message);
     }
   };
 
@@ -240,6 +248,13 @@ export default function ExecutiveApprovalsPage() {
         </div>
       )}
 
+      {actionError && (
+        <div className="p-4 bg-red-50 border border-red-200 rounded-xl text-red-800 text-xs sm:text-sm font-bold flex items-center gap-2">
+          <AlertCircle className="h-5 w-5 shrink-0 text-red-600" />
+          <span>{actionError}</span>
+        </div>
+      )}
+
       {/* Banner Khusus Mode Baca-Saja (Pengawas / Komite) */}
       {isReadOnly && (
         <div
@@ -285,6 +300,12 @@ export default function ExecutiveApprovalsPage() {
         <div className="min-h-[250px] flex items-center justify-center bg-white rounded-2xl border border-slate-200">
           <LoadingSpinner label="Memuat antrean persetujuan pimpinan..." size="lg" />
         </div>
+      ) : isError ? (
+        <ErrorState
+          title="Gagal Memuat Antrean Persetujuan"
+          message="Terjadi kendala saat mengambil daftar pengajuan persetujuan dari server."
+          onRetry={() => refetch()}
+        />
       ) : filteredApprovals.length === 0 ? (
         <EmptyState
           title="Tidak Ada Antrean Persetujuan"

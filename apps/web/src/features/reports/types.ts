@@ -42,6 +42,7 @@ export interface GradeLevelAverage {
   sort_order: number;
   average_score: number;
   grades_count: number;
+  students_count?: number;
 }
 
 export interface StudentAffairsMetrics {
@@ -65,8 +66,31 @@ export interface MasterSummaryMetrics {
   };
 }
 
+export interface PendingApprovalsSummary {
+  leave_requests: number;
+  facility_bookings: number;
+  report_cards: number;
+  total: number;
+}
+
+export interface PpdbExecutiveSummary {
+  target_quota: number;
+  total_applicants: number;
+  verified_count: number;
+  accepted_count: number;
+  enrolled_count: number;
+}
+
+export interface ExecutiveIncidentItem {
+  id: string;
+  title: string;
+  severity: 'low' | 'medium' | 'high';
+  timestamp: string;
+}
+
 export interface ExecutiveDashboardData {
   cbt_live: CbtLiveMetrics;
+  pending_approvals?: PendingApprovalsSummary;
   attendance_today: AttendanceTodayMetrics;
   syllabus_completion: SyllabusCompletionMetrics;
   teacher_grading_completion: TeacherGradingMetrics;
@@ -74,6 +98,8 @@ export interface ExecutiveDashboardData {
   student_affairs_follow_up: StudentAffairsMetrics;
   infrastructure_status: InfrastructureMetrics;
   master_summary?: MasterSummaryMetrics;
+  ppdb_summary?: PpdbExecutiveSummary;
+  recent_incidents?: ExecutiveIncidentItem[];
   cached_at: string;
 }
 

@@ -1,7 +1,8 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { reportsApi } from '@/features/reports/reports-api';
+import { mapExecutiveDashboardPayload } from '@/features/executive/executive-api';
 import { apiClient } from '@/lib/api/api-client';
-import { ADMIN_NAV_SECTIONS } from '@/lib/rbac/navigation';
+import { ADMIN_NAV_SECTIONS, getAdminRoutePermission } from '@/lib/rbac/navigation';
 import {
   ExecutiveDashboardData,
   ReportResponse,
@@ -312,6 +313,47 @@ describe('BE-RPT-01 / BE-RPT-02 / ADM-DASH-01 / ADM-DASH-02 / ADM-RPT-01: Lapora
       expect(reportsItem).toBeDefined();
       expect(reportsItem?.title).toBe('Pusat Laporan Terpadu');
       expect(reportsItem?.icon).toBe('BarChart3');
+    });
+
+    it('memetakan payload eksekutif nyata secara akurat tanpa kuota PPDB hardcoded dan mengizinkan baca KBM untuk principal', () => {
+      const mapped = mapExecutiveDashboardPayload({
+        cbt_live: { active_students_count: 14, ongoing_exams_count: 2, active_rooms_count: 2 },
+        pending_approvals: { leave_requests: 2, facility_bookings: 1, report_cards: 3, total: 6 },
+        attendance_today: { students: { rate: 95.5 }, staff: { rate: 98.0 } },
+        syllabus_completion: { total_schedules: 20, active_with_journals: 15, completion_rate: 75 },
+        teacher_grading_completion: { total_components: 10, completed_components: 8, completion_rate: 80 },
+        grades_by_grade_level: [
+          { grade_level_id: 'g7', level_name: 'Kelas 7', sort_order: 1, average_score: 84.2, grades_count: 120, students_count: 40 },
+        ],
+        student_affairs_follow_up: { active_counseling_cases: 2, recent_violations_count: 5 },
+        infrastructure_status: { critical_tickets_count: 1, heavily_damaged_assets: 3 },
+        master_summary: { total_students: 240, total_teachers: 18, total_classes: 12, pending_verifications: { achievements: 9, facility_bookings: 1, total: 10 } },
+        ppdb_summary: { target_quota: 240, total_applicants: 180, verified_count: 150, accepted_count: 100, enrolled_count: 85 },
+        recent_incidents: [
+          { id: 'ticket-1', title: 'Tiket Sarpras (TKT-01): AC Rusak', severity: 'high', timestamp: '01 Des 2026' },
+        ],
+      });
+
+      expect(mapped.ppdbEnrolledCount).toBe(85);
+      expect(mapped.ppdbTargetQuota).toBe(240);
+      expect(mapped.ppdbAcceptedCount).toBe(100);
+      expect(mapped.pendingApprovalsCount).toBe(6);
+      expect(mapped.pendingApprovalsBreakdown).toEqual({
+        leaveRequests: 2,
+        facilityBookings: 1,
+        reportCards: 3,
+      });
+      expect(mapped.gradeLevelAverages[0].totalStudents).toBe(40);
+      expect(mapped.cbtLive?.activeStudentsCount).toBe(14);
+      expect(mapped.syllabusCompletion?.completionRate).toBe(75);
+      expect(mapped.recentIncidents).toHaveLength(1);
+
+      const zeroQuotaMapped = mapExecutiveDashboardPayload({});
+      expect(zeroQuotaMapped.ppdbTargetQuota).toBe(0);
+
+      expect(getAdminRoutePermission('/admin/academic/schedules')).toContain('academic.schedule.read');
+      expect(getAdminRoutePermission('/admin/academic/journals')).toContain('academic.journal.read');
+      expect(getAdminRoutePermission('/admin/academic/attendance')).toContain('academic.attendance.read');
     });
   });
 });

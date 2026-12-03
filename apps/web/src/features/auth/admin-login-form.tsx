@@ -10,6 +10,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { ApiClientError } from '@/lib/api/errors';
 import { sanitizeInternalRedirect } from '@/lib/auth/safe-redirect';
+import { getDestinationPath } from '@/lib/rbac/evaluator';
 import { Lock, AlertCircle, Eye, EyeOff } from 'lucide-react';
 
 const adminLoginSchema = z.object({
@@ -49,7 +50,7 @@ export function AdminLoginForm() {
   const onSubmit = async (values: AdminLoginFormValues) => {
     setServerError(null);
     try {
-      await login({
+      const result = await login({
         identifier: values.identifier,
         password: values.password,
         platform: 'web',
@@ -57,7 +58,14 @@ export function AdminLoginForm() {
       });
 
       // Normal Admin Login success: cookie HttpOnly HMAC sudah diset oleh AuthProvider via /api/admin-session
-      const destination = sanitizeInternalRedirect(redirectParam, '/admin', '/admin');
+      const defaultPath = result?.destination ? getDestinationPath(result.destination) : '/admin';
+      const candidate = sanitizeInternalRedirect(redirectParam, defaultPath);
+      const isAllowedTarget =
+        candidate === '/admin' ||
+        candidate.startsWith('/admin/') ||
+        (defaultPath.startsWith('/portal/kepsek') &&
+          (candidate === '/portal/kepsek' || candidate.startsWith('/portal/kepsek/')));
+      const destination = isAllowedTarget ? candidate : defaultPath;
       router.push(destination);
       if (typeof window !== 'undefined') {
         try {
