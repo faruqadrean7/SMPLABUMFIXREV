@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\Applicant;
+use App\Models\ApplicantParent;
 use App\Models\ApplicantStatusHistory;
 use App\Models\AuditLog;
 use App\Models\ClassStudent;
@@ -421,6 +422,7 @@ class PPDBEnrollmentService
                 foreach ($applicant->parents as $parent) {
                     $isPrimary = $primaryParent && $parent->id === $primaryParent->id;
                     $guardianUserId = null;
+                    $reusableGuardian = null;
                     $extraParent = $stepParents->firstWhere('parent_type', $parent->parent_type) ?? [];
 
                     if ($isPrimary) {
@@ -432,10 +434,26 @@ class PPDBEnrollmentService
                         $activationToken = Str::random(48);
                         $guardianPlainPassword = Str::upper(Str::random(2)).Str::lower(Str::random(4)).random_int(10, 99);
 
-                        // Cek apakah akun wali dengan nomor WA tersebut sudah ada (misal saudara kandung)
+                        // Cek apakah akun wali dengan nomor WA tersebut sudah ada.
+                        // Nomor HP yang sama belum tentu orang yang sama: dua keluarga berbeda bisa
+                        // memakai nomor kontak identik. Akun hanya dipakai ulang bila baris guardian
+                        // milik user tersebut memang orang yang sama (nama wali identik) — kalau tidak,
+                        // pemakaian ulang menabrak indeks unik parsial uq_guardians_user_id_active dan
+                        // melanggar isolasi data antar keluarga (P1-25).
                         $existingGuardianUser = User::where('username', $baseWaUsername)
                             ->whereHas('roles', fn ($q) => $q->where('code', 'guardian'))
                             ->first();
+
+                        if ($existingGuardianUser) {
+                            $candidateGuardian = Guardian::where('user_id', $existingGuardianUser->id)->first();
+
+                            if ($candidateGuardian && $this->isSameGuardianPerson($candidateGuardian, $parent)) {
+                                $reusableGuardian = $candidateGuardian;
+                            } else {
+                                // Nomor sama, orang berbeda: jangan pakai ulang akun keluarga lain.
+                                $existingGuardianUser = null;
+                            }
+                        }
 
                         if ($existingGuardianUser) {
                             $guardianUser = $existingGuardianUser;
@@ -482,7 +500,7 @@ class PPDBEnrollmentService
                         ];
                     }
 
-                    $guardian = Guardian::create([
+                    $guardianAttributes = [
                         'school_id' => $applicant->wave?->school_id,
                         'user_id' => $guardianUserId,
                         'full_name' => $parent->name,
@@ -505,7 +523,16 @@ class PPDBEnrollmentService
                         'ktp_longitude' => $extraParent['ktp_longitude'] ?? null,
                         'work_address' => $parent->work_address,
                         'is_alive' => $parent->is_alive ?? true,
-                    ]);
+                    ];
+
+                    if ($reusableGuardian) {
+                        // Saudara kandung: baris guardian milik orang yang sama dipakai ulang dan
+                        // dihubungkan ke siswa baru, bukan digandakan.
+                        $reusableGuardian->update($guardianAttributes);
+                        $guardian = $reusableGuardian->fresh();
+                    } else {
+                        $guardian = Guardian::create($guardianAttributes);
+                    }
 
                     if ($isPrimary && $primaryGuardianCredentials) {
                         $primaryGuardianCredentials['guardian_id'] = $guardian->id;
@@ -768,6 +795,38 @@ class PPDBEnrollmentService
                 ],
             ];
         });
+    }
+
+    /**
+     * Apakah baris guardian yang sudah ada adalah orang yang sama dengan wali pada pendaftaran ini?
+     *
+     * Dipakai sebelum memakai ulang akun wali: nomor HP identik belum tentu orang yang sama.
+     * Nama wali dinormalisasi (huruf kecil, spasi dirapikan) dan NIK (hash) dipakai sebagai
+     * bukti tambahan bila keduanya tersedia.
+     */
+    protected function isSameGuardianPerson(Guardian $guardian, ApplicantParent $parent): bool
+    {
+        $normalizeName = static function (?string $name): string {
+            $cleaned = preg_replace('/\s+/u', ' ', mb_strtolower(trim((string) $name))) ?? '';
+
+            return $cleaned;
+        };
+
+        $guardianNik = (string) ($guardian->nik_hash ?? '');
+        $parentNik = (string) ($parent->nik_hash ?? '');
+
+        if ($guardianNik !== '' && $parentNik !== '' && hash_equals($guardianNik, $parentNik)) {
+            return true;
+        }
+
+        $guardianName = $normalizeName($guardian->full_name);
+        $parentName = $normalizeName($parent->name);
+
+        if ($guardianName === '' || $parentName === '') {
+            return false;
+        }
+
+        return $guardianName === $parentName;
     }
 
     protected function dispatchStudentAccountWhatsApp(
