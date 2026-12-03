@@ -90,7 +90,7 @@ export default function PPDBLoginPage() {
             className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-blue-100/80 text-brand-blue text-xs font-semibold mb-4 hover:bg-blue-200/80 transition-colors"
           >
             <School className="h-4 w-4" />
-            Portal SPMB / PPDB Online
+            Portal SPMB Online
           </Link>
           <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight">
             Masuk Akun Pendaftar

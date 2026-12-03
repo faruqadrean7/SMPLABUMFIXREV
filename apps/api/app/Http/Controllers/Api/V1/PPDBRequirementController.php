@@ -33,7 +33,7 @@ class PPDBRequirementController extends Controller
         } catch (Throwable $e) {
             report($e);
 
-            return $this->errorResponse('Gagal mengambil daftar syarat dokumen PPDB', 'INTERNAL_ERROR', 500);
+            return $this->errorResponse('Gagal mengambil daftar syarat dokumen SPMB', 'INTERNAL_ERROR', 500);
         }
     }
 
@@ -48,11 +48,11 @@ class PPDBRequirementController extends Controller
 
             return $this->successResponse($requirement);
         } catch (ModelNotFoundException) {
-            return $this->errorResponse('Syarat dokumen PPDB tidak ditemukan', 'NOT_FOUND', 404);
+            return $this->errorResponse('Syarat dokumen SPMB tidak ditemukan', 'NOT_FOUND', 404);
         } catch (Throwable $e) {
             report($e);
 
-            return $this->errorResponse('Gagal mengambil detail syarat dokumen PPDB', 'INTERNAL_ERROR', 500);
+            return $this->errorResponse('Gagal mengambil detail syarat dokumen SPMB', 'INTERNAL_ERROR', 500);
         }
     }
 
@@ -69,7 +69,7 @@ class PPDBRequirementController extends Controller
         } catch (Throwable $e) {
             report($e);
 
-            return $this->errorResponse('Gagal membuat syarat dokumen PPDB baru', 'INTERNAL_ERROR', 500);
+            return $this->errorResponse('Gagal membuat syarat dokumen SPMB baru', 'INTERNAL_ERROR', 500);
         }
     }
 
@@ -84,11 +84,11 @@ class PPDBRequirementController extends Controller
 
             return $this->successResponse($requirement);
         } catch (ModelNotFoundException) {
-            return $this->errorResponse('Syarat dokumen PPDB tidak ditemukan', 'NOT_FOUND', 404);
+            return $this->errorResponse('Syarat dokumen SPMB tidak ditemukan', 'NOT_FOUND', 404);
         } catch (Throwable $e) {
             report($e);
 
-            return $this->errorResponse('Gagal memperbarui syarat dokumen PPDB', 'INTERNAL_ERROR', 500);
+            return $this->errorResponse('Gagal memperbarui syarat dokumen SPMB', 'INTERNAL_ERROR', 500);
         }
     }
 
@@ -101,13 +101,13 @@ class PPDBRequirementController extends Controller
         try {
             $this->service->deleteRequirement($id, $request);
 
-            return $this->successResponse(['message' => 'Syarat dokumen PPDB berhasil dihapus']);
+            return $this->successResponse(['message' => 'Syarat dokumen SPMB berhasil dihapus']);
         } catch (ModelNotFoundException) {
-            return $this->errorResponse('Syarat dokumen PPDB tidak ditemukan', 'NOT_FOUND', 404);
+            return $this->errorResponse('Syarat dokumen SPMB tidak ditemukan', 'NOT_FOUND', 404);
         } catch (Throwable $e) {
             report($e);
 
-            return $this->errorResponse('Gagal menghapus syarat dokumen PPDB', 'INTERNAL_ERROR', 500);
+            return $this->errorResponse('Gagal menghapus syarat dokumen SPMB', 'INTERNAL_ERROR', 500);
         }
     }
 }

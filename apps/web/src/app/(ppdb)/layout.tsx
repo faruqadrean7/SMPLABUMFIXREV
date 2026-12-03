@@ -3,11 +3,11 @@ import React from 'react';
 
 export const metadata: Metadata = {
   title: {
-    default: 'SPMB / PPDB Online - SMP Laboratorium UM',
-    template: '%s | PPDB SMP Laboratorium UM',
+    default: 'SPMB Online - SMP Laboratorium UM',
+    template: '%s | SPMB SMP Laboratorium UM',
   },
   description:
-    'Sistem Penerimaan Murid Baru (SPMB / PPDB) Online SMP Laboratorium UM - P2LP Universitas Negeri Malang.',
+    'Sistem Penerimaan Murid Baru (SPMB) Online SMP Laboratorium UM - P2LP Universitas Negeri Malang.',
 };
 
 export default function PPDBRootLayout({ children }: { children: React.ReactNode }) {

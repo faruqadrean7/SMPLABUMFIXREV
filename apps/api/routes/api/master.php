@@ -62,6 +62,7 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::get('/students', [StudentController::class, 'index']);
     Route::get('/students/{id}', [StudentController::class, 'show']);
     Route::get('/students/{id}/status-history', [StudentController::class, 'statusHistory']);
+    Route::get('/students/{id}/documents/{documentId}/download', [StudentController::class, 'downloadDocument']);
 });
 
 // =========================================================================

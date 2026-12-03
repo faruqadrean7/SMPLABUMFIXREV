@@ -49,8 +49,10 @@ class PPDBDocumentService
             throw new HttpException(403, 'Anda tidak memiliki hak akses untuk mengunggah berkas pada pendaftaran ini');
         }
 
-        // Lock check: only draft or revision allowed
-        if ($applicant->status !== 'draft' && $applicant->status !== 'revision') {
+        // Lock check: allow upload on draft, revision, or stage-3 re-registration (selected / passed)
+        $canUpload = in_array($applicant->status, ['draft', 'revision', 'selected', 're_registration_submitted'], true)
+            || ($applicant->selection_status === 'passed' && ! in_array($applicant->status, ['accepted_final', 'enrolled'], true));
+        if (! $canUpload) {
             throw new HttpException(400, 'Data berkas pendaftaran telah dikunci dan tidak dapat diubah kecuali dalam status revisi');
         }
 
@@ -150,7 +152,9 @@ class PPDBDocumentService
         }
 
         // Lock check
-        if ($applicant->status !== 'draft' && $applicant->status !== 'revision') {
+        $canModify = in_array($applicant->status, ['draft', 'revision', 'selected', 're_registration_submitted'], true)
+            || ($applicant->selection_status === 'passed' && ! in_array($applicant->status, ['accepted_final', 'enrolled'], true));
+        if (! $canModify) {
             throw new HttpException(400, 'Data berkas pendaftaran telah dikunci dan tidak dapat diubah kecuali dalam status revisi');
         }
 

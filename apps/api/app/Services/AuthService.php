@@ -631,9 +631,20 @@ class AuthService
                 ->find($applicant->user_id);
         }
 
-        // 5. Phone number match
+        // 5. Phone number match (mendukung variasi 08... dan 628...)
+        $digitsOnly = preg_replace('/[^0-9]/', '', $identifier);
+        $phoneVariants = array_values(array_unique(array_filter([
+            $identifier,
+            $digitsOnly,
+            str_starts_with($digitsOnly, '0') ? '62'.substr($digitsOnly, 1) : null,
+            str_starts_with($digitsOnly, '62') ? '0'.substr($digitsOnly, 2) : null,
+        ])));
+
         $byPhone = User::with(['roles.permissions', 'student', 'teacher', 'guardian', 'staff', 'applicant'])
-            ->where('phone', $identifier)
+            ->where(function ($q) use ($phoneVariants) {
+                $q->whereIn('phone', $phoneVariants)
+                    ->orWhereIn('username', $phoneVariants);
+            })
             ->first();
         if ($byPhone) {
             return $byPhone;

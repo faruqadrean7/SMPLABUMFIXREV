@@ -258,7 +258,7 @@ class PageService
             ['title' => 'Galeri', 'url' => '/galeri', 'target' => '_self', 'is_active' => true],
             ['title' => 'Unduhan', 'url' => '/unduhan', 'target' => '_self', 'is_active' => true],
             ['title' => 'Kontak', 'url' => '/kontak', 'target' => '_self', 'is_active' => true],
-            ['title' => 'PPDB', 'url' => '/ppdb', 'target' => '_self', 'is_active' => true],
+            ['title' => 'SPMB', 'url' => '/ppdb', 'target' => '_self', 'is_active' => true],
         ];
     }
 

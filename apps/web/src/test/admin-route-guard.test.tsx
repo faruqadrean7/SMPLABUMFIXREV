@@ -165,7 +165,7 @@ describe('POST-AUDIT-03: Admin Route Guard & Direct URL Access Matrix', () => {
       expect(screen.getByText(/tidak memiliki izin untuk mengakses modul ini/i)).toBeInTheDocument();
       // Navigasi shell tetap hadir (sidebar & topbar tetap ada di DOM)
       expect(document.querySelector('aside')).toBeInTheDocument();
-      expect(screen.getByText('Beranda Admin')).toBeInTheDocument();
+      expect(screen.getByText('Buku Induk')).toBeInTheDocument();
     });
 
     it('Staf Kesiswaan (student_affairs) diizinkan membuka /admin/student-affairs/points', () => {

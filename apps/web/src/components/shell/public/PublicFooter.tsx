@@ -98,7 +98,7 @@ export function PublicFooter() {
               </li>
               <li>
                 <Link href="/ppdb" className="hover:text-white transition-colors">
-                  PPDB Online
+                  SPMB Online
                 </Link>
               </li>
             </ul>

@@ -30,8 +30,8 @@ class StorePPDBTrackRequest extends BaseApiRequest
     public function messages(): array
     {
         return [
-            'wave_id.required' => 'Gelombang PPDB wajib dipilih',
-            'wave_id.exists' => 'Gelombang PPDB tidak ditemukan',
+            'wave_id.required' => 'Gelombang SPMB wajib dipilih',
+            'wave_id.exists' => 'Gelombang SPMB tidak ditemukan',
             'code.required' => 'Kode jalur pendaftaran wajib diisi',
             'code.unique' => 'Kode jalur sudah digunakan pada gelombang ini',
             'name.required' => 'Nama jalur pendaftaran wajib diisi',

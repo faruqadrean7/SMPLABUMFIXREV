@@ -11,7 +11,7 @@ import { X, Calendar, Layers } from 'lucide-react';
 
 export const waveSchema = z
   .object({
-    name: z.string().min(1, 'Nama gelombang PPDB wajib diisi').max(150, 'Maksimal 150 karakter'),
+    name: z.string().min(1, 'Nama gelombang SPMB wajib diisi').max(150, 'Maksimal 150 karakter'),
     open_at: z.string().min(1, 'Tanggal buka pendaftaran wajib diisi'),
     close_at: z.string().min(1, 'Tanggal tutup pendaftaran wajib diisi'),
     result_publish_at: z.string().min(1, 'Tanggal pengumuman hasil wajib diisi'),
@@ -98,7 +98,7 @@ export function WaveDialog({
             </div>
             <div>
               <h2 className="text-lg font-semibold text-gray-900">
-                {isEditing ? 'Ubah Gelombang PPDB' : 'Tambah Gelombang PPDB'}
+                {isEditing ? 'Ubah Gelombang SPMB' : 'Tambah Gelombang SPMB'}
               </h2>
               <p className="text-xs text-gray-500">
                 {isEditing

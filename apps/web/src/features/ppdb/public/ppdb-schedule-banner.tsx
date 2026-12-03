@@ -4,8 +4,11 @@ import { useEffect, useState } from 'react';
 
 interface PublicSchedule {
   academic_year?: string;
+  wave_name?: string;
   registration_start?: string;
   registration_end?: string;
+  verification_start?: string;
+  verification_end?: string;
   exam_date?: string;
   exam_time?: string;
   exam_location?: string;
@@ -19,6 +22,11 @@ interface PublicSchedule {
   notes?: string;
   is_published?: boolean;
   has_schedule?: boolean;
+  quota_summary?: {
+    total_quota: number;
+    filled_quota: number;
+    remaining_quota: number | null;
+  };
 }
 
 function formatDate(value?: string): string {
@@ -52,11 +60,21 @@ export function PpdbScheduleBanner() {
 
   if (!schedule?.is_published || !schedule.has_schedule) return null;
 
+  const verifValue =
+    schedule.verification_start && schedule.verification_end && schedule.verification_end !== schedule.verification_start
+      ? `${formatDate(schedule.verification_start)} — ${formatDate(schedule.verification_end)}`
+      : formatDate(schedule.verification_start || schedule.verification_end);
+
   const rows = [
     {
       label: 'Pendaftaran',
       value: `${formatDate(schedule.registration_start)} — ${formatDate(schedule.registration_end)}`,
       note: schedule.registration_fee_note,
+    },
+    {
+      label: 'Verifikasi Berkas',
+      value: verifValue,
+      note: null,
     },
     {
       label: 'Ujian Seleksi',
@@ -72,7 +90,10 @@ export function PpdbScheduleBanner() {
     {
       label: 'Daftar Ulang',
       value: `${formatDate(schedule.re_registration_start)} — ${formatDate(schedule.re_registration_end)}`,
-      note: null,
+      note:
+        schedule.quota_summary && schedule.quota_summary.total_quota > 0 && schedule.quota_summary.remaining_quota !== null
+          ? `Sisa kuota: ${schedule.quota_summary.remaining_quota} dari ${schedule.quota_summary.total_quota} kursi`
+          : null,
     },
   ];
 
@@ -81,10 +102,10 @@ export function PpdbScheduleBanner() {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h3 className="font-pub-heading text-lg sm:text-xl font-bold text-[#062940]">
-            Jadwal Resmi PPDB{schedule.academic_year ? ` ${schedule.academic_year}` : ''}
+            Jadwal Resmi SPMB{schedule.academic_year ? ` ${schedule.academic_year}` : ''}
           </h3>
           <p className="mt-1 text-xs text-gray-500">
-            Jadwal ditetapkan oleh panitia PPDB SMP Laboratorium UM dan diperbarui berkala.
+            Jadwal ditetapkan oleh panitia SPMB SMP Laboratorium UM dan diperbarui berkala.
           </p>
         </div>
         <span className="rounded-full bg-[#0A3D62] px-3 py-1 text-[11px] font-semibold text-white">Pemberitahuan Resmi</span>

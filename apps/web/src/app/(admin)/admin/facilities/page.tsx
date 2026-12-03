@@ -1194,7 +1194,7 @@ export default function FacilitiesAndBookingsPage() {
                   Tujuan Penggunaan *
                 </label>
                 <Textarea
-                  placeholder="Contoh: Rapat Koordinasi Panitia PPDB / Gladi Bersih Pentas Seni..."
+                  placeholder="Contoh: Rapat Koordinasi Panitia SPMB / Gladi Bersih Pentas Seni..."
                   value={bookPurpose}
                   onChange={(e) => setBookPurpose(e.target.value)}
                   rows={3}

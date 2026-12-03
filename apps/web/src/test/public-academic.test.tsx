@@ -136,7 +136,7 @@ describe('Public Academic Page Tests (WEB-ACA-01)', () => {
     });
 
     // Check key action links
-    const ppdbLinks = screen.getAllByRole('link', { name: /PPDB|Daftar/i });
+    const ppdbLinks = screen.getAllByRole('link', { name: /SPMB|PPDB|Daftar/i });
     expect(ppdbLinks.length).toBeGreaterThan(0);
     ppdbLinks.forEach((link) => {
       expect(link).toHaveAttribute('href', '/ppdb');

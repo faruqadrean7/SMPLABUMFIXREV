@@ -69,12 +69,12 @@ export default function ContactPage() {
   const directChannels: DirectContactChannel[] = [
     {
       id: 'whatsapp-ppdb',
-      title: 'WhatsApp PPDB Online',
+      title: 'WhatsApp SPMB Online',
       subtitle: 'Konsultasi langsung syarat pendaftaran, alur gelombang, dan kuota.',
       value: waDisplay,
       displayValue: waDisplay,
       href: waUrl,
-      actionLabel: 'Chat WhatsApp PPDB',
+      actionLabel: 'Chat WhatsApp SPMB',
       type: 'whatsapp',
       badge: 'Respon Cepat',
     },
@@ -171,7 +171,7 @@ export default function ContactPage() {
                 </h1>
 
                 <p className="text-white/85 text-xs sm:text-sm lg:text-[15px] leading-relaxed">
-                  Kami siap membantu Anda untuk mendapatkan informasi seputar PPDB, layanan tata usaha, maupun koordinasi kemitraan pendidikan di SMP Laboratorium UM.
+                  Kami siap membantu Anda untuk mendapatkan informasi seputar SPMB, layanan tata usaha, maupun koordinasi kemitraan pendidikan di SMP Laboratorium UM.
                 </p>
               </div>
             </div>
@@ -414,8 +414,8 @@ export default function ContactPage() {
                     <CheckCircle2 className="w-4 h-4 text-[#1E7A46] shrink-0 mt-0.5" aria-hidden="true" />
                     <div>
                       <h4 className="font-semibold text-gray-800">
-                        <span>PPDB / Pendaftaran Siswa Baru</span>
-                        <span className="sr-only">Pertanyaan PPDB &amp; Biaya Pendidikan</span>
+                        <span>SPMB / Pendaftaran Murid Baru</span>
+                        <span className="sr-only">Pertanyaan SPMB &amp; Biaya Pendidikan</span>
                       </h4>
                       <p className="text-gray-500 text-[11px] font-mono mt-0.5">
                         &rarr; WhatsApp <span>{waDisplay}</span>
@@ -569,7 +569,7 @@ export default function ContactPage() {
                 className="w-full sm:w-auto text-center bg-[#C89332] hover:bg-[#B57C23] text-white font-bold text-xs sm:text-sm px-6 py-3 rounded-lg shadow-sm hover:shadow transition-all inline-flex items-center justify-center gap-2 focus:outline-none focus:ring-2 focus:ring-white focus:ring-offset-2 focus:ring-offset-[#062940]"
               >
                 <span className="sr-only">Informasi </span>
-                <span>PPDB Online</span>
+                <span>SPMB Online</span>
                 <ArrowRight className="w-4 h-4" aria-hidden="true" />
               </Link>
               <Link

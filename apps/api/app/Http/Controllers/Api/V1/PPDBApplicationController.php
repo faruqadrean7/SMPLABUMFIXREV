@@ -39,7 +39,7 @@ class PPDBApplicationController extends Controller
         } catch (Throwable $e) {
             report($e);
 
-            return $this->errorResponse('Gagal mengambil daftar pendaftaran PPDB', 'INTERNAL_ERROR', 500);
+            return $this->errorResponse('Gagal mengambil daftar pendaftaran SPMB', 'INTERNAL_ERROR', 500);
         }
     }
 
@@ -65,7 +65,7 @@ class PPDBApplicationController extends Controller
         } catch (Throwable $e) {
             report($e);
 
-            return $this->errorResponse('Terjadi kesalahan saat memulai pendaftaran PPDB', 'INTERNAL_ERROR', 500);
+            return $this->errorResponse('Terjadi kesalahan saat memulai pendaftaran SPMB', 'INTERNAL_ERROR', 500);
         }
     }
 
@@ -145,7 +145,7 @@ class PPDBApplicationController extends Controller
         } catch (Throwable $e) {
             report($e);
 
-            return $this->errorResponse('Gagal mengirimkan pendaftaran PPDB', 'INTERNAL_ERROR', 500);
+            return $this->errorResponse('Gagal mengirimkan pendaftaran SPMB', 'INTERNAL_ERROR', 500);
         }
     }
 }

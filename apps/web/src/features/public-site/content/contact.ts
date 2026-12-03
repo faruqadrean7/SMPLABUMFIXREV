@@ -25,7 +25,7 @@ export const CONTACT_HERO = {
   badge: 'LAYANAN & INFORMASI RESMI',
   title: 'Hubungi & Kunjungi Kami',
   description:
-    'Layanan informasi penerimaan peserta didik baru (PPDB), administrasi akademik, dan kemitraan pendidikan SMP Laboratorium UM.',
+    'Layanan informasi Sistem Penerimaan Murid Baru (SPMB), administrasi akademik, dan kemitraan pendidikan SMP Laboratorium UM.',
 };
 
 /**
@@ -61,8 +61,8 @@ export const VERIFIED_CONTACT_DETAILS = {
   whatsapp: {
     display: '0851-2608-8473',
     url: 'https://wa.me/6285126088473',
-    label: 'WhatsApp Admin PPDB',
-    description: 'Layanan konsultasi cepat pendaftaran peserta didik baru',
+    label: 'WhatsApp Admin SPMB',
+    description: 'Layanan konsultasi cepat pendaftaran murid baru',
   },
   email: {
     display: 'info@smplab-um.sch.id',
@@ -85,7 +85,7 @@ export const OFFICE_HOURS: OfficeHourItem[] = [
   {
     days: 'Sabtu',
     hours: '07.30 – 12.00 WIB',
-    description: 'Khusus loket pelayanan informasi dan verifikasi berkas PPDB.',
+    description: 'Khusus loket pelayanan informasi dan verifikasi berkas SPMB.',
     isSpecial: true,
   },
   {
@@ -101,12 +101,12 @@ export const OFFICE_HOURS: OfficeHourItem[] = [
 export const DIRECT_CHANNELS: DirectContactChannel[] = [
   {
     id: 'whatsapp-ppdb',
-    title: 'Konsultasi PPDB Online',
+    title: 'Konsultasi SPMB Online',
     subtitle: 'Konsultasi langsung dengan tim admisi seputar jadwal, alur, persyaratan berkas, dan kuota pendaftaran.',
     value: '0851-2608-8473',
     displayValue: '0851-2608-8473',
     href: 'https://wa.me/6285126088473',
-    actionLabel: 'Chat WhatsApp PPDB',
+    actionLabel: 'Chat WhatsApp SPMB',
     type: 'whatsapp',
     badge: 'Respons Cepat',
   },

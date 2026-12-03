@@ -21,6 +21,8 @@ import {
   Star,
   Search,
   ChevronDown,
+  ExternalLink,
+  FileText,
 } from 'lucide-react';
 
 export interface GuardianDetailDialogProps {
@@ -44,12 +46,13 @@ export function GuardianDetailDialog({
   const [linkError, setLinkError] = useState<string | null>(null);
   const [studentToDetach, setStudentToDetach] = useState<{ id: string; name: string } | null>(null);
 
-  // Ambil detail lengkap wali terkini (termasuk relasi siswa & kelas)
+  // Ambil detail lengkap wali terkini (termasuk relasi siswa, dokumen & kelas)
   const { data: detailedGuardian, refetch } = useQuery({
     queryKey: ['guardian-detail', guardian?.id],
     queryFn: () => (guardian ? guardiansApi.get(guardian.id) : null),
     enabled: !!guardian?.id && isOpen,
-    initialData: guardian || undefined,
+    placeholderData: guardian || undefined,
+    staleTime: 0,
   });
 
   // Query pencarian kandidat siswa untuk dihubungkan
@@ -138,7 +141,7 @@ export function GuardianDetailDialog({
           </button>
         </div>
 
-        {/* Informasi Kontak & Domisili */}
+        {/* Informasi Kontak, Biodata & Alamat */}
         <div className="mt-4 space-y-4 text-xs text-slate-600">
           <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 p-3 rounded-lg bg-slate-50 border border-slate-100">
             <div>
@@ -148,6 +151,21 @@ export function GuardianDetailDialog({
             <div>
               <span className="text-[11px] text-slate-400 block font-medium">Email</span>
               <span className="font-semibold text-slate-800">{currentGuardian.email || '-'}</span>
+            </div>
+            <div>
+              <span className="text-[11px] text-slate-400 block font-medium">Jenis Kelamin &amp; Status</span>
+              <span className="font-semibold text-slate-800">
+                {currentGuardian.gender === 'P' ? 'Perempuan' : currentGuardian.gender === 'L' ? 'Laki-laki' : '-'}
+                {' • '}
+                {currentGuardian.is_alive === false ? 'Almarhum/ah' : 'Masih Hidup'}
+              </span>
+            </div>
+            <div>
+              <span className="text-[11px] text-slate-400 block font-medium">Tempat, Tanggal Lahir</span>
+              <span className="font-semibold text-slate-800">
+                {currentGuardian.birth_place || '-'},{' '}
+                {currentGuardian.birth_date ? new Date(currentGuardian.birth_date).toLocaleDateString('id-ID') : '-'}
+              </span>
             </div>
             <div>
               <span className="text-[11px] text-slate-400 block font-medium">Pendidikan Terakhir</span>
@@ -164,14 +182,77 @@ export function GuardianDetailDialog({
             <div>
               <span className="text-[11px] text-slate-400 block font-medium">Akun Portal Ortu</span>
               <span className="font-semibold text-slate-800">
-                {currentGuardian.user_id ? 'Aktif (Pemegang Akun Utama)' : 'Data Profil Saja'}
+                {currentGuardian.user_id ? `Aktif (${currentGuardian.user?.username || 'Utama'})` : 'Data Profil Saja'}
               </span>
             </div>
-            <div className="col-span-2 sm:col-span-3">
-              <span className="text-[11px] text-slate-400 block font-medium">Alamat Domisili</span>
+            <div>
+              <span className="text-[11px] text-slate-400 block font-medium">Alamat Tempat Kerja</span>
+              <span className="font-semibold text-slate-800">{currentGuardian.work_address || '-'}</span>
+            </div>
+            <div className="col-span-2 sm:col-span-3 border-t border-slate-200 pt-2">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="text-[11px] text-slate-400 font-medium">Alamat Sesuai KTP</span>
+                {currentGuardian.ktp_latitude && currentGuardian.ktp_longitude && (
+                  <a
+                    href={`https://www.google.com/maps?q=${currentGuardian.ktp_latitude},${currentGuardian.ktp_longitude}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1 text-[11px] font-medium text-brand-blue hover:underline"
+                  >
+                    <ExternalLink className="h-3 w-3" />
+                    Peta KTP ({currentGuardian.ktp_latitude}, {currentGuardian.ktp_longitude})
+                  </a>
+                )}
+              </div>
+              <span className="font-semibold text-slate-800">{currentGuardian.ktp_address || '-'}</span>
+            </div>
+            <div className="col-span-2 sm:col-span-3 border-t border-slate-200 pt-2">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="text-[11px] text-slate-400 font-medium">
+                  Alamat Domisili Saat Ini
+                  {currentGuardian.domicile_same_as_ktp ? ' (Sama dengan KTP)' : ''}
+                </span>
+                {currentGuardian.latitude && currentGuardian.longitude && (
+                  <a
+                    href={`https://www.google.com/maps?q=${currentGuardian.latitude},${currentGuardian.longitude}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1 text-[11px] font-medium text-brand-blue hover:underline"
+                  >
+                    <ExternalLink className="h-3 w-3" />
+                    Peta Domisili ({currentGuardian.latitude}, {currentGuardian.longitude})
+                  </a>
+                )}
+              </div>
               <span className="font-semibold text-slate-800">{currentGuardian.address || '-'}</span>
             </div>
           </div>
+
+          {/* Berkas KTP & Dokumen Keluarga dari Siswa Terhubung */}
+          {linkedStudents.some((st) => st.documents && st.documents.length > 0) && (
+            <div className="rounded-lg border border-slate-200 bg-slate-50 p-3 space-y-2">
+              <h3 className="font-semibold text-slate-900 flex items-center gap-1.5 text-xs">
+                <FileText className="h-3.5 w-3.5 text-emerald-600" />
+                <span>Dokumen KTP &amp; Berkas Keluarga Terhubung</span>
+              </h3>
+              <div className="flex flex-wrap gap-2">
+                {linkedStudents.flatMap((st) =>
+                  (st.documents || []).map((doc) => (
+                    <button
+                      key={`${st.id}-${doc.id}`}
+                      type="button"
+                      onClick={() => studentsApi.openDocument(st.id, doc.id)}
+                      className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-medium text-slate-700 hover:bg-blue-50 hover:border-blue-300 hover:text-brand-blue"
+                    >
+                      <ExternalLink className="h-3 w-3" />
+                      <span>{doc.document_type}</span>
+                      <span className="text-slate-400">({st.full_name})</span>
+                    </button>
+                  ))
+                )}
+              </div>
+            </div>
+          )}
 
           {/* Notifikasi Error jika ada */}
           {linkError && (

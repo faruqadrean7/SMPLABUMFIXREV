@@ -13,6 +13,20 @@ export interface NavSection {
 }
 
 /**
+ * Daftar menu utama yang ditampilkan di sidebar admin saat mode fokus SPMB, Buku Induk, & CMS.
+ * Rute lain tetap terdaftar di ADMIN_NAV_SECTIONS agar guard RBAC URL langsung tidak terganggu.
+ */
+export const ADMIN_SIDEBAR_VISIBLE_HREFS = new Set<string>([
+  '/admin/master/students', // Buku Induk
+  '/admin/ppdb', // Penerimaan Murid (SPMB)
+  '/admin/cms', // CMS Portal Sekolah
+]);
+
+export function isAdminSidebarItemVisible(item: NavItem): boolean {
+  return ADMIN_SIDEBAR_VISIBLE_HREFS.has(item.href);
+}
+
+/**
  * Konfigurasi menu navigasi hierarkis Admin Shell SISTLABUM
  */
 export const ADMIN_NAV_SECTIONS: NavSection[] = [
@@ -41,21 +55,28 @@ export const ADMIN_NAV_SECTIONS: NavSection[] = [
     title: 'Akademik & Pembelajaran',
     items: [
       {
+        title: 'Buku Induk',
+        href: '/admin/master/students',
+        icon: 'BookMarked',
+        permission: ['master.student.read', 'master.student.write', 'master.teacher.manage'],
+        children: [
+          { title: 'Data Siswa', href: '/admin/master/students', icon: 'Users', permission: 'master.student.read' },
+          { title: 'Data Guru', href: '/admin/master/teachers', icon: 'GraduationCap', permission: 'master.teacher.manage' },
+          { title: 'Data Orang Tua / Wali', href: '/admin/master/guardians', icon: 'UserCheck', permission: ['master.student.read', 'master.student.write'] },
+        ],
+      },
+      {
         title: 'Master Data',
         href: '/admin/master',
         icon: 'Database',
         permission: [
           'master.academic_year.manage',
-          'master.student.read',
-          'master.teacher.manage',
           'master.class.manage',
+          'master.subject.manage',
         ],
         children: [
-          { title: 'Ringkasan Master Data', href: '/admin/master', icon: 'Database', permission: ['master.academic_year.manage', 'master.student.read', 'master.teacher.manage', 'master.class.manage'] },
+          { title: 'Ringkasan Master Data', href: '/admin/master', icon: 'Database', permission: ['master.academic_year.manage', 'master.class.manage', 'master.subject.manage'] },
           { title: 'Tahun Ajaran & Semester', href: '/admin/master/academic-years', icon: 'Calendar', permission: 'master.academic_year.manage' },
-          { title: 'Data Siswa', href: '/admin/master/students', icon: 'Users', permission: 'master.student.read' },
-          { title: 'Data Guru', href: '/admin/master/teachers', icon: 'GraduationCap', permission: 'master.teacher.manage' },
-          { title: 'Data Wali Murid', href: '/admin/master/guardians', icon: 'UserCheck', permission: ['master.student.read', 'master.student.write'] },
           { title: 'Rombel & Kelas', href: '/admin/master/classes', icon: 'Layers', permission: 'master.class.manage' },
           { title: 'Mata Pelajaran', href: '/admin/master/subjects', icon: 'BookOpen', permission: 'master.subject.manage' },
         ],
@@ -106,17 +127,17 @@ export const ADMIN_NAV_SECTIONS: NavSection[] = [
     title: 'Pelayanan Siswa & Sarana',
     items: [
       {
-        title: 'Penerimaan Siswa (PPDB)',
+        title: 'Penerimaan Murid (SPMB)',
         href: '/admin/ppdb',
         icon: 'UserPlus',
         permission: ['ppdb.wave.manage', 'ppdb.applicant.read', 'ppdb.applicant.verify'],
         children: [
-          { title: 'Ringkasan PPDB', href: '/admin/ppdb', icon: 'UserPlus', permission: ['ppdb.wave.manage', 'ppdb.applicant.read', 'ppdb.applicant.verify'] },
+          { title: 'Ringkasan SPMB', href: '/admin/ppdb', icon: 'UserPlus', permission: ['ppdb.wave.manage', 'ppdb.applicant.read', 'ppdb.applicant.verify'] },
           { title: '1. Verifikasi Pembayaran', href: '/admin/ppdb/pembayaran', icon: 'CreditCard', permission: ['ppdb.applicant.read', 'ppdb.applicant.verify'] },
           { title: '2. Seleksi Ujian & Wawancara', href: '/admin/ppdb/seleksi', icon: 'TrendingUp', permission: 'ppdb.selection.run' },
           { title: '3. Verifikasi Daftar Ulang', href: '/admin/ppdb/daftar-ulang', icon: 'FileText', permission: ['ppdb.applicant.read', 'ppdb.applicant.verify'] },
           { title: '4. Aktivasi & Master Data', href: '/admin/ppdb/aktivasi', icon: 'UserCheck', permission: ['ppdb.applicant.read', 'ppdb.applicant.verify'] },
-          { title: 'Jadwal PPDB', href: '/admin/ppdb/jadwal', icon: 'CalendarDays', permission: 'ppdb.wave.manage' },
+          { title: 'Timeline SPMB', href: '/admin/ppdb/jadwal', icon: 'CalendarDays', permission: 'ppdb.wave.manage' },
           { title: 'Gelombang & Jalur', href: '/admin/ppdb/waves', icon: 'Settings', permission: 'ppdb.wave.manage' },
         ],
       },

@@ -10,7 +10,7 @@ import { Input } from '@/components/ui/input';
 import { X, GitBranch, Calculator } from 'lucide-react';
 
 export const trackSchema = z.object({
-  wave_id: z.string().min(1, 'Gelombang PPDB wajib dipilih'),
+  wave_id: z.string().min(1, 'Gelombang SPMB wajib dipilih'),
   code: z
     .string()
     .min(1, 'Kode jalur wajib diisi')
@@ -131,7 +131,7 @@ export function TrackDialog({
         <form onSubmit={handleSubmit(onSubmit)} className="space-y-4 px-6 py-5">
           <div>
             <label className="mb-1 block text-sm font-medium text-gray-700">
-              Gelombang PPDB <span className="text-red-500">*</span>
+              Gelombang SPMB <span className="text-red-500">*</span>
             </label>
             <select
               {...register('wave_id')}

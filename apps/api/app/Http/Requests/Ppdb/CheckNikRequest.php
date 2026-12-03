@@ -21,7 +21,7 @@ class CheckNikRequest extends BaseApiRequest
             'nik.size' => 'NIK harus berjumlah 16 digit angka',
             'nik.regex' => 'NIK harus berupa 16 digit angka numerik',
             'wave_id.uuid' => 'ID gelombang harus berupa UUID yang valid',
-            'wave_id.exists' => 'Gelombang PPDB yang dipilih tidak ditemukan',
+            'wave_id.exists' => 'Gelombang SPMB yang dipilih tidak ditemukan',
         ];
     }
 }

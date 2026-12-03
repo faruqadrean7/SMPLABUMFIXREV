@@ -32,7 +32,7 @@ class PPDBSelectionController extends Controller
 
             return $this->successResponse($data);
         } catch (ModelNotFoundException) {
-            return $this->errorResponse('Gelombang PPDB tidak ditemukan', 'NOT_FOUND', 404);
+            return $this->errorResponse('Gelombang SPMB tidak ditemukan', 'NOT_FOUND', 404);
         } catch (HttpException $e) {
             $code = match ($e->getStatusCode()) {
                 400 => 'VALIDATION_FAILED',
@@ -44,7 +44,7 @@ class PPDBSelectionController extends Controller
         } catch (Throwable $e) {
             report($e);
 
-            return $this->errorResponse('Terjadi kesalahan saat memproses perankingan seleksi PPDB', 'INTERNAL_ERROR', 500);
+            return $this->errorResponse('Terjadi kesalahan saat memproses perankingan seleksi SPMB', 'INTERNAL_ERROR', 500);
         }
     }
 
@@ -59,7 +59,7 @@ class PPDBSelectionController extends Controller
 
             return $this->successResponse($data);
         } catch (ModelNotFoundException) {
-            return $this->errorResponse('Gelombang PPDB tidak ditemukan', 'NOT_FOUND', 404);
+            return $this->errorResponse('Gelombang SPMB tidak ditemukan', 'NOT_FOUND', 404);
         } catch (Throwable $e) {
             report($e);
 
@@ -105,7 +105,7 @@ class PPDBSelectionController extends Controller
 
             return $this->successResponse($data);
         } catch (ModelNotFoundException) {
-            return $this->errorResponse('Gelombang PPDB tidak ditemukan', 'NOT_FOUND', 404);
+            return $this->errorResponse('Gelombang SPMB tidak ditemukan', 'NOT_FOUND', 404);
         } catch (HttpException $e) {
             $code = match ($e->getStatusCode()) {
                 400 => 'VALIDATION_FAILED',
@@ -117,7 +117,7 @@ class PPDBSelectionController extends Controller
         } catch (Throwable $e) {
             report($e);
 
-            return $this->errorResponse('Terjadi kesalahan saat mempublikasikan hasil seleksi PPDB', 'INTERNAL_ERROR', 500);
+            return $this->errorResponse('Terjadi kesalahan saat mempublikasikan hasil seleksi SPMB', 'INTERNAL_ERROR', 500);
         }
     }
 
@@ -132,7 +132,7 @@ class PPDBSelectionController extends Controller
 
             return $this->successResponse($data);
         } catch (ModelNotFoundException) {
-            return $this->errorResponse('Gelombang PPDB tidak ditemukan', 'NOT_FOUND', 404);
+            return $this->errorResponse('Gelombang SPMB tidak ditemukan', 'NOT_FOUND', 404);
         } catch (HttpException $e) {
             $code = match ($e->getStatusCode()) {
                 400 => 'VALIDATION_FAILED',

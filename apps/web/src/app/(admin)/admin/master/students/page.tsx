@@ -33,11 +33,22 @@ import {
 export default function StudentsMasterPage() {
   const queryClient = useQueryClient();
 
-  // State Paginasi, Pencarian, & Filter
+  // State Paginasi, Pencarian, Filter Dapodik & Sortir
   const [page, setPage] = useState(1);
   const [pageSize] = useState(20);
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState<StudentStatus | ''>('');
+  const [genderFilter, setGenderFilter] = useState<'L' | 'P' | ''>('');
+  const [birthMonthFilter, setBirthMonthFilter] = useState<string>('');
+  const [birthYearFilter, setBirthYearFilter] = useState<string>('');
+  const [religionFilter, setReligionFilter] = useState<string>('');
+  const [programFilter, setProgramFilter] = useState<string>('');
+  const [livingWithFilter, setLivingWithFilter] = useState<string>('');
+  const [regionScopeFilter, setRegionScopeFilter] = useState<'dalam_kota' | 'luar_kota' | ''>('');
+  const [cityFilter, setCityFilter] = useState<string>('');
+  const [districtFilter, setDistrictFilter] = useState<string>('');
+  const [sortBy, setSortBy] = useState<string>('full_name');
+  const [sortDir, setSortDir] = useState<'asc' | 'desc'>('asc');
 
   // State Dialog
   const [isCreateOpen, setIsCreateOpen] = useState(false);
@@ -47,6 +58,24 @@ export default function StudentsMasterPage() {
   const [deletingStudent, setDeletingStudent] = useState<StudentItem | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
+  const listParams = {
+    page,
+    limit: pageSize,
+    q: search || undefined,
+    status: statusFilter || undefined,
+    gender: genderFilter || undefined,
+    birth_month: birthMonthFilter ? Number(birthMonthFilter) : undefined,
+    birth_year: birthYearFilter ? Number(birthYearFilter) : undefined,
+    religion: religionFilter || undefined,
+    program_type: programFilter || undefined,
+    living_with: livingWithFilter || undefined,
+    region_scope: regionScopeFilter || undefined,
+    city: cityFilter || undefined,
+    district: districtFilter || undefined,
+    sort_by: sortBy,
+    sort_dir: sortDir,
+  };
+
   // TanStack Query: List Siswa
   const {
     data: studentsData,
@@ -54,14 +83,8 @@ export default function StudentsMasterPage() {
     error: queryError,
     refetch,
   } = useQuery({
-    queryKey: ['students', { page, limit: pageSize, q: search, status: statusFilter }],
-    queryFn: () =>
-      studentsApi.list({
-        page,
-        limit: pageSize,
-        q: search || undefined,
-        status: statusFilter || undefined,
-      }),
+    queryKey: ['students', listParams],
+    queryFn: () => studentsApi.list(listParams),
   });
 
   // Mutasi: Tambah Siswa
@@ -118,17 +141,44 @@ export default function StudentsMasterPage() {
     },
   });
 
-  // Export CSV Handler
-  const handleExportCsv = () => {
-    const apiBase = (
-      process.env.NEXT_PUBLIC_API_BASE_URL ||
-      process.env.NEXT_PUBLIC_API_URL ||
-      'http://127.0.0.1:8000/api/v1'
-    ).replace(/\/+$/, '');
-    const exportUrl = apiBase.endsWith('/api/v1')
-      ? `${apiBase}/students/export`
-      : `${apiBase}/api/v1/students/export`;
-    window.open(exportUrl, '_blank');
+  // Export CSV Handler (mengikuti filter & sortir Dapodik aktif)
+  const handleExportCsv = async () => {
+    try {
+      await studentsApi.exportCsv(listParams);
+    } catch (err: any) {
+      setErrorMessage(err?.message || 'Gagal mengekspor data siswa CSV.');
+    }
+  };
+
+  const hasActiveFilters = Boolean(
+    statusFilter ||
+      genderFilter ||
+      birthMonthFilter ||
+      birthYearFilter ||
+      religionFilter ||
+      programFilter ||
+      livingWithFilter ||
+      regionScopeFilter ||
+      cityFilter ||
+      districtFilter ||
+      search
+  );
+
+  const resetAllFilters = () => {
+    setSearch('');
+    setStatusFilter('');
+    setGenderFilter('');
+    setBirthMonthFilter('');
+    setBirthYearFilter('');
+    setReligionFilter('');
+    setProgramFilter('');
+    setLivingWithFilter('');
+    setRegionScopeFilter('');
+    setCityFilter('');
+    setDistrictFilter('');
+    setSortBy('full_name');
+    setSortDir('asc');
+    setPage(1);
   };
 
   // Kolom DataTable
@@ -158,10 +208,47 @@ export default function StudentsMasterPage() {
             <div className="font-semibold text-slate-900">{item.full_name}</div>
             <div className="text-[11px] text-slate-400">
               {item.gender === 'L' ? 'Laki-laki (L)' : 'Perempuan (P)'}
+              {item.religion ? ` • ${item.religion}` : ''}
+              {item.program_type ? ` • ${item.program_type.toUpperCase()}` : ''}
             </div>
           </div>
         </div>
       ),
+    },
+    {
+      key: 'region_ttl',
+      header: 'Daerah & TTL (Dapodik)',
+      render: (item) => {
+        const displayCity = item.city || item.ktp_city || '';
+        const isOutsideMalang =
+          Boolean(displayCity.trim()) && !displayCity.toLowerCase().includes('kota malang');
+        const birthText = item.birth_date
+          ? new Date(item.birth_date).toLocaleDateString('id-ID', {
+              day: '2-digit',
+              month: 'short',
+              year: 'numeric',
+            })
+          : '-';
+
+        return (
+          <div className="space-y-0.5 text-xs">
+            <div className="flex flex-wrap items-center gap-1.5">
+              <span className="font-medium text-slate-800">{displayCity || '-'}</span>
+              {isOutsideMalang && (
+                <span className="rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-semibold text-amber-800">
+                  Luar Kota
+                </span>
+              )}
+            </div>
+            <div className="text-[11px] text-slate-500">
+              {item.district ? `Kec. ${item.district}` : ''}
+              {item.district && item.birth_date ? ' • ' : ''}
+              {item.birth_place ? `${item.birth_place}, ` : ''}
+              {birthText}
+            </div>
+          </div>
+        );
+      },
     },
     {
       key: 'class',
@@ -325,38 +412,268 @@ export default function StudentsMasterPage() {
         </div>
       )}
 
-      {/* Filter Status Bar */}
-      <div className="flex items-center gap-2 overflow-x-auto pb-1 text-xs">
-        <span className="font-semibold text-slate-700 shrink-0">Filter Status:</span>
-        <button
-          onClick={() => {
-            setStatusFilter('');
-            setPage(1);
-          }}
-          className={`px-3 py-1 rounded-full text-xs font-medium transition-colors ${
-            statusFilter === ''
-              ? 'bg-slate-900 text-white'
-              : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
-          }`}
-        >
-          Semua Status
-        </button>
-        {(['aktif', 'lulus', 'pindah', 'keluar'] as StudentStatus[]).map((st) => (
+      {/* Filter Status Bar & Domisili Cepat */}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex items-center gap-2 overflow-x-auto pb-1 text-xs">
+          <span className="font-semibold text-slate-700 shrink-0">Status:</span>
           <button
-            key={st}
             onClick={() => {
-              setStatusFilter(st);
+              setStatusFilter('');
               setPage(1);
             }}
-            className={`px-3 py-1 rounded-full text-xs font-medium capitalize transition-colors ${
-              statusFilter === st
-                ? 'bg-brand-blue text-white'
+            className={`px-3 py-1 rounded-full text-xs font-medium transition-colors ${
+              statusFilter === ''
+                ? 'bg-slate-900 text-white'
                 : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
             }`}
           >
-            {st}
+            Semua Status
           </button>
-        ))}
+          {(['aktif', 'lulus', 'pindah', 'keluar'] as StudentStatus[]).map((st) => (
+            <button
+              key={st}
+              onClick={() => {
+                setStatusFilter(st);
+                setPage(1);
+              }}
+              className={`px-3 py-1 rounded-full text-xs font-medium capitalize transition-colors ${
+                statusFilter === st
+                  ? 'bg-brand-blue text-white'
+                  : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+              }`}
+            >
+              {st}
+            </button>
+          ))}
+        </div>
+
+        <div className="flex items-center gap-2 text-xs">
+          <span className="font-semibold text-slate-700 shrink-0">Wilayah:</span>
+          {[
+            { id: '', label: 'Semua Daerah' },
+            { id: 'dalam_kota', label: 'Dalam Kota Malang' },
+            { id: 'luar_kota', label: 'Luar Kota' },
+          ].map((reg) => (
+            <button
+              key={reg.id}
+              onClick={() => {
+                setRegionScopeFilter(reg.id as '' | 'dalam_kota' | 'luar_kota');
+                setPage(1);
+              }}
+              className={`px-3 py-1 rounded-full text-xs font-medium transition-colors ${
+                regionScopeFilter === reg.id
+                  ? reg.id === 'luar_kota'
+                    ? 'bg-amber-600 text-white'
+                    : 'bg-emerald-700 text-white'
+                  : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+              }`}
+            >
+              {reg.label}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {/* Panel Sort By & Filter Atribut Dapodik */}
+      <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-2xs space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <span className="text-xs font-bold uppercase tracking-wide text-slate-700">
+            Urutkan &amp; Saring Data Dapodik
+          </span>
+          {hasActiveFilters && (
+            <button
+              type="button"
+              onClick={resetAllFilters}
+              className="text-xs font-semibold text-rose-600 hover:underline"
+            >
+              Reset Semua Filter
+            </button>
+          )}
+        </div>
+
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5 text-xs">
+          <div>
+            <label className="block text-[11px] font-medium text-slate-500 mb-1">Urutkan (Sort By)</label>
+            <select
+              value={sortBy}
+              onChange={(e) => {
+                setSortBy(e.target.value);
+                setPage(1);
+              }}
+              className="w-full rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-800"
+            >
+              <option value="full_name">Nama Siswa</option>
+              <option value="city">Daerah (Kota / Kab)</option>
+              <option value="district">Kecamatan</option>
+              <option value="birth_month">Bulan Lahir (Jan–Des)</option>
+              <option value="birth_date">Tanggal Lahir / Usia</option>
+              <option value="gender">Jenis Kelamin (L/P)</option>
+              <option value="religion">Agama</option>
+              <option value="program_type">Program Unggulan</option>
+              <option value="origin_school_name">Asal Sekolah SD/MI</option>
+              <option value="nis">NIS</option>
+              <option value="nisn">NISN</option>
+              <option value="entry_date">Tanggal Masuk</option>
+            </select>
+          </div>
+
+          <div>
+            <label className="block text-[11px] font-medium text-slate-500 mb-1">Arah Urutan</label>
+            <select
+              value={sortDir}
+              onChange={(e) => {
+                setSortDir(e.target.value as 'asc' | 'desc');
+                setPage(1);
+              }}
+              className="w-full rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-800"
+            >
+              <option value="asc">Naik (A-Z / Jan-Des / Terlama)</option>
+              <option value="desc">Turun (Z-A / Des-Jan / Terbaru)</option>
+            </select>
+          </div>
+
+          <div>
+            <label className="block text-[11px] font-medium text-slate-500 mb-1">Jenis Kelamin</label>
+            <select
+              value={genderFilter}
+              onChange={(e) => {
+                setGenderFilter(e.target.value as 'L' | 'P' | '');
+                setPage(1);
+              }}
+              className="w-full rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs text-slate-800"
+            >
+              <option value="">Semua (L &amp; P)</option>
+              <option value="L">Laki-laki (L)</option>
+              <option value="P">Perempuan (P)</option>
+            </select>
+          </div>
+
+          <div>
+            <label className="block text-[11px] font-medium text-slate-500 mb-1">Bulan Lahir</label>
+            <select
+              value={birthMonthFilter}
+              onChange={(e) => {
+                setBirthMonthFilter(e.target.value);
+                setPage(1);
+              }}
+              className="w-full rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs text-slate-800"
+            >
+              <option value="">Semua Bulan</option>
+              <option value="1">1. Januari</option>
+              <option value="2">2. Februari</option>
+              <option value="3">3. Maret</option>
+              <option value="4">4. April</option>
+              <option value="5">5. Mei</option>
+              <option value="6">6. Juni</option>
+              <option value="7">7. Juli</option>
+              <option value="8">8. Agustus</option>
+              <option value="9">9. September</option>
+              <option value="10">10. Oktober</option>
+              <option value="11">11. November</option>
+              <option value="12">12. Desember</option>
+            </select>
+          </div>
+
+          <div>
+            <label className="block text-[11px] font-medium text-slate-500 mb-1">Tahun Lahir</label>
+            <input
+              type="number"
+              min={1995}
+              max={2030}
+              placeholder="Contoh: 2012"
+              value={birthYearFilter}
+              onChange={(e) => {
+                setBirthYearFilter(e.target.value);
+                setPage(1);
+              }}
+              className="w-full rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs text-slate-800"
+            />
+          </div>
+
+          <div>
+            <label className="block text-[11px] font-medium text-slate-500 mb-1">Agama</label>
+            <select
+              value={religionFilter}
+              onChange={(e) => {
+                setReligionFilter(e.target.value);
+                setPage(1);
+              }}
+              className="w-full rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs text-slate-800"
+            >
+              <option value="">Semua Agama</option>
+              <option value="Islam">Islam</option>
+              <option value="Kristen">Kristen</option>
+              <option value="Katolik">Katolik</option>
+              <option value="Hindu">Hindu</option>
+              <option value="Buddha">Buddha</option>
+              <option value="Konghucu">Konghucu</option>
+            </select>
+          </div>
+
+          <div>
+            <label className="block text-[11px] font-medium text-slate-500 mb-1">Program</label>
+            <select
+              value={programFilter}
+              onChange={(e) => {
+                setProgramFilter(e.target.value);
+                setPage(1);
+              }}
+              className="w-full rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs text-slate-800"
+            >
+              <option value="">Semua Program</option>
+              <option value="reguler">Reguler</option>
+              <option value="tahfidz">Tahfidz</option>
+              <option value="icp">ICP</option>
+              <option value="inklusi">Inklusi</option>
+            </select>
+          </div>
+
+          <div>
+            <label className="block text-[11px] font-medium text-slate-500 mb-1">Tinggal Bersama</label>
+            <select
+              value={livingWithFilter}
+              onChange={(e) => {
+                setLivingWithFilter(e.target.value);
+                setPage(1);
+              }}
+              className="w-full rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs text-slate-800"
+            >
+              <option value="">Semua</option>
+              <option value="Orang Tua">Orang Tua</option>
+              <option value="Wali">Wali</option>
+              <option value="Asrama">Asrama / Pondok</option>
+              <option value="Kost">Kost</option>
+            </select>
+          </div>
+
+          <div className="col-span-2">
+            <label className="block text-[11px] font-medium text-slate-500 mb-1">Filter Kota / Kabupaten</label>
+            <input
+              type="text"
+              placeholder="Contoh: Kabupaten Malang, Kota Batu, Surabaya"
+              value={cityFilter}
+              onChange={(e) => {
+                setCityFilter(e.target.value);
+                setPage(1);
+              }}
+              className="w-full rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs text-slate-800"
+            />
+          </div>
+
+          <div className="col-span-2">
+            <label className="block text-[11px] font-medium text-slate-500 mb-1">Filter Kecamatan</label>
+            <input
+              type="text"
+              placeholder="Contoh: Kromengan, Lowokwaru, Klojen"
+              value={districtFilter}
+              onChange={(e) => {
+                setDistrictFilter(e.target.value);
+                setPage(1);
+              }}
+              className="w-full rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs text-slate-800"
+            />
+          </div>
+        </div>
       </div>
 
       {/* Tabel Data Siswa */}

@@ -4,7 +4,7 @@ import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useAuth } from '@/providers/auth-provider';
-import { ADMIN_NAV_SECTIONS, NavItem } from '@/lib/rbac/navigation';
+import { ADMIN_NAV_SECTIONS, NavItem, isAdminSidebarItemVisible } from '@/lib/rbac/navigation';
 import { hasPermission } from '@/lib/rbac/evaluator';
 import { cn } from '@/lib/utils';
 import { SchoolLogo } from '@/components/brand/school-logo';
@@ -101,11 +101,10 @@ const ICON_MAP: Record<string, React.ElementType> = {
 };
 
 function isNavItemActive(item: NavItem, pathname: string): boolean {
-  if (pathname === item.href) return true;
-  if (item.children?.some((child) => pathname === child.href || pathname.startsWith(child.href + '/'))) {
-    return true;
+  if (item.children?.length) {
+    return item.children.some((child) => pathname === child.href || pathname.startsWith(child.href + '/'));
   }
-  return Boolean(item.children?.length && pathname.startsWith(item.href + '/'));
+  return pathname === item.href || pathname.startsWith(item.href + '/');
 }
 
 export function AdminSidebar({
@@ -119,7 +118,7 @@ export function AdminSidebar({
   const { user } = useAuth();
 
   const [openSubmenus, setOpenSubmenus] = useState<Record<string, boolean>>(() => {
-    const initial: Record<string, boolean> = { 'Master Data': true };
+    const initial: Record<string, boolean> = { 'Buku Induk': true, 'Master Data': true };
     for (const section of ADMIN_NAV_SECTIONS) {
       for (const item of section.items) {
         if (item.children?.length && isNavItemActive(item, pathname)) {
@@ -203,7 +202,9 @@ export function AdminSidebar({
         {/* Daftar Navigasi Berkelompok */}
         <div className="flex-1 overflow-y-auto px-3 py-4 space-y-6">
           {ADMIN_NAV_SECTIONS.map((section, sectionIdx) => {
-            const visibleItems = section.items.filter(isItemVisible);
+            const visibleItems = section.items.filter(
+              (item) => isAdminSidebarItemVisible(item) && isItemVisible(item)
+            );
             if (visibleItems.length === 0) return null;
 
             return (

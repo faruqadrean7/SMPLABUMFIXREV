@@ -12,6 +12,7 @@ use App\Traits\ApiResponse;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Symfony\Component\HttpFoundation\BinaryFileResponse;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 use Symfony\Component\HttpKernel\Exception\HttpException;
 use Throwable;
@@ -244,6 +245,25 @@ class StudentController extends Controller
             report($e);
 
             return $this->errorResponse('Gagal mengambil riwayat status siswa', 'INTERNAL_ERROR', 500);
+        }
+    }
+
+    /**
+     * Download/view student document.
+     * GET /api/v1/students/{id}/documents/{documentId}/download
+     */
+    public function downloadDocument(Request $request, string $id, string $documentId): BinaryFileResponse|JsonResponse
+    {
+        try {
+            return $this->studentService->downloadStudentDocument($id, $documentId, $request);
+        } catch (ModelNotFoundException) {
+            return $this->errorResponse('Dokumen siswa tidak ditemukan', 'NOT_FOUND', 404);
+        } catch (HttpException $e) {
+            return $this->handleHttpException($e);
+        } catch (Throwable $e) {
+            report($e);
+
+            return $this->errorResponse('Gagal mengunduh dokumen siswa', 'INTERNAL_ERROR', 500);
         }
     }
 }

@@ -20,7 +20,7 @@ class PpdbOtpMail extends Mailable
     public function envelope(): Envelope
     {
         return new Envelope(
-            subject: 'Kode Verifikasi OTP Pendaftaran PPDB - SMP Laboratorium UM',
+            subject: 'Kode Verifikasi OTP Pendaftaran SPMB - SMP Laboratorium UM',
         );
     }
 

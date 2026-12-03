@@ -128,7 +128,7 @@ class PPDBInitialFlowService
             : ($wave ? PPDBTrack::where('wave_id', $wave->id)->first() : PPDBTrack::first()) ?? PPDBTrack::first();
 
         if (! $wave || ! $track) {
-            throw new HttpException(422, 'Gelombang atau jalur PPDB belum tersedia.');
+            throw new HttpException(422, 'Gelombang atau jalur SPMB belum tersedia.');
         }
 
         $programChoice = self::normalizeProgramChoice($data['program_choice'] ?? 'reguler');
@@ -222,7 +222,7 @@ class PPDBInitialFlowService
                     'actor_id' => $actor->id,
                 ]);
 
-                $waMsg = "Halo {$applicant->full_name}, pendaftaran awal PPDB SMP LAB Malang ({$applicant->registration_no}) "
+                $waMsg = "Halo {$applicant->full_name}, pendaftaran awal SPMB SMP LAB Malang ({$applicant->registration_no}) "
                     ."memerlukan perbaikan pada bukti pembayaran formulir.\nCatatan Admin: {$reason}";
                 $wa = self::dispatchWhatsAppHybrid($applicant->whatsapp_number, $waMsg);
 
@@ -238,7 +238,7 @@ class PPDBInitialFlowService
                 ], $wa);
             }
 
-            $roleApplicant = Role::ensureSystemRole('applicant', 'Calon Siswa PPDB');
+            $roleApplicant = Role::ensureSystemRole('applicant', 'Calon Siswa SPMB');
             $plainPassword = Str::upper(Str::random(2)).Str::lower(Str::random(4)).random_int(10, 99);
 
             $user = $applicant->user_id ? User::find($applicant->user_id) : null;
@@ -293,7 +293,7 @@ class PPDBInitialFlowService
 
             $loginUrl = rtrim((string) config('app.frontend_url', config('app.url')), '/').'/ppdb/masuk';
             $waMessage = "Halo {$applicant->full_name},\n"
-                ."Pendaftaran awal PPDB SMP LAB Malang ({$applicant->registration_no}) telah DIVERIFIKASI.\n\n"
+                ."Pendaftaran awal SPMB SMP LAB Malang ({$applicant->registration_no}) telah DIVERIFIKASI.\n\n"
                 ."Silakan login ke Dashboard Calon Siswa:\n"
                 ."Link: {$loginUrl}\n"
                 ."Username / Email: {$user->email}\n"
@@ -429,11 +429,11 @@ class PPDBInitialFlowService
             if (in_array($selectionStatus, ['scheduled', 'passed', 'failed'], true) && ! empty($applicant->whatsapp_number)) {
                 $loginUrl = rtrim((string) config('app.frontend_url', config('app.url')), '/').'/ppdb/masuk';
                 $waMessage = match ($selectionStatus) {
-                    'passed' => "Halo {$applicant->full_name}, pembaruan status PPDB SMP LAB Malang ({$applicant->registration_no}): "
+                    'passed' => "Halo {$applicant->full_name}, pembaruan status SPMB SMP LAB Malang ({$applicant->registration_no}): "
                         ."Selamat, Anda LULUS seleksi. Silakan login ke Dashboard Calon Siswa ({$loginUrl}) untuk melanjutkan tahap Daftar Ulang.",
-                    'failed' => "Halo {$applicant->full_name}, hasil seleksi PPDB SMP LAB Malang ({$applicant->registration_no}) telah tersedia. "
+                    'failed' => "Halo {$applicant->full_name}, hasil seleksi SPMB SMP LAB Malang ({$applicant->registration_no}) telah tersedia. "
                         ."Silakan login ke Dashboard Calon Siswa ({$loginUrl}) untuk melihat informasi selengkapnya.",
-                    default => "Halo {$applicant->full_name}, jadwal ujian & wawancara PPDB SMP LAB Malang ({$applicant->registration_no}) telah diperbarui. "
+                    default => "Halo {$applicant->full_name}, jadwal ujian & wawancara SPMB SMP LAB Malang ({$applicant->registration_no}) telah diperbarui. "
                         ."Silakan login ke Dashboard Calon Siswa ({$loginUrl}) untuk melihat jadwal Anda.",
                 };
                 $wa = self::dispatchWhatsAppHybrid($applicant->whatsapp_number, $waMessage);
@@ -489,24 +489,37 @@ class PPDBInitialFlowService
             'selection_notes' => $applicant->selection_notes,
             'can_re_register' => $canReRegister,
             'step_data' => $applicant->step_data ?? [],
-            'parents' => $applicant->parents->map(fn (ApplicantParent $p) => [
-                'id' => $p->id,
-                'parent_type' => $p->parent_type,
-                'name' => $p->name,
-                'gender' => $p->gender,
-                'birth_place' => $p->birth_place,
-                'birth_date' => $p->birth_date?->toDateString(),
-                'education' => $p->education,
-                'occupation' => $p->occupation,
-                'income_range' => $p->income_range,
-                'phone' => $p->phone,
-                'whatsapp_number' => $p->whatsapp_number,
-                'email' => $p->email,
-                'address' => $p->address,
-                'work_address' => $p->work_address,
-                'is_alive' => (bool) $p->is_alive,
-                'is_primary_contact' => (bool) $p->is_primary_contact,
-            ])->values(),
+            'parents' => $applicant->parents->map(function (ApplicantParent $p) use ($applicant) {
+                $stepParents = collect($applicant->step_data['parents'] ?? []);
+                $extra = $stepParents->firstWhere('parent_type', $p->parent_type) ?? [];
+
+                return [
+                    'id' => $p->id,
+                    'parent_type' => $p->parent_type,
+                    'name' => $p->name,
+                    'nik' => $extra['nik'] ?? ($p->nik_enc ?: ''),
+                    'gender' => $p->gender,
+                    'birth_place' => $p->birth_place,
+                    'birth_date' => $p->birth_date?->toDateString(),
+                    'education' => $p->education,
+                    'occupation' => $p->occupation,
+                    'income_range' => $p->income_range,
+                    'phone' => $p->phone,
+                    'whatsapp_number' => $p->whatsapp_number,
+                    'email' => $p->email,
+                    'address' => $p->address,
+                    'latitude' => $extra['latitude'] ?? null,
+                    'longitude' => $extra['longitude'] ?? null,
+                    'domicile_same_as_ktp' => (bool) ($extra['domicile_same_as_ktp'] ?? false),
+                    'domicile_same_as_father' => (bool) ($extra['domicile_same_as_father'] ?? false),
+                    'ktp_address' => $extra['ktp_address'] ?? null,
+                    'ktp_latitude' => $extra['ktp_latitude'] ?? null,
+                    'ktp_longitude' => $extra['ktp_longitude'] ?? null,
+                    'work_address' => $p->work_address,
+                    'is_alive' => (bool) $p->is_alive,
+                    'is_primary_contact' => (bool) $p->is_primary_contact,
+                ];
+            })->values(),
             'documents' => $applicant->documents->map(fn ($d) => [
                 'id' => $d->id,
                 'document_type' => $d->document_type,

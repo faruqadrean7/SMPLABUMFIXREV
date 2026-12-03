@@ -70,7 +70,7 @@ describe('FE-ANTIFAKE-03: Kuota PPDB Kepsek Tanpa Angka Karangan', () => {
     expect(screen.getByText('42')).toBeInTheDocument();
     expect(screen.getByText('(Kuota belum ditetapkan)')).toBeInTheDocument();
     expect(
-      screen.getByText('Target kuota penerimaan siswa baru belum diatur oleh panitia PPDB.')
+      screen.getByText('Target kuota penerimaan murid baru belum diatur oleh panitia SPMB.')
     ).toBeInTheDocument();
   });
 

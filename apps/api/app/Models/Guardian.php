@@ -30,6 +30,12 @@ class Guardian extends Model
         'occupation',
         'income_range',
         'address',
+        'latitude',
+        'longitude',
+        'domicile_same_as_ktp',
+        'ktp_address',
+        'ktp_latitude',
+        'ktp_longitude',
         'work_address',
         'is_alive',
     ];
@@ -43,6 +49,7 @@ class Guardian extends Model
     {
         return [
             'birth_date' => 'date',
+            'domicile_same_as_ktp' => 'boolean',
             'is_alive' => 'boolean',
             'nik_enc' => 'encrypted',
         ];

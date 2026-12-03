@@ -2,31 +2,38 @@
 
 namespace App\Services;
 
+use App\Models\Applicant;
 use App\Models\AuditLog;
+use App\Models\PPDBTrack;
+use App\Models\PPDBWave;
 use App\Models\SiteSetting;
 use App\Models\User;
 use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
 
 /**
- * Jadwal PPDB global (satu jadwal per sekolah/tenant).
+ * Jadwal & Timeline SPMB global (satu konfigurasi per sekolah/tenant).
  *
  * Disimpan di site_settings dengan key `ppdb.schedule` supaya bisa dibaca
- * publik tanpa tabel tambahan. Jadwal ini yang tampil di landing page PPDB,
+ * publik tanpa tabel tambahan. Jadwal & kuota ini tampil di landing page SPMB,
  * dashboard calon siswa, dan digunakan admin sebagai acuan operasional
- * (pendaftaran, ujian, wawancara, pengumuman, daftar ulang).
+ * (pendaftaran, verifikasi berkas, ujian, wawancara, pengumuman, daftar ulang).
  */
 class PPDBScheduleService
 {
     public const SETTING_KEY = 'ppdb.schedule';
 
     /**
-     * Struktur default. Semua nilai string supaya form bisa langsung di-bind
-     * dan tidak ada konversi tanggal yang tidak diharapkan.
+     * Struktur default. Nilai tanggal berupa string YYYY-MM-DD supaya form
+     * dapat langsung di-bind tanpa konversi zona waktu yang keliru.
      */
     public const DEFAULT_SCHEDULE = [
         'academic_year' => '',
+        'wave_name' => '',
         'registration_start' => '',
         'registration_end' => '',
+        'verification_start' => '',
+        'verification_end' => '',
         'exam_date' => '',
         'exam_time' => '',
         'exam_location' => '',
@@ -36,9 +43,19 @@ class PPDBScheduleService
         'announcement_date' => '',
         're_registration_start' => '',
         're_registration_end' => '',
+        'total_quota' => null,
+        'offline_filled_quota' => 0,
+        'payment_bank_name' => '',
+        'payment_va_number' => '',
+        'payment_account_name' => '',
         'registration_fee_note' => '',
         'notes' => '',
         'is_published' => false,
+        'flow_title' => '',
+        'flow_subtitle' => '',
+        'flow_steps' => [],
+        'track_cards' => [],
+        'program_quotas' => [],
     ];
 
     public function get(): array
@@ -48,9 +65,16 @@ class PPDBScheduleService
 
         $merged = array_merge(self::DEFAULT_SCHEDULE, array_intersect_key($stored, self::DEFAULT_SCHEDULE));
         $merged['is_published'] = (bool) ($stored['is_published'] ?? false);
+        $merged['total_quota'] = isset($stored['total_quota']) && $stored['total_quota'] !== '' && $stored['total_quota'] !== null
+            ? max(0, (int) $stored['total_quota'])
+            : null;
+        $merged['offline_filled_quota'] = max(0, (int) ($stored['offline_filled_quota'] ?? 0));
+        $merged['flow_steps'] = is_array($stored['flow_steps'] ?? null) ? array_values($stored['flow_steps']) : [];
+        $merged['track_cards'] = is_array($stored['track_cards'] ?? null) ? array_values($stored['track_cards']) : [];
+        $merged['program_quotas'] = $this->normalizeProgramQuotas($stored['program_quotas'] ?? []);
         $merged['has_schedule'] = $this->hasAnyDate($merged);
 
-        return $merged;
+        return $this->enrichWithQuotaAndStatus($merged);
     }
 
     public function update(array $data, ?User $actor, Request $request): array
@@ -60,11 +84,32 @@ class PPDBScheduleService
 
         $payload = array_merge(self::DEFAULT_SCHEDULE, array_intersect_key($data, self::DEFAULT_SCHEDULE));
         $payload['is_published'] = (bool) ($data['is_published'] ?? false);
+        $payload['wave_name'] = trim((string) ($payload['wave_name'] ?? ''));
+        $payload['payment_bank_name'] = trim((string) ($payload['payment_bank_name'] ?? ''));
+        $payload['payment_va_number'] = trim((string) ($payload['payment_va_number'] ?? ''));
+        $payload['payment_account_name'] = trim((string) ($payload['payment_account_name'] ?? ''));
+        $payload['flow_title'] = trim((string) ($payload['flow_title'] ?? ''));
+        $payload['flow_subtitle'] = trim((string) ($payload['flow_subtitle'] ?? ''));
+
+        // Normalisasi kuota agar konsisten (null = ikuti total kuota per program atau jalur gelombang aktif).
+        $rawTotalQuota = $data['total_quota'] ?? null;
+        $payload['total_quota'] = ($rawTotalQuota !== null && $rawTotalQuota !== '')
+            ? max(0, (int) $rawTotalQuota)
+            : null;
+        $payload['offline_filled_quota'] = max(0, (int) ($data['offline_filled_quota'] ?? 0));
+
+        // Normalisasi langkah Alur Pendaftaran bila dikirim oleh admin.
+        $payload['flow_steps'] = $this->normalizeFlowSteps($data['flow_steps'] ?? ($old['flow_steps'] ?? []));
+        // Normalisasi kartu Jalur Pendaftaran bila dikirim oleh admin.
+        $payload['track_cards'] = $this->normalizeTrackCards($data['track_cards'] ?? ($old['track_cards'] ?? []));
+        // Normalisasi kuota per program (jumlah siswa & kelas rombel).
+        $payload['program_quotas'] = $this->normalizeProgramQuotas($data['program_quotas'] ?? ($old['program_quotas'] ?? []));
 
         // Normalisasi tanggal agar JSON selalu konsisten (Y-m-d) atau kosong.
         foreach ([
-            'registration_start', 'registration_end', 'exam_date',
-            'interview_date', 'announcement_date',
+            'registration_start', 'registration_end',
+            'verification_start', 'verification_end',
+            'exam_date', 'interview_date', 'announcement_date',
             're_registration_start', 're_registration_end',
         ] as $dateField) {
             $value = trim((string) ($payload[$dateField] ?? ''));
@@ -100,12 +145,232 @@ class PPDBScheduleService
 
         $payload['has_schedule'] = $this->hasAnyDate($payload);
 
-        return $payload;
+        return $this->enrichWithQuotaAndStatus($payload);
+    }
+
+    /**
+     * Hitung sisa kuota penerimaan secara real-time berdasarkan pengaturan Timeline SPMB
+     * atau total kuota jalur pada gelombang aktif dikurangi jumlah pendaftar aktif.
+     */
+    protected function enrichWithQuotaAndStatus(array $schedule): array
+    {
+        $activeWave = PPDBWave::where('status', 'aktif')
+            ->with('tracks')
+            ->orderByDesc('open_at')
+            ->first();
+
+        $trackQuotaTotal = $activeWave
+            ? (int) $activeWave->tracks->sum('quota')
+            : (int) PPDBTrack::sum('quota');
+
+        $systemFilledQuery = Applicant::whereNotIn('status', ['draft', 'rejected', 'cancelled']);
+        if ($activeWave) {
+            $systemFilledQuery->where('wave_id', $activeWave->id);
+        }
+        $activeApplicants = $systemFilledQuery->get(['program_choice']);
+        $systemFilled = $activeApplicants->count();
+
+        $countsByProgram = [];
+        foreach (array_keys(PPDBInitialFlowService::FIXED_PROGRAMS) as $progCode) {
+            $countsByProgram[$progCode] = 0;
+        }
+        foreach ($activeApplicants as $row) {
+            $normalizedProg = PPDBInitialFlowService::normalizeProgramChoice($row->program_choice);
+            $countsByProgram[$normalizedProg] = ($countsByProgram[$normalizedProg] ?? 0) + 1;
+        }
+
+        $normalizedProgramQuotas = $this->normalizeProgramQuotas($schedule['program_quotas'] ?? []);
+        $programQuotasSummary = [];
+        $programQuotaTotal = 0;
+        $programRombelTotal = 0;
+        $programOfflineTotal = 0;
+
+        foreach ($normalizedProgramQuotas as $progItem) {
+            $progCode = $progItem['code'];
+            $studentQuota = $progItem['student_quota'];
+            $rombelCount = $progItem['rombel_count'];
+            $progOffline = $progItem['offline_filled_quota'];
+            $progSystemFilled = $countsByProgram[$progCode] ?? 0;
+            $progFilled = $progSystemFilled + $progOffline;
+            $progRemaining = $studentQuota > 0 ? max(0, $studentQuota - $progFilled) : null;
+
+            $programQuotaTotal += $studentQuota;
+            $programRombelTotal += $rombelCount;
+            $programOfflineTotal += $progOffline;
+
+            $programQuotasSummary[] = [
+                'code' => $progCode,
+                'label' => $progItem['label'],
+                'rombel_count' => $rombelCount,
+                'student_quota' => $studentQuota,
+                'system_filled_quota' => $progSystemFilled,
+                'offline_filled_quota' => $progOffline,
+                'filled_quota' => $progFilled,
+                'remaining_quota' => $progRemaining,
+            ];
+        }
+
+        $timelineQuota = $schedule['total_quota'] ?? null;
+        $hasTimelineQuota = $timelineQuota !== null && (int) $timelineQuota > 0;
+        if ($hasTimelineQuota) {
+            $effectiveTotalQuota = (int) $timelineQuota;
+            $quotaSource = 'timeline_setting';
+        } elseif ($programQuotaTotal > 0) {
+            $effectiveTotalQuota = $programQuotaTotal;
+            $quotaSource = 'program_quotas';
+        } else {
+            $effectiveTotalQuota = $trackQuotaTotal;
+            $quotaSource = 'wave_tracks';
+        }
+
+        $globalOfflineFilled = max(0, (int) ($schedule['offline_filled_quota'] ?? 0));
+        $offlineFilled = $globalOfflineFilled > 0 ? $globalOfflineFilled : $programOfflineTotal;
+        $filledQuota = $systemFilled + $offlineFilled;
+        $remainingQuota = $effectiveTotalQuota > 0
+            ? max(0, $effectiveTotalQuota - $filledQuota)
+            : null;
+
+        $schedule['quota_summary'] = [
+            'total_quota' => $effectiveTotalQuota,
+            'total_rombel' => $programRombelTotal,
+            'program_quota_total' => $programQuotaTotal,
+            'track_quota_total' => $trackQuotaTotal,
+            'system_filled_quota' => $systemFilled,
+            'offline_filled_quota' => $offlineFilled,
+            'filled_quota' => $filledQuota,
+            'remaining_quota' => $remainingQuota,
+            'source' => $quotaSource,
+        ];
+        $schedule['program_quotas_summary'] = $programQuotasSummary;
+
+        $schedule['active_wave'] = $activeWave ? [
+            'id' => $activeWave->id,
+            'name' => $activeWave->name,
+            'open_at' => $activeWave->open_at?->toIso8601String(),
+            'close_at' => $activeWave->close_at?->toIso8601String(),
+            'result_publish_at' => $activeWave->result_publish_at?->toIso8601String(),
+            'status' => $activeWave->status,
+        ] : null;
+
+        $schedule['server_now'] = Carbon::now('Asia/Jakarta')->toIso8601String();
+
+        return $schedule;
+    }
+
+    protected function normalizeFlowSteps(mixed $steps): array
+    {
+        if (! is_array($steps)) {
+            return [];
+        }
+
+        $normalized = [];
+        foreach ($steps as $idx => $item) {
+            if (! is_array($item)) {
+                continue;
+            }
+            $title = trim((string) ($item['title'] ?? ''));
+            if ($title === '') {
+                continue;
+            }
+            $stepNo = trim((string) ($item['step'] ?? ''));
+            $normalized[] = [
+                'step' => $stepNo !== '' ? $stepNo : str_pad((string) ($idx + 1), 2, '0', STR_PAD_LEFT),
+                'icon' => trim((string) ($item['icon'] ?? 'FileText')) ?: 'FileText',
+                'title' => $title,
+                'desc' => trim((string) ($item['desc'] ?? '')),
+            ];
+        }
+
+        return $normalized;
+    }
+
+    protected function normalizeTrackCards(mixed $cards): array
+    {
+        if (! is_array($cards)) {
+            return [];
+        }
+
+        $allowedAccents = ['navy', 'gold', 'green', 'purple', 'teal'];
+        $normalized = [];
+
+        foreach ($cards as $item) {
+            if (! is_array($item)) {
+                continue;
+            }
+            $title = trim((string) ($item['title'] ?? ''));
+            if ($title === '') {
+                continue;
+            }
+            $accent = trim((string) ($item['accent'] ?? 'navy'));
+            if (! in_array($accent, $allowedAccents, true)) {
+                $accent = 'navy';
+            }
+
+            $highlights = [];
+            if (is_array($item['highlights'] ?? null)) {
+                foreach ($item['highlights'] as $h) {
+                    $hTrim = trim((string) $h);
+                    if ($hTrim !== '') {
+                        $highlights[] = $hTrim;
+                    }
+                }
+            }
+
+            $normalized[] = [
+                'code' => trim((string) ($item['code'] ?? '')),
+                'title' => $title,
+                'quota_label' => trim((string) ($item['quota_label'] ?? '')),
+                'description' => trim((string) ($item['description'] ?? '')),
+                'highlights' => $highlights,
+                'image_url' => trim((string) ($item['image_url'] ?? '')),
+                'accent' => $accent,
+                'cta_label' => trim((string) ($item['cta_label'] ?? 'Daftar Jalur')) ?: 'Daftar Jalur',
+            ];
+        }
+
+        return $normalized;
+    }
+
+    protected function normalizeProgramQuotas(mixed $items): array
+    {
+        $byCode = [];
+        if (is_array($items)) {
+            foreach ($items as $item) {
+                if (! is_array($item)) {
+                    continue;
+                }
+                $code = PPDBInitialFlowService::normalizeProgramChoice((string) ($item['code'] ?? ''));
+                $byCode[$code] = [
+                    'rombel_count' => max(0, (int) ($item['rombel_count'] ?? 0)),
+                    'student_quota' => max(0, (int) ($item['student_quota'] ?? 0)),
+                    'offline_filled_quota' => max(0, (int) ($item['offline_filled_quota'] ?? 0)),
+                ];
+            }
+        }
+
+        $result = [];
+        foreach (PPDBInitialFlowService::FIXED_PROGRAMS as $code => $label) {
+            $entry = $byCode[$code] ?? ['rombel_count' => 0, 'student_quota' => 0, 'offline_filled_quota' => 0];
+            $result[] = [
+                'code' => $code,
+                'label' => $label,
+                'rombel_count' => $entry['rombel_count'],
+                'student_quota' => $entry['student_quota'],
+                'offline_filled_quota' => $entry['offline_filled_quota'],
+            ];
+        }
+
+        return $result;
     }
 
     protected function hasAnyDate(array $schedule): bool
     {
-        foreach (['registration_start', 'registration_end', 'exam_date', 'interview_date', 'announcement_date', 're_registration_start', 're_registration_end'] as $key) {
+        foreach ([
+            'registration_start', 'registration_end',
+            'verification_start', 'verification_end',
+            'exam_date', 'interview_date', 'announcement_date',
+            're_registration_start', 're_registration_end',
+        ] as $key) {
             if (! empty($schedule[$key])) {
                 return true;
             }

@@ -177,6 +177,18 @@ class PpdbFourStageFlowTest extends TestCase
                     'city' => 'Kota Malang',
                     'province' => 'Jawa Timur',
                     'postal_code' => '65145',
+                    'latitude' => '-7.960875',
+                    'longitude' => '112.617388',
+                    'domicile_same_as_ktp' => false,
+                    'ktp_address' => 'Jl. Veteran No. 10',
+                    'ktp_rt_rw' => '001/001',
+                    'ktp_village' => 'Ketawanggede',
+                    'ktp_district' => 'Lowokwaru',
+                    'ktp_city' => 'Kota Malang',
+                    'ktp_province' => 'Jawa Timur',
+                    'ktp_postal_code' => '65145',
+                    'ktp_latitude' => '-7.955500',
+                    'ktp_longitude' => '112.613100',
                 ]),
                 'parents' => json_encode([
                     [
@@ -192,7 +204,13 @@ class PpdbFourStageFlowTest extends TestCase
                         'phone' => '081298765432',
                         'whatsapp_number' => '081298765432',
                         'email' => 'budi.ortu@example.test',
+                        'ktp_address' => 'Jl. Veteran No. 10, Ketawanggede',
+                        'ktp_latitude' => '-7.955500',
+                        'ktp_longitude' => '112.613100',
+                        'domicile_same_as_ktp' => false,
                         'address' => 'Jl. Semarang No. 5',
+                        'latitude' => '-7.960875',
+                        'longitude' => '112.617388',
                         'is_alive' => true,
                         'is_primary_contact' => true,
                     ],
@@ -234,6 +252,14 @@ class PpdbFourStageFlowTest extends TestCase
         $this->assertEquals('re_registration_submitted', $applicant->status);
         $this->assertCount(2, $applicant->parents);
 
+        // Upload dokumen KTP Ayah pada tahap daftar ulang
+        $ktpAyahRes = $this->actingAs($candidateUser, 'sanctum')
+            ->post("/api/v1/ppdb/applications/{$applicantId}/documents", [
+                'document_type' => 'KTP_AYAH',
+                'file' => UploadedFile::fake()->image('ktp-ayah.jpg'),
+            ], ['Accept' => 'application/json']);
+        $ktpAyahRes->assertCreated();
+
         // Admin verifikasi daftar ulang -> Diterima Resmi (accepted_final)
         $verifyReRegRes = $this->actingAs($this->admin, 'sanctum')
             ->patchJson("/api/v1/ppdb/applications/{$applicantId}/re-registration/verify", [
@@ -262,13 +288,21 @@ class PpdbFourStageFlowTest extends TestCase
                 ],
             ]);
 
-        $student = Student::with(['guardians.user', 'user.roles'])->where('ppdb_applicant_id', $applicantId)->firstOrFail();
+        $student = Student::with(['guardians.user', 'user.roles', 'documents'])->where('ppdb_applicant_id', $applicantId)->firstOrFail();
         $this->assertEquals('tahfidz', $student->program_type);
         $this->assertEquals('SDN Percobaan 1 Malang', $student->origin_school_name);
         $this->assertEquals('20533701', $student->origin_school_npsn);
         $this->assertEquals('Kota Malang', $student->city);
+        $this->assertEquals('Jl. Veteran No. 10', $student->ktp_address);
+        $this->assertEquals('-7.960875', $student->latitude);
+        $this->assertEquals('-7.955500', $student->ktp_latitude);
         $this->assertEquals(92, $student->previous_academic_scores['rata_rata']);
         $this->assertTrue($student->user->hasRole('student'));
+        $this->assertEquals('0014567891', $student->user->username);
+        $this->assertTrue($student->user->must_change_password);
+        $this->assertTrue($student->documents->pluck('document_type')->contains('KTP_AYAH'));
+        $this->assertTrue($student->documents->pluck('document_type')->contains('BUKTI_BAYAR_FORMULIR'));
+        $this->assertTrue($student->documents->pluck('document_type')->contains('BUKTI_BAYAR_DAFTAR_ULANG'));
 
         // Verifikasi: 2 data orang tua lengkap (Ayah & Ibu) tersimpan di DB, tetapi HANYA 1 akun portal ortu utama!
         $this->assertCount(2, $student->guardians);
@@ -278,7 +312,18 @@ class PpdbFourStageFlowTest extends TestCase
         $this->assertEquals('Fiktif Budi Santoso', $primaryGuardian->full_name);
         $this->assertEquals('S1', $primaryGuardian->education);
         $this->assertEquals('5.000.000 - 10.000.000', $primaryGuardian->income_range);
+        $this->assertEquals('Jl. Veteran No. 10, Ketawanggede', $primaryGuardian->ktp_address);
+        $this->assertEquals('-7.955500', $primaryGuardian->ktp_latitude);
+        $this->assertEquals('081298765432', $primaryGuardian->user->username);
+        $this->assertTrue($primaryGuardian->user->must_change_password);
         $this->assertTrue($primaryGuardian->user->hasRole('guardian'));
+
+        // Admin kirim ulang akun belajar siswa & ortu via WA
+        $resendRes = $this->actingAs($this->admin, 'sanctum')
+            ->postJson("/api/v1/ppdb/applications/{$applicantId}/send-portal-accounts");
+        $resendRes->assertOk()
+            ->assertJsonPath('data.credentials.student.username', '0014567891')
+            ->assertJsonPath('data.credentials.guardian.username', '081298765432');
 
         // Idempotensi: panggil enroll ke-2 tidak menggandakan siswa/ortu
         $enrollRes2 = $this->actingAs($this->admin, 'sanctum')

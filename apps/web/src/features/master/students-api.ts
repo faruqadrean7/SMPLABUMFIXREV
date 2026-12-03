@@ -8,31 +8,82 @@ import {
   StatusHistoryItem,
 } from '@/types/master';
 
+export interface StudentListParams {
+  page?: number;
+  limit?: number;
+  q?: string;
+  status?: StudentStatus;
+  class_id?: string;
+  without_class?: boolean;
+  academic_year_id?: string;
+  gender?: 'L' | 'P';
+  birth_month?: number;
+  birth_year?: number;
+  entry_year?: number;
+  religion?: string;
+  program_type?: string;
+  living_with?: string;
+  region_scope?: 'dalam_kota' | 'luar_kota';
+  city?: string;
+  district?: string;
+  village?: string;
+  sort_by?: string;
+  sort_dir?: 'asc' | 'desc';
+}
+
+function buildStudentQueryParams(params?: StudentListParams) {
+  return {
+    page: params?.page || 1,
+    limit: params?.limit || 20,
+    q: params?.q || undefined,
+    status: params?.status || undefined,
+    class_id: params?.class_id || undefined,
+    without_class: params?.without_class ? true : undefined,
+    academic_year_id: params?.academic_year_id || undefined,
+    gender: params?.gender || undefined,
+    birth_month: params?.birth_month || undefined,
+    birth_year: params?.birth_year || undefined,
+    entry_year: params?.entry_year || undefined,
+    religion: params?.religion || undefined,
+    program_type: params?.program_type || undefined,
+    living_with: params?.living_with || undefined,
+    region_scope: params?.region_scope || undefined,
+    city: params?.city || undefined,
+    district: params?.district || undefined,
+    village: params?.village || undefined,
+    sort_by: params?.sort_by || undefined,
+    sort_dir: params?.sort_dir || undefined,
+  };
+}
+
 export const studentsApi = {
   /**
-   * Ambil daftar siswa berpaginasi dengan filter
+   * Ambil daftar siswa berpaginasi dengan filter & sortir Dapodik
    */
-  async list(params?: {
-    page?: number;
-    limit?: number;
-    q?: string;
-    status?: StudentStatus;
-    class_id?: string;
-    without_class?: boolean;
-    academic_year_id?: string;
-  }): Promise<PaginatedResponse<StudentItem>> {
+  async list(params?: StudentListParams): Promise<PaginatedResponse<StudentItem>> {
     const res = await apiClient.get<PaginatedResponse<StudentItem>>('/students', {
-      params: {
-        page: params?.page || 1,
-        limit: params?.limit || 20,
-        q: params?.q || undefined,
-        status: params?.status || undefined,
-        class_id: params?.class_id || undefined,
-        without_class: params?.without_class ? true : undefined,
-        academic_year_id: params?.academic_year_id || undefined,
-      },
+      params: buildStudentQueryParams(params),
     });
     return res.data;
+  },
+
+  /**
+   * Export CSV Data Siswa sesuai filter & sortir aktif (terautentikasi)
+   */
+  async exportCsv(params?: StudentListParams): Promise<void> {
+    const query = buildStudentQueryParams(params);
+    const res = await apiClient.get<Blob>('/students/export', {
+      params: { ...query, page: undefined, limit: undefined },
+      responseType: 'blob',
+    });
+    const url = URL.createObjectURL(res.data);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `data-siswa-dapodik-${new Date().toISOString().slice(0, 10)}.csv`;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 10_000);
   },
 
   /**
@@ -80,5 +131,17 @@ export const studentsApi = {
   async getStatusHistory(id: string): Promise<StatusHistoryItem[]> {
     const res = await apiClient.get<ApiResponse<StatusHistoryItem[]>>(`/students/${id}/status-history`);
     return res.data.data;
+  },
+
+  /**
+   * Buka / unduh dokumen persyaratan siswa di tab baru dengan token autentikasi
+   */
+  async openDocument(studentId: string, documentId: string): Promise<void> {
+    const res = await apiClient.get<Blob>(`/students/${studentId}/documents/${documentId}/download`, {
+      responseType: 'blob',
+    });
+    const url = URL.createObjectURL(res.data);
+    window.open(url, '_blank', 'noopener,noreferrer');
+    setTimeout(() => URL.revokeObjectURL(url), 60_000);
   },
 };

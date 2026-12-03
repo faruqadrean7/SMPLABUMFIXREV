@@ -2,6 +2,7 @@
 
 import { FormEvent, useEffect, useState } from 'react';
 import Link from 'next/link';
+import { CopyableVaBox } from '@/features/ppdb/public/copyable-va-box';
 
 interface RegisterResult {
   id: string;
@@ -12,12 +13,19 @@ interface RegisterResult {
 interface ProgramOption {
   code: string;
   label: string;
+  rombel_count?: number;
+  student_quota?: number;
+  filled_quota?: number;
+  remaining_quota?: number | null;
 }
 
 interface ScheduleInfo {
   academic_year?: string;
   registration_start?: string;
   registration_end?: string;
+  payment_bank_name?: string;
+  payment_va_number?: string;
+  payment_account_name?: string;
   registration_fee_note?: string;
   notes?: string;
   is_published?: boolean;
@@ -145,7 +153,7 @@ export default function PpdbInitialRegisterPage() {
                 Ke Halaman Masuk
               </Link>
               <Link href="/ppdb" className="rounded-lg border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50">
-                Kembali ke Portal PPDB
+                Kembali ke Portal SPMB
               </Link>
             </div>
           </div>
@@ -158,14 +166,14 @@ export default function PpdbInitialRegisterPage() {
     <div className="mx-auto w-full max-w-6xl px-4 py-10 sm:px-8">
       <div className="mb-6">
         <Link href="/ppdb" className="text-xs font-semibold text-[#0A3D62] hover:underline">
-          ← Kembali ke Portal PPDB
+          ← Kembali ke Portal SPMB
         </Link>
         <h1 className="mt-2 font-pub-heading text-2xl font-bold text-[#062940] sm:text-3xl">
-          Formulir Pendaftaran Awal PPDB
+          Formulir Pendaftaran Awal SPMB
         </h1>
         <p className="mt-1 text-sm text-slate-600">
           Isi data calon siswa dan unggah bukti pembayaran formulir pendaftaran. Data yang Anda kirim langsung masuk ke
-          dashboard panitia PPDB.
+          dashboard panitia SPMB.
         </p>
       </div>
 
@@ -268,12 +276,36 @@ export default function PpdbInitialRegisterPage() {
                   onChange={(e) => setProgramChoice(e.target.value)}
                   className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-[#0A3D62] focus:outline-none"
                 >
-                  {programs.map((p) => (
-                    <option key={p.code} value={p.code}>
-                      {p.label}
-                    </option>
-                  ))}
+                  {programs.map((p) => {
+                    const rombelInfo = p.rombel_count && p.rombel_count > 0 ? `${p.rombel_count} Rombel` : '';
+                    const quotaInfo =
+                      p.student_quota && p.student_quota > 0 && p.remaining_quota !== null && p.remaining_quota !== undefined
+                        ? `Sisa ${p.remaining_quota}/${p.student_quota} siswa`
+                        : '';
+                    const detail = [rombelInfo, quotaInfo].filter(Boolean).join(' • ');
+                    return (
+                      <option key={p.code} value={p.code}>
+                        {p.label}
+                        {detail ? ` (${detail})` : ''}
+                      </option>
+                    );
+                  })}
                 </select>
+                {(() => {
+                  const selected = programs.find((p) => p.code === programChoice);
+                  if (!selected || (!selected.rombel_count && !selected.student_quota)) return null;
+                  return (
+                    <span className="mt-1 block text-[11px] font-medium text-[#0A3D62]">
+                      {selected.rombel_count && selected.rombel_count > 0 ? `${selected.rombel_count} Kelas Rombel` : ''}
+                      {selected.rombel_count && selected.student_quota ? ' • ' : ''}
+                      {selected.student_quota && selected.student_quota > 0 && selected.remaining_quota !== null && selected.remaining_quota !== undefined
+                        ? selected.remaining_quota === 0
+                          ? `Kuota program penuh (${selected.student_quota} siswa)`
+                          : `Tersisa ${selected.remaining_quota} dari ${selected.student_quota} kuota siswa`
+                        : ''}
+                    </span>
+                  );
+                })()}
               </label>
 
               <label className="text-sm font-medium text-slate-700">
@@ -291,6 +323,13 @@ export default function PpdbInitialRegisterPage() {
                 </span>
               </label>
             </div>
+
+            <CopyableVaBox
+              bankName={schedule?.payment_bank_name}
+              vaNumber={schedule?.payment_va_number}
+              accountName={schedule?.payment_account_name}
+              feeNote={schedule?.registration_fee_note}
+            />
 
             <div className="rounded-xl border-2 border-dashed border-slate-300 bg-slate-50 p-4">
               <label className="block text-sm font-medium text-slate-700">
@@ -317,7 +356,7 @@ export default function PpdbInitialRegisterPage() {
               {submitting ? 'Mengirim Pendaftaran...' : 'Kirim Pendaftaran'}
             </button>
             <p className="text-center text-[11px] text-slate-500">
-              Dengan mengirim formulir, Anda menyetujui data digunakan untuk proses seleksi PPDB SMP Laboratorium UM.
+              Dengan mengirim formulir, Anda menyetujui data digunakan untuk proses seleksi SPMB SMP Laboratorium UM.
             </p>
           </form>
         </div>

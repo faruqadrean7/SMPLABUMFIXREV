@@ -69,7 +69,7 @@ class PPDBReceiptAndStatsController extends Controller
         } catch (Throwable $e) {
             report($e);
 
-            return $this->errorResponse('Terjadi kesalahan saat memuat data statistik PPDB', 'INTERNAL_ERROR', 500);
+            return $this->errorResponse('Terjadi kesalahan saat memuat data statistik SPMB', 'INTERNAL_ERROR', 500);
         }
     }
 }

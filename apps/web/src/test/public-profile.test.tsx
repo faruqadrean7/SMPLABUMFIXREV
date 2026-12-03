@@ -165,7 +165,7 @@ describe('Public School Profile Page Tests (WEB-PRF-01 & INT-02)', () => {
     });
 
     // Check key action links
-    const ppdbLinks = screen.getAllByRole('link', { name: /PPDB|Pendaftaran/i });
+    const ppdbLinks = screen.getAllByRole('link', { name: /SPMB|PPDB|Pendaftaran/i });
     expect(ppdbLinks.length).toBeGreaterThan(0);
     ppdbLinks.forEach((link) => {
       expect(link).toHaveAttribute('href', '/ppdb');

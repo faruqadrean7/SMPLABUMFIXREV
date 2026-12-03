@@ -103,7 +103,7 @@ function PpdbOverview() {
     <div className="space-y-6 p-6">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-bold text-slate-900">Penerimaan Peserta Didik Baru (PPDB)</h1>
+          <h1 className="text-2xl font-bold text-slate-900">Sistem Penerimaan Murid Baru (SPMB)</h1>
           <p className="mt-1 max-w-3xl text-sm text-slate-600">
             Alur 4 tahap: pendaftaran awal &amp; verifikasi pembayaran → seleksi ujian dan wawancara → daftar ulang &amp;
             pelengkapan data → aktivasi akun siswa/orang tua dan integrasi master data sekolah.
@@ -114,7 +114,7 @@ function PpdbOverview() {
             href="/admin/ppdb/jadwal"
             className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
           >
-            Atur Jadwal PPDB
+            Atur Timeline &amp; Kuota SPMB
           </Link>
           <Link
             href="/ppdb"
@@ -122,7 +122,7 @@ function PpdbOverview() {
             rel="noopener noreferrer"
             className="rounded-lg bg-blue-600 px-3 py-2 text-xs font-semibold text-white hover:bg-blue-700"
           >
-            Buka Portal PPDB Publik
+            Buka Portal SPMB Publik
           </Link>
         </div>
       </div>

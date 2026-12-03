@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Models\AuditLog;
 use App\Models\Student;
+use App\Models\StudentDocument;
 use App\Models\StudentStatusHistory;
 use App\Models\User;
 use App\Services\Concerns\ProvisionsLoginAccount;
@@ -13,6 +14,8 @@ use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Http\Request;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
+use Symfony\Component\HttpFoundation\BinaryFileResponse;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 use Symfony\Component\HttpKernel\Exception\HttpException;
 
@@ -28,9 +31,6 @@ class StudentService
     {
         $user = $request->user();
         $limit = PaginationHelper::clamp($request->query('limit'), 20);
-        $status = $request->query('status');
-        $classId = $request->query('class_id');
-        $q = trim((string) $request->query('q', ''));
 
         $query = Student::with([
             'photoFile',
@@ -41,14 +41,6 @@ class StudentService
 
         // Role & Scoping restrictions
         $this->applyDataScoping($query, $user);
-
-        // Filter by class_id
-        if ($classId) {
-            $query->whereHas('classes', function ($q) use ($classId) {
-                $q->where('classes.id', $classId)
-                    ->whereNull('class_students.left_at');
-            });
-        }
 
         // Filter by without_class (siswa belum memiliki rombel aktif)
         if ($request->boolean('without_class')) {
@@ -61,21 +53,158 @@ class StudentService
             });
         }
 
-        // Filter by status
+        $this->applyStudentFiltersAndSort($query, $request);
+
+        return $query->paginate($limit);
+    }
+
+    /**
+     * Terapkan filter Dapodik, domisili (termasuk dalam/luar kota), dan pengurutan yang aman (allowlist).
+     */
+    protected function applyStudentFiltersAndSort($query, Request $request): void
+    {
+        $status = $request->query('status');
+        $classId = $request->query('class_id');
+        $q = trim((string) $request->query('q', ''));
+        $gender = strtoupper(trim((string) $request->query('gender', '')));
+        $birthMonth = (int) $request->query('birth_month', 0);
+        $birthYear = (int) $request->query('birth_year', 0);
+        $entryYear = (int) $request->query('entry_year', 0);
+        $religion = trim((string) $request->query('religion', ''));
+        $programType = strtolower(trim((string) $request->query('program_type', '')));
+        $livingWith = trim((string) $request->query('living_with', ''));
+        $regionScope = strtolower(trim((string) $request->query('region_scope', '')));
+        $city = trim((string) $request->query('city', ''));
+        $district = trim((string) $request->query('district', ''));
+        $village = trim((string) $request->query('village', ''));
+
+        if ($classId) {
+            $query->whereHas('classes', function ($sub) use ($classId) {
+                $sub->where('classes.id', $classId)
+                    ->whereNull('class_students.left_at');
+            });
+        }
+
         if ($status) {
             $query->where('status', $status);
         }
 
-        // Search q (nis, nisn, full_name)
-        if ($q !== '') {
-            $query->where(function ($sub) use ($q) {
-                $sub->where('nis', 'like', "%{$q}%")
-                    ->orWhere('nisn', 'like', "%{$q}%")
-                    ->orWhere('full_name', 'like', "%{$q}%");
+        if (in_array($gender, ['L', 'P'], true)) {
+            $query->where('gender', $gender);
+        }
+
+        if ($birthMonth >= 1 && $birthMonth <= 12) {
+            $query->whereMonth('birth_date', $birthMonth);
+        }
+
+        if ($birthYear >= 1990 && $birthYear <= 2100) {
+            $query->whereYear('birth_date', $birthYear);
+        }
+
+        if ($entryYear >= 1990 && $entryYear <= 2100) {
+            $query->whereYear('entry_date', $entryYear);
+        }
+
+        if ($religion !== '') {
+            $query->whereRaw('LOWER(COALESCE(religion, \'\')) = ?', [strtolower($religion)]);
+        }
+
+        if ($programType !== '') {
+            $query->where('program_type', $programType);
+        }
+
+        if ($livingWith !== '') {
+            $query->whereRaw('LOWER(COALESCE(living_with, \'\')) LIKE ?', ['%'.strtolower($livingWith).'%']);
+        }
+
+        // Filter Dalam Kota vs Luar Kota (basis sekolah: Kota Malang)
+        if ($regionScope === 'dalam_kota') {
+            $query->whereRaw('LOWER(COALESCE(city, ktp_city, \'\')) LIKE ?', ['%kota malang%']);
+        } elseif ($regionScope === 'luar_kota') {
+            $query->where(function ($sub) {
+                $sub->whereRaw('TRIM(COALESCE(city, ktp_city, \'\')) <> \'\'')
+                    ->whereRaw('LOWER(COALESCE(city, ktp_city, \'\')) NOT LIKE ?', ['%kota malang%']);
             });
         }
 
-        return $query->orderBy('full_name', 'asc')->paginate($limit);
+        if ($city !== '') {
+            $pattern = '%'.strtolower($city).'%';
+            $query->where(function ($sub) use ($pattern) {
+                $sub->whereRaw('LOWER(COALESCE(city, \'\')) LIKE ?', [$pattern])
+                    ->orWhereRaw('LOWER(COALESCE(ktp_city, \'\')) LIKE ?', [$pattern]);
+            });
+        }
+
+        if ($district !== '') {
+            $pattern = '%'.strtolower($district).'%';
+            $query->where(function ($sub) use ($pattern) {
+                $sub->whereRaw('LOWER(COALESCE(district, \'\')) LIKE ?', [$pattern])
+                    ->orWhereRaw('LOWER(COALESCE(ktp_district, \'\')) LIKE ?', [$pattern]);
+            });
+        }
+
+        if ($village !== '') {
+            $pattern = '%'.strtolower($village).'%';
+            $query->where(function ($sub) use ($pattern) {
+                $sub->whereRaw('LOWER(COALESCE(village, \'\')) LIKE ?', [$pattern])
+                    ->orWhereRaw('LOWER(COALESCE(ktp_village, \'\')) LIKE ?', [$pattern]);
+            });
+        }
+
+        // Search q (nis, nisn, full_name, origin_school_name, city, district)
+        if ($q !== '') {
+            $lowerQ = '%'.strtolower($q).'%';
+            $query->where(function ($sub) use ($q, $lowerQ) {
+                $sub->where('nis', 'like', "%{$q}%")
+                    ->orWhere('nisn', 'like', "%{$q}%")
+                    ->orWhereRaw('LOWER(full_name) LIKE ?', [$lowerQ])
+                    ->orWhereRaw('LOWER(COALESCE(origin_school_name, \'\')) LIKE ?', [$lowerQ])
+                    ->orWhereRaw('LOWER(COALESCE(city, \'\')) LIKE ?', [$lowerQ])
+                    ->orWhereRaw('LOWER(COALESCE(district, \'\')) LIKE ?', [$lowerQ]);
+            });
+        }
+
+        // Allowlist pengurutan (Sort By)
+        $sortBy = (string) $request->query('sort_by', 'full_name');
+        $sortDir = strtolower((string) $request->query('sort_dir', 'asc')) === 'desc' ? 'desc' : 'asc';
+
+        switch ($sortBy) {
+            case 'birth_month':
+                if (DB::getDriverName() === 'pgsql') {
+                    $query->orderByRaw("EXTRACT(MONTH FROM birth_date) {$sortDir} NULLS LAST")
+                        ->orderBy('birth_date', $sortDir)
+                        ->orderBy('full_name', 'asc');
+                } else {
+                    $query->orderByRaw("CAST(strftime('%m', birth_date) AS INTEGER) {$sortDir}")
+                        ->orderBy('birth_date', $sortDir)
+                        ->orderBy('full_name', 'asc');
+                }
+                break;
+            case 'city':
+                $query->orderByRaw("LOWER(COALESCE(city, ktp_city, '')) {$sortDir}")
+                    ->orderByRaw("LOWER(COALESCE(district, ktp_district, '')) asc")
+                    ->orderBy('full_name', 'asc');
+                break;
+            case 'district':
+                $query->orderByRaw("LOWER(COALESCE(district, ktp_district, '')) {$sortDir}")
+                    ->orderByRaw("LOWER(COALESCE(village, ktp_village, '')) asc")
+                    ->orderBy('full_name', 'asc');
+                break;
+            case 'nis':
+            case 'nisn':
+            case 'gender':
+            case 'birth_date':
+            case 'religion':
+            case 'program_type':
+            case 'entry_date':
+            case 'origin_school_name':
+                $query->orderBy($sortBy, $sortDir)->orderBy('full_name', 'asc');
+                break;
+            case 'full_name':
+            default:
+                $query->orderBy('full_name', $sortDir);
+                break;
+        }
     }
 
     /**
@@ -524,31 +653,12 @@ class StudentService
      */
     public function exportStudents(Request $request): StreamedResponse
     {
-        $status = $request->query('status');
-        $classId = $request->query('class_id');
-        $q = trim((string) $request->query('q', ''));
-
         $query = Student::with(['classes' => function ($q) {
             $q->whereNull('class_students.left_at');
         }]);
 
-        if ($classId) {
-            $query->whereHas('classes', function ($q) use ($classId) {
-                $q->where('classes.id', $classId)->whereNull('class_students.left_at');
-            });
-        }
-
-        if ($status) {
-            $query->where('status', $status);
-        }
-
-        if ($q !== '') {
-            $query->where(function ($sub) use ($q) {
-                $sub->where('nis', 'like', "%{$q}%")
-                    ->orWhere('nisn', 'like', "%{$q}%")
-                    ->orWhere('full_name', 'like', "%{$q}%");
-            });
-        }
+        $this->applyDataScoping($query, $request->user());
+        $this->applyStudentFiltersAndSort($query, $request);
 
         $totalExported = $query->count();
 
@@ -561,18 +671,18 @@ class StudentService
             null,
             [
                 'total' => $totalExported,
-                'filters' => [
-                    'status' => $status,
-                    'class_id' => $classId,
-                    'q' => $q,
-                ],
+                'filters' => $request->only([
+                    'status', 'class_id', 'q', 'gender', 'birth_month', 'birth_year',
+                    'entry_year', 'religion', 'program_type', 'living_with',
+                    'region_scope', 'city', 'district', 'village', 'sort_by', 'sort_dir',
+                ]),
             ],
             $request
         );
 
         $headers = [
             'Content-Type' => 'text/csv; charset=UTF-8',
-            'Content-Disposition' => 'attachment; filename="data-siswa-'.now()->format('Ymd_His').'.csv"',
+            'Content-Disposition' => 'attachment; filename="data-siswa-dapodik-'.now()->format('Ymd_His').'.csv"',
         ];
 
         return response()->stream(function () use ($query) {
@@ -581,7 +691,7 @@ class StudentService
             // Add UTF-8 BOM for Excel compatibility
             fprintf($output, chr(0xEF).chr(0xBB).chr(0xBF));
 
-            // Write header
+            // Write Dapodik-ready header
             fputcsv($output, [
                 'NIS',
                 'NISN',
@@ -589,8 +699,29 @@ class StudentService
                 'Jenis Kelamin',
                 'Tempat Lahir',
                 'Tanggal Lahir',
+                'Bulan Lahir',
                 'Agama',
-                'Alamat',
+                'Kewarganegaraan',
+                'Program',
+                'Anak Ke',
+                'Jumlah Saudara',
+                'Tinggal Bersama',
+                'No. WA / HP',
+                'Email',
+                'Alamat Domisili',
+                'RT/RW Domisili',
+                'Kelurahan/Desa Domisili',
+                'Kecamatan Domisili',
+                'Kota/Kabupaten Domisili',
+                'Provinsi Domisili',
+                'Kode Pos Domisili',
+                'Alamat KTP/KK',
+                'Kota/Kabupaten KTP/KK',
+                'Sekolah Asal',
+                'NPSN Sekolah Asal',
+                'Tahun Lulus',
+                'No. Ijazah',
+                'No. SKHUN',
                 'Status',
                 'Kelas Saat Ini',
                 'Tanggal Masuk',
@@ -607,8 +738,29 @@ class StudentService
                         $student->gender,
                         $student->birth_place,
                         $student->birth_date?->format('Y-m-d'),
+                        $student->birth_date?->translatedFormat('F') ?? '-',
                         $student->religion ?? '-',
+                        $student->nationality ?? 'WNI',
+                        $student->program_type ?? 'reguler',
+                        $student->child_order ?? '-',
+                        $student->siblings_count ?? '-',
+                        $student->living_with ?? '-',
+                        $student->whatsapp_number ?: ($student->phone ?? '-'),
+                        $student->email ?? '-',
                         $student->address ?? '-',
+                        $student->rt_rw ?? '-',
+                        $student->village ?? '-',
+                        $student->district ?? '-',
+                        $student->city ?? '-',
+                        $student->province ?? '-',
+                        $student->postal_code ?? '-',
+                        $student->ktp_address ?? '-',
+                        $student->ktp_city ?? '-',
+                        $student->origin_school_name ?? '-',
+                        $student->origin_school_npsn ?? '-',
+                        $student->graduation_year ?? '-',
+                        $student->ijazah_number ?? '-',
+                        $student->skhun_number ?? '-',
                         $student->status,
                         $activeClass,
                         $student->entry_date?->format('Y-m-d'),
@@ -705,6 +857,46 @@ class StudentService
         }
 
         throw new HttpException(403, 'Anda tidak memiliki hak akses untuk melihat data siswa ini.', null, [], 403);
+    }
+
+    /**
+     * Unduh / tampilkan dokumen induk siswa (KK, Akta, Ijazah, Rapor, KTP Orang Tua, Bukti Bayar).
+     */
+    public function downloadStudentDocument(string $studentId, string $documentId, Request $request): BinaryFileResponse
+    {
+        $student = Student::findOrFail($studentId);
+        if ($request->user()) {
+            $this->verifyStudentAccess($student, $request->user());
+        }
+
+        $doc = StudentDocument::with('file')
+            ->where('student_id', $student->id)
+            ->findOrFail($documentId);
+
+        $file = $doc->file;
+        if (! $file || empty($file->object_key)) {
+            throw new HttpException(404, 'Berkas dokumen siswa tidak ditemukan');
+        }
+
+        $candidateDisks = array_values(array_unique(array_filter([
+            in_array($file->bucket, ['local', 'private', 'public'], true) ? $file->bucket : null,
+            'local',
+            'private',
+            'public',
+        ])));
+
+        foreach ($candidateDisks as $disk) {
+            if (Storage::disk($disk)->exists($file->object_key)) {
+                $fullPath = Storage::disk($disk)->path($file->object_key);
+
+                return response()->file($fullPath, [
+                    'Content-Type' => $file->mime_type ?: 'application/octet-stream',
+                    'Content-Disposition' => 'inline; filename="'.basename((string) $file->object_key).'"',
+                ]);
+            }
+        }
+
+        throw new HttpException(404, 'Berkas fisik dokumen tidak ditemukan di penyimpanan');
     }
 
     /**

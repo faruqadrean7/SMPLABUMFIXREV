@@ -244,7 +244,7 @@ export default function ProfilePage() {
                   href="/ppdb"
                   className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#062940] text-white hover:bg-[#C89332] text-xs sm:text-sm font-semibold transition-colors shadow-2xs"
                 >
-                  <span>Pendaftaran Siswa Baru (PPDB)</span>
+                  <span>Sistem Penerimaan Murid Baru (SPMB)</span>
                   <ArrowRight className="w-3.5 h-3.5 text-[#C89332]" aria-hidden="true" />
                 </Link>
               </div>
@@ -998,7 +998,7 @@ export default function ProfilePage() {
                 href="/ppdb"
                 className="w-full sm:w-auto text-center bg-[#C89332] hover:bg-[#B57C23] text-white font-bold text-xs sm:text-sm px-6 py-3 rounded-lg shadow-sm hover:shadow transition-all inline-flex items-center justify-center gap-2 focus:outline-none focus:ring-2 focus:ring-white focus:ring-offset-2 focus:ring-offset-[#062940]"
               >
-                <span>PPDB Online</span>
+                <span>SPMB Online</span>
                 <ArrowRight className="w-4 h-4" aria-hidden="true" />
               </Link>
               <Link

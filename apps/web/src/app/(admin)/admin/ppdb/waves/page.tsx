@@ -106,7 +106,7 @@ export default function PPDBWavesPage() {
       setFeedback({ type: 'success', message: `Gelombang "${data.name}" berhasil dibuat.` });
     },
     onError: (err: unknown) => {
-      const msg = err instanceof ApiClientError ? err.message : 'Gagal membuat gelombang PPDB';
+      const msg = err instanceof ApiClientError ? err.message : 'Gagal membuat gelombang SPMB';
       setFeedback({ type: 'error', message: msg });
     },
   });
@@ -121,7 +121,7 @@ export default function PPDBWavesPage() {
       setFeedback({ type: 'success', message: `Gelombang "${data.name}" berhasil diperbarui.` });
     },
     onError: (err: unknown) => {
-      const msg = err instanceof ApiClientError ? err.message : 'Gagal memperbarui gelombang PPDB';
+      const msg = err instanceof ApiClientError ? err.message : 'Gagal memperbarui gelombang SPMB';
       setFeedback({ type: 'error', message: msg });
     },
   });
@@ -131,10 +131,10 @@ export default function PPDBWavesPage() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['ppdb-waves-admin-list'] });
       setDeletingWave(null);
-      setFeedback({ type: 'success', message: 'Gelombang PPDB berhasil dihapus.' });
+      setFeedback({ type: 'success', message: 'Gelombang SPMB berhasil dihapus.' });
     },
     onError: (err: unknown) => {
-      const msg = err instanceof ApiClientError ? err.message : 'Gagal menghapus gelombang PPDB';
+      const msg = err instanceof ApiClientError ? err.message : 'Gagal menghapus gelombang SPMB';
       setFeedback({ type: 'error', message: msg });
     },
   });
@@ -148,7 +148,7 @@ export default function PPDBWavesPage() {
       setFeedback({ type: 'success', message: `Jalur "${data.name}" berhasil dibuat.` });
     },
     onError: (err: unknown) => {
-      const msg = err instanceof ApiClientError ? err.message : 'Gagal membuat jalur PPDB';
+      const msg = err instanceof ApiClientError ? err.message : 'Gagal membuat jalur SPMB';
       setFeedback({ type: 'error', message: msg });
     },
   });
@@ -163,7 +163,7 @@ export default function PPDBWavesPage() {
       setFeedback({ type: 'success', message: `Jalur "${data.name}" berhasil diperbarui.` });
     },
     onError: (err: unknown) => {
-      const msg = err instanceof ApiClientError ? err.message : 'Gagal memperbarui jalur PPDB';
+      const msg = err instanceof ApiClientError ? err.message : 'Gagal memperbarui jalur SPMB';
       setFeedback({ type: 'error', message: msg });
     },
   });
@@ -173,10 +173,10 @@ export default function PPDBWavesPage() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['ppdb-tracks-admin-list'] });
       setDeletingTrack(null);
-      setFeedback({ type: 'success', message: 'Jalur PPDB berhasil dihapus.' });
+      setFeedback({ type: 'success', message: 'Jalur SPMB berhasil dihapus.' });
     },
     onError: (err: unknown) => {
-      const msg = err instanceof ApiClientError ? err.message : 'Gagal menghapus jalur PPDB';
+      const msg = err instanceof ApiClientError ? err.message : 'Gagal menghapus jalur SPMB';
       setFeedback({ type: 'error', message: msg });
     },
   });
@@ -393,7 +393,7 @@ export default function PPDBWavesPage() {
         <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
           <div>
             <h1 className="text-2xl font-bold text-gray-900">
-              Konfigurasi Gelombang & Jalur PPDB
+              Konfigurasi Gelombang & Jalur SPMB
             </h1>
             <p className="text-sm text-gray-500">
               Kelola periode gelombang pendaftaran, alokasi kuota per jalur, dan persyaratan berkas masuk
@@ -477,7 +477,7 @@ export default function PPDBWavesPage() {
               data={waves}
               keyExtractor={(item) => item.id}
               isLoading={wavesLoading}
-              emptyTitle="Belum ada gelombang PPDB yang dikonfigurasi."
+              emptyTitle="Belum ada gelombang SPMB yang dikonfigurasi."
             />
           </div>
         )}
@@ -566,7 +566,7 @@ export default function PPDBWavesPage() {
         {/* Confirm Delete Wave */}
         <ConfirmDialog
           isOpen={!!deletingWave}
-          title="Hapus Gelombang PPDB"
+          title="Hapus Gelombang SPMB"
           description={`Apakah Anda yakin ingin menghapus gelombang "${deletingWave?.name}"? Tindakan ini tidak dapat dibatalkan.`}
           confirmLabel="Hapus Gelombang"
           variant="danger"
@@ -580,7 +580,7 @@ export default function PPDBWavesPage() {
         {/* Confirm Delete Track */}
         <ConfirmDialog
           isOpen={!!deletingTrack}
-          title="Hapus Jalur PPDB"
+          title="Hapus Jalur SPMB"
           description={`Apakah Anda yakin ingin menghapus jalur "${deletingTrack?.name}"? Tindakan ini tidak dapat dibatalkan.`}
           confirmLabel="Hapus Jalur"
           variant="danger"

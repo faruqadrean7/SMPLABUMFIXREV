@@ -133,8 +133,8 @@ class PPDBVerificationService
                     Notification::create([
                         'user_id' => $applicant->user_id,
                         'notif_type' => 'ppdb.application_verified',
-                        'title' => 'Pendaftaran PPDB Diverifikasi',
-                        'body' => "Selamat, berkas formulir pendaftaran nomor {$applicant->registration_no} telah diverifikasi oleh panitia PPDB.",
+                        'title' => 'Pendaftaran SPMB Diverifikasi',
+                        'body' => "Selamat, berkas formulir pendaftaran nomor {$applicant->registration_no} telah diverifikasi oleh panitia SPMB.",
                         'data' => [
                             'applicant_id' => $applicant->id,
                             'registration_no' => $applicant->registration_no,
@@ -150,7 +150,7 @@ class PPDBVerificationService
                     Notification::create([
                         'user_id' => $applicant->user_id,
                         'notif_type' => 'ppdb.revision_required',
-                        'title' => 'Revisi Berkas Pendaftaran PPDB',
+                        'title' => 'Revisi Berkas Pendaftaran SPMB',
                         'body' => "Pendaftaran nomor {$applicant->registration_no} memerlukan perbaikan berkas. Catatan panitia: {$note}",
                         'data' => [
                             'applicant_id' => $applicant->id,

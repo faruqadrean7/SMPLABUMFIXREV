@@ -147,7 +147,7 @@ class PPDBSelectionService
                 'wave_id' => $wave->id,
                 'wave_name' => $wave->name,
                 'tracks' => $results,
-                'message' => 'Proses seleksi dan perankingan gelombang PPDB berhasil diselesaikan.',
+                'message' => 'Proses seleksi dan perankingan gelombang SPMB berhasil diselesaikan.',
             ];
         });
     }
@@ -290,7 +290,7 @@ class PPDBSelectionService
                     Notification::create([
                         'user_id' => $applicant->user_id,
                         'notif_type' => 'ppdb.result_published',
-                        'title' => 'Pengumuman Hasil Seleksi PPDB',
+                        'title' => 'Pengumuman Hasil Seleksi SPMB',
                         'body' => "Hasil seleksi pendaftaran nomor {$applicant->registration_no} telah diterbitkan: {$decisionText}.",
                         'data' => [
                             'applicant_id' => $applicant->id,
@@ -324,7 +324,7 @@ class PPDBSelectionService
                 'wave_name' => $wave->name,
                 'result_publish_at' => $wave->result_publish_at->toIso8601String(),
                 'notified_applicants' => $notifiedCount,
-                'message' => 'Hasil seleksi PPDB berhasil dipublikasikan dan notifikasi telah dikirimkan kepada calon siswa.',
+                'message' => 'Hasil seleksi SPMB berhasil dipublikasikan dan notifikasi telah dikirimkan kepada calon siswa.',
             ];
         });
     }
@@ -339,7 +339,7 @@ class PPDBSelectionService
 
         $wave = PPDBWave::with('tracks')->findOrFail($waveId);
         if ($currentUser && ! $currentUser->hasRole('super_admin') && ! empty($currentUser->school_id) && ! empty($wave->school_id) && (string) $wave->school_id !== (string) $currentUser->school_id) {
-            throw new HttpException(403, 'Akses ditolak: Gelombang PPDB berada di luar sekolah penugasan Anda.');
+            throw new HttpException(403, 'Akses ditolak: Gelombang SPMB berada di luar sekolah penugasan Anda.');
         }
 
         $confirmed = (bool) ($data['confirmed'] ?? false);
@@ -364,7 +364,7 @@ class PPDBSelectionService
                 : $wave->tracks;
 
             if ($trackIdFilter && $tracks->isEmpty()) {
-                throw new HttpException(422, 'Jalur PPDB tidak ditemukan pada gelombang seleksi ini.');
+                throw new HttpException(422, 'Jalur SPMB tidak ditemukan pada gelombang seleksi ini.');
             }
 
             $results = [];

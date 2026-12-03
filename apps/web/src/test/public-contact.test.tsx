@@ -160,13 +160,13 @@ describe('WEB-CON-01 & INT-02: Public Contact Page (/kontak)', () => {
 
     // Verify consultation guide is present
     expect(screen.getByText(/Panduan Layanan & Konsultasi/i)).toBeInTheDocument();
-    expect(screen.getByText(/Pertanyaan PPDB & Biaya Pendidikan/i)).toBeInTheDocument();
+    expect(screen.getByText(/Pertanyaan SPMB & Biaya Pendidikan/i)).toBeInTheDocument();
   });
 
   it('renders Call to Action banners linking to valid internal routes (/ppdb, /profil)', () => {
     renderWithClient(<ContactPage />);
 
-    const ppdbCta = screen.getByRole('link', { name: /Informasi PPDB Online/i });
+    const ppdbCta = screen.getByRole('link', { name: /Informasi SPMB Online/i });
     expect(ppdbCta).toHaveAttribute('href', '/ppdb');
 
     const profilCta = screen.getByRole('link', { name: /Lihat Profil Sekolah/i });

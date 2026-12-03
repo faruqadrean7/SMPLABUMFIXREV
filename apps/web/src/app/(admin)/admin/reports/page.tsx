@@ -52,7 +52,7 @@ const REPORT_TABS: TabItem[] = [
   },
   {
     id: 'ppdb',
-    label: 'Penerimaan PPDB',
+    label: 'Penerimaan SPMB',
     description: 'Statistik pendaftar, gelombang seleksi, dan jalur',
     icon: Layers,
   },
@@ -169,7 +169,7 @@ export default function ReportsCenterPage() {
             </div>
             <h1 className="text-2xl font-bold tracking-tight">Pusat Laporan & Rekapitulasi</h1>
             <p className="mt-1 text-sm text-slate-300 max-w-2xl">
-              Unduh rekapitulasi data akademik, presensi, kesiswaan, PPDB, dan sarana prasarana sekolah
+              Unduh rekapitulasi data akademik, presensi, kesiswaan, SPMB, dan sarana prasarana sekolah
               dalam format data tabel terstruktur dan berkas ekspor CSV/Excel.
             </p>
           </div>

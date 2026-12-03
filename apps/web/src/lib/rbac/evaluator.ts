@@ -169,6 +169,11 @@ export function resolveUserDestination(roles: unknown): PortalDestination {
     return 'portal';
   }
 
+  // 8. Calon Siswa PPDB -> Dashboard Pendaftar PPDB
+  if (safeRoles.includes('applicant')) {
+    return 'ppdb';
+  }
+
   return 'portal';
 }
 
@@ -189,6 +194,8 @@ export function getDestinationPath(destination: PortalDestination | string | nul
       return '/portal/kepsek';
     case 'admin':
       return '/admin';
+    case 'ppdb':
+      return '/ppdb/dashboard';
     case 'portal':
       return '/portal';
     default:

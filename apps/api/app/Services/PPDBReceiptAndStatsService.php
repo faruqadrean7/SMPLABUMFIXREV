@@ -157,7 +157,7 @@ class PPDBReceiptAndStatsService
             'status' => $applicant->status,
             'decision' => $applicant->decision,
             'verification_token' => $cleanToken,
-            'document_title' => 'Bukti Pendaftaran Resmi PPDB',
+            'document_title' => 'Bukti Pendaftaran Resmi SPMB',
             'school_name' => $schoolName,
             'registration_no' => $applicant->registration_no,
             'applicant' => [
@@ -166,7 +166,7 @@ class PPDBReceiptAndStatsService
             'wave' => $applicant->wave?->name,
             'track' => $applicant->track?->name,
             'submitted_at' => $applicant->created_at?->toIso8601String(),
-            'message' => 'Bukti pendaftaran PPDB ini ASLI dan tercatat secara resmi dalam sistem sekolah.',
+            'message' => 'Bukti pendaftaran SPMB ini ASLI dan tercatat secara resmi dalam sistem sekolah.',
         ];
     }
 
@@ -307,7 +307,7 @@ class PPDBReceiptAndStatsService
      */
     protected function generatePdfString(array $receipt): string
     {
-        $title = 'BUKTI PENDAFTARAN PPDB';
+        $title = 'BUKTI PENDAFTARAN SPMB';
         $regNo = 'No. Registrasi: '.($receipt['registration_no'] ?? '-');
         $name = 'Nama Lengkap: '.($receipt['applicant']['full_name'] ?? '-');
         $track = 'Jalur: '.($receipt['track']['name'] ?? '-');

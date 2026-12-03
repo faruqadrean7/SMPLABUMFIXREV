@@ -1,6 +1,6 @@
 import React from 'react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, fireEvent } from '@testing-library/react';
+import { render, screen } from '@testing-library/react';
 import * as NavigationModule from 'next/navigation';
 import * as AuthProviderModule from '@/providers/auth-provider';
 import { getPortalRoleOptions, canAccessShell } from '@/lib/rbac/evaluator';
@@ -88,25 +88,25 @@ describe('Tier 3-2 Web Shell, RBAC & CMS Navigation', () => {
     expect(screen.getByText('Manajemen Keuangan')).toBeInTheDocument();
   });
 
-  it('P1-35: AdminSidebar auto-expand dan highlight grup Sarana & Prasarana ketika berada di /admin/assets, serta role principal melihat submenu read-only PPDB & Kesiswaan', () => {
-    vi.mocked(NavigationModule.usePathname).mockReturnValue('/admin/assets');
+  it('P1-35: AdminSidebar hanya menampilkan menu Buku Induk, SPMB, dan CMS Portal Sekolah serta menyembunyikan menu lain sambil tetap auto-expand submenu aktif', () => {
+    vi.mocked(NavigationModule.usePathname).mockReturnValue('/admin/ppdb/pembayaran');
 
-    const principalUser: User = {
-      id: 'u-kep',
+    const superAdminUser: User = {
+      id: 'u-sa',
       schoolId: 'sch-1',
-      username: 'kepsek',
-      email: 'kepsek@test.local',
+      username: 'superadmin',
+      email: 'admin@test.local',
       phone: null,
       status: 'active',
       mustChangePassword: false,
       lastLoginAt: null,
-      roles: ['principal'],
-      permissions: ['ppdb.applicant.read', 'student.point.read', 'facility.asset.manage'],
-      profile: { name: 'Kepala Sekolah' },
+      roles: ['super_admin'],
+      permissions: [],
+      profile: { name: 'Super Admin' },
     };
 
     vi.mocked(AuthProviderModule.useAuth).mockReturnValue({
-      user: principalUser,
+      user: superAdminUser,
       isAuthenticated: true,
       isLoading: false,
       activeRole: 'admin',
@@ -117,11 +117,20 @@ describe('Tier 3-2 Web Shell, RBAC & CMS Navigation', () => {
     });
 
     render(<AdminSidebar />);
-    expect(screen.getByRole('link', { name: 'Aset & Inventaris QR' })).toHaveAttribute('href', '/admin/assets');
-    fireEvent.click(screen.getByRole('button', { name: /Penerimaan Siswa \(PPDB\)/i }));
-    expect(screen.getByRole('link', { name: '1. Verifikasi Pembayaran' })).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: /Kesiswaan & Disiplin/i }));
-    expect(screen.getByRole('link', { name: 'Poin Kedisiplinan & Prestasi' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Buku Induk/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Penerimaan Murid \(SPMB\)/i })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'CMS Portal Sekolah' })).toHaveAttribute('href', '/admin/cms');
+    expect(screen.getByRole('link', { name: '1. Verifikasi Pembayaran' })).toHaveAttribute('href', '/admin/ppdb/pembayaran');
+
+    // Menu selain Buku Induk, SPMB, dan CMS Portal Sekolah disembunyikan dari sidebar
+    expect(screen.queryByRole('link', { name: 'Beranda Admin' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Master Data/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /KBM & Presensi/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Sarana & Prasarana/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Kesiswaan & Disiplin/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Manajemen Keuangan/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Pusat Laporan Terpadu' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Hak Akses & Pengguna/i })).not.toBeInTheDocument();
   });
 
   it('P0-27 & P1-33 & P1-34: TeacherLayout memakai rute /portal/guru/* lengkap termasuk halaman orphan dan T.A./mapel dinamis tanpa hardcoded Informatika', async () => {

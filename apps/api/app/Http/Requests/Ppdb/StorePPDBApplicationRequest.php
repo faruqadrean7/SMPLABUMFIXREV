@@ -21,7 +21,7 @@ class StorePPDBApplicationRequest extends BaseApiRequest
     {
         return [
             'wave_id.uuid' => 'Format ID gelombang harus berupa UUID',
-            'wave_id.exists' => 'Gelombang PPDB tidak ditemukan',
+            'wave_id.exists' => 'Gelombang SPMB tidak ditemukan',
             'track_id.required' => 'Jalur pendaftaran wajib dipilih',
             'track_id.uuid' => 'Format ID jalur harus berupa UUID',
             'track_id.exists' => 'Jalur pendaftaran tidak ditemukan',

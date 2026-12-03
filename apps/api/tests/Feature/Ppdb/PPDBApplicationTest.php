@@ -220,7 +220,7 @@ class PPDBApplicationTest extends TestCase
         ]);
         $resDuplicateNik->assertStatus(400)
             ->assertJsonPath('error.code', 'VALIDATION_FAILED')
-            ->assertJsonPath('error.message', 'NIK ini sudah terdaftar dalam pendaftaran PPDB yang aktif');
+            ->assertJsonPath('error.message', 'NIK ini sudah terdaftar dalam pendaftaran SPMB yang aktif');
     }
 
     public function test_be_ppdb_03_applicant_can_autosave_steps(): void

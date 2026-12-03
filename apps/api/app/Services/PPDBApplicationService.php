@@ -126,6 +126,9 @@ class PPDBApplicationService
         $step = $a->step_data ?? [];
         $personal = is_array($step['personal'] ?? null) ? $step['personal'] : [];
         $school = is_array($step['school'] ?? null) ? $step['school'] : [];
+        $originSchool = is_array($step['origin_school'] ?? null) ? $step['origin_school'] : [];
+        $stepParents = collect(is_array($step['parents'] ?? null) ? $step['parents'] : []);
+        $reRegistration = $a->relationLoaded('reRegistration') ? $a->reRegistration : null;
 
         return [
             'id' => $a->id,
@@ -136,31 +139,70 @@ class PPDBApplicationService
             'track' => $a->track,
             'registration_no' => $a->registration_no,
             'full_name' => $a->full_name,
+            'nis' => $a->nis,
+            'program_choice' => $a->program_choice,
+            'whatsapp_number' => $a->whatsapp_number,
             'gender' => $personal['gender'] ?? 'L',
             'birth_place' => $personal['birth_place'] ?? null,
             'birth_date' => $a->birth_date,
             'nisn' => $personal['nisn'] ?? null,
             'nik' => $a->nik_enc ?: ($personal['nik'] ?? null),
-            'school_origin' => $school['origin_school'] ?? ($personal['school_origin'] ?? null),
-            'phone' => $personal['phone'] ?? ($a->user?->phone ?? ($school['phone'] ?? null)),
+            'school_origin' => $originSchool['school_name'] ?? ($school['origin_school'] ?? ($personal['school_origin'] ?? $a->origin_school)),
+            'origin_school' => $a->origin_school,
+            'phone' => $personal['phone'] ?? ($personal['whatsapp_number'] ?? ($a->user?->phone ?? ($school['phone'] ?? $a->whatsapp_number))),
             'address' => $personal['address'] ?? null,
             'religion' => $personal['religion'] ?? null,
             'status' => $a->status,
+            'selection_status' => $a->selection_status,
             'score' => $a->score,
             'rank' => $a->rank,
             'decision' => $a->decision,
             'created_at' => $a->created_at,
             'updated_at' => $a->updated_at,
             'step_data' => $a->step_data,
-            'parents' => $a->parents->map(fn ($p) => [
-                'id' => $p->id,
-                'applicant_id' => $p->applicant_id,
-                'relationship' => $p->parent_type,
-                'full_name' => $p->name,
-                'phone' => $p->phone,
-                'occupation' => $p->occupation,
-                'income' => $p->income_range,
-            ])->values(),
+            're_registration' => $reRegistration ? [
+                'id' => $reRegistration->id,
+                'status' => $reRegistration->status,
+                'confirmed_at' => $reRegistration->confirmed_at,
+                'payment_amount' => $reRegistration->payment_amount,
+                'payment_status' => $reRegistration->payment_status,
+                'payment_reject_reason' => $reRegistration->payment_reject_reason,
+                'notes' => $reRegistration->notes,
+            ] : null,
+            'parents' => $a->parents->map(function ($p) use ($stepParents) {
+                $extra = $stepParents->firstWhere('parent_type', $p->parent_type) ?? [];
+
+                return [
+                    'id' => $p->id,
+                    'applicant_id' => $p->applicant_id,
+                    'parent_type' => $p->parent_type,
+                    'relationship' => $p->parent_type,
+                    'name' => $p->name,
+                    'full_name' => $p->name,
+                    'nik' => $extra['nik'] ?? ($p->nik_enc ?: null),
+                    'gender' => $p->gender,
+                    'birth_place' => $p->birth_place,
+                    'birth_date' => $p->birth_date?->toDateString(),
+                    'education' => $p->education,
+                    'phone' => $p->phone,
+                    'whatsapp_number' => $p->whatsapp_number,
+                    'email' => $p->email,
+                    'occupation' => $p->occupation,
+                    'income' => $p->income_range,
+                    'income_range' => $p->income_range,
+                    'address' => $p->address,
+                    'latitude' => $extra['latitude'] ?? null,
+                    'longitude' => $extra['longitude'] ?? null,
+                    'domicile_same_as_ktp' => (bool) ($extra['domicile_same_as_ktp'] ?? false),
+                    'domicile_same_as_father' => (bool) ($extra['domicile_same_as_father'] ?? false),
+                    'ktp_address' => $extra['ktp_address'] ?? null,
+                    'ktp_latitude' => $extra['ktp_latitude'] ?? null,
+                    'ktp_longitude' => $extra['ktp_longitude'] ?? null,
+                    'work_address' => $p->work_address,
+                    'is_alive' => (bool) $p->is_alive,
+                    'is_primary_contact' => (bool) $p->is_primary_contact,
+                ];
+            })->values(),
             'documents' => $a->documents->map(fn ($d) => [
                 'id' => $d->id,
                 'applicant_id' => $d->applicant_id,
@@ -224,7 +266,7 @@ class PPDBApplicationService
                     ->first();
 
                 if (! $wave) {
-                    throw new HttpException(400, 'Tidak ada gelombang PPDB yang aktif saat ini');
+                    throw new HttpException(400, 'Tidak ada gelombang SPMB yang aktif saat ini');
                 }
             }
 
@@ -239,7 +281,7 @@ class PPDBApplicationService
 
             // 3. Check 1 NIK = 1 active registration in wave (P0-22: blind index nik_hash)
             if ($this->hasDuplicateActiveNik($wave->id, (string) $data['nik'])) {
-                throw new HttpException(400, 'NIK ini sudah terdaftar dalam pendaftaran PPDB yang aktif');
+                throw new HttpException(400, 'NIK ini sudah terdaftar dalam pendaftaran SPMB yang aktif');
             }
 
             // Check if user already has active registration in this wave
@@ -343,7 +385,7 @@ class PPDBApplicationService
                     if (isset($data['nik'])) {
                         $trimmedNik = trim((string) $data['nik']);
                         if ($this->hasDuplicateActiveNik($applicant->wave_id, $trimmedNik, $applicant->id)) {
-                            throw new HttpException(400, 'NIK ini sudah terdaftar dalam pendaftaran PPDB yang aktif');
+                            throw new HttpException(400, 'NIK ini sudah terdaftar dalam pendaftaran SPMB yang aktif');
                         }
                         $applicant->nik_enc = $trimmedNik;
                     }

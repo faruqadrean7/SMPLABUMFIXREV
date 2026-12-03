@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Applicant;
 use App\Models\File;
 use App\Services\PPDBInitialFlowService;
+use App\Services\PPDBScheduleService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
@@ -19,12 +20,26 @@ class PPDBInitialFlowController extends Controller
     ) {}
 
     /**
-     * Daftar program tetap SMP LAB Malang untuk dropdown publik & admin.
+     * Daftar program tetap SMP LAB Malang untuk dropdown publik & admin beserta info kuota & rombel.
      */
     public function fixedPrograms(): JsonResponse
     {
+        $schedule = app(PPDBScheduleService::class)->get();
+        $programSummaries = collect($schedule['program_quotas_summary'] ?? [])->keyBy('code');
+
         $items = collect(PPDBInitialFlowService::FIXED_PROGRAMS)
-            ->map(fn (string $label, string $code) => ['code' => $code, 'label' => $label])
+            ->map(function (string $label, string $code) use ($programSummaries) {
+                $summary = $programSummaries->get($code, []);
+
+                return [
+                    'code' => $code,
+                    'label' => $label,
+                    'rombel_count' => (int) ($summary['rombel_count'] ?? 0),
+                    'student_quota' => (int) ($summary['student_quota'] ?? 0),
+                    'filled_quota' => (int) ($summary['filled_quota'] ?? 0),
+                    'remaining_quota' => $summary['remaining_quota'] ?? null,
+                ];
+            })
             ->values();
 
         return response()->json(['data' => $items]);
@@ -168,6 +183,18 @@ class PPDBInitialFlowController extends Controller
             'personal.city' => ['nullable', 'string', 'max:100'],
             'personal.province' => ['nullable', 'string', 'max:100'],
             'personal.postal_code' => ['nullable', 'string', 'max:15'],
+            'personal.latitude' => ['nullable', 'string', 'max:30'],
+            'personal.longitude' => ['nullable', 'string', 'max:30'],
+            'personal.domicile_same_as_ktp' => ['nullable', 'boolean'],
+            'personal.ktp_address' => ['nullable', 'string', 'max:500'],
+            'personal.ktp_rt_rw' => ['nullable', 'string', 'max:20'],
+            'personal.ktp_village' => ['nullable', 'string', 'max:100'],
+            'personal.ktp_district' => ['nullable', 'string', 'max:100'],
+            'personal.ktp_city' => ['nullable', 'string', 'max:100'],
+            'personal.ktp_province' => ['nullable', 'string', 'max:100'],
+            'personal.ktp_postal_code' => ['nullable', 'string', 'max:15'],
+            'personal.ktp_latitude' => ['nullable', 'string', 'max:30'],
+            'personal.ktp_longitude' => ['nullable', 'string', 'max:30'],
             'parents' => ['nullable', 'array'],
             'parents.*.parent_type' => ['required_with:parents', 'in:ayah,ibu,wali'],
             'parents.*.name' => ['required_with:parents', 'string', 'max:200'],
@@ -182,6 +209,13 @@ class PPDBInitialFlowController extends Controller
             'parents.*.whatsapp_number' => ['nullable', 'string', 'max:30'],
             'parents.*.email' => ['nullable', 'email', 'max:150'],
             'parents.*.address' => ['nullable', 'string', 'max:500'],
+            'parents.*.latitude' => ['nullable', 'string', 'max:30'],
+            'parents.*.longitude' => ['nullable', 'string', 'max:30'],
+            'parents.*.domicile_same_as_ktp' => ['nullable', 'boolean'],
+            'parents.*.domicile_same_as_father' => ['nullable', 'boolean'],
+            'parents.*.ktp_address' => ['nullable', 'string', 'max:500'],
+            'parents.*.ktp_latitude' => ['nullable', 'string', 'max:30'],
+            'parents.*.ktp_longitude' => ['nullable', 'string', 'max:30'],
             'parents.*.work_address' => ['nullable', 'string', 'max:500'],
             'parents.*.is_alive' => ['nullable', 'boolean'],
             'parents.*.is_primary_contact' => ['nullable', 'boolean'],

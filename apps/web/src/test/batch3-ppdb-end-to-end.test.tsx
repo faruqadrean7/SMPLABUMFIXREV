@@ -203,7 +203,7 @@ describe('BATCH 3: PPDB End-to-End Remediation & Re-registration Suite', () => {
       expect(screen.getAllByText(/REG-2026-999/).length).toBeGreaterThanOrEqual(1);
       expect(screen.getByText(/Jadwal Ujian Seleksi/i)).toBeInTheDocument();
       expect(screen.getByText(/Jadwal Wawancara/i)).toBeInTheDocument();
-      expect(screen.getByText(/Jadwal Resmi PPDB/i)).toBeInTheDocument();
+      expect(screen.getByText(/Jadwal Resmi SPMB/i)).toBeInTheDocument();
       expect(screen.getByText(/Tahap 3: Daftar Ulang/i)).toBeInTheDocument();
     });
 

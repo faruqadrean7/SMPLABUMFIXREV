@@ -34,7 +34,7 @@ class PPDBTrackController extends Controller
         } catch (Throwable $e) {
             report($e);
 
-            return $this->errorResponse('Gagal mengambil daftar jalur PPDB', 'INTERNAL_ERROR', 500);
+            return $this->errorResponse('Gagal mengambil daftar jalur SPMB', 'INTERNAL_ERROR', 500);
         }
     }
 
@@ -51,7 +51,7 @@ class PPDBTrackController extends Controller
         } catch (Throwable $e) {
             report($e);
 
-            return $this->errorResponse('Gagal mengambil daftar jalur PPDB publik', 'INTERNAL_ERROR', 500);
+            return $this->errorResponse('Gagal mengambil daftar jalur SPMB publik', 'INTERNAL_ERROR', 500);
         }
     }
 
@@ -66,11 +66,11 @@ class PPDBTrackController extends Controller
 
             return $this->successResponse($track);
         } catch (ModelNotFoundException) {
-            return $this->errorResponse('Jalur PPDB tidak ditemukan', 'NOT_FOUND', 404);
+            return $this->errorResponse('Jalur SPMB tidak ditemukan', 'NOT_FOUND', 404);
         } catch (Throwable $e) {
             report($e);
 
-            return $this->errorResponse('Gagal mengambil detail jalur PPDB', 'INTERNAL_ERROR', 500);
+            return $this->errorResponse('Gagal mengambil detail jalur SPMB', 'INTERNAL_ERROR', 500);
         }
     }
 
@@ -85,11 +85,11 @@ class PPDBTrackController extends Controller
 
             return $this->successResponse($track);
         } catch (ModelNotFoundException) {
-            return $this->errorResponse('Jalur PPDB tidak ditemukan', 'NOT_FOUND', 404);
+            return $this->errorResponse('Jalur SPMB tidak ditemukan', 'NOT_FOUND', 404);
         } catch (Throwable $e) {
             report($e);
 
-            return $this->errorResponse('Gagal mengambil detail jalur PPDB', 'INTERNAL_ERROR', 500);
+            return $this->errorResponse('Gagal mengambil detail jalur SPMB', 'INTERNAL_ERROR', 500);
         }
     }
 
@@ -106,7 +106,7 @@ class PPDBTrackController extends Controller
         } catch (Throwable $e) {
             report($e);
 
-            return $this->errorResponse('Gagal membuat jalur PPDB baru', 'INTERNAL_ERROR', 500);
+            return $this->errorResponse('Gagal membuat jalur SPMB baru', 'INTERNAL_ERROR', 500);
         }
     }
 
@@ -121,11 +121,11 @@ class PPDBTrackController extends Controller
 
             return $this->successResponse($track);
         } catch (ModelNotFoundException) {
-            return $this->errorResponse('Jalur PPDB tidak ditemukan', 'NOT_FOUND', 404);
+            return $this->errorResponse('Jalur SPMB tidak ditemukan', 'NOT_FOUND', 404);
         } catch (Throwable $e) {
             report($e);
 
-            return $this->errorResponse('Gagal memperbarui jalur PPDB', 'INTERNAL_ERROR', 500);
+            return $this->errorResponse('Gagal memperbarui jalur SPMB', 'INTERNAL_ERROR', 500);
         }
     }
 
@@ -138,15 +138,15 @@ class PPDBTrackController extends Controller
         try {
             $this->service->deleteTrack($id, $request);
 
-            return $this->successResponse(['message' => 'Jalur PPDB berhasil dihapus']);
+            return $this->successResponse(['message' => 'Jalur SPMB berhasil dihapus']);
         } catch (ModelNotFoundException) {
-            return $this->errorResponse('Jalur PPDB tidak ditemukan', 'NOT_FOUND', 404);
+            return $this->errorResponse('Jalur SPMB tidak ditemukan', 'NOT_FOUND', 404);
         } catch (HttpException $e) {
             return $this->errorResponse($e->getMessage(), 'CONFLICT', $e->getStatusCode());
         } catch (Throwable $e) {
             report($e);
 
-            return $this->errorResponse('Gagal menghapus jalur PPDB', 'INTERNAL_ERROR', 500);
+            return $this->errorResponse('Gagal menghapus jalur SPMB', 'INTERNAL_ERROR', 500);
         }
     }
 }

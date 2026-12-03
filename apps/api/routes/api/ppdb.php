@@ -114,6 +114,8 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::post('/ppdb/applications/{id}/re-register', [PPDBEnrollmentController::class, 'reRegister']);
     Route::post('/ppdb/applications/{id}/enroll', [PPDBEnrollmentController::class, 'enroll'])
         ->middleware('permission:ppdb.applicant.verify');
+    Route::post('/ppdb/applications/{id}/send-portal-accounts', [PPDBEnrollmentController::class, 'sendPortalAccounts'])
+        ->middleware('permission:ppdb.applicant.verify');
 
     // =====================================================================
     // BE-PPDB-09: PPDB - Bukti Pendaftaran & Statistik

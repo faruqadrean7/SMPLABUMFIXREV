@@ -171,12 +171,12 @@ export function ExecutiveDashboardPanel({
         </Card>
       </div>
 
-      {/* Baris Kedua: Capaian PPDB & Nilai Rata-rata per Jenjang */}
+      {/* Baris Kedua: Capaian SPMB & Nilai Rata-rata per Jenjang */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         <Card className="border-slate-200">
           <CardHeader>
             <div className="flex items-center justify-between">
-              <CardTitle className="text-base font-bold text-slate-900">Target PPDB</CardTitle>
+              <CardTitle className="text-base font-bold text-slate-900">Target SPMB</CardTitle>
               {hasPpdbQuota ? (
                 <Badge variant="outline" className="text-xs font-bold text-brand-blue border-blue-200 bg-blue-50">
                   {ppdbPercentage}% Tercapai
@@ -188,7 +188,7 @@ export function ExecutiveDashboardPanel({
               )}
             </div>
             <CardDescription className="text-xs">
-              Perkembangan penerimaan peserta didik baru ({academicYearLabel})
+              Perkembangan sistem penerimaan murid baru ({academicYearLabel})
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
@@ -210,11 +210,11 @@ export function ExecutiveDashboardPanel({
               </div>
             ) : (
               <p className="text-xs text-slate-400 italic">
-                Target kuota penerimaan siswa baru belum diatur oleh panitia PPDB.
+                Target kuota penerimaan murid baru belum diatur oleh panitia SPMB.
               </p>
             )}
             <p className="text-xs text-slate-500">
-              Seleksi dan verifikasi berkas dilakukan secara objektif oleh Panitia PPDB sekolah.
+              Seleksi dan verifikasi berkas dilakukan secara objektif oleh Panitia SPMB sekolah.
             </p>
           </CardContent>
         </Card>

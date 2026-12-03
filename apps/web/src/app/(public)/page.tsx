@@ -924,14 +924,14 @@ export default function HomePage() {
           {/* Right Text Column - Diposisikan di sisi kanan layar */}
           <div className="lg:ml-auto lg:w-[52%] xl:w-[50%] lg:pl-8 text-white space-y-4">
             <span className="text-xs font-bold uppercase tracking-wider text-[#F4E2BD] block">
-              PENERIMAAN PESERTA DIDIK BARU
+              SISTEM PENERIMAAN MURID BARU
             </span>
 
             <h2
               id="ppdb-cta-heading"
               className="font-pub-heading text-2xl sm:text-3xl lg:text-[42px] font-bold text-white tracking-tight leading-tight"
             >
-              <span>PPDB 2026/2027</span>
+              <span>SPMB 2026/2027</span>
               <span className="sr-only"> - {PPDB_BANNER_CONTENT.title}</span>
             </h2>
 

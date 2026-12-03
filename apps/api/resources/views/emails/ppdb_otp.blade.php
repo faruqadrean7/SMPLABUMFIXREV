@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Kode OTP PPDB SMP Laboratorium UM</title>
+    <title>Kode OTP SPMB SMP Laboratorium UM</title>
     <style>
         body {
             font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
@@ -106,12 +106,12 @@
     <div class="container">
         <div class="header">
             <h1>SMP Laboratorium UM</h1>
-            <p>Penerimaan Peserta Didik Baru (PPDB)</p>
+            <p>Sistem Penerimaan Murid Baru (SPMB)</p>
         </div>
         <div class="content">
             <div class="greeting">Halo, {{ $fullName }}!</div>
             <p class="text">
-                Terima kasih telah mendaftar di Portal PPDB SMP Laboratorium Universitas Negeri Malang. 
+                Terima kasih telah mendaftar di Portal SPMB SMP Laboratorium Universitas Negeri Malang. 
                 Gunakan kode verifikasi berikut untuk mengaktifkan akun pendaftaran Anda:
             </p>
             
@@ -127,7 +127,7 @@
         </div>
         <div class="footer">
             Email ini dikirim secara otomatis oleh Sistem Informasi Sekolah Terpadu (SISTLABUM).<br>
-            Jika Anda tidak merasa mendaftar di PPDB SMP Laboratorium UM, abaikan email ini.
+            Jika Anda tidak merasa mendaftar di SPMB SMP Laboratorium UM, abaikan email ini.
         </div>
     </div>
 </body>

@@ -39,7 +39,7 @@ class PPDBWaveController extends Controller
         } catch (Throwable $e) {
             report($e);
 
-            return $this->errorResponse('Gagal mengambil daftar gelombang PPDB', 'INTERNAL_ERROR', 500);
+            return $this->errorResponse('Gagal mengambil daftar gelombang SPMB', 'INTERNAL_ERROR', 500);
         }
     }
 
@@ -60,7 +60,7 @@ class PPDBWaveController extends Controller
         } catch (Throwable $e) {
             report($e);
 
-            return $this->errorResponse('Gagal mengambil daftar gelombang PPDB publik', 'INTERNAL_ERROR', 500);
+            return $this->errorResponse('Gagal mengambil daftar gelombang SPMB publik', 'INTERNAL_ERROR', 500);
         }
     }
 
@@ -81,7 +81,7 @@ class PPDBWaveController extends Controller
         } catch (Throwable $e) {
             report($e);
 
-            return $this->errorResponse('Gagal mengambil gelombang PPDB aktif', 'INTERNAL_ERROR', 500);
+            return $this->errorResponse('Gagal mengambil gelombang SPMB aktif', 'INTERNAL_ERROR', 500);
         }
     }
 
@@ -96,11 +96,11 @@ class PPDBWaveController extends Controller
 
             return $this->successResponse($wave);
         } catch (ModelNotFoundException) {
-            return $this->errorResponse('Gelombang PPDB tidak ditemukan', 'NOT_FOUND', 404);
+            return $this->errorResponse('Gelombang SPMB tidak ditemukan', 'NOT_FOUND', 404);
         } catch (Throwable $e) {
             report($e);
 
-            return $this->errorResponse('Gagal mengambil detail gelombang PPDB', 'INTERNAL_ERROR', 500);
+            return $this->errorResponse('Gagal mengambil detail gelombang SPMB', 'INTERNAL_ERROR', 500);
         }
     }
 
@@ -115,11 +115,11 @@ class PPDBWaveController extends Controller
 
             return $this->successResponse($wave);
         } catch (ModelNotFoundException) {
-            return $this->errorResponse('Gelombang PPDB tidak ditemukan', 'NOT_FOUND', 404);
+            return $this->errorResponse('Gelombang SPMB tidak ditemukan', 'NOT_FOUND', 404);
         } catch (Throwable $e) {
             report($e);
 
-            return $this->errorResponse('Gagal mengambil detail gelombang PPDB', 'INTERNAL_ERROR', 500);
+            return $this->errorResponse('Gagal mengambil detail gelombang SPMB', 'INTERNAL_ERROR', 500);
         }
     }
 
@@ -138,7 +138,7 @@ class PPDBWaveController extends Controller
         } catch (Throwable $e) {
             report($e);
 
-            return $this->errorResponse('Gagal membuat gelombang PPDB baru', 'INTERNAL_ERROR', 500);
+            return $this->errorResponse('Gagal membuat gelombang SPMB baru', 'INTERNAL_ERROR', 500);
         }
     }
 
@@ -153,13 +153,13 @@ class PPDBWaveController extends Controller
 
             return $this->successResponse($wave);
         } catch (ModelNotFoundException) {
-            return $this->errorResponse('Gelombang PPDB tidak ditemukan', 'NOT_FOUND', 404);
+            return $this->errorResponse('Gelombang SPMB tidak ditemukan', 'NOT_FOUND', 404);
         } catch (HttpException $e) {
             return $this->errorResponse($e->getMessage(), 'VALIDATION_FAILED', $e->getStatusCode());
         } catch (Throwable $e) {
             report($e);
 
-            return $this->errorResponse('Gagal memperbarui gelombang PPDB', 'INTERNAL_ERROR', 500);
+            return $this->errorResponse('Gagal memperbarui gelombang SPMB', 'INTERNAL_ERROR', 500);
         }
     }
 
@@ -172,15 +172,15 @@ class PPDBWaveController extends Controller
         try {
             $this->service->deleteWave($id, $request);
 
-            return $this->successResponse(['message' => 'Gelombang PPDB berhasil dihapus']);
+            return $this->successResponse(['message' => 'Gelombang SPMB berhasil dihapus']);
         } catch (ModelNotFoundException) {
-            return $this->errorResponse('Gelombang PPDB tidak ditemukan', 'NOT_FOUND', 404);
+            return $this->errorResponse('Gelombang SPMB tidak ditemukan', 'NOT_FOUND', 404);
         } catch (HttpException $e) {
             return $this->errorResponse($e->getMessage(), 'CONFLICT', $e->getStatusCode());
         } catch (Throwable $e) {
             report($e);
 
-            return $this->errorResponse('Gagal menghapus gelombang PPDB', 'INTERNAL_ERROR', 500);
+            return $this->errorResponse('Gagal menghapus gelombang SPMB', 'INTERNAL_ERROR', 500);
         }
     }
 }

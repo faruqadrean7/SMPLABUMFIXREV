@@ -65,7 +65,7 @@ class PPDBResultService
         if (empty($applicant->decision)) {
             throw new HttpException(
                 400,
-                'Hasil seleksi untuk pendaftaran ini sedang dalam proses finalisasi oleh panitia PPDB.'
+                'Hasil seleksi untuk pendaftaran ini sedang dalam proses finalisasi oleh panitia SPMB.'
             );
         }
 
@@ -73,8 +73,8 @@ class PPDBResultService
         $instruction = match ($applicant->decision) {
             'diterima' => 'Selamat! Anda dinyatakan DITERIMA. Silakan persiapkan berkas asli dan lakukan konfirmasi daftar ulang sesuai jadwal yang ditentukan.',
             'cadangan' => 'Anda berada dalam status CADANGAN (WAITLIST). Harap memantau berkala perkembangan kuota apabila ada peserta diterima yang tidak melakukan daftar ulang.',
-            'ditolak' => 'Mohon maaf, Anda belum berhasil pada seleksi kali ini. Terima kasih atas partisipasi dan perjuangan Anda dalam PPDB sekolah kami.',
-            default => 'Silakan menghubungi panitia PPDB untuk informasi tindak lanjut hasil seleksi Anda.',
+            'ditolak' => 'Mohon maaf, Anda belum berhasil pada seleksi kali ini. Terima kasih atas partisipasi dan perjuangan Anda dalam SPMB sekolah kami.',
+            default => 'Silakan menghubungi panitia SPMB untuk informasi tindak lanjut hasil seleksi Anda.',
         };
 
         $nextStep = match ($applicant->decision) {

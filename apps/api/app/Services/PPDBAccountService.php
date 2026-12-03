@@ -32,7 +32,7 @@ class PPDBAccountService
         if ($nik) {
             $nikCheck = $this->checkNikAvailability($nik);
             if (! $nikCheck['is_available']) {
-                throw new HttpException(400, 'NIK ini sudah terdaftar dalam pendaftaran PPDB yang aktif');
+                throw new HttpException(400, 'NIK ini sudah terdaftar dalam pendaftaran SPMB yang aktif');
             }
         }
 

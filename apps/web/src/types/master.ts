@@ -76,6 +76,11 @@ export interface StudentItem {
   id: string;
   school_id?: string;
   user_id?: string | null;
+  user?: {
+    id: string;
+    username: string;
+    email: string;
+  } | null;
   nis: string;
   nisn: string;
   nik?: string;
@@ -98,6 +103,18 @@ export interface StudentItem {
   city?: string | null;
   province?: string | null;
   postal_code?: string | null;
+  latitude?: string | null;
+  longitude?: string | null;
+  domicile_same_as_ktp?: boolean;
+  ktp_address?: string | null;
+  ktp_rt_rw?: string | null;
+  ktp_village?: string | null;
+  ktp_district?: string | null;
+  ktp_city?: string | null;
+  ktp_province?: string | null;
+  ktp_postal_code?: string | null;
+  ktp_latitude?: string | null;
+  ktp_longitude?: string | null;
   origin_school_name?: string | null;
   origin_school_npsn?: string | null;
   origin_school_address?: string | null;
@@ -112,6 +129,7 @@ export interface StudentItem {
     file?: {
       id: string;
       original_name?: string;
+      object_key?: string;
       mime_type?: string;
       size_bytes?: number;
     } | null;
@@ -144,6 +162,7 @@ export interface StudentItem {
     };
   }>;
   statusHistory?: StatusHistoryItem[];
+  status_history?: StatusHistoryItem[];
   created_at?: string;
   updated_at?: string;
 }
@@ -151,8 +170,9 @@ export interface StudentItem {
 export interface StatusHistoryItem {
   id: string;
   student_id: string;
-  previous_status: string | null;
-  new_status: string;
+  previous_status?: string | null;
+  new_status?: string;
+  status?: string;
   reason?: string | null;
   effective_date: string;
   created_at: string;
@@ -475,6 +495,12 @@ export interface GuardianItem {
   occupation?: string | null;
   income_range?: string | null;
   address?: string | null;
+  latitude?: string | null;
+  longitude?: string | null;
+  domicile_same_as_ktp?: boolean;
+  ktp_address?: string | null;
+  ktp_latitude?: string | null;
+  ktp_longitude?: string | null;
   work_address?: string | null;
   is_alive?: boolean;
   user?: {
@@ -487,6 +513,17 @@ export interface GuardianItem {
     nis: string;
     nisn: string;
     full_name: string;
+    documents?: Array<{
+      id: string;
+      document_type: string;
+      file?: {
+        id: string;
+        original_name?: string;
+        object_key?: string;
+        mime_type?: string;
+        size_bytes?: number;
+      } | null;
+    }>;
     pivot?: {
       relationship: string;
       is_primary: boolean;

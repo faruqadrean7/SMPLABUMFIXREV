@@ -73,6 +73,7 @@ class GuardianService
             'students.classes' => function ($q) {
                 $q->whereNull('class_students.left_at');
             },
+            'students.documents.file',
             'user',
         ])->findOrFail($id);
 

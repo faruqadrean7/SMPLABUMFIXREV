@@ -21,7 +21,7 @@ class StorePPDBWaveRequest extends BaseApiRequest
     public function messages(): array
     {
         return [
-            'name.required' => 'Nama gelombang PPDB wajib diisi',
+            'name.required' => 'Nama gelombang SPMB wajib diisi',
             'open_at.required' => 'Tanggal buka pendaftaran wajib diisi',
             'close_at.required' => 'Tanggal tutup pendaftaran wajib diisi',
             'close_at.after' => 'Tanggal tutup pendaftaran harus setelah tanggal buka',

@@ -687,4 +687,75 @@ class StudentTest extends TestCase
         $this->assertCount(1, $data);
         $this->assertEquals($this->student2->id, $data[0]['id']);
     }
+
+    /**
+     * BE-MST-02: Filter by Dapodik attributes (region_scope luar_kota/dalam_kota, birth_month, gender, program) and sort
+     */
+    public function test_be_mst_02_dapodik_filters_region_scope_and_sorting_and_filtered_export(): void
+    {
+        $this->student1->update([
+            'city' => 'Kabupaten Malang',
+            'district' => 'Kromengan',
+            'village' => 'Jatikerto',
+            'province' => 'Jawa Timur',
+            'program_type' => 'tahfidz',
+            'living_with' => 'Orang Tua',
+        ]);
+
+        $this->student2->update([
+            'city' => 'Kota Malang',
+            'district' => 'Klojen',
+            'village' => 'Oro-oro Dowo',
+            'province' => 'Jawa Timur',
+            'program_type' => 'reguler',
+            'living_with' => 'Wali',
+        ]);
+
+        // Luar Kota (non-Kota Malang)
+        $luarKotaResp = $this->actingAs($this->adminUser)
+            ->getJson('/api/v1/students?region_scope=luar_kota');
+        $luarKotaResp->assertStatus(200);
+        $this->assertCount(1, $luarKotaResp->json('data'));
+        $this->assertEquals($this->student1->id, $luarKotaResp->json('data.0.id'));
+
+        // Dalam Kota Malang
+        $dalamKotaResp = $this->actingAs($this->adminUser)
+            ->getJson('/api/v1/students?region_scope=dalam_kota');
+        $dalamKotaResp->assertStatus(200);
+        $this->assertCount(1, $dalamKotaResp->json('data'));
+        $this->assertEquals($this->student2->id, $dalamKotaResp->json('data.0.id'));
+
+        // Filter by birth_month, gender, and program_type
+        $monthResp = $this->actingAs($this->adminUser)
+            ->getJson('/api/v1/students?birth_month=5&gender=L&program_type=tahfidz');
+        $monthResp->assertStatus(200);
+        $this->assertCount(1, $monthResp->json('data'));
+        $this->assertEquals($this->student1->id, $monthResp->json('data.0.id'));
+
+        // Sort by birth_month desc (month 8 Siti Fatimah before month 5 Ahmad Dahlan)
+        $sortMonthResp = $this->actingAs($this->adminUser)
+            ->getJson('/api/v1/students?sort_by=birth_month&sort_dir=desc');
+        $sortMonthResp->assertStatus(200);
+        $this->assertEquals($this->student2->id, $sortMonthResp->json('data.0.id'));
+        $this->assertEquals($this->student1->id, $sortMonthResp->json('data.1.id'));
+
+        // Sort by city asc (Kabupaten Malang before Kota Malang)
+        $sortCityResp = $this->actingAs($this->adminUser)
+            ->getJson('/api/v1/students?sort_by=city&sort_dir=asc');
+        $sortCityResp->assertStatus(200);
+        $this->assertEquals($this->student1->id, $sortCityResp->json('data.0.id'));
+        $this->assertEquals($this->student2->id, $sortCityResp->json('data.1.id'));
+
+        // Filtered CSV export respects region_scope=luar_kota
+        $exportResp = $this->actingAs($this->adminUser)
+            ->get('/api/v1/students/export?region_scope=luar_kota');
+        $exportResp->assertStatus(200);
+        $csv = $exportResp->streamedContent();
+        $this->assertStringContainsString('Bulan Lahir', $csv);
+        $this->assertStringContainsString('Kota/Kabupaten Domisili', $csv);
+        $this->assertStringContainsString('Kabupaten Malang', $csv);
+        $this->assertStringContainsString('Mei', $csv);
+        $this->assertStringContainsString('Ahmad Dahlan', $csv);
+        $this->assertStringNotContainsString('Siti Fatimah', $csv);
+    }
 }

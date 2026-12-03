@@ -24,6 +24,7 @@ export type RoleCode =
   | 'supervisor'
   | 'student'
   | 'guardian'
+  | 'applicant'
   | 'guest';
 
 export interface UserProfileSummary {
@@ -92,7 +93,7 @@ export interface LoginResponseData {
   tokens: AuthTokens;
 }
 
-export type PortalDestination = 'admin' | 'siswa' | 'ortu' | 'guru' | 'staf' | 'kepsek' | 'portal';
+export type PortalDestination = 'admin' | 'siswa' | 'ortu' | 'guru' | 'staf' | 'kepsek' | 'ppdb' | 'portal';
 
 export type AuthUser = User;
 export type UserRole = RoleCode | string;

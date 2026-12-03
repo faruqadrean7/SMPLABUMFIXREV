@@ -190,7 +190,7 @@ class PPDBReceiptAndStatsTest extends TestCase
         $content = $response->getContent();
         $this->assertStringStartsWith('%PDF-1.4', $content);
         $this->assertStringContainsString('%%EOF', $content);
-        $this->assertStringContainsString('BUKTI PENDAFTARAN PPDB', $content);
+        $this->assertStringContainsString('BUKTI PENDAFTARAN SPMB', $content);
         $this->assertStringContainsString('Nadia Putri Maharani', $content);
     }
 

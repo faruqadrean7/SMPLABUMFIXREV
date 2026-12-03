@@ -38,7 +38,7 @@ class UpdatePPDBWaveRequest extends BaseApiRequest
     public function messages(): array
     {
         return [
-            'name.required' => 'Nama gelombang PPDB wajib diisi',
+            'name.required' => 'Nama gelombang SPMB wajib diisi',
             'open_at.required' => 'Tanggal buka pendaftaran wajib diisi',
             'close_at.required' => 'Tanggal tutup pendaftaran wajib diisi',
             'result_publish_at.required' => 'Tanggal pengumuman hasil wajib diisi',

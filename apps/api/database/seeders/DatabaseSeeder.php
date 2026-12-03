@@ -51,7 +51,7 @@ class DatabaseSeeder extends Seeder
             ['code' => 'homeroom', 'name' => 'Wali Kelas'],
             ['code' => 'counselor', 'name' => 'Guru BK (Bimbingan Konseling)'],
             ['code' => 'facility_staff', 'name' => 'Staf Sarana & Prasarana'],
-            ['code' => 'ppdb_committee', 'name' => 'Panitia PPDB'],
+            ['code' => 'ppdb_committee', 'name' => 'Panitia SPMB'],
             ['code' => 'librarian', 'name' => 'Pustakawan'],
             ['code' => 'student_affairs', 'name' => 'Staf Kesiswaan'],
             ['code' => 'public_relations', 'name' => 'Staf Humas'],
@@ -91,11 +91,11 @@ class DatabaseSeeder extends Seeder
             ['code' => 'master.room.manage', 'description' => 'Mengelola ruangan dan fasilitas dasar'],
             ['code' => 'master.promotion.manage', 'description' => 'Mengelola kenaikan kelas dan kelulusan siswa'],
 
-            // PPDB
-            ['code' => 'ppdb.wave.manage', 'description' => 'Mengelola gelombang dan jalur PPDB'],
-            ['code' => 'ppdb.applicant.read', 'description' => 'Melihat pendaftar PPDB'],
-            ['code' => 'ppdb.applicant.verify', 'description' => 'Verifikasi berkas pendaftar PPDB'],
-            ['code' => 'ppdb.selection.run', 'description' => 'Menjalankan proses seleksi PPDB'],
+            // SPMB
+            ['code' => 'ppdb.wave.manage', 'description' => 'Mengelola gelombang dan jalur SPMB'],
+            ['code' => 'ppdb.applicant.read', 'description' => 'Melihat pendaftar SPMB'],
+            ['code' => 'ppdb.applicant.verify', 'description' => 'Verifikasi berkas pendaftar SPMB'],
+            ['code' => 'ppdb.selection.run', 'description' => 'Menjalankan proses seleksi SPMB'],
 
             // Akademik & LMS
             ['code' => 'academic.schedule.read', 'description' => 'Melihat jadwal pelajaran'],
