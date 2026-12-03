@@ -349,7 +349,7 @@ describe('BE-RPT-01 / BE-RPT-02 / ADM-DASH-01 / ADM-DASH-02 / ADM-RPT-01: Lapora
       expect(mapped.recentIncidents).toHaveLength(1);
 
       const zeroQuotaMapped = mapExecutiveDashboardPayload({});
-      expect(zeroQuotaMapped.ppdbTargetQuota).toBe(0);
+      expect(zeroQuotaMapped.ppdbTargetQuota).toBeNull();
 
       expect(getAdminRoutePermission('/admin/academic/schedules')).toContain('academic.schedule.read');
       expect(getAdminRoutePermission('/admin/academic/journals')).toContain('academic.journal.read');
