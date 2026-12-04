@@ -528,10 +528,20 @@ class AcademicAttendanceService
     {
         /** @var User $currentUser */
         $currentUser = $request->user();
-        $isGlobalAdmin = $currentUser->hasRole(['super_admin', 'principal'])
+        // Peran admin memang melihat seluruh sekolah. Izin baca (academic.attendance.read)
+        // saja TIDAK boleh membuka data lintas siswa/kelas: akun wali, siswa, dan guru juga
+        // memegang izin itu untuk mengakses endpoint ini (cegah IDOR, lihat AGENTS.md §6.4).
+        $isAdminRole = $currentUser->hasRole(['super_admin', 'principal'])
             || $currentUser->hasPermission('academic.schedule.manage')
-            || $currentUser->hasPermission('academic.attendance.read')
             || $currentUser->roles()->where('code', 'like', 'admin%')->exists();
+
+        $actorStudent = Student::where('user_id', $currentUser->id)->first();
+        $actorGuardian = Guardian::where('user_id', $currentUser->id)->first();
+        $actorTeacher = Teacher::where('user_id', $currentUser->id)->first();
+
+        $isGlobalAdmin = $isAdminRole
+            || ($currentUser->hasPermission('academic.attendance.read')
+                && ! $actorStudent && ! $actorGuardian && ! $actorTeacher);
 
         $query = Attendance::with([
             'student',
@@ -544,18 +554,14 @@ class AcademicAttendanceService
 
         // Data scoping: Siswa hanya miliknya, wali murid hanya anaknya, guru hanya kelas binaan/ajarannya
         if (! $isGlobalAdmin) {
-            $student = Student::where('user_id', $currentUser->id)->first();
-            $guardian = Guardian::where('user_id', $currentUser->id)->first();
-            $teacher = Teacher::where('user_id', $currentUser->id)->first();
-
-            if ($student) {
-                $query->where('student_id', $student->id);
-            } elseif ($guardian) {
-                $childIds = $guardian->students()->pluck('students.id');
+            if ($actorStudent) {
+                $query->where('student_id', $actorStudent->id);
+            } elseif ($actorGuardian) {
+                $childIds = $actorGuardian->students()->pluck('students.id');
                 $query->whereIn('student_id', $childIds);
-            } elseif ($teacher) {
-                $assignedClassIds = $teacher->teachingAssignments()->pluck('class_id');
-                $homeroomClassIds = SchoolClass::where('homeroom_teacher_id', $teacher->id)->pluck('id');
+            } elseif ($actorTeacher) {
+                $assignedClassIds = $actorTeacher->teachingAssignments()->pluck('class_id');
+                $homeroomClassIds = SchoolClass::where('homeroom_teacher_id', $actorTeacher->id)->pluck('id');
                 $allClassIds = $assignedClassIds->merge($homeroomClassIds)->unique();
 
                 $query->where(function ($q) use ($allClassIds) {
@@ -610,26 +616,32 @@ class AcademicAttendanceService
     {
         /** @var User $currentUser */
         $currentUser = $request->user();
-        $isGlobalAdmin = $currentUser->hasRole(['super_admin', 'principal'])
+        // Peran admin memang melihat seluruh sekolah. Izin baca (academic.attendance.read)
+        // saja TIDAK boleh membuka data lintas siswa/kelas: akun wali, siswa, dan guru juga
+        // memegang izin itu untuk mengakses endpoint ini (cegah IDOR, lihat AGENTS.md §6.4).
+        $isAdminRole = $currentUser->hasRole(['super_admin', 'principal'])
             || $currentUser->hasPermission('academic.schedule.manage')
-            || $currentUser->hasPermission('academic.attendance.read')
             || $currentUser->roles()->where('code', 'like', 'admin%')->exists();
+
+        $actorStudent = Student::where('user_id', $currentUser->id)->first();
+        $actorGuardian = Guardian::where('user_id', $currentUser->id)->first();
+        $actorTeacher = Teacher::where('user_id', $currentUser->id)->first();
+
+        $isGlobalAdmin = $isAdminRole
+            || ($currentUser->hasPermission('academic.attendance.read')
+                && ! $actorStudent && ! $actorGuardian && ! $actorTeacher);
 
         $query = Attendance::query();
 
         if (! $isGlobalAdmin) {
-            $student = Student::where('user_id', $currentUser->id)->first();
-            $guardian = Guardian::where('user_id', $currentUser->id)->first();
-            $teacher = Teacher::where('user_id', $currentUser->id)->first();
-
-            if ($student) {
-                $query->where('student_id', $student->id);
-            } elseif ($guardian) {
-                $childIds = $guardian->students()->pluck('students.id');
+            if ($actorStudent) {
+                $query->where('student_id', $actorStudent->id);
+            } elseif ($actorGuardian) {
+                $childIds = $actorGuardian->students()->pluck('students.id');
                 $query->whereIn('student_id', $childIds);
-            } elseif ($teacher) {
-                $assignedClassIds = $teacher->teachingAssignments()->pluck('class_id');
-                $homeroomClassIds = SchoolClass::where('homeroom_teacher_id', $teacher->id)->pluck('id');
+            } elseif ($actorTeacher) {
+                $assignedClassIds = $actorTeacher->teachingAssignments()->pluck('class_id');
+                $homeroomClassIds = SchoolClass::where('homeroom_teacher_id', $actorTeacher->id)->pluck('id');
                 $allClassIds = $assignedClassIds->merge($homeroomClassIds)->unique();
                 $query->whereHas('student.classes', fn ($sub) => $sub->whereIn('classes.id', $allClassIds));
             } else {
