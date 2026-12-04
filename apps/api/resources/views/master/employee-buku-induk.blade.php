@@ -38,19 +38,22 @@
 
 <div class="sec">A. Data Kependudukan &amp; Keluarga</div>
 <table class="kv">
-    <tr><td class="lbl">NIK</td><td class="val">{{ $demo['nik'] ?? '-' }}</td><td class="lbl">Nomor KK</td><td class="val">{{ $demo['kk_number'] ?? '-' }}</td></tr>
+    <tr><td class="lbl">Nama Sesuai KTP</td><td class="val">{{ $data['ktp_name'] ?? '-' }}</td><td class="lbl">NIK / Nomor KK</td><td class="val">{{ $demo['nik'] ?? '-' }} / {{ $demo['kk_number'] ?? '-' }}</td></tr>
     <tr><td class="lbl">Tempat, Tgl Lahir</td><td class="val">{{ $demo['birth_place'] }}, {{ $demo['birth_date'] }} ({{ $data['age'] ?? '-' }} Th)</td><td class="lbl">Jenis Kelamin / Agama</td><td class="val">{{ $demo['gender_label'] }} / {{ $demo['religion'] }}</td></tr>
     <tr><td class="lbl">Nama Ibu Kandung</td><td class="val">{{ $demo['mother_name'] }}</td><td class="lbl">Status Nikah / Anak</td><td class="val">{{ $demo['marital_status'] }} / {{ $demo['children_count'] ?? 0 }}</td></tr>
-    <tr><td class="lbl">Pasangan (NIP / Pekerjaan)</td><td class="val" colspan="3">{{ $demo['spouse_name'] }} ({{ $demo['spouse_nip'] }} / {{ $demo['spouse_occupation'] }})</td></tr>
+    <tr><td class="lbl">Pasangan (NIP / Pekerjaan)</td><td class="val">{{ $demo['spouse_name'] }} ({{ $demo['spouse_nip'] }} / {{ $demo['spouse_occupation'] }})</td><td class="lbl">HP / TTL Pasangan</td><td class="val">{{ $demo['spouse_phone'] ?? '-' }} / {{ $demo['spouse_birth_info'] ?? '-' }}</td></tr>
     <tr><td class="lbl">Alamat KTP</td><td class="val" colspan="3">{{ $demo['ktp_address_full'] }}</td></tr>
     <tr><td class="lbl">Alamat Domisili</td><td class="val" colspan="3">{{ $demo['domicile_address_full'] }}</td></tr>
 </table>
 
 <div class="sec">B. Data Kepegawaian, Kontak &amp; Finansial</div>
 <table class="kv">
-    <tr><td class="lbl">NIP / NIY / NUPTK</td><td class="val">{{ $oth['nip'] }} / {{ $oth['niy_nigk'] }} / {{ $oth['nuptk'] }}</td><td class="lbl">NRG / Golongan</td><td class="val">{{ $oth['nrg'] }} / {{ $oth['rank_grade'] }}</td></tr>
-    <tr><td class="lbl">No. HP / Email</td><td class="val">{{ $oth['phone'] }} / {{ $oth['email'] }}</td><td class="lbl">Bank / No. Rekening</td><td class="val">{{ $oth['bank_name'] }} / {{ $oth['bank_account_no'] }}</td></tr>
-    <tr><td class="lbl">NPWP / BPJS Kes / TK</td><td class="val" colspan="3">{{ $oth['npwp'] }} / {{ $oth['bpjs_kesehatan'] }} / {{ $oth['bpjs_ketenagakerjaan'] }}</td></tr>
+    <tr><td class="lbl">NIP / NIY / NUPTK</td><td class="val">{{ $oth['nip'] }} / {{ $oth['niy_nigk'] }} / {{ $oth['nuptk'] }}</td><td class="lbl">NRG / Pangkat &amp; Golongan</td><td class="val">{{ $oth['nrg'] }} / {{ $oth['rank_grade'] }}</td></tr>
+    <tr><td class="lbl">SK Golongan (No / Tgl)</td><td class="val">{{ $oth['rank_sk_number'] ?? '-' }} ({{ $oth['rank_sk_date'] ?? '-' }})</td><td class="lbl">Penerbit / Pengesah SK</td><td class="val">{{ $oth['rank_issuer'] ?? '-' }} / {{ $oth['rank_signer'] ?? '-' }}</td></tr>
+    <tr><td class="lbl">No. HP / Telp Rumah / Email</td><td class="val">{{ $oth['phone'] }} / {{ $oth['home_phone'] ?? '-' }} / {{ $oth['email'] }}</td><td class="lbl">Tinggi / Berat Badan</td><td class="val">{{ $oth['height_cm'] ? $oth['height_cm'].' cm' : '-' }} / {{ $oth['weight_kg'] ? $oth['weight_kg'].' kg' : '-' }}</td></tr>
+    <tr><td class="lbl">Bank / No. Rekening</td><td class="val">{{ $oth['bank_name'] }} / {{ $oth['bank_account_no'] }}</td><td class="lbl">Wajib Pajak / NPWP</td><td class="val">{{ $oth['tax_name'] ?? '-' }} / {{ $oth['npwp'] }}</td></tr>
+    <tr><td class="lbl">BPJS Kes / BPJS TK</td><td class="val">{{ $oth['bpjs_kesehatan'] }} / {{ $oth['bpjs_ketenagakerjaan'] }}</td><td class="lbl">NUKKS / Lisensi Kepsek</td><td class="val">{{ !empty($oth['has_principal_license']) ? 'Ya' : 'Tidak' }} ({{ $oth['nukks_number'] ?? '-' }})</td></tr>
+    <tr><td class="lbl">Keahlian Lab / ABK / Braille / Isyarat</td><td class="val" colspan="3">{{ $oth['lab_skill'] }} / {{ $oth['abk_skill'] }} / {{ $oth['braille_skill'] }} / {{ $oth['sign_language_skill'] }}</td></tr>
 </table>
 
 <div class="sec">C. Riwayat Pendidikan Formal &amp; Profesi</div>

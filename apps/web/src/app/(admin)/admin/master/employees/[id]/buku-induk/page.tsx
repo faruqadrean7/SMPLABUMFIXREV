@@ -3,14 +3,16 @@
 import React, { useState } from 'react';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
-import { useQuery } from '@tanstack/react-query';
-import { employeesApi } from '@/features/master/employees-api';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { EmployeeDetailPayload, EmployeeFormValues, employeesApi } from '@/features/master/employees-api';
+import { EmployeeDialog } from '@/features/master/employee-dialog';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { LoadingSpinner } from '@/components/shared/loading-spinner';
 import { ErrorState } from '@/components/shared/error-state';
-import { ArrowLeft, Printer } from 'lucide-react';
+import { toast } from '@/components/ui/toast';
+import { ArrowLeft, Edit2, Printer } from 'lucide-react';
 
 function Row({ label, value }: { label: string; value?: string | number | null }) {
   return (
@@ -26,13 +28,41 @@ function Row({ label, value }: { label: string; value?: string | number | null }
 export default function EmployeeBukuIndukPage() {
   const params = useParams();
   const id = String(params?.id || '');
+  const queryClient = useQueryClient();
   const [printing, setPrinting] = useState(false);
+  const [editingPayload, setEditingPayload] = useState<EmployeeDetailPayload | null>(null);
+  const [loadingEdit, setLoadingEdit] = useState(false);
 
   const { data, isLoading, isError, refetch } = useQuery({
     queryKey: ['employee-buku-induk', id],
     queryFn: () => employeesApi.getBukuInduk(id),
     enabled: Boolean(id),
   });
+
+  const updateMutation = useMutation({
+    mutationFn: (values: EmployeeFormValues) => employeesApi.update(id, values),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['employee-buku-induk', id] });
+      queryClient.invalidateQueries({ queryKey: ['employees-list'] });
+      setEditingPayload(null);
+      toast.success('Buku Induk pegawai berhasil diperbarui.');
+    },
+    onError: (err: Error) => {
+      toast.error(err.message || 'Gagal memperbarui Buku Induk pegawai.');
+    },
+  });
+
+  const handleOpenEdit = async () => {
+    try {
+      setLoadingEdit(true);
+      const detail = await employeesApi.get(id);
+      setEditingPayload(detail);
+    } catch (err: unknown) {
+      toast.error(err instanceof Error ? err.message : 'Gagal memuat form edit pegawai.');
+    } finally {
+      setLoadingEdit(false);
+    }
+  };
 
   if (isLoading) {
     return (
@@ -70,10 +100,22 @@ export default function EmployeeBukuIndukPage() {
             <span>Kembali ke Database Pegawai</span>
           </Button>
         </Link>
-        <Button size="sm" onClick={handlePrint} isLoading={printing} className="h-9 gap-1.5 text-xs">
-          <Printer className="h-4 w-4" />
-          <span>Cetak / Unduh Buku Induk PDF</span>
-        </Button>
+        <div className="flex flex-wrap items-center gap-2">
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={handleOpenEdit}
+            isLoading={loadingEdit}
+            className="h-9 gap-1.5 text-xs"
+          >
+            <Edit2 className="h-3.5 w-3.5" />
+            <span>Edit Data Pegawai</span>
+          </Button>
+          <Button size="sm" onClick={handlePrint} isLoading={printing} className="h-9 gap-1.5 text-xs">
+            <Printer className="h-4 w-4" />
+            <span>Cetak / Unduh Buku Induk PDF</span>
+          </Button>
+        </div>
       </div>
 
       <Card className="border-slate-200">
@@ -85,7 +127,8 @@ export default function EmployeeBukuIndukPage() {
               </p>
               <CardTitle className="text-xl text-slate-900 mt-1">{data.full_name}</CardTitle>
               <p className="text-xs text-slate-600 mt-0.5">
-                {data.job_title} • Status UPT: <strong>{data.status_upt}</strong> • TMT: {data.tmt_entry} ({data.tenure_label})
+                {data.job_title} • Status UPT: <strong>{data.status_upt}</strong> • Dapodik:{' '}
+                <strong>{data.status_dapodik}</strong> • TMT: {data.tmt_entry} ({data.tenure_label})
               </p>
             </div>
             <div className="flex items-center gap-2">
@@ -102,13 +145,14 @@ export default function EmployeeBukuIndukPage() {
             <h3 className="text-xs font-bold uppercase tracking-wide text-brand-blue mb-2">
               Data Kependudukan &amp; Keluarga
             </h3>
-            <Row label="NIK" value={data.demographics.nik} />
-            <Row label="Nomor KK" value={data.demographics.kk_number} />
+            <Row label="Nama Sesuai KTP" value={data.ktp_name} />
+            <Row label="NIK / Nomor KK" value={`${data.demographics.nik} / ${data.demographics.kk_number}`} />
             <Row label="Tempat, Tgl Lahir" value={`${data.demographics.birth_place}, ${data.demographics.birth_date} (${data.age ?? '-'} Th)`} />
             <Row label="Jenis Kelamin / Agama" value={`${data.demographics.gender_label} / ${data.demographics.religion}`} />
             <Row label="Nama Ibu Kandung" value={data.demographics.mother_name} />
             <Row label="Status Nikah / Anak" value={`${data.demographics.marital_status} / ${data.demographics.children_count}`} />
-            <Row label="Pasangan" value={`${data.demographics.spouse_name} (${data.demographics.spouse_occupation})`} />
+            <Row label="Pasangan (NIP / Pekerjaan)" value={`${data.demographics.spouse_name} (${data.demographics.spouse_nip} / ${data.demographics.spouse_occupation})`} />
+            <Row label="NIK / HP / TTL Pasangan" value={`${data.demographics.spouse_nik} • ${data.demographics.spouse_phone} • ${data.demographics.spouse_birth_info}`} />
             <Row label="Alamat KTP" value={data.demographics.ktp_address_full} />
             <Row label="Alamat Domisili" value={data.demographics.domicile_address_full} />
           </div>
@@ -117,15 +161,17 @@ export default function EmployeeBukuIndukPage() {
             <h3 className="text-xs font-bold uppercase tracking-wide text-brand-blue mb-2">
               Kepegawaian, Kontak &amp; Finansial
             </h3>
-            <Row label="NIP (PNS)" value={data.other_data.nip} />
-            <Row label="NIY / NIGK" value={data.other_data.niy_nigk} />
-            <Row label="NUPTK / NRG" value={`${data.other_data.nuptk} / ${data.other_data.nrg}`} />
-            <Row label="Golongan / Pangkat" value={data.other_data.rank_grade} />
-            <Row label="No. HP / Email" value={`${data.other_data.phone} / ${data.other_data.email}`} />
+            <Row label="NIP (PNS) / NIY / NUPTK" value={`${data.other_data.nip} / ${data.other_data.niy_nigk} / ${data.other_data.nuptk}`} />
+            <Row label="NRG / Golongan / Pangkat" value={`${data.other_data.nrg} / ${data.other_data.rank_grade}`} />
+            <Row label="SK Pangkat / Penerbit / Pengesah" value={`${data.other_data.rank_sk_number} (${data.other_data.rank_sk_date}) • ${data.other_data.rank_issuer} / ${data.other_data.rank_signer}`} />
+            <Row label="No. HP / Telp Rumah / Email" value={`${data.other_data.phone} / ${data.other_data.home_phone} / ${data.other_data.email}`} />
             <Row label="Bank / No. Rekening" value={`${data.other_data.bank_name} / ${data.other_data.bank_account_no}`} />
             <Row label="NPWP / Wajib Pajak" value={`${data.other_data.npwp} (${data.other_data.tax_name})`} />
             <Row label="BPJS Kesehatan / TK" value={`${data.other_data.bpjs_kesehatan} / ${data.other_data.bpjs_ketenagakerjaan}`} />
-            <Row label="Keahlian Lab / ABK" value={`${data.other_data.lab_skill} / ${data.other_data.abk_skill}`} />
+            <Row label="Tinggi / Berat Badan" value={`${data.other_data.height_cm ?? '-'} cm / ${data.other_data.weight_kg ?? '-'} kg`} />
+            <Row label="Lisensi Kepsek / NUKKS" value={`${data.other_data.has_principal_license ? 'Ya' : 'Tidak'} / ${data.other_data.nukks_number}`} />
+            <Row label="Keahlian Lab / ABK / Braille / Isyarat" value={`${data.other_data.lab_skill} / ${data.other_data.abk_skill} / ${data.other_data.braille_skill} / ${data.other_data.sign_language_skill}`} />
+            <Row label="Tugas Tambahan" value={Array.isArray(data.other_data.additional_duties) && data.other_data.additional_duties.length > 0 ? data.other_data.additional_duties.join(', ') : '-'} />
           </div>
         </CardContent>
       </Card>
@@ -250,7 +296,12 @@ export default function EmployeeBukuIndukPage() {
                 ) : (
                   data.family_members.map((fm: any) => (
                     <tr key={fm.id}>
-                      <td className="p-2 font-medium">{fm.full_name}</td>
+                      <td className="p-2">
+                        <div className="font-medium">{fm.full_name}</div>
+                        <div className="text-[10px] text-slate-400">
+                          {fm.relationship} {fm.nisn && fm.nisn !== '-' ? `• NISN ${fm.nisn}` : ''}
+                        </div>
+                      </td>
                       <td className="p-2">{fm.education_level}</td>
                       <td className="p-2">{fm.age ?? '-'} Th</td>
                       <td className="p-2">{fm.allowance_status}</td>
@@ -262,6 +313,16 @@ export default function EmployeeBukuIndukPage() {
           </CardContent>
         </Card>
       </div>
+
+      <EmployeeDialog
+        isOpen={Boolean(editingPayload)}
+        onClose={() => setEditingPayload(null)}
+        onSubmit={async (values) => {
+          await updateMutation.mutateAsync(values);
+        }}
+        initialData={editingPayload}
+        isLoading={updateMutation.isPending}
+      />
     </div>
   );
 }

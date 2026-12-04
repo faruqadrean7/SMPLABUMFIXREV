@@ -110,6 +110,13 @@ Route::middleware(['auth:sanctum', 'permission:master.teacher.manage,principal,a
     Route::get('/employees/{id}/buku-induk/pdf', [EmployeeController::class, 'bukuIndukPdf']);
 });
 
+Route::middleware(['auth:sanctum', 'permission:master.teacher.manage'])->group(function () {
+    Route::post('/employees', [EmployeeController::class, 'store']);
+    Route::get('/employees/{id}', [EmployeeController::class, 'show']);
+    Route::put('/employees/{id}', [EmployeeController::class, 'update']);
+    Route::delete('/employees/{id}', [EmployeeController::class, 'destroy']);
+});
+
 // =========================================================================
 // BE-MST-04: Master Data - Orang Tua / Wali & Relasi
 // =========================================================================

@@ -241,6 +241,15 @@ class TeacherStaffService
 
             $teacher->save();
 
+            if ($teacher->employeeProfile) {
+                $teacher->employeeProfile->update([
+                    'full_name' => $teacher->full_name,
+                    'nip' => $teacher->nip,
+                    'nuptk' => $teacher->nuptk,
+                    'job_title' => $teacher->position ?? $teacher->employeeProfile->job_title,
+                ]);
+            }
+
             $this->logAudit(
                 $request->user()?->id,
                 'teacher.updated',

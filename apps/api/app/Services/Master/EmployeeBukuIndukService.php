@@ -3,13 +3,22 @@
 namespace App\Services\Master;
 
 use App\Models\AuditLog;
+use App\Models\EmployeeCareerHistory;
+use App\Models\EmployeeCertification;
+use App\Models\EmployeeEducation;
+use App\Models\EmployeeFamilyMember;
 use App\Models\EmployeeProfile;
+use App\Models\School;
+use App\Models\Staff;
+use App\Models\Teacher;
 use App\Models\User;
 use App\Services\SiteSettingService;
 use App\Support\PaginationHelper;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Symfony\Component\HttpKernel\Exception\HttpException;
 
 class EmployeeBukuIndukService
 {
@@ -235,6 +244,9 @@ class EmployeeBukuIndukService
                 'spouse_name' => $emp->spouse_name ?? '-',
                 'spouse_nip' => $emp->spouse_nip ?? '-',
                 'spouse_occupation' => $emp->spouse_occupation ?? '-',
+                'spouse_nik' => $this->maskOrShow($emp->spouse_nik_enc, $unmasked),
+                'spouse_birth_info' => $emp->spouse_birth_info ?? '-',
+                'spouse_phone' => $emp->spouse_phone ?? '-',
                 'ktp_address_full' => $this->formatFullAddress(
                     $emp->ktp_address,
                     $emp->ktp_rt_rw,
@@ -242,6 +254,7 @@ class EmployeeBukuIndukService
                     $emp->ktp_village,
                     $emp->ktp_district,
                     $emp->ktp_city,
+                    $emp->ktp_province,
                     $emp->ktp_postal_code
                 ),
                 'domicile_address_full' => $this->formatFullAddress(
@@ -251,6 +264,7 @@ class EmployeeBukuIndukService
                     $emp->domicile_village,
                     $emp->domicile_district,
                     $emp->domicile_city,
+                    $emp->domicile_province,
                     $emp->domicile_postal_code
                 ),
             ],
@@ -271,6 +285,10 @@ class EmployeeBukuIndukService
                 'nuptk' => $emp->nuptk ?? '-',
                 'nrg' => $emp->nrg ?? '-',
                 'rank_grade' => $emp->rank_grade ?? '-',
+                'rank_sk_number' => $emp->rank_sk_number ?? '-',
+                'rank_sk_date' => $emp->rank_sk_date?->format('d/m/Y') ?? '-',
+                'rank_issuer' => $emp->rank_issuer ?? '-',
+                'rank_signer' => $emp->rank_signer ?? '-',
                 'has_principal_license' => $emp->has_principal_license,
                 'nukks_number' => $emp->nukks_number ?? '-',
                 'lab_skill' => $emp->lab_skill ?? '-',
@@ -592,6 +610,521 @@ class EmployeeBukuIndukService
         }
 
         return strlen($val) >= 8 ? substr($val, 0, 4).'********'.substr($val, -4) : '********';
+    }
+
+    /**
+     * Ambil payload detail pegawai lengkap & tidak dimasking (untuk form Edit Master Pegawai).
+     */
+    public function getEmployeeDetail(string $id, Request $request): array
+    {
+        $emp = $this->findAuthorizedProfile($id, $request)->load([
+            'educations',
+            'careerHistories',
+            'certifications',
+            'familyMembers',
+        ]);
+
+        return $this->serializeEmployeeDetail($emp);
+    }
+
+    /**
+     * Tambah pegawai baru beserta seluruh field spreadsheet (Identitas, Alamat, Kepegawaian, Pendidikan, SK, Sertifikasi, Keluarga).
+     */
+    public function createEmployee(array $data, Request $request): array
+    {
+        $profile = DB::transaction(function () use ($data, $request) {
+            $user = $request->user();
+            $schoolId = $data['school_id'] ?? $user?->school_id ?? School::value('id');
+
+            $this->assertUniqueNik($data['nik'] ?? null);
+
+            $emp = new EmployeeProfile();
+            $emp->school_id = $schoolId;
+            $emp->employee_category = $data['employee_category'] ?? 'guru_kepsek';
+            $emp->is_active = array_key_exists('is_active', $data) ? (bool) $data['is_active'] : true;
+
+            $this->fillEmployeeAttributes($emp, $data, isCreate: true);
+            $this->syncLinkedTeacherOrStaff($emp, $schoolId);
+            $emp->save();
+
+            $this->syncChildRelations($emp, $data, isCreate: true);
+
+            $this->recordAudit(
+                $user,
+                'employee.created',
+                $emp->id,
+                [
+                    'full_name' => $emp->full_name,
+                    'employee_category' => $emp->employee_category,
+                    'status_upt' => $emp->status_upt,
+                    'job_title' => $emp->job_title,
+                ],
+                $request
+            );
+
+            return $emp;
+        });
+
+        return $this->getEmployeeDetail($profile->id, $request);
+    }
+
+    /**
+     * Perbarui seluruh data pegawai dan relasi spreadsheet-nya.
+     */
+    public function updateEmployee(string $id, array $data, Request $request): array
+    {
+        $emp = DB::transaction(function () use ($id, $data, $request) {
+            $emp = $this->findAuthorizedProfile($id, $request);
+
+            if (array_key_exists('nik', $data)) {
+                $this->assertUniqueNik($data['nik'], $emp->id);
+            }
+
+            $this->fillEmployeeAttributes($emp, $data, isCreate: false);
+            $this->syncLinkedTeacherOrStaff($emp, $emp->school_id ?? $request->user()?->school_id);
+            $emp->save();
+
+            $this->syncChildRelations($emp, $data, isCreate: false);
+
+            $this->recordAudit(
+                $request->user(),
+                'employee.updated',
+                $emp->id,
+                [
+                    'full_name' => $emp->full_name,
+                    'employee_category' => $emp->employee_category,
+                    'status_upt' => $emp->status_upt,
+                    'job_title' => $emp->job_title,
+                ],
+                $request
+            );
+
+            return $emp;
+        });
+
+        return $this->getEmployeeDetail($emp->id, $request);
+    }
+
+    /**
+     * Hapus (soft-delete) data profil pegawai.
+     */
+    public function deleteEmployee(string $id, Request $request): void
+    {
+        DB::transaction(function () use ($id, $request) {
+            $emp = $this->findAuthorizedProfile($id, $request);
+            $emp->update(['is_active' => false]);
+            $emp->delete();
+
+            $this->recordAudit(
+                $request->user(),
+                'employee.deleted',
+                $emp->id,
+                [
+                    'full_name' => $emp->full_name,
+                    'employee_category' => $emp->employee_category,
+                ],
+                $request
+            );
+        });
+    }
+
+    protected function findAuthorizedProfile(string $id, Request $request): EmployeeProfile
+    {
+        $emp = EmployeeProfile::query()
+            ->where(function ($q) use ($id) {
+                $q->where('id', $id)
+                    ->orWhere('teacher_id', $id)
+                    ->orWhere('staff_id', $id);
+            })
+            ->firstOrFail();
+
+        $user = $request->user();
+        if ($user?->school_id && ! $user->hasRole('super_admin') && $emp->school_id && $emp->school_id !== $user->school_id) {
+            abort(403, 'Akses lintas sekolah ditolak.');
+        }
+
+        return $emp;
+    }
+
+    protected function assertUniqueNik(?string $rawNik, ?string $ignoreProfileId = null): void
+    {
+        $clean = preg_replace('/\D/', '', (string) ($rawNik ?? ''));
+        if ($clean === '') {
+            return;
+        }
+
+        $hash = EmployeeProfile::hashNik($clean);
+        $dup = EmployeeProfile::where('nik_hash', $hash)
+            ->when($ignoreProfileId, fn ($q) => $q->where('id', '!=', $ignoreProfileId))
+            ->exists();
+
+        if ($dup) {
+            throw new HttpException(409, 'NIK sudah terdaftar pada profil pegawai lain.');
+        }
+    }
+
+    protected function fillEmployeeAttributes(EmployeeProfile $emp, array $data, bool $isCreate): void
+    {
+        $scalarFields = [
+            'employee_category', 'full_name', 'ktp_name', 'gender', 'birth_place', 'birth_date',
+            'religion', 'mother_name', 'marital_status', 'children_count',
+            'spouse_name', 'spouse_nip', 'spouse_occupation', 'spouse_birth_info', 'spouse_phone',
+            'ktp_address', 'ktp_rt_rw', 'ktp_dusun', 'ktp_village', 'ktp_district', 'ktp_city', 'ktp_province', 'ktp_postal_code',
+            'domicile_address', 'domicile_rt_rw', 'domicile_dusun', 'domicile_village', 'domicile_district', 'domicile_city', 'domicile_province', 'domicile_postal_code',
+            'phone', 'home_phone', 'email', 'bank_name', 'tax_name', 'height_cm', 'weight_kg',
+            'nip', 'niy_nigk', 'nuptk', 'nrg', 'rank_grade', 'rank_sk_number', 'rank_sk_date', 'rank_issuer', 'rank_signer',
+            'status_dapodik', 'status_upt', 'latest_education', 'job_title', 'tmt_entry',
+            'is_certified', 'has_principal_license', 'nukks_number',
+            'lab_skill', 'abk_skill', 'braille_skill', 'sign_language_skill',
+            'additional_duties', 'document_links', 'is_active',
+        ];
+
+        foreach ($scalarFields as $field) {
+            if (array_key_exists($field, $data)) {
+                $emp->{$field} = $data[$field];
+            }
+        }
+
+        if ($isCreate && empty($emp->gender)) {
+            $emp->gender = 'L';
+        }
+        if ($emp->children_count === null) {
+            $emp->children_count = 0;
+        }
+
+        $encryptedMap = [
+            'nik' => 'nik_enc',
+            'kk_number' => 'kk_number_enc',
+            'spouse_nik' => 'spouse_nik_enc',
+            'bank_account_no' => 'bank_account_no_enc',
+            'npwp' => 'npwp_enc',
+            'bpjs_kesehatan' => 'bpjs_kesehatan_enc',
+            'bpjs_ketenagakerjaan' => 'bpjs_ketenagakerjaan_enc',
+        ];
+
+        foreach ($encryptedMap as $inputKey => $column) {
+            if (! array_key_exists($inputKey, $data)) {
+                continue;
+            }
+            $val = trim((string) ($data[$inputKey] ?? ''));
+            $emp->{$column} = $val !== '' ? $val : null;
+            if ($inputKey === 'nik' && $val === '') {
+                $emp->nik_hash = null;
+            }
+        }
+    }
+
+    protected function syncLinkedTeacherOrStaff(EmployeeProfile $emp, ?string $schoolId): void
+    {
+        $category = $emp->employee_category ?: 'guru_kepsek';
+        $statusUpt = (string) ($emp->status_upt ?? '');
+        $statusDapodik = (string) ($emp->status_dapodik ?? '');
+        $simpleStatus = ($statusUpt === 'GT/PT' || str_contains(strtoupper($statusDapodik), 'GTY'))
+            ? 'tetap'
+            : (str_contains(strtoupper($statusUpt), 'KONTRAK') ? 'kontrak' : 'honorer');
+
+        if ($category === 'guru_kepsek') {
+            $teacher = $emp->teacher_id ? Teacher::find($emp->teacher_id) : null;
+            $nipVal = $emp->nip ?: ($emp->niy_nigk ?: null);
+            $nuptkVal = $emp->nuptk ?: null;
+
+            $safeNip = $nipVal && ! Teacher::where('nip', $nipVal)
+                ->when($teacher, fn ($q) => $q->where('id', '!=', $teacher->id))
+                ->exists()
+                ? $nipVal
+                : $teacher?->nip;
+
+            $safeNuptk = $nuptkVal && ! Teacher::where('nuptk', $nuptkVal)
+                ->when($teacher, fn ($q) => $q->where('id', '!=', $teacher->id))
+                ->exists()
+                ? $nuptkVal
+                : $teacher?->nuptk;
+
+            if ($teacher) {
+                $teacher->update([
+                    'full_name' => $emp->full_name,
+                    'nip' => $safeNip,
+                    'nuptk' => $safeNuptk,
+                    'position' => mb_substr($emp->job_title ?: ($teacher->position ?? 'Guru'), 0, 100),
+                    'status' => $simpleStatus,
+                ]);
+            } else {
+                $teacher = Teacher::create([
+                    'school_id' => $schoolId,
+                    'full_name' => $emp->full_name,
+                    'nip' => $safeNip,
+                    'nuptk' => $safeNuptk,
+                    'position' => mb_substr($emp->job_title ?: 'Guru', 0, 100),
+                    'status' => $simpleStatus,
+                ]);
+                $emp->teacher_id = $teacher->id;
+            }
+        } else {
+            $staff = $emp->staff_id ? Staff::find($emp->staff_id) : null;
+            $unit = $category === 'ktu' ? 'Tata Usaha' : 'Umum / Tendik';
+
+            if ($staff) {
+                $staff->update([
+                    'full_name' => $emp->full_name,
+                    'position' => mb_substr($emp->job_title ?: ($staff->position ?? 'Tenaga Kependidikan'), 0, 100),
+                    'unit' => $unit,
+                ]);
+            } else {
+                $staff = Staff::create([
+                    'school_id' => $schoolId,
+                    'full_name' => $emp->full_name,
+                    'position' => mb_substr($emp->job_title ?: 'Tenaga Kependidikan', 0, 100),
+                    'unit' => $unit,
+                ]);
+                $emp->staff_id = $staff->id;
+            }
+        }
+    }
+
+    protected function syncChildRelations(EmployeeProfile $emp, array $data, bool $isCreate): void
+    {
+        if (array_key_exists('educations', $data) && is_array($data['educations'])) {
+            if (! $isCreate) {
+                $emp->educations()->delete();
+            }
+            foreach (array_values($data['educations']) as $idx => $ed) {
+                $inst = trim((string) ($ed['institution_name'] ?? ''));
+                if ($inst === '') {
+                    continue;
+                }
+                EmployeeEducation::create([
+                    'employee_profile_id' => $emp->id,
+                    'level' => mb_substr((string) ($ed['level'] ?? 'Lainnya'), 0, 40),
+                    'institution_name' => mb_substr($inst, 0, 200),
+                    'entry_year' => $ed['entry_year'] ?? null,
+                    'graduation_year' => $ed['graduation_year'] ?? null,
+                    'front_title' => $ed['front_title'] ?? null,
+                    'back_title' => $ed['back_title'] ?? null,
+                    'document_url' => $ed['document_url'] ?? null,
+                    'sort_order' => (int) ($ed['sort_order'] ?? ($idx + 1)),
+                ]);
+            }
+        }
+
+        if (array_key_exists('career_histories', $data) && is_array($data['career_histories'])) {
+            if (! $isCreate) {
+                $emp->careerHistories()->delete();
+            }
+            foreach ($data['career_histories'] as $ch) {
+                $order = (int) ($ch['tier_order'] ?? 0);
+                if ($order < 1 || $order > 5) {
+                    continue;
+                }
+                $skNo = trim((string) ($ch['sk_number'] ?? ''));
+                $skDate = $ch['sk_date'] ?? null;
+                $inst = trim((string) ($ch['issuing_institution'] ?? ''));
+                $official = trim((string) ($ch['approving_official'] ?? ''));
+                $isActive = (bool) ($ch['is_active_tier'] ?? false);
+                $docUrl = trim((string) ($ch['document_url'] ?? ''));
+
+                if ($skNo === '' && ! $skDate && $inst === '' && $official === '' && ! $isActive && $docUrl === '') {
+                    continue;
+                }
+
+                EmployeeCareerHistory::create([
+                    'employee_profile_id' => $emp->id,
+                    'tier_order' => $order,
+                    'tier_name' => mb_substr((string) ($ch['tier_name'] ?? self::TIERS[$order]), 0, 80),
+                    'sk_number' => $skNo !== '' ? $skNo : null,
+                    'sk_date' => $skDate ?: null,
+                    'issuing_institution' => $inst !== '' ? $inst : null,
+                    'approving_official' => $official !== '' ? $official : null,
+                    'is_active_tier' => $isActive,
+                    'document_url' => $docUrl !== '' ? $docUrl : null,
+                ]);
+            }
+        }
+
+        if (array_key_exists('certifications', $data) && is_array($data['certifications'])) {
+            if (! $isCreate) {
+                $emp->certifications()->delete();
+            }
+            foreach ($data['certifications'] as $cert) {
+                $type = trim((string) ($cert['certification_type'] ?? ''));
+                $study = trim((string) ($cert['study_field'] ?? ''));
+                $certNo = trim((string) ($cert['certificate_number'] ?? ''));
+                if ($type === '' && $study === '' && $certNo === '') {
+                    continue;
+                }
+                EmployeeCertification::create([
+                    'employee_profile_id' => $emp->id,
+                    'certification_type' => $type !== '' ? $type : 'Sertifikasi Pendidik',
+                    'study_field' => $study !== '' ? $study : null,
+                    'certificate_number' => $certNo !== '' ? $certNo : null,
+                    'nrg' => $cert['nrg'] ?? null,
+                    'participant_number' => $cert['participant_number'] ?? null,
+                    'issuing_institution' => $cert['issuing_institution'] ?? null,
+                    'valid_from' => $cert['valid_from'] ?? null,
+                    'valid_until' => $cert['valid_until'] ?? null,
+                    'qualification' => $cert['qualification'] ?? null,
+                    'document_url' => $cert['document_url'] ?? null,
+                ]);
+            }
+        }
+
+        if (array_key_exists('family_members', $data) && is_array($data['family_members'])) {
+            if (! $isCreate) {
+                $emp->familyMembers()->delete();
+            }
+            foreach (array_values($data['family_members']) as $idx => $fm) {
+                $name = trim((string) ($fm['full_name'] ?? ''));
+                if ($name === '') {
+                    continue;
+                }
+                $nikClean = preg_replace('/\D/', '', (string) ($fm['nik'] ?? ''));
+                EmployeeFamilyMember::create([
+                    'employee_profile_id' => $emp->id,
+                    'child_order' => $fm['child_order'] ?? ($idx + 1),
+                    'full_name' => mb_substr($name, 0, 200),
+                    'relationship' => $fm['relationship'] ?? 'Anak Kandung',
+                    'education_level' => $fm['education_level'] ?? null,
+                    'nik_enc' => $nikClean !== '' ? $nikClean : null,
+                    'nisn' => $fm['nisn'] ?? null,
+                    'gender' => $fm['gender'] ?? null,
+                    'birth_place' => $fm['birth_place'] ?? null,
+                    'birth_date' => $fm['birth_date'] ?? null,
+                    'occupation' => $fm['occupation'] ?? null,
+                    'parent_name' => $fm['parent_name'] ?? $emp->spouse_name,
+                    'document_url' => $fm['document_url'] ?? null,
+                ]);
+            }
+        }
+    }
+
+    protected function serializeEmployeeDetail(EmployeeProfile $emp): array
+    {
+        $careerByTier = $emp->careerHistories->keyBy('tier_order');
+        $careerRows = [];
+        foreach (self::TIERS as $order => $defaultName) {
+            $rec = $careerByTier->get($order);
+            $careerRows[] = [
+                'tier_order' => $order,
+                'tier_name' => $rec?->tier_name ?? $defaultName,
+                'sk_number' => $rec?->sk_number ?? '',
+                'sk_date' => $rec?->sk_date?->format('Y-m-d') ?? '',
+                'issuing_institution' => $rec?->issuing_institution ?? '',
+                'approving_official' => $rec?->approving_official ?? '',
+                'is_active_tier' => (bool) ($rec?->is_active_tier ?? false),
+                'document_url' => $rec?->document_url ?? '',
+            ];
+        }
+
+        return [
+            'id' => $emp->id,
+            'teacher_id' => $emp->teacher_id,
+            'staff_id' => $emp->staff_id,
+            'employee_category' => $emp->employee_category,
+            'full_name' => $emp->full_name,
+            'ktp_name' => $emp->ktp_name ?? '',
+            'gender' => $emp->gender,
+            'birth_place' => $emp->birth_place ?? '',
+            'birth_date' => $emp->birth_date?->format('Y-m-d') ?? '',
+            'religion' => $emp->religion ?? '',
+            'mother_name' => $emp->mother_name ?? '',
+            'nik' => $emp->nik_enc ?? '',
+            'kk_number' => $emp->kk_number_enc ?? '',
+            'marital_status' => $emp->marital_status ?? '',
+            'children_count' => $emp->children_count ?? 0,
+            'spouse_name' => $emp->spouse_name ?? '',
+            'spouse_nip' => $emp->spouse_nip ?? '',
+            'spouse_occupation' => $emp->spouse_occupation ?? '',
+            'spouse_nik' => $emp->spouse_nik_enc ?? '',
+            'spouse_birth_info' => $emp->spouse_birth_info ?? '',
+            'spouse_phone' => $emp->spouse_phone ?? '',
+            'ktp_address' => $emp->ktp_address ?? '',
+            'ktp_rt_rw' => $emp->ktp_rt_rw ?? '',
+            'ktp_dusun' => $emp->ktp_dusun ?? '',
+            'ktp_village' => $emp->ktp_village ?? '',
+            'ktp_district' => $emp->ktp_district ?? '',
+            'ktp_city' => $emp->ktp_city ?? '',
+            'ktp_province' => $emp->ktp_province ?? '',
+            'ktp_postal_code' => $emp->ktp_postal_code ?? '',
+            'domicile_address' => $emp->domicile_address ?? '',
+            'domicile_rt_rw' => $emp->domicile_rt_rw ?? '',
+            'domicile_dusun' => $emp->domicile_dusun ?? '',
+            'domicile_village' => $emp->domicile_village ?? '',
+            'domicile_district' => $emp->domicile_district ?? '',
+            'domicile_city' => $emp->domicile_city ?? '',
+            'domicile_province' => $emp->domicile_province ?? '',
+            'domicile_postal_code' => $emp->domicile_postal_code ?? '',
+            'phone' => $emp->phone ?? '',
+            'home_phone' => $emp->home_phone ?? '',
+            'email' => $emp->email ?? '',
+            'bank_name' => $emp->bank_name ?? '',
+            'bank_account_no' => $emp->bank_account_no_enc ?? '',
+            'tax_name' => $emp->tax_name ?? '',
+            'npwp' => $emp->npwp_enc ?? '',
+            'bpjs_kesehatan' => $emp->bpjs_kesehatan_enc ?? '',
+            'bpjs_ketenagakerjaan' => $emp->bpjs_ketenagakerjaan_enc ?? '',
+            'height_cm' => $emp->height_cm,
+            'weight_kg' => $emp->weight_kg,
+            'nip' => $emp->nip ?? '',
+            'niy_nigk' => $emp->niy_nigk ?? '',
+            'nuptk' => $emp->nuptk ?? '',
+            'nrg' => $emp->nrg ?? '',
+            'rank_grade' => $emp->rank_grade ?? '',
+            'rank_sk_number' => $emp->rank_sk_number ?? '',
+            'rank_sk_date' => $emp->rank_sk_date?->format('Y-m-d') ?? '',
+            'rank_issuer' => $emp->rank_issuer ?? '',
+            'rank_signer' => $emp->rank_signer ?? '',
+            'status_dapodik' => $emp->status_dapodik ?? '',
+            'status_upt' => $emp->status_upt ?? '',
+            'latest_education' => $emp->latest_education ?? '',
+            'job_title' => $emp->job_title ?? '',
+            'tmt_entry' => $emp->tmt_entry?->format('Y-m-d') ?? '',
+            'is_certified' => (bool) $emp->is_certified,
+            'has_principal_license' => (bool) $emp->has_principal_license,
+            'nukks_number' => $emp->nukks_number ?? '',
+            'lab_skill' => $emp->lab_skill ?? '',
+            'abk_skill' => $emp->abk_skill ?? '',
+            'braille_skill' => $emp->braille_skill ?? '',
+            'sign_language_skill' => $emp->sign_language_skill ?? '',
+            'additional_duties' => $emp->additional_duties ?? [],
+            'document_links' => $emp->document_links ?? [],
+            'is_active' => (bool) $emp->is_active,
+            'educations' => $emp->educations->map(fn ($ed) => [
+                'level' => $ed->level,
+                'institution_name' => $ed->institution_name,
+                'entry_year' => $ed->entry_year ?? '',
+                'graduation_year' => $ed->graduation_year ?? '',
+                'front_title' => $ed->front_title ?? '',
+                'back_title' => $ed->back_title ?? '',
+                'document_url' => $ed->document_url ?? '',
+                'sort_order' => $ed->sort_order,
+            ])->values()->all(),
+            'career_histories' => $careerRows,
+            'certifications' => $emp->certifications->map(fn ($cert) => [
+                'certification_type' => $cert->certification_type,
+                'study_field' => $cert->study_field ?? '',
+                'certificate_number' => $cert->certificate_number ?? '',
+                'nrg' => $cert->nrg ?? '',
+                'participant_number' => $cert->participant_number ?? '',
+                'issuing_institution' => $cert->issuing_institution ?? '',
+                'valid_from' => $cert->valid_from?->format('Y-m-d') ?? '',
+                'valid_until' => $cert->valid_until?->format('Y-m-d') ?? '',
+                'qualification' => $cert->qualification ?? '',
+                'document_url' => $cert->document_url ?? '',
+            ])->values()->all(),
+            'family_members' => $emp->familyMembers->map(fn ($fm) => [
+                'child_order' => $fm->child_order ?? 1,
+                'full_name' => $fm->full_name,
+                'relationship' => $fm->relationship ?? 'Anak Kandung',
+                'education_level' => $fm->education_level ?? '',
+                'nik' => $fm->nik_enc ?? '',
+                'nisn' => $fm->nisn ?? '',
+                'gender' => $fm->gender ?? 'L',
+                'birth_place' => $fm->birth_place ?? '',
+                'birth_date' => $fm->birth_date?->format('Y-m-d') ?? '',
+                'occupation' => $fm->occupation ?? '',
+                'parent_name' => $fm->parent_name ?? '',
+                'document_url' => $fm->document_url ?? '',
+            ])->values()->all(),
+        ];
     }
 
     protected function recordAudit(?User $actor, string $action, string $entityId, array $meta, Request $request): void

@@ -2,22 +2,86 @@
 
 import React, { useState } from 'react';
 import Link from 'next/link';
-import { useQuery } from '@tanstack/react-query';
-import { employeesApi } from '@/features/master/employees-api';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { EmployeeDetailPayload, EmployeeFormValues, employeesApi } from '@/features/master/employees-api';
+import { EmployeeDialog } from '@/features/master/employee-dialog';
+import { ConfirmDialog } from '@/components/shared/confirm-dialog';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Input } from '@/components/ui/input';
 import { LoadingSpinner } from '@/components/shared/loading-spinner';
 import { EmptyState } from '@/components/shared/empty-state';
-import { ArrowLeft, Users, BarChart3, Award, FileText, Search } from 'lucide-react';
+import { toast } from '@/components/ui/toast';
+import { ArrowLeft, Users, BarChart3, Award, FileText, Search, Plus, Edit2, Trash2 } from 'lucide-react';
 
 export default function EmployeesMasterPage() {
+  const queryClient = useQueryClient();
   const [activeTab, setActiveTab] = useState<'database' | 'statistik' | 'rekap_sk'>('database');
   const [search, setSearch] = useState('');
   const [category, setCategory] = useState('');
   const [statusUpt, setStatusUpt] = useState('');
   const [page, setPage] = useState(1);
+
+  const [isCreateOpen, setIsCreateOpen] = useState(false);
+  const [editingEmployee, setEditingEmployee] = useState<EmployeeDetailPayload | null>(null);
+  const [deletingEmployee, setDeletingEmployee] = useState<{ id: string; full_name: string } | null>(null);
+  const [loadingDetailId, setLoadingDetailId] = useState<string | null>(null);
+
+  const invalidateEmployees = () => {
+    queryClient.invalidateQueries({ queryKey: ['employees-list'] });
+    queryClient.invalidateQueries({ queryKey: ['employees-statistics'] });
+    queryClient.invalidateQueries({ queryKey: ['employees-rekap-sk'] });
+  };
+
+  const createMutation = useMutation({
+    mutationFn: (values: EmployeeFormValues) => employeesApi.create(values),
+    onSuccess: () => {
+      invalidateEmployees();
+      setIsCreateOpen(false);
+      toast.success('Data pegawai baru berhasil disimpan.');
+    },
+    onError: (err: Error) => {
+      toast.error(err.message || 'Gagal menambahkan pegawai.');
+    },
+  });
+
+  const updateMutation = useMutation({
+    mutationFn: ({ id, values }: { id: string; values: EmployeeFormValues }) =>
+      employeesApi.update(id, values),
+    onSuccess: () => {
+      invalidateEmployees();
+      setEditingEmployee(null);
+      toast.success('Data pegawai berhasil diperbarui.');
+    },
+    onError: (err: Error) => {
+      toast.error(err.message || 'Gagal memperbarui data pegawai.');
+    },
+  });
+
+  const deleteMutation = useMutation({
+    mutationFn: (id: string) => employeesApi.delete(id),
+    onSuccess: () => {
+      invalidateEmployees();
+      setDeletingEmployee(null);
+      toast.success('Data pegawai berhasil dihapus.');
+    },
+    onError: (err: Error) => {
+      toast.error(err.message || 'Gagal menghapus data pegawai.');
+    },
+  });
+
+  const handleOpenEdit = async (id: string) => {
+    try {
+      setLoadingDetailId(id);
+      const detail = await employeesApi.get(id);
+      setEditingEmployee(detail);
+    } catch (err: unknown) {
+      toast.error(err instanceof Error ? err.message : 'Gagal memuat detail pegawai.');
+    } finally {
+      setLoadingDetailId(null);
+    }
+  };
 
   const { data: listData, isLoading: loadingList } = useQuery({
     queryKey: ['employees-list', search, category, statusUpt, page],
@@ -59,6 +123,14 @@ export default function EmployeesMasterPage() {
             </Button>
           </Link>
         </div>
+        <Button
+          size="sm"
+          onClick={() => setIsCreateOpen(true)}
+          className="h-8 gap-1.5 text-xs"
+        >
+          <Plus className="h-3.5 w-3.5" />
+          <span>Tambah Pegawai</span>
+        </Button>
       </div>
 
       <div>
@@ -259,12 +331,34 @@ export default function EmployeesMasterPage() {
                         </Badge>
                       </td>
                       <td className="p-2.5 text-right">
-                        <Link href={`/admin/master/employees/${emp.id}/buku-induk`}>
-                          <Button size="sm" variant="outline" className="h-7 px-2 text-[11px] gap-1">
-                            <FileText className="h-3 w-3" />
-                            <span>Buku Induk</span>
+                        <div className="inline-flex items-center justify-end gap-1.5">
+                          <Link href={`/admin/master/employees/${emp.id}/buku-induk`}>
+                            <Button size="sm" variant="outline" className="h-7 px-2 text-[11px] gap-1">
+                              <FileText className="h-3 w-3" />
+                              <span>Buku Induk</span>
+                            </Button>
+                          </Link>
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            onClick={() => handleOpenEdit(emp.id)}
+                            isLoading={loadingDetailId === emp.id}
+                            className="h-7 px-2 text-[11px] gap-1"
+                            title="Edit Data Pegawai"
+                          >
+                            <Edit2 className="h-3 w-3" />
+                            <span>Edit</span>
                           </Button>
-                        </Link>
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            onClick={() => setDeletingEmployee({ id: emp.id, full_name: emp.full_name })}
+                            className="h-7 px-2 text-[11px] text-red-600 hover:bg-red-50 hover:text-red-700"
+                            title="Hapus Pegawai"
+                          >
+                            <Trash2 className="h-3 w-3" />
+                          </Button>
+                        </div>
                       </td>
                     </tr>
                   ))}
@@ -457,6 +551,40 @@ export default function EmployeesMasterPage() {
           </CardContent>
         </Card>
       )}
+      <EmployeeDialog
+        isOpen={isCreateOpen}
+        onClose={() => setIsCreateOpen(false)}
+        onSubmit={async (values) => {
+          await createMutation.mutateAsync(values);
+        }}
+        isLoading={createMutation.isPending}
+      />
+
+      <EmployeeDialog
+        isOpen={Boolean(editingEmployee)}
+        onClose={() => setEditingEmployee(null)}
+        onSubmit={async (values) => {
+          if (!editingEmployee) return;
+          await updateMutation.mutateAsync({ id: editingEmployee.id, values });
+        }}
+        initialData={editingEmployee}
+        isLoading={updateMutation.isPending}
+      />
+
+      <ConfirmDialog
+        isOpen={Boolean(deletingEmployee)}
+        onClose={() => setDeletingEmployee(null)}
+        onConfirm={async () => {
+          if (!deletingEmployee) return;
+          await deleteMutation.mutateAsync(deletingEmployee.id);
+        }}
+        title="Hapus Data Pegawai"
+        description="Pegawai yang dihapus akan dinonaktifkan dari Buku Induk aktif."
+        affectedItemName={deletingEmployee?.full_name}
+        confirmLabel="Hapus Pegawai"
+        variant="danger"
+        isLoading={deleteMutation.isPending}
+      />
     </div>
   );
 }

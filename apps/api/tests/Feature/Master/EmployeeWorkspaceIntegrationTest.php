@@ -344,4 +344,205 @@ class EmployeeWorkspaceIntegrationTest extends TestCase
             'action' => 'employee.buku_induk.exported',
         ]);
     }
+
+    public function test_b_e_ms_t_03_crud_spreadsheet_employee_auth_validation_and_persistence(): void
+    {
+        $id = $this->seniorTeacherProfile->id;
+
+        // 401 Unauthenticated & 403 Unauthorized / Cross-school
+        $this->postJson('/api/v1/employees', [])->assertStatus(401);
+        $this->actingAs($this->teacherPlainUser)
+            ->postJson('/api/v1/employees', ['full_name' => 'Test', 'employee_category' => 'guru_kepsek'])
+            ->assertStatus(403);
+        $this->actingAs($this->otherSchoolAdmin)
+            ->getJson("/api/v1/employees/{$id}")
+            ->assertStatus(403);
+        $this->actingAs($this->otherSchoolAdmin)
+            ->putJson("/api/v1/employees/{$id}", ['full_name' => 'Cross School'])
+            ->assertStatus(403);
+        $this->actingAs($this->otherSchoolAdmin)
+            ->deleteJson("/api/v1/employees/{$id}")
+            ->assertStatus(403);
+
+        // 400 VALIDATION_FAILED dari BaseApiRequest: input kosong & NIK tidak valid
+        $this->actingAs($this->adminUser)
+            ->postJson('/api/v1/employees', [
+                'employee_category' => 'guru_kepsek',
+                'nik' => '12345',
+            ])
+            ->assertStatus(400)
+            ->assertJsonPath('error.code', 'VALIDATION_FAILED');
+
+        // 409 Duplikat NIK (memakai NIK seniorTeacherProfile)
+        $this->actingAs($this->adminUser)
+            ->postJson('/api/v1/employees', [
+                'employee_category' => 'guru_kepsek',
+                'full_name' => 'Pegawai NIK Kembar',
+                'nik' => '3573000000000001',
+            ])
+            ->assertStatus(409);
+
+        // Happy Path: Create lengkap adopsi seluruh spreadsheet + relasi
+        $createRes = $this->actingAs($this->adminUser)
+            ->postJson('/api/v1/employees', [
+                'employee_category' => 'guru_kepsek',
+                'full_name' => 'Fiktif Dwi Lestari, M.Pd.',
+                'ktp_name' => 'Dwi Lestari',
+                'gender' => 'P',
+                'birth_place' => 'Malang',
+                'birth_date' => '1988-04-12',
+                'religion' => 'Islam',
+                'mother_name' => 'Fiktif Mulyani',
+                'nik' => '3573099988887777',
+                'kk_number' => '3573011122223333',
+                'marital_status' => 'Menikah',
+                'children_count' => 1,
+                'spouse_name' => 'Fiktif Hendra',
+                'spouse_occupation' => 'Pegawai Swasta',
+                'spouse_phone' => '081233334444',
+                'ktp_address' => 'Jl. Bandung No. 7',
+                'ktp_rt_rw' => '001/002',
+                'ktp_dusun' => 'Oro-oro Dowo',
+                'ktp_village' => 'Penanggungan',
+                'ktp_district' => 'Klojen',
+                'ktp_city' => 'Kota Malang',
+                'ktp_province' => 'Jawa Timur',
+                'ktp_postal_code' => '65113',
+                'domicile_address' => 'Jl. Bogor No. 11',
+                'domicile_city' => 'Kota Malang',
+                'phone' => '081277778888',
+                'home_phone' => '0341555123',
+                'email' => 'dwi.fiktif@example.test',
+                'bank_name' => 'Bank Jatim',
+                'bank_account_no' => '004123456789',
+                'tax_name' => 'Dwi Lestari',
+                'npwp' => '098765432112345',
+                'bpjs_kesehatan' => '0001234567890',
+                'bpjs_ketenagakerjaan' => '19001234567',
+                'height_cm' => 162,
+                'weight_kg' => 54,
+                'nip' => '198804122015012001',
+                'niy_nigk' => '2015041201',
+                'nuptk' => '4455667788990011',
+                'nrg' => '150123456789',
+                'rank_grade' => 'III/b',
+                'rank_sk_number' => 'SK/PANGKAT/09/2023',
+                'rank_sk_date' => '2023-09-01',
+                'status_dapodik' => 'GTY/PTY',
+                'status_upt' => 'GT/PT',
+                'latest_education' => 'S2',
+                'job_title' => 'Guru Bahasa Indonesia',
+                'tmt_entry' => '2015-07-01',
+                'is_certified' => true,
+                'lab_skill' => 'Lab Bahasa',
+                'abk_skill' => 'Pendampingan Dasar',
+                'braille_skill' => 'Tidak',
+                'sign_language_skill' => 'Dasar',
+                'additional_duties' => ['Wali Kelas VII B'],
+                'educations' => [
+                    [
+                        'level' => 'Sarjana (S1)',
+                        'institution_name' => 'Universitas Negeri Malang',
+                        'entry_year' => '2006',
+                        'graduation_year' => '2010',
+                        'back_title' => 'S.Pd.',
+                    ],
+                    [
+                        'level' => 'Magister (S2)',
+                        'institution_name' => 'Universitas Brawijaya',
+                        'entry_year' => '2012',
+                        'graduation_year' => '2014',
+                        'back_title' => 'M.Pd.',
+                    ],
+                ],
+                'career_histories' => [
+                    [
+                        'tier_order' => 5,
+                        'sk_number' => 'SK/GTPT/2020/088',
+                        'sk_date' => '2020-07-01',
+                        'issuing_institution' => 'BPH Lab UM',
+                        'approving_official' => 'Ketua BPH',
+                        'is_active_tier' => true,
+                    ],
+                ],
+                'certifications' => [
+                    [
+                        'certification_type' => 'Sertifikasi Pendidik',
+                        'study_field' => 'Bahasa Indonesia',
+                        'certificate_number' => 'SERDIK-2019-777',
+                        'nrg' => '150123456789',
+                        'valid_from' => '2019-09-01',
+                    ],
+                ],
+                'family_members' => [
+                    [
+                        'child_order' => 1,
+                        'full_name' => 'Ananda Fiktif',
+                        'relationship' => 'Anak Kandung',
+                        'education_level' => 'SD',
+                        'gender' => 'P',
+                        'birth_date' => '2017-03-10',
+                    ],
+                ],
+            ]);
+
+        $createRes->assertStatus(201)
+            ->assertJsonPath('data.full_name', 'Fiktif Dwi Lestari, M.Pd.')
+            ->assertJsonPath('data.nik', '3573099988887777')
+            ->assertJsonPath('data.bank_name', 'Bank Jatim')
+            ->assertJsonCount(2, 'data.educations')
+            ->assertJsonCount(1, 'data.certifications')
+            ->assertJsonCount(1, 'data.family_members');
+
+        $newId = $createRes->json('data.id');
+        $teacherId = $createRes->json('data.teacher_id');
+        $this->assertNotNull($teacherId);
+        $this->assertDatabaseHas('teachers', [
+            'id' => $teacherId,
+            'full_name' => 'Fiktif Dwi Lestari, M.Pd.',
+            'status' => 'tetap',
+        ]);
+
+        // Update endpoint memperbarui profil & child tables
+        $updateRes = $this->actingAs($this->adminUser)
+            ->putJson("/api/v1/employees/{$newId}", [
+                'job_title' => 'Waka Kurikulum & Guru Bahasa Indonesia',
+                'height_cm' => 163,
+                'educations' => [
+                    [
+                        'level' => 'Magister (S2)',
+                        'institution_name' => 'Universitas Brawijaya Malang',
+                        'entry_year' => '2012',
+                        'graduation_year' => '2014',
+                        'back_title' => 'M.Pd.',
+                    ],
+                ],
+            ]);
+
+        $updateRes->assertOk()
+            ->assertJsonPath('data.job_title', 'Waka Kurikulum & Guru Bahasa Indonesia')
+            ->assertJsonPath('data.height_cm', 163)
+            ->assertJsonCount(1, 'data.educations');
+
+        $this->assertDatabaseHas('teachers', [
+            'id' => $teacherId,
+            'position' => 'Waka Kurikulum & Guru Bahasa Indonesia',
+        ]);
+
+        // Audit log tidak boleh membocorkan NIK / NPWP / Nomor Rekening
+        $audit = AuditLog::where('entity', 'EmployeeBukuInduk')
+            ->where('entity_id', $newId)
+            ->where('action', 'employee.created')
+            ->firstOrFail();
+        $auditJson = json_encode($audit->new_value);
+        $this->assertStringNotContainsString('3573099988887777', $auditJson);
+        $this->assertStringNotContainsString('004123456789', $auditJson);
+        $this->assertStringNotContainsString('098765432112345', $auditJson);
+
+        // Delete soft-deletes & marks inactive
+        $this->actingAs($this->adminUser)
+            ->deleteJson("/api/v1/employees/{$newId}")
+            ->assertOk();
+        $this->assertSoftDeleted('employee_profiles', ['id' => $newId]);
+    }
 }
