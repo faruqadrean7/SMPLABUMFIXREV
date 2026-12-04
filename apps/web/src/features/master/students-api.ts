@@ -6,6 +6,7 @@ import {
   StudentStatus,
   ChangeStudentStatusFormValues,
   StatusHistoryItem,
+  BukuIndukData,
 } from '@/types/master';
 
 export interface StudentListParams {
@@ -143,5 +144,25 @@ export const studentsApi = {
     const url = URL.createObjectURL(res.data);
     window.open(url, '_blank', 'noopener,noreferrer');
     setTimeout(() => URL.revokeObjectURL(url), 60_000);
+  },
+
+  /**
+   * Ambil data terstruktur Lembar Buku Induk Siswa (Bagian A - J)
+   */
+  async getBukuInduk(id: string): Promise<BukuIndukData> {
+    const res = await apiClient.get<ApiResponse<BukuIndukData>>(`/students/${id}/buku-induk`);
+    return res.data.data;
+  },
+
+  /**
+   * Unduh / buka PDF resmi Lembar Buku Induk Siswa
+   */
+  async openBukuIndukPdf(id: string): Promise<void> {
+    const res = await apiClient.get<Blob>(`/students/${id}/buku-induk/pdf`, {
+      responseType: 'blob',
+    });
+    const url = URL.createObjectURL(res.data);
+    window.open(url, '_blank', 'noopener,noreferrer');
+    setTimeout(() => URL.revokeObjectURL(url), 15_000);
   },
 };

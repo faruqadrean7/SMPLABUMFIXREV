@@ -9,8 +9,12 @@ class ChangeStudentStatusRequest extends BaseApiRequest
     public function rules(): array
     {
         return [
-            'status' => ['required', 'in:aktif,lulus,pindah,keluar'],
+            'status' => ['required', 'in:aktif,lulus,pindah,keluar,mutasi_keluar'],
             'reason' => ['nullable', 'string', 'max:500'],
+            'destination_school' => ['nullable', 'string', 'max:200'],
+            'letter_number' => ['nullable', 'string', 'max:100'],
+            'ijazah_number' => ['nullable', 'string', 'max:100'],
+            'ijazah_date' => ['nullable', 'date'],
             'effective_date' => ['required', 'date'],
         ];
     }
@@ -19,7 +23,7 @@ class ChangeStudentStatusRequest extends BaseApiRequest
     {
         return [
             'status.required' => 'Status siswa wajib ditentukan',
-            'status.in' => 'Status siswa harus salah satu dari: aktif, lulus, pindah, keluar',
+            'status.in' => 'Status siswa harus salah satu dari: aktif, lulus, pindah, keluar, mutasi_keluar',
             'effective_date.required' => 'Tanggal efektif perubahan status wajib diisi',
         ];
     }

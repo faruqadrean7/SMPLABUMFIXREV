@@ -2,6 +2,8 @@
 
 use App\Http\Controllers\Api\V1\AcademicYearController;
 use App\Http\Controllers\Api\V1\ClassController;
+use App\Http\Controllers\Api\V1\DapodikController;
+use App\Http\Controllers\Api\V1\EmployeeController;
 use App\Http\Controllers\Api\V1\GuardianController;
 use App\Http\Controllers\Api\V1\PromotionController;
 use App\Http\Controllers\Api\V1\RoomController;
@@ -64,6 +66,8 @@ Route::middleware('auth:sanctum')->group(function () {
     // Scoped listing & detail (Service enforces data scoping & IDOR)
     Route::get('/students', [StudentController::class, 'index']);
     Route::get('/students/{id}', [StudentController::class, 'show']);
+    Route::get('/students/{id}/buku-induk', [StudentController::class, 'bukuInduk']);
+    Route::get('/students/{id}/buku-induk/pdf', [StudentController::class, 'bukuIndukPdf']);
     Route::get('/students/{id}/status-history', [StudentController::class, 'statusHistory']);
     Route::get('/students/{id}/documents/{documentId}/download', [StudentController::class, 'downloadDocument']);
 });
@@ -96,6 +100,14 @@ Route::middleware(['auth:sanctum', 'permission:master.teacher.manage'])->group(f
     Route::get('/staff/{id}', [StaffController::class, 'show']);
     Route::put('/staff/{id}', [StaffController::class, 'update']);
     Route::delete('/staff/{id}', [StaffController::class, 'destroy']);
+});
+
+Route::middleware(['auth:sanctum', 'permission:master.teacher.manage,principal,admin_tu,executive.dashboard.view,reports.view'])->group(function () {
+    Route::get('/employees', [EmployeeController::class, 'index']);
+    Route::get('/employees/statistics', [EmployeeController::class, 'statistics']);
+    Route::get('/employees/rekap-sk', [EmployeeController::class, 'rekapSk']);
+    Route::get('/employees/{id}/buku-induk', [EmployeeController::class, 'bukuInduk']);
+    Route::get('/employees/{id}/buku-induk/pdf', [EmployeeController::class, 'bukuIndukPdf']);
 });
 
 // =========================================================================
@@ -201,4 +213,19 @@ Route::middleware(['auth:sanctum', 'permission:master.promotion.manage'])->group
     Route::post('/promotions/preview', [PromotionController::class, 'preview']);
     Route::post('/promotions/execute', [PromotionController::class, 'execute']);
     Route::post('/promotions/rollback', [PromotionController::class, 'rollback']);
+});
+
+// =========================================================================
+// BE-MST-09: Master Data - Impor & Rekonsiliasi Dapodik (Compare_Data)
+// =========================================================================
+Route::middleware(['auth:sanctum', 'permission:master.student.read'])->group(function () {
+    Route::get('/dapodik/imports', [DapodikController::class, 'imports']);
+    Route::get('/dapodik/imports/{importId}/reconciliation', [DapodikController::class, 'reconciliation']);
+    Route::get('/dapodik/compare/{studentId}', [DapodikController::class, 'compare']);
+});
+
+Route::middleware(['auth:sanctum', 'permission:master.student.write'])->group(function () {
+    Route::post('/dapodik/import', [DapodikController::class, 'import']);
+    Route::post('/dapodik/sync/{studentId}', [DapodikController::class, 'sync']);
+    Route::post('/dapodik/sync-bulk', [DapodikController::class, 'syncBulk']);
 });

@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api\V1\Rpt;
 
 use App\Http\Controllers\Controller;
 use App\Services\Rpt\DashboardService;
+use App\Services\Rpt\ExecutiveDemographicsService;
 use App\Traits\ApiResponse;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Http\JsonResponse;
@@ -16,7 +17,8 @@ class DashboardController extends Controller
     use ApiResponse;
 
     public function __construct(
-        protected DashboardService $service
+        protected DashboardService $service,
+        protected ExecutiveDemographicsService $demographicsService
     ) {}
 
     /**
@@ -81,6 +83,34 @@ class DashboardController extends Controller
     public function executiveFilters(Request $request): JsonResponse
     {
         return $this->handleModularExecutive(fn () => $this->service->getExecutiveFilters($request), 'filter');
+    }
+
+    /**
+     * BE-RPT-02: Agregasi Demografi & Rombel (Dashboard_Utama).
+     * GET /api/v1/dashboard/executive/demographics
+     */
+    public function executiveDemographics(Request $request): JsonResponse
+    {
+        return $this->handleModularExecutive(fn () => $this->demographicsService->getExecutiveDemographics($request), 'demografi');
+    }
+
+    /**
+     * BE-RPT-02: Leger & Kontak Darurat Kelas Perwalian (Dashboard_Wali_Kelas).
+     * GET /api/v1/dashboard/homeroom-roster
+     */
+    public function homeroomRoster(Request $request): JsonResponse
+    {
+        try {
+            return $this->successResponse($this->demographicsService->getHomeroomRoster($request));
+        } catch (ModelNotFoundException) {
+            return $this->errorResponse('Kelas tidak ditemukan.', 'NOT_FOUND', 404);
+        } catch (HttpException $e) {
+            return $this->errorResponse($e->getMessage(), 'HTTP_ERROR', $e->getStatusCode());
+        } catch (Throwable $e) {
+            report($e);
+
+            return $this->errorResponse('Terjadi kesalahan saat memuat daftar siswa wali kelas.', 'INTERNAL_ERROR', 500);
+        }
     }
 
     protected function handleModularExecutive(callable $fn, string $label): JsonResponse

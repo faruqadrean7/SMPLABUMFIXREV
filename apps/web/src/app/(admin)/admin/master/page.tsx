@@ -43,13 +43,13 @@ const MASTER_MODULES = [
   },
   {
     id: 'ADM-MST-03',
-    title: 'Data Guru & Tenaga Kependidikan',
-    description: 'Manajemen guru pengajar, status kepegawaian, NIP/NUPTK, wali kelas, dan akun login.',
-    href: '/admin/master/teachers',
+    title: 'Data Guru, Pegawai & Buku Induk',
+    description: 'Manajemen pendidik/tendik, Buku Induk kepegawaian, statistik usia/masa kerja, dan rekap SK GT-PT.',
+    href: '/admin/master/employees',
     icon: GraduationCap,
     status: 'SELESAI (TERHUBUNG API)',
     statusVariant: 'success' as const,
-    endpoint: 'GET/POST/PUT/DELETE /api/v1/teachers',
+    endpoint: 'GET /api/v1/employees & /teachers',
     permission: 'master.teacher.manage',
   },
   {

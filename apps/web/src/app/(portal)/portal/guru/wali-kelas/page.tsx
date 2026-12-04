@@ -10,6 +10,7 @@ import {
   useRecordStudentPoint,
   useCreateCounselingReferral,
 } from '@/features/portal/guru';
+import { HomeroomRosterTab } from '@/features/portal/guru/homeroom-roster-tab';
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -61,7 +62,7 @@ export default function TeacherHomeroomPage() {
   );
 
   const { data: homeroom, isLoading } = useTeacherHomeroomData(isHomeroom);
-  const [activeTab, setActiveTab] = useState<'overview' | 'perizinan' | 'poin'>('overview');
+  const [activeTab, setActiveTab] = useState<'overview' | 'leger' | 'perizinan' | 'poin'>('overview');
 
   // E-Rapor Approval State
   const [isReportLocked, setIsReportLocked] = useState(false);
@@ -295,6 +296,18 @@ export default function TeacherHomeroomPage() {
         >
           <Users className="w-4 h-4" />
           <span>Ringkasan & E-Rapor</span>
+        </button>
+
+        <button
+          onClick={() => setActiveTab('leger')}
+          className={`py-3 px-4 font-bold text-xs sm:text-sm border-b-2 transition-all flex items-center gap-2 ${
+            activeTab === 'leger'
+              ? 'border-brand-blue text-brand-blue'
+              : 'border-transparent text-slate-500 hover:text-slate-900'
+          }`}
+        >
+          <FileText className="w-4 h-4" />
+          <span>Leger &amp; Kontak Siswa</span>
         </button>
 
         <button
@@ -814,6 +827,9 @@ export default function TeacherHomeroomPage() {
           </Card>
         </div>
       )}
+
+      {/* TAB: LEGER & KONTAK SISWA */}
+      {activeTab === 'leger' && <HomeroomRosterTab />}
     </div>
   );
 }

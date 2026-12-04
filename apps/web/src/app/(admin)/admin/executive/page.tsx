@@ -8,6 +8,7 @@ import { useActiveAcademicYearLabel } from '@/lib/use-active-academic-year';
 import { LoadingSpinner } from '@/components/shared/loading-spinner';
 import { ErrorState } from '@/components/shared/error-state';
 import { ExecutiveDashboardPanel } from '@/components/shared/executive-dashboard-panel';
+import { ExecutiveDemographicsSection } from '@/features/reports/dashboard/demographics-section';
 
 export default function ExecutiveDashboardPage() {
   const { user } = useAuth();
@@ -35,16 +36,19 @@ export default function ExecutiveDashboardPage() {
   const isReadOnly = isReadOnlyRole(user?.roles);
 
   return (
-    <ExecutiveDashboardPanel
-      metrics={metrics}
-      user={user}
-      approvalsHref="/admin/executive/approvals"
-      reportsHref="/admin/reports"
-      academicYearLabel={academicYearLabel}
-      canManageApprovals={hasPermission(user, 'executive.approval.manage') && !isReadOnly}
-      canViewReports={hasPermission(user, 'reports.view')}
-      canViewCounseling={hasPermission(user, 'counseling.case.read') && !isReadOnly}
-      isReadOnly={isReadOnly}
-    />
+    <>
+      <ExecutiveDashboardPanel
+        metrics={metrics}
+        user={user}
+        approvalsHref="/admin/executive/approvals"
+        reportsHref="/admin/reports"
+        academicYearLabel={academicYearLabel}
+        canManageApprovals={hasPermission(user, 'executive.approval.manage') && !isReadOnly}
+        canViewReports={hasPermission(user, 'reports.view')}
+        canViewCounseling={hasPermission(user, 'counseling.case.read') && !isReadOnly}
+        isReadOnly={isReadOnly}
+      />
+      <ExecutiveDemographicsSection />
+    </>
   );
 }

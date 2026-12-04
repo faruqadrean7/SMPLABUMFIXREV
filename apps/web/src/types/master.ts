@@ -67,7 +67,7 @@ export interface SemesterFormValues {
 // ADM-MST-02: Siswa
 // ============================================================================
 
-export type StudentStatus = 'aktif' | 'lulus' | 'pindah' | 'keluar';
+export type StudentStatus = 'aktif' | 'lulus' | 'pindah' | 'keluar' | 'mutasi_keluar';
 
 export type ProgramType = 'reguler' | 'tahfidz' | 'icp' | 'inklusi';
 export type Gender = 'L' | 'P';
@@ -197,6 +197,10 @@ export interface StudentFormValues {
 export interface ChangeStudentStatusFormValues {
   status: StudentStatus;
   reason?: string;
+  destination_school?: string;
+  letter_number?: string;
+  ijazah_number?: string;
+  ijazah_date?: string;
   effective_date: string;
 }
 
@@ -549,4 +553,158 @@ export interface AttachStudentGuardianFormValues {
   guardian_id: string;
   relationship: string;
   is_primary?: boolean;
+}
+
+// ============================================================================
+// ADM-MST-02 / ADM-MST-09: Buku Induk & Rekonsiliasi Dapodik
+// ============================================================================
+
+export interface BukuIndukGuardianSection {
+  id: string;
+  relationship?: string | null;
+  full_name: string;
+  nik?: string | null;
+  birth_place?: string | null;
+  birth_date?: string | null;
+  religion?: string | null;
+  nationality?: string | null;
+  education?: string | null;
+  occupation?: string | null;
+  income_range?: string | null;
+  special_needs?: string | null;
+  address?: string | null;
+  rt_rw?: string | null;
+  dusun?: string | null;
+  village?: string | null;
+  district?: string | null;
+  city?: string | null;
+  province?: string | null;
+  postal_code?: string | null;
+  phone?: string | null;
+  email?: string | null;
+  is_alive?: boolean;
+}
+
+export interface BukuIndukData {
+  student_id: string;
+  nis: string;
+  nisn: string;
+  status: string;
+  class_name?: string | null;
+  grade_level?: string | null;
+  academic_year?: string | null;
+  homeroom_teacher?: string | null;
+  program_type?: string | null;
+  photo_url?: string | null;
+  section_a: Record<string, string | number | null | undefined>;
+  section_b: {
+    ktp_address: Record<string, string | null | undefined>;
+    domicile_address: Record<string, string | null | undefined>;
+    phone?: string | null;
+    email?: string | null;
+    living_with?: string | null;
+    distance_km?: string | number | null;
+    travel_time_minutes?: number | null;
+    transportation_mode?: string | null;
+  };
+  section_c: Record<string, string | number | null | undefined>;
+  section_d: Record<string, string | number | boolean | null | undefined>;
+  section_e_father: BukuIndukGuardianSection | null;
+  section_f_mother: BukuIndukGuardianSection | null;
+  section_g_guardian: BukuIndukGuardianSection | null;
+  section_h: Record<string, string | null | undefined>;
+  section_i: {
+    status: string;
+    mutation_destination?: string | null;
+    mutation_letter_no?: string | null;
+    mutation_reason?: string | null;
+    graduated_at?: string | null;
+    ijazah_date?: string | null;
+    ijazah_number?: string | null;
+    graduation_destination?: string | null;
+    history: Array<{
+      status: string;
+      reason?: string | null;
+      destination_school?: string | null;
+      letter_number?: string | null;
+      effective_date?: string | null;
+    }>;
+  };
+  section_j: {
+    important_notes?: string | null;
+  };
+  documents: Array<{
+    id: string;
+    document_type: string;
+    original_name: string;
+    download_url: string;
+  }>;
+}
+
+export interface DapodikImportBatch {
+  id: string;
+  source_filename: string;
+  downloaded_at?: string | null;
+  total_rows: number;
+  matched_rows: number;
+  discrepancy_rows: number;
+  unmatched_rows: number;
+  summary?: {
+    field_diff_counts?: Record<string, number>;
+    portal_active_missing_in_dapodik?: number;
+  } | null;
+  created_at: string;
+}
+
+export interface DapodikReconciliationRecord {
+  id: string;
+  row_number: number;
+  nipd?: string | null;
+  nisn?: string | null;
+  full_name: string;
+  gender?: string | null;
+  birth_place?: string | null;
+  birth_date?: string | null;
+  religion?: string | null;
+  rombel_name?: string | null;
+  reconcile_status: 'matched' | 'diff' | 'unmatched';
+  diff_fields: Array<{
+    field: string;
+    label: string;
+    portal_value: string;
+    dapodik_value: string;
+  }>;
+  resolved_at?: string | null;
+  matched_student?: {
+    id: string;
+    nis: string;
+    full_name: string;
+    class_name?: string | null;
+    status: string;
+  } | null;
+}
+
+export interface DapodikCompareResponse {
+  student: {
+    id: string;
+    nis: string;
+    nisn: string;
+    full_name: string;
+    class_name?: string | null;
+  };
+  import_id?: string | null;
+  dapodik_record_id?: string | null;
+  dapodik_found: boolean;
+  summary: {
+    sesuai: number;
+    berbeda: number;
+    tidak_ditemukan: number;
+  };
+  rows: Array<{
+    key: string;
+    label: string;
+    portal_value: string;
+    dapodik_value: string;
+    status: 'SESUAI' | 'BERBEDA' | 'TIDAK DITEMUKAN';
+  }>;
 }

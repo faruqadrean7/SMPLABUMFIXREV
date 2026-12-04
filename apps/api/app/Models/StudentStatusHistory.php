@@ -19,6 +19,8 @@ class StudentStatusHistory extends Model
         'student_id',
         'status',
         'reason',
+        'destination_school',
+        'letter_number',
         'effective_date',
     ];
 

@@ -4,6 +4,7 @@ import React, { useState, useEffect, useCallback } from 'react';
 import { useAuth } from '@/providers/auth-provider';
 import { isReadOnlyRole, anonymizeStudentName } from '@/lib/rbac/evaluator';
 import { reportsApi } from '@/features/reports/reports-api';
+import { AttendanceSheetsPanel } from '@/features/reports/attendance-sheets-panel';
 import { ReportType, ReportFilterParams, ReportResponse } from '@/features/reports/types';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -720,6 +721,8 @@ export default function ReportsCenterPage() {
           )}
         </CardContent>
       </Card>
+
+      {activeTab === 'attendance' && <AttendanceSheetsPanel />}
     </div>
   );
 }

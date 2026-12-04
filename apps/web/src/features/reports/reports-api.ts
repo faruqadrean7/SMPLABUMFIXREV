@@ -134,4 +134,53 @@ export const reportsApi = {
     link.parentNode?.removeChild(link);
     window.URL.revokeObjectURL(url);
   },
+
+  // =========================================================================
+  // 3. DEMOGRAFI EKSEKUTIF, LEGER WALI KELAS, ABSEN CETAK & REKAP BULANAN
+  // =========================================================================
+
+  getExecutiveDemographics: async (params?: DashboardFilterParams) => {
+    const res = await apiClient.get('/dashboard/executive/demographics', { params });
+    return res.data.data;
+  },
+
+  getHomeroomRoster: async (classId?: string) => {
+    const res = await apiClient.get('/dashboard/homeroom-roster', {
+      params: classId ? { class_id: classId } : undefined,
+    });
+    return res.data.data;
+  },
+
+  getPrintableAttendance: async (params: { class_id: string; slots?: number }) => {
+    const res = await apiClient.get('/reports/attendance/printable', { params });
+    return res.data.data;
+  },
+
+  openPrintableAttendancePdf: async (params: { class_id: string; slots?: number }): Promise<void> => {
+    const res = await apiClient.get<Blob>('/reports/attendance/printable/pdf', {
+      params,
+      responseType: 'blob',
+    });
+    const url = window.URL.createObjectURL(res.data);
+    window.open(url, '_blank', 'noopener,noreferrer');
+    setTimeout(() => window.URL.revokeObjectURL(url), 15_000);
+  },
+
+  getMonthlyAttendanceMatrix: async (params: { class_id: string; month: number; year: number }) => {
+    const res = await apiClient.get('/reports/attendance/monthly-matrix', { params });
+    return res.data.data;
+  },
+
+  exportMonthlyAttendanceMatrix: async (params: {
+    class_id: string;
+    month: number;
+    year: number;
+    format: 'csv' | 'pdf';
+  }): Promise<Blob> => {
+    const res = await apiClient.get<Blob>('/reports/attendance/monthly-matrix/export', {
+      params,
+      responseType: 'blob',
+    });
+    return res.data;
+  },
 };

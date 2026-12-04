@@ -285,15 +285,26 @@ export default function TeachersMasterPage() {
           </p>
         </div>
 
-        <Button
-          variant="default"
-          size="sm"
-          onClick={() => setIsCreateOpen(true)}
-          className="h-9 gap-1.5 text-xs shadow-sm self-start sm:self-auto"
-        >
-          <Plus className="h-4 w-4" />
-          <span>Tambah Guru Baru</span>
-        </Button>
+        <div className="flex flex-wrap items-center gap-2 self-start sm:self-auto">
+          <Link href="/admin/master/employees">
+            <Button
+              variant="outline"
+              size="sm"
+              className="h-9 gap-1.5 text-xs text-brand-blue border-brand-blue/30 hover:bg-blue-50"
+            >
+              <span>Buku Induk, Statistik &amp; SK Pegawai</span>
+            </Button>
+          </Link>
+          <Button
+            variant="default"
+            size="sm"
+            onClick={() => setIsCreateOpen(true)}
+            className="h-9 gap-1.5 text-xs shadow-sm"
+          >
+            <Plus className="h-4 w-4" />
+            <span>Tambah Guru Baru</span>
+          </Button>
+        </div>
       </div>
 
       {/* Banner Error */}

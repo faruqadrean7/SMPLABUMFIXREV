@@ -75,12 +75,19 @@ erDiagram
 |---|---|---|
 | `academic_years` | name, start_date, end_date, is_active | satu aktif |
 | `semesters` | academic_year_id, name, start_date, end_date, is_active | satu aktif |
-| `students` | user_id, nis, nisn, nik_enc, full_name, gender, birth_place, birth_date, religion, address, photo_file_id, status, entry_date, graduated_at | nis, nisn unik |
-| `student_status_history` | student_id, status, reason, effective_date | |
+| `students` | user_id, nis, nisn, nik_enc, kk_number_enc, akta_reg_no, full_name, nickname, gender, birth_place, birth_date, religion, special_needs, blood_type, orphan_status, home_language, address, distance_km, travel_time_minutes, transportation_mode, medical_history, physical_disability, height_cm, weight_kg, head_circumference_cm, paud_formal, paud_nonformal, hobby, aspiration, photo_file_id, status, entry_date, graduated_at, ijazah_date, graduation_destination, mutation_destination, mutation_letter_no, mutation_reason | nis, nisn unik |
+| `student_status_history` | student_id, status, reason, destination_school, letter_number, effective_date | |
+| `dapodik_imports` | school_id, academic_year_id, uploaded_by, source_filename, downloaded_at, total_rows, matched_rows, discrepancy_rows, unmatched_rows, summary | Batch impor file Dapodik |
+| `dapodik_records` | import_id, school_id, row_number, nipd, nisn, nik_enc, nik_hash, kk_number_enc, full_name, rombel_name, raw_payload_enc, matched_student_id, reconcile_status, diff_fields | Data staging terenkripsi untuk rekonsiliasi |
 | `guardians` | user_id, full_name, phone, occupation, address | |
 | `student_guardians` | student_id, guardian_id, relationship, is_primary | unik (student, guardian) |
 | `teachers` | user_id, nip, nuptk, full_name, position, status, photo_file_id | |
 | `staff` | user_id, full_name, position, unit | |
+| `employee_profiles` | school_id, teacher_id, staff_id, employee_category, full_name, ktp_name, nik_enc, nik_hash, kk_number_enc, gender, birth_place, birth_date, religion, marital_status, latest_education, status_dapodik, status_upt, nip, niy_nigk, nuptk, nrg, job_title, tmt_entry, is_certified, bank_name, bank_account_no_enc, npwp_enc, bpjs_kesehatan_enc, bpjs_ketenagakerjaan_enc | unik partial `nik_hash`, PII sensitif terenkripsi (`*_enc`) |
+| `employee_educations` | employee_profile_id, level, institution_name, entry_year, graduation_year, front_title, back_title, document_url | Riwayat pendidikan SD–S3 |
+| `employee_career_histories` | employee_profile_id, tier_order, tier_name, sk_number, sk_date, issuing_institution, approving_official, is_active_tier, document_url | Jenjang SK (Kontrak s.d. GT/PT) |
+| `employee_certifications` | employee_profile_id, certification_type, study_field, certificate_number, nrg, participant_number, issuing_institution, valid_from, valid_until, qualification, document_url | Sertifikasi pendidik / keahlian |
+| `employee_family_members` | employee_profile_id, child_order, full_name, relationship, education_level, nik_enc, nisn, gender, birth_place, birth_date, occupation, parent_name, document_url | Data anak & kalkulasi batas tunjangan (<= 21 th) |
 | `grade_levels` | name, order | |
 | `majors` | name | opsional (SMA/SMK) |
 | `classes` | academic_year_id, grade_level_id, major_id, name, homeroom_teacher_id, capacity | unik (year, name) |
@@ -208,3 +215,5 @@ Role bawaan + permission, pengaturan situs dasar, jam pelajaran contoh, komponen
 ## Changelog
 - 1.0: Draf awal.
 - 1.1: Penambahan kolom `views_count` pada `posts`, pemisahan domain tabel ACD (jadwal/jurnal/presensi/LMS) dan GRD (nilai/karakter/rapor), pemisahan modul GUEST dari HUM, penyelarasan eksplisit 116 tabel sesuai dengan `12_ERD.md` (termasuk `counseling_requests`, `exam_proctor_actions`, dan `report_description_templates`).
+- 1.2: Penambahan kolom lengkap Buku Induk pada `students`, `guardians`, dan `student_status_history`, serta penambahan tabel `dapodik_imports` dan `dapodik_records` untuk rekonsiliasi berkas ekspor Dapodik.
+- 1.3: Penambahan tabel Buku Induk & Riwayat Kepegawaian terpadu (`employee_profiles`, `employee_educations`, `employee_career_histories`, `employee_certifications`, `employee_family_members`) beserta indeks unik parsial `nik_hash` dan enkripsi atribut PII/finansial.

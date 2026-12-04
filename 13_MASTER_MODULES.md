@@ -104,8 +104,8 @@ flowchart TD
 - **P1**: `BE-AUTH-04`
 
 ### 2. Modul MST
-- **P0**: `BE-MST-01`, `BE-MST-02`, `BE-MST-03`, `BE-MST-04`, `BE-MST-05`, `BE-MST-06`, `ADM-MST-01`, `ADM-MST-02`, `ADM-MST-03`, `ADM-MST-04`, `ADM-MST-05`, `ADM-MST-06`, `MOB-SIS-04`
-- **P1**: `BE-MST-07`, `BE-MST-08`, `ADM-MST-07`, `ADM-MST-08`
+- **P0**: `BE-MST-01`, `BE-MST-02`, `BE-MST-03` (Master Pegawai Terpadu, Statistik, Rekap SK GT-PT & Buku Induk Pegawai), `BE-MST-04`, `BE-MST-05`, `BE-MST-06`, `ADM-MST-01`, `ADM-MST-02`, `ADM-MST-03` (Workspace Kepegawaian & Buku Induk Pegawai), `ADM-MST-04`, `ADM-MST-05`, `ADM-MST-06`, `MOB-SIS-04`
+- **P1**: `BE-MST-07`, `BE-MST-08`, `BE-MST-09` (Impor & Rekonsiliasi Berkas Dapodik + Buku Induk PDF), `ADM-MST-07`, `ADM-MST-08`, `ADM-MST-09`
 
 ### 3. Modul CMS
 - **P0**: `BE-CMS-01`, `BE-CMS-02`, `BE-CMS-04`, `BE-CMS-05`, `WEB-HOME-01`, `WEB-PRF-01`, `WEB-PRF-02`, `WEB-NEWS-01`, `WEB-CAL-01`, `WEB-CT-01`, `WEB-SEO-01`, `WEB-A11Y-01`, `ADM-CMS-01`, `ADM-CMS-02`, `MOB-UMM-04`
@@ -233,6 +233,8 @@ Beberapa area kebijakan operasional sekolah berikut berstatus **[Menunggu Keputu
 ---
 
 ## Changelog
+- **1.4 (2026-12-03)**: Perluasan `BE-MST-03` / `ADM-MST-03` menjadi Workspace Kepegawaian Terpadu berbasis Buku Induk Pegawai (Master Database Guru & Tendik, Matriks Statistik Usia/Masa Kerja/Pendidikan x Kategori & Gender, Rekapitulasi SK & Masa Kerja GT/PT, Lembar Buku Induk Pegawai & Ekspor PDF Resmi, serta kalkulasi status pensiun >= 58 tahun dan kelayakan tunjangan anak <= 21 tahun).
+- **1.3 (2026-12-03)**: Penambahan fitur berbasis berkas spreadsheet `BE-MST-09` / `ADM-MST-09` (Lembar Buku Induk PDF, Impor & Komparasi Rekonsiliasi Dapodik CSV/XLSX, Demografi Eksekutif, Leger Wali Kelas, serta Absen Cetak & Matriks Rekap Presensi Bulanan). Sinkronisasi tetap berbasis unggah berkas dan konfirmasi operator (tanpa web-service langsung ke server kementerian).
 - **1.2 (2026-11-04)**: Pembaruan status Modul Keuangan (FIN) pasca resolusi GOV-01: rilis bertahap v1 menggunakan rekening giro mitra sekolah dengan verifikasi slip transfer manual staf TU (kartu SPP dan info tagihan aktif), sedangkan jalur pembayaran online (VA) dipersiapkan untuk fase berikutnya via `PaymentChannelInterface` (lihat `docs/DECISION_PENDING_FINANCE.md`).
 - **1.1 (2026-10-27)**: Penyelarasan status Modul Keuangan (FIN) yang kodenya telah terbangun namun operasional produksinya menunggu keputusan resmi sekolah sesuai `AGENTS.md §8` (Fase 5 GOV-01 / `docs/DECISION_PENDING_FINANCE.md`).
 - **1.0 (2026-10-08)**: Dokumen Master Daftar Modul resmi diterbitkan. Penyelarasan 14 modul, 203 fitur terhitung riil, graf dependensi bebas siklus, dan dokumentasi pemetaan ID lama ke ID baru.

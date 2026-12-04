@@ -86,7 +86,11 @@ class StudentService
         }
 
         if ($status) {
-            $query->where('status', $status);
+            if ($status === 'mutasi_keluar') {
+                $query->whereIn('status', ['mutasi_keluar', 'pindah', 'keluar']);
+            } else {
+                $query->where('status', $status);
+            }
         }
 
         if (in_array($gender, ['L', 'P'], true)) {
@@ -327,16 +331,10 @@ class StudentService
                 $effectiveDate = $data['status_effective_date'] ?? now()->toDateString();
                 $reason = $data['status_reason'] ?? 'Perubahan status siswa';
 
-                $student->status = $newStatus;
-                if ($newStatus === 'lulus' && ! $student->graduated_at) {
-                    $student->graduated_at = $effectiveDate;
-                }
-
-                StudentStatusHistory::create([
-                    'student_id' => $student->id,
-                    'status' => $newStatus,
+                $this->applyStatusTransition($student, $newStatus, $effectiveDate, [
                     'reason' => $reason,
-                    'effective_date' => $effectiveDate,
+                    'destination_school' => $data['mutation_destination'] ?? $data['graduation_destination'] ?? null,
+                    'letter_number' => $data['mutation_letter_no'] ?? $data['ijazah_number'] ?? null,
                 ]);
             }
 
@@ -348,13 +346,26 @@ class StudentService
             }
 
             $fields = [
-                'nis', 'nisn', 'full_name', 'gender', 'birth_place',
-                'birth_date', 'religion', 'address', 'phone', 'whatsapp_number',
-                'email', 'nationality', 'child_order', 'siblings_count',
-                'living_with', 'rt_rw', 'village', 'district', 'city',
-                'province', 'postal_code', 'origin_school_name', 'origin_school_npsn',
-                'origin_school_address', 'graduation_year', 'ijazah_number',
-                'skhun_number', 'previous_academic_scores', 'photo_file_id',
+                'nis', 'nisn', 'akta_reg_no', 'full_name', 'nickname', 'gender', 'birth_place',
+                'birth_date', 'religion', 'special_needs', 'address', 'phone', 'whatsapp_number',
+                'email', 'nationality', 'child_order', 'siblings_count', 'siblings_step_count',
+                'siblings_foster_count', 'blood_type', 'orphan_status', 'home_language',
+                'living_with', 'distance_km', 'travel_time_minutes', 'transportation_mode',
+                'medical_history', 'physical_disability', 'height_cm', 'weight_kg',
+                'head_circumference_cm', 'paud_formal', 'paud_nonformal',
+                'rt_rw', 'dusun', 'village', 'district', 'city', 'province', 'postal_code',
+                'ktp_address', 'ktp_rt_rw', 'ktp_dusun', 'ktp_village', 'ktp_district',
+                'ktp_city', 'ktp_province', 'ktp_postal_code',
+                'origin_school_name', 'origin_school_npsn', 'origin_school_address',
+                'sd_district', 'sd_city', 'sd_province', 'sd_study_duration_years',
+                'transfer_from_school', 'transfer_from_npsn', 'transfer_from_district',
+                'transfer_from_city', 'transfer_from_province', 'transfer_reason',
+                'admission_type', 'admission_grade_level',
+                'hobby', 'aspiration', 'arts_interest', 'sports_interest',
+                'organization_interest', 'important_notes',
+                'graduation_year', 'ijazah_number', 'ijazah_date', 'skhun_number',
+                'graduation_destination', 'mutation_destination', 'mutation_letter_no', 'mutation_reason',
+                'previous_academic_scores', 'photo_file_id',
                 'entry_date', 'graduated_at', 'program_type',
             ];
 
@@ -390,18 +401,8 @@ class StudentService
             $oldStatus = $student->status;
             $newStatus = $data['status'];
 
-            $student->status = $newStatus;
-            if ($newStatus === 'lulus' && ! $student->graduated_at) {
-                $student->graduated_at = $data['effective_date'];
-            }
+            $this->applyStatusTransition($student, $newStatus, $data['effective_date'], $data);
             $student->save();
-
-            StudentStatusHistory::create([
-                'student_id' => $student->id,
-                'status' => $newStatus,
-                'reason' => $data['reason'] ?? null,
-                'effective_date' => $data['effective_date'],
-            ]);
 
             $this->logAudit(
                 $request->user()?->id,
@@ -409,12 +410,68 @@ class StudentService
                 'Student',
                 $student->id,
                 ['status' => $oldStatus],
-                ['status' => $newStatus, 'reason' => $data['reason'] ?? null, 'effective_date' => $data['effective_date']],
+                [
+                    'status' => $newStatus,
+                    'reason' => $data['reason'] ?? null,
+                    'effective_date' => $data['effective_date'],
+                ],
                 $request
             );
 
             return $student;
         });
+    }
+
+    /**
+     * Terapkan transisi status formal, catat riwayat, dan tutup penempatan kelas aktif saat keluar/lulus.
+     */
+    protected function applyStatusTransition(Student $student, string $newStatus, string $effectiveDate, array $meta = []): void
+    {
+        $student->status = $newStatus;
+
+        if ($newStatus === 'lulus') {
+            if (! $student->graduated_at) {
+                $student->graduated_at = $effectiveDate;
+            }
+            if (! empty($meta['ijazah_number'])) {
+                $student->ijazah_number = $meta['ijazah_number'];
+            }
+            if (! empty($meta['ijazah_date'])) {
+                $student->ijazah_date = $meta['ijazah_date'];
+            }
+            if (! empty($meta['destination_school'])) {
+                $student->graduation_destination = $meta['destination_school'];
+            }
+        } elseif (in_array($newStatus, ['mutasi_keluar', 'pindah', 'keluar'], true)) {
+            if (! empty($meta['destination_school'])) {
+                $student->mutation_destination = $meta['destination_school'];
+            }
+            if (! empty($meta['letter_number'])) {
+                $student->mutation_letter_no = $meta['letter_number'];
+            }
+            if (! empty($meta['reason'])) {
+                $student->mutation_reason = $meta['reason'];
+            }
+        }
+
+        if ($newStatus !== 'aktif') {
+            DB::table('class_students')
+                ->where('student_id', $student->id)
+                ->whereNull('left_at')
+                ->update([
+                    'left_at' => $effectiveDate,
+                    'updated_at' => now(),
+                ]);
+        }
+
+        StudentStatusHistory::create([
+            'student_id' => $student->id,
+            'status' => $newStatus,
+            'reason' => $meta['reason'] ?? null,
+            'destination_school' => $meta['destination_school'] ?? null,
+            'letter_number' => $meta['letter_number'] ?? null,
+            'effective_date' => $effectiveDate,
+        ]);
     }
 
     /**
@@ -803,7 +860,7 @@ class StudentService
         }
 
         // Homeroom teacher sees their class students
-        if ($user->hasRole('homeroom_teacher') || $user->hasRole('teacher')) {
+        if ($user->hasRole(['homeroom', 'homeroom_teacher', 'teacher'])) {
             $query->whereHas('classes', function ($c) use ($user) {
                 $c->whereHas('homeroomTeacher', function ($ht) use ($user) {
                     $ht->where('user_id', $user->id);
@@ -842,7 +899,7 @@ class StudentService
             }
         }
 
-        if ($user->hasRole('homeroom_teacher') || $user->hasRole('teacher')) {
+        if ($user->hasRole(['homeroom', 'homeroom_teacher', 'teacher'])) {
             $isHomeroom = DB::table('class_students')
                 ->join('classes', 'classes.id', '=', 'class_students.class_id')
                 ->join('teachers', 'teachers.id', '=', 'classes.homeroom_teacher_id')
@@ -857,6 +914,32 @@ class StudentService
         }
 
         throw new HttpException(403, 'Anda tidak memiliki hak akses untuk melihat data siswa ini.', null, [], 403);
+    }
+
+    /**
+     * Verifikasi akses khusus unduh PDF resmi Buku Induk (Admin/Kepsek/Wali Kelas perwaliannya).
+     */
+    public function verifyBukuIndukPdfAccess(Student $student, User $user): void
+    {
+        if ($user->hasRole(['super_admin', 'admin_tu', 'principal']) || $user->hasPermission('master.student.read')) {
+            return;
+        }
+
+        if ($user->hasRole(['homeroom', 'homeroom_teacher'])) {
+            $isHomeroom = DB::table('class_students')
+                ->join('classes', 'classes.id', '=', 'class_students.class_id')
+                ->join('teachers', 'teachers.id', '=', 'classes.homeroom_teacher_id')
+                ->where('teachers.user_id', $user->id)
+                ->where('class_students.student_id', $student->id)
+                ->whereNull('class_students.left_at')
+                ->exists();
+
+            if ($isHomeroom) {
+                return;
+            }
+        }
+
+        throw new HttpException(403, 'Hanya Admin TU, Kepala Sekolah, atau Wali Kelas perwaliannya yang dapat mencetak Buku Induk PDF.', null, [], 403);
     }
 
     /**

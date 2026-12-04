@@ -10,11 +10,15 @@ import { Input } from '@/components/ui/input';
 import { X, ArrowRightLeft } from 'lucide-react';
 
 export const changeStudentStatusSchema = z.object({
-  status: z.enum(['aktif', 'lulus', 'pindah', 'keluar'], {
+  status: z.enum(['aktif', 'lulus', 'pindah', 'keluar', 'mutasi_keluar'], {
     required_error: 'Pilih status baru siswa',
   }),
   effective_date: z.string().min(1, 'Tanggal berlaku wajib diisi'),
   reason: z.string().optional(),
+  destination_school: z.string().optional(),
+  letter_number: z.string().optional(),
+  ijazah_number: z.string().optional(),
+  ijazah_date: z.string().optional(),
 });
 
 export interface StudentStatusDialogProps {
@@ -34,6 +38,7 @@ export function StudentStatusDialog({
 }: StudentStatusDialogProps) {
   const {
     register,
+    watch,
     handleSubmit,
     formState: { errors, isSubmitting },
   } = useForm<ChangeStudentStatusFormValues>({
@@ -42,8 +47,14 @@ export function StudentStatusDialog({
       status: student?.status || 'aktif',
       effective_date: new Date().toISOString().split('T')[0],
       reason: '',
+      destination_school: '',
+      letter_number: '',
+      ijazah_number: '',
+      ijazah_date: '',
     },
   });
+
+  const watchedStatus = watch('status');
 
   if (!isOpen || !student) return null;
 
@@ -93,8 +104,9 @@ export function StudentStatusDialog({
             >
               <option value="aktif">Aktif</option>
               <option value="lulus">Lulus</option>
-              <option value="pindah">Pindah Sekolah (Mutasi Keluar)</option>
-              <option value="keluar">Keluar / Dikeluarkan</option>
+              <option value="mutasi_keluar">Mutasi Keluar</option>
+              <option value="pindah">Pindah Sekolah</option>
+              <option value="keluar">Keluar / Mengundurkan Diri</option>
             </select>
             {errors.status && (
               <p className="mt-1 text-[11px] text-status-danger">{errors.status.message}</p>
@@ -127,6 +139,60 @@ export function StudentStatusDialog({
               disabled={isLoading || isSubmitting}
             />
           </div>
+
+          {(watchedStatus === 'mutasi_keluar' || watchedStatus === 'pindah' || watchedStatus === 'keluar') && (
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1">
+                  Mutasi Ke (Sekolah Tujuan)
+                </label>
+                <Input
+                  {...register('destination_school')}
+                  placeholder="Contoh: SMPN 1 Surabaya"
+                  className="h-9 text-xs"
+                  disabled={isLoading || isSubmitting}
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1">
+                  Nomor Surat Mutasi
+                </label>
+                <Input
+                  {...register('letter_number')}
+                  placeholder="Contoh: 421/102/2026"
+                  className="h-9 text-xs"
+                  disabled={isLoading || isSubmitting}
+                />
+              </div>
+            </div>
+          )}
+
+          {watchedStatus === 'lulus' && (
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1">
+                  Nomor Ijazah
+                </label>
+                <Input
+                  {...register('ijazah_number')}
+                  placeholder="Nomor seri ijazah"
+                  className="h-9 text-xs"
+                  disabled={isLoading || isSubmitting}
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1">
+                  Melanjutkan Ke (SMA/SMK/MA)
+                </label>
+                <Input
+                  {...register('destination_school')}
+                  placeholder="Contoh: SMAN 1 Malang"
+                  className="h-9 text-xs"
+                  disabled={isLoading || isSubmitting}
+                />
+              </div>
+            </div>
+          )}
 
           <div className="flex items-center justify-end gap-2.5 pt-4 border-t border-slate-100">
             <Button

@@ -28,6 +28,8 @@ import {
   ArrowRightLeft,
   Download,
   AlertTriangle,
+  FileText,
+  GitCompare,
 } from 'lucide-react';
 
 export default function StudentsMasterPage() {
@@ -300,6 +302,18 @@ export default function StudentsMasterPage() {
       align: 'right',
       render: (item) => (
         <div className="flex items-center justify-end gap-1">
+          <Link href={`/admin/master/students/${item.id}/buku-induk`}>
+            <Button
+              variant="ghost"
+              size="sm"
+              className="h-8 px-2 text-xs text-slate-600 hover:text-brand-blue gap-1"
+              title="Lembar Buku Induk Siswa"
+            >
+              <FileText className="h-3.5 w-3.5" />
+              <span className="hidden xl:inline">Buku Induk</span>
+            </Button>
+          </Link>
+
           <Button
             variant="ghost"
             size="sm"
@@ -372,7 +386,18 @@ export default function StudentsMasterPage() {
           </p>
         </div>
 
-        <div className="flex items-center gap-2 self-start sm:self-auto">
+        <div className="flex flex-wrap items-center gap-2 self-start sm:self-auto">
+          <Link href="/admin/master/dapodik">
+            <Button
+              variant="outline"
+              size="sm"
+              className="h-9 gap-1.5 text-xs text-brand-blue border-brand-blue/30 hover:bg-blue-50"
+            >
+              <GitCompare className="h-4 w-4" />
+              <span>Rekonsiliasi Dapodik</span>
+            </Button>
+          </Link>
+
           <Button
             variant="outline"
             size="sm"
@@ -429,20 +454,28 @@ export default function StudentsMasterPage() {
           >
             Semua Status
           </button>
-          {(['aktif', 'lulus', 'pindah', 'keluar'] as StudentStatus[]).map((st) => (
+          {(
+            [
+              { id: 'aktif', label: 'Aktif' },
+              { id: 'mutasi_keluar', label: 'Mutasi Keluar' },
+              { id: 'lulus', label: 'Siswa Lulus' },
+              { id: 'pindah', label: 'Pindah' },
+              { id: 'keluar', label: 'Keluar' },
+            ] as { id: StudentStatus; label: string }[]
+          ).map((st) => (
             <button
-              key={st}
+              key={st.id}
               onClick={() => {
-                setStatusFilter(st);
+                setStatusFilter(st.id);
                 setPage(1);
               }}
-              className={`px-3 py-1 rounded-full text-xs font-medium capitalize transition-colors ${
-                statusFilter === st
+              className={`px-3 py-1 rounded-full text-xs font-medium transition-colors ${
+                statusFilter === st.id
                   ? 'bg-brand-blue text-white'
                   : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
               }`}
             >
-              {st}
+              {st.label}
             </button>
           ))}
         </div>

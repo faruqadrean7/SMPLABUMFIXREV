@@ -7,11 +7,13 @@ use App\Http\Requests\Master\ChangeStudentStatusRequest;
 use App\Http\Requests\Master\ImportStudentsRequest;
 use App\Http\Requests\Master\StoreStudentRequest;
 use App\Http\Requests\Master\UpdateStudentRequest;
+use App\Services\Master\BukuIndukService;
 use App\Services\StudentService;
 use App\Traits\ApiResponse;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response;
 use Symfony\Component\HttpFoundation\BinaryFileResponse;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 use Symfony\Component\HttpKernel\Exception\HttpException;
@@ -22,7 +24,8 @@ class StudentController extends Controller
     use ApiResponse;
 
     public function __construct(
-        protected StudentService $studentService
+        protected StudentService $studentService,
+        protected BukuIndukService $bukuIndukService
     ) {}
 
     /**
@@ -264,6 +267,56 @@ class StudentController extends Controller
             report($e);
 
             return $this->errorResponse('Gagal mengunduh dokumen siswa', 'INTERNAL_ERROR', 500);
+        }
+    }
+
+    /**
+     * BE-MST-02: Lembar Buku Induk Siswa terstruktur (Bagian A - J).
+     * GET /api/v1/students/{id}/buku-induk
+     */
+    public function bukuInduk(Request $request, string $id): JsonResponse
+    {
+        try {
+            $student = $this->studentService->getStudent($id, $request);
+
+            return $this->successResponse($this->bukuIndukService->getBukuIndukData($student, $request));
+        } catch (ModelNotFoundException) {
+            return $this->errorResponse('Siswa tidak ditemukan', 'NOT_FOUND', 404);
+        } catch (HttpException $e) {
+            return $this->handleHttpException($e);
+        } catch (Throwable $e) {
+            report($e);
+
+            return $this->errorResponse('Gagal memuat Lembar Buku Induk siswa', 'INTERNAL_ERROR', 500);
+        }
+    }
+
+    /**
+     * BE-MST-02: Ekspor PDF resmi Lembar Buku Induk Siswa.
+     * GET /api/v1/students/{id}/buku-induk/pdf
+     */
+    public function bukuIndukPdf(Request $request, string $id): Response|JsonResponse
+    {
+        try {
+            $student = $this->studentService->getStudent($id, $request);
+            if ($request->user()) {
+                $this->studentService->verifyBukuIndukPdfAccess($student, $request->user());
+            }
+            $pdfBytes = $this->bukuIndukService->renderPdf($student, $request);
+            $safeNis = preg_replace('/[^A-Za-z0-9_-]/', '', (string) $student->nis) ?: 'siswa';
+
+            return response($pdfBytes, 200, [
+                'Content-Type' => 'application/pdf',
+                'Content-Disposition' => 'inline; filename="buku-induk-'.$safeNis.'.pdf"',
+            ]);
+        } catch (ModelNotFoundException) {
+            return $this->errorResponse('Siswa tidak ditemukan', 'NOT_FOUND', 404);
+        } catch (HttpException $e) {
+            return $this->handleHttpException($e);
+        } catch (Throwable $e) {
+            report($e);
+
+            return $this->errorResponse('Gagal mencetak PDF Buku Induk siswa', 'INTERNAL_ERROR', 500);
         }
     }
 }
