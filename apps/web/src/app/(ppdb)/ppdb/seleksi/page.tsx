@@ -1,7 +1,5 @@
-'use client';
+import { redirect } from 'next/navigation';
 
-import StudentPpdbDashboard from '@/features/ppdb/student/student-dashboard';
-
-export default function PpdbSelectionPage() {
-  return <StudentPpdbDashboard />;
+export default function PpdbSelectionRedirectPage() {
+  redirect('/ppdb/dashboard');
 }

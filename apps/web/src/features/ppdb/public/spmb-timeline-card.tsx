@@ -1,9 +1,9 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React from 'react';
 import { formatTanggalIndo } from '@/lib/utils';
 import { PPDBWaveItem } from '@/types/ppdb';
-import { ArrowRight, Award, Calendar, Clock, FileText, GraduationCap, Users } from 'lucide-react';
+import { ArrowRight, Calendar, Clock, Users } from 'lucide-react';
 import type { SpmbFlowStepItem, SpmbTrackCardItem } from './spmb-content-defaults';
 
 export interface PublicSpmbProgramQuota {
@@ -169,21 +169,41 @@ export function resolveRegistrationCountdown(
   };
 }
 
-function formatDateOrRange(start?: string | null, end?: string | null): string {
-  const s = start?.trim() || '';
-  const e = end?.trim() || '';
-  if (s && e && s.slice(0, 10) !== e.slice(0, 10)) {
-    return `${formatTanggalIndo(s)} – ${formatTanggalIndo(e)}`;
-  }
-  if (s || e) {
-    return formatTanggalIndo(s || e);
-  }
-  return 'Menunggu Jadwal';
-}
+const DEFAULT_QUOTA_FALLBACK_TOTAL = 256;
+const DEFAULT_ROMBEL_FALLBACK_TOTAL = 8;
 
-function padTwo(val: number): string {
-  return String(val).padStart(2, '0');
-}
+const DEFAULT_FALLBACK_PROGRAM_QUOTAS: PublicSpmbProgramQuota[] = [
+  {
+    code: 'reguler',
+    label: 'Reguler',
+    rombel_count: 4,
+    student_quota: 128,
+    system_filled_quota: 0,
+    offline_filled_quota: 0,
+    filled_quota: 0,
+    remaining_quota: 128,
+  },
+  {
+    code: 'icp',
+    label: 'ICP',
+    rombel_count: 2,
+    student_quota: 64,
+    system_filled_quota: 0,
+    offline_filled_quota: 0,
+    filled_quota: 0,
+    remaining_quota: 64,
+  },
+  {
+    code: 'tahfidz',
+    label: 'Tahfiz',
+    rombel_count: 2,
+    student_quota: 64,
+    system_filled_quota: 0,
+    offline_filled_quota: 0,
+    filled_quota: 0,
+    remaining_quota: 64,
+  },
+];
 
 export function SpmbTimelineCard({
   schedule,
@@ -192,35 +212,15 @@ export function SpmbTimelineCard({
   schedule: PublicSpmbSchedule | null | undefined;
   activeWave: PPDBWaveItem | null | undefined;
 }) {
-  // Sinkronkan referensi waktu awal ke server_now bila tersedia agar countdown akurat saat initial render.
-  const [nowMs, setNowMs] = useState<number>(() => {
-    const serverMs = schedule?.server_now ? Date.parse(schedule.server_now) : NaN;
-    return Number.isNaN(serverMs) ? Date.now() : serverMs;
-  });
-
-  useEffect(() => {
-    if (schedule?.server_now) {
-      const serverMs = Date.parse(schedule.server_now);
-      if (!Number.isNaN(serverMs)) {
-        setNowMs(serverMs);
-      }
-    }
-  }, [schedule?.server_now]);
-
-  useEffect(() => {
-    const timer = setInterval(() => {
-      setNowMs((prev) => prev + 1000);
-    }, 1000);
-    return () => clearInterval(timer);
-  }, []);
+  const serverMs = schedule?.server_now ? Date.parse(schedule.server_now) : NaN;
+  const nowMs = Number.isNaN(serverMs) ? Date.now() : serverMs;
 
   const usePublishedSchedule = Boolean(schedule?.is_published);
   const waveData = schedule?.active_wave ?? activeWave ?? null;
 
   const waveTitle =
     (usePublishedSchedule && schedule?.wave_name) ||
-    waveData?.name ||
-    'Gelombang Pendaftaran SPMB';
+    'Pendaftaran SPMB 2027/2028';
 
   const regStart =
     (usePublishedSchedule && schedule?.registration_start) ||
@@ -231,27 +231,28 @@ export function SpmbTimelineCard({
     waveData?.close_at ||
     null;
 
-  const verifStart = usePublishedSchedule ? schedule?.verification_start || null : null;
-  const verifEnd = usePublishedSchedule ? schedule?.verification_end || null : null;
-
-  const announcementDate =
-    (usePublishedSchedule && schedule?.announcement_date) ||
-    waveData?.result_publish_at ||
-    null;
-
-  const reRegStart = usePublishedSchedule ? schedule?.re_registration_start || null : null;
-  const reRegEnd = usePublishedSchedule ? schedule?.re_registration_end || null : null;
-
   const countdownState = resolveRegistrationCountdown(regStart, regEnd, nowMs);
 
   const quota = schedule?.quota_summary;
-  const totalQuota = quota?.total_quota ?? 0;
-  const totalRombel = quota?.total_rombel ?? 0;
+  const configuredTotalQuota = quota?.total_quota ?? 0;
+  const hasConfiguredQuota = configuredTotalQuota > 0;
+  const totalQuota = hasConfiguredQuota ? configuredTotalQuota : DEFAULT_QUOTA_FALLBACK_TOTAL;
+  const totalRombel = hasConfiguredQuota
+    ? quota?.total_rombel ?? 0
+    : DEFAULT_ROMBEL_FALLBACK_TOTAL;
   const filledQuota = quota?.filled_quota ?? 0;
-  const remainingQuota = quota?.remaining_quota ?? null;
+  const remainingQuota = hasConfiguredQuota
+    ? quota?.remaining_quota ?? Math.max(0, totalQuota - filledQuota)
+    : Math.max(0, DEFAULT_QUOTA_FALLBACK_TOTAL - filledQuota);
   const fillPercent = totalQuota > 0 ? Math.min(100, Math.round((filledQuota / totalQuota) * 100)) : 0;
-  const activeProgramQuotas = (schedule?.program_quotas_summary ?? []).filter(
+
+  const configuredPrograms = (schedule?.program_quotas_summary ?? []).filter(
     (item) => item.student_quota > 0 || item.rombel_count > 0
+  );
+  const activeProgramQuotas =
+    configuredPrograms.length > 0 ? configuredPrograms : DEFAULT_FALLBACK_PROGRAM_QUOTAS;
+  const hasSeparateInklusiQuota = activeProgramQuotas.some(
+    (item) => item.code === 'inklusi' && item.student_quota > 0
   );
 
   return (
@@ -268,14 +269,27 @@ export function SpmbTimelineCard({
                 {waveTitle}
               </h2>
               <span
-                className={`inline-flex items-center px-3 py-0.5 rounded-full text-xs font-semibold ${countdownState.badgeClassName}`}
+                className={`inline-flex items-center px-3 py-0.5 rounded-full text-xs font-semibold ${
+                  countdownState.phase === 'unscheduled'
+                    ? 'bg-[#E8F5E9] text-[#1E7A46]'
+                    : countdownState.badgeClassName
+                }`}
               >
-                {countdownState.badgeLabel}
+                {countdownState.phase === 'unscheduled'
+                  ? 'Pendaftaran T.A. 2027/2028'
+                  : countdownState.badgeLabel}
               </span>
             </div>
-            <p className="text-gray-500 text-xs sm:text-sm mt-1">
-              Pastikan kamu tidak melewatkan kesempatan untuk menjadi bagian dari SMP Laboratorium UM!
-            </p>
+            <ul className="mt-1.5 flex flex-wrap gap-x-4 gap-y-1 text-xs sm:text-sm text-gray-600">
+              <li className="inline-flex items-center gap-1.5">
+                <span className="h-1.5 w-1.5 rounded-full bg-[#0A3D62]" aria-hidden="true" />
+                <span>Gelombang 1 (Januari – Februari 2027)</span>
+              </li>
+              <li className="inline-flex items-center gap-1.5">
+                <span className="h-1.5 w-1.5 rounded-full bg-[#C89332]" aria-hidden="true" />
+                <span>Gelombang 2 (Maret – pagu terpenuhi)</span>
+              </li>
+            </ul>
           </div>
         </div>
 
@@ -283,76 +297,54 @@ export function SpmbTimelineCard({
           href="#alur-pendaftaran"
           className="inline-flex items-center gap-1.5 text-xs sm:text-sm font-semibold text-[#0A3D62] hover:text-[#C89332] transition-colors shrink-0 group focus:outline-none"
         >
-          <span>Lihat Jadwal Lengkap</span>
+          <span>Lihat Alur Pendaftaran</span>
           <ArrowRight className="w-4 h-4 group-hover:translate-x-0.5 transition-transform" aria-hidden="true" />
         </a>
       </div>
 
-      {/* Countdown Masa Pendaftaran + Sisa Kuota Penerimaan */}
+      {/* Ringkasan Jadwal Gelombang + Sisa Kuota Penerimaan */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 mt-5">
-        {/* Countdown Panel */}
+        {/* Ringkasan Jadwal Pendaftaran PPDB 2027 */}
         <div
-          className={`lg:col-span-7 rounded-xl border p-4 sm:p-5 flex flex-col justify-between gap-3 ${
-            countdownState.phase === 'upcoming'
-              ? 'bg-amber-50/60 border-amber-200'
-              : countdownState.phase === 'open'
-                ? 'bg-[#F0F7FC] border-[#C8DFEE]'
-                : 'bg-slate-50 border-slate-200'
-          }`}
-          data-testid="spmb-countdown-panel"
+          className="lg:col-span-7 rounded-xl border border-[#C8DFEE] bg-[#F0F7FC] p-4 sm:p-5 flex flex-col justify-between gap-4"
+          data-testid="spmb-wave-schedule-panel"
         >
-          <div className="flex items-start justify-between gap-3">
-            <div className="flex items-center gap-2">
-              <Clock
-                className={`w-4 h-4 shrink-0 ${
-                  countdownState.phase === 'upcoming'
-                    ? 'text-amber-700'
-                    : countdownState.phase === 'open'
-                      ? 'text-[#0A3D62]'
-                      : 'text-slate-500'
-                }`}
-                aria-hidden="true"
-              />
-              <span className="text-xs sm:text-sm font-bold text-[#062940]">
-                {countdownState.headline}
+          <div className="flex items-center gap-2">
+            <Clock className="w-4 h-4 shrink-0 text-[#0A3D62]" aria-hidden="true" />
+            <span className="text-xs sm:text-sm font-bold text-[#062940]">
+              Jadwal Pendaftaran PPDB 2027
+            </span>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div className="rounded-lg bg-white border border-slate-200/80 p-3.5 shadow-2xs">
+              <span className="inline-block rounded-full bg-[#EBF3F8] px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-[#0A3D62]">
+                Gelombang 1
               </span>
+              <p className="mt-2 text-sm sm:text-base font-bold text-[#062940]">
+                Januari – Februari 2027
+              </p>
+              <p className="mt-1 text-[11px] text-slate-500">
+                Pendaftaran awal seluruh program (Reguler, ICP, Tahfiz, dan Inklusi).
+              </p>
+            </div>
+
+            <div className="rounded-lg bg-white border border-slate-200/80 p-3.5 shadow-2xs">
+              <span className="inline-block rounded-full bg-amber-50 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-amber-800 border border-amber-200">
+                Gelombang 2
+              </span>
+              <p className="mt-2 text-sm sm:text-base font-bold text-[#062940]">
+                Maret 2027 – Kuota Terpenuhi
+              </p>
+              <p className="mt-1 text-[11px] text-slate-500">
+                Dibuka apabila pagu 8 kelas rombel (256 siswa) masih tersedia.
+              </p>
             </div>
           </div>
 
-          {countdownState.countdown ? (
-            <div className="grid grid-cols-4 gap-2 sm:gap-3">
-              {[
-                { label: 'Hari', value: countdownState.countdown.days },
-                { label: 'Jam', value: countdownState.countdown.hours },
-                { label: 'Menit', value: countdownState.countdown.minutes },
-                { label: 'Detik', value: countdownState.countdown.seconds },
-              ].map((unit) => (
-                <div
-                  key={unit.label}
-                  className="rounded-lg bg-white border border-slate-200/80 px-2 py-2.5 text-center shadow-2xs"
-                >
-                  <span className="block font-mono text-xl sm:text-2xl font-extrabold text-[#062940] tabular-nums leading-none">
-                    {padTwo(unit.value)}
-                  </span>
-                  <span className="mt-1 block text-[10px] sm:text-[11px] font-semibold uppercase tracking-wider text-slate-500">
-                    {unit.label}
-                  </span>
-                </div>
-              ))}
-            </div>
-          ) : (
-            <p className="text-xs sm:text-sm font-medium text-slate-600">
-              {countdownState.phase === 'closed'
-                ? 'Pantau pengumuman kelulusan dan tahapan berikutnya di bawah ini.'
-                : 'Tanggal buka dan tutup pendaftaran akan tampil otomatis setelah diperbarui panitia pada Timeline SPMB.'}
-            </p>
-          )}
-
-          {countdownState.targetLabel && (
-            <p className="text-[11px] sm:text-xs font-medium text-slate-600">
-              {countdownState.targetLabel}
-            </p>
-          )}
+          <p className="text-[11px] sm:text-xs font-medium text-slate-600">
+            Pendaftaran gelombang kedua berlangsung sampai kuota penerimaan terpenuhi.
+          </p>
         </div>
 
         {/* Sisa Kuota Panel */}
@@ -380,42 +372,35 @@ export function SpmbTimelineCard({
             )}
           </div>
 
-          {totalQuota > 0 && remainingQuota !== null ? (
-            <>
-              <div className="flex items-baseline justify-between gap-2">
-                <div>
-                  <span className="text-2xl sm:text-3xl font-extrabold text-[#062940] tabular-nums">
-                    {remainingQuota}
-                  </span>
-                  <span className="ml-1.5 text-xs sm:text-sm font-semibold text-slate-600">
-                    Kursi Tersisa
-                  </span>
-                </div>
-                <div className="text-right">
-                  <span className="block text-xs font-medium text-slate-600">
-                    Terisi <strong>{filledQuota}</strong> / {totalQuota} Kuota
-                  </span>
-                  {totalRombel > 0 && (
-                    <span className="block text-[11px] font-semibold text-[#1E7A46]">
-                      Total {totalRombel} Kelas Rombel
-                    </span>
-                  )}
-                </div>
-              </div>
-              <div className="w-full h-2.5 rounded-full bg-white border border-emerald-100 overflow-hidden">
-                <div
-                  className={`h-full rounded-full transition-all duration-500 ${
-                    remainingQuota === 0 ? 'bg-rose-500' : 'bg-[#1E7A46]'
-                  }`}
-                  style={{ width: `${fillPercent}%` }}
-                />
-              </div>
-            </>
-          ) : (
-            <p className="text-xs sm:text-sm text-slate-600">
-              Kuota penerimaan murid baru belum ditetapkan oleh panitia SPMB.
-            </p>
-          )}
+          <div className="flex items-baseline justify-between gap-2">
+            <div>
+              <span className="text-2xl sm:text-3xl font-extrabold text-[#062940] tabular-nums">
+                {remainingQuota}
+              </span>
+              <span className="ml-1.5 text-xs sm:text-sm font-semibold text-slate-600">
+                Kursi Tersisa
+              </span>
+            </div>
+            <div className="text-right">
+              <span className="block text-xs font-medium text-slate-600">
+                Terisi <strong>{filledQuota}</strong> / {totalQuota} Kuota
+              </span>
+              {totalRombel > 0 && (
+                <span className="block text-[11px] font-semibold text-[#1E7A46]">
+                  Total {totalRombel} Kelas Rombel
+                </span>
+              )}
+            </div>
+          </div>
+
+          <div className="w-full h-2.5 rounded-full bg-white border border-emerald-100 overflow-hidden">
+            <div
+              className={`h-full rounded-full transition-all duration-500 ${
+                remainingQuota === 0 ? 'bg-rose-500' : 'bg-[#1E7A46]'
+              }`}
+              style={{ width: `${fillPercent}%` }}
+            />
+          </div>
 
           {activeProgramQuotas.length > 0 && (
             <div className="grid grid-cols-2 gap-2 pt-1" data-testid="spmb-program-quotas">
@@ -426,11 +411,11 @@ export function SpmbTimelineCard({
                 >
                   <div className="flex items-center justify-between gap-1">
                     <span className="font-bold text-[#062940] truncate">
-                      {prog.code === 'icp' ? 'ICP' : prog.label}
+                      {prog.code === 'icp' ? 'ICP' : prog.code === 'tahfidz' ? 'Tahfiz' : prog.label}
                     </span>
                     {prog.rombel_count > 0 && (
                       <span className="shrink-0 rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-semibold text-slate-700">
-                        {prog.rombel_count} Rombel
+                        {prog.rombel_count} Kelas
                       </span>
                     )}
                   </div>
@@ -449,71 +434,25 @@ export function SpmbTimelineCard({
                   </div>
                 </div>
               ))}
+              {!hasSeparateInklusiQuota && (
+                <div className="rounded-lg bg-white/90 border border-emerald-100 px-2.5 py-2 text-[11px]">
+                  <div className="flex items-center justify-between gap-1">
+                    <span className="font-bold text-[#062940] truncate">Inklusi</span>
+                    <span className="shrink-0 rounded bg-emerald-50 px-1.5 py-0.5 text-[10px] font-semibold text-[#1E7A46]">
+                      4 Siswa
+                    </span>
+                  </div>
+                  <div className="mt-1 font-medium text-slate-600">
+                    <span>Bagian dari kuota Reguler</span>
+                  </div>
+                </div>
+              )}
             </div>
           )}
 
           <p className="text-[11px] text-slate-500">
-            Data kuota dan tanggal diperbarui langsung oleh panitia melalui Timeline SPMB.
+            Data kuota dan jadwal diperbarui langsung oleh panitia melalui Timeline SPMB.
           </p>
-        </div>
-      </div>
-
-      {/* 4 Kolom Timeline Periode Seleksi */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-6 mt-5">
-        {/* Item 1: Masa Pendaftaran */}
-        <div className="flex items-start gap-3 p-3.5 rounded-xl bg-slate-50 border border-gray-100 h-full">
-          <div className="w-8 h-8 rounded-lg bg-[#0A3D62] text-white flex items-center justify-center shrink-0 mt-0.5">
-            <Calendar className="w-4 h-4" aria-hidden="true" />
-          </div>
-          <div>
-            <p className="text-[11px] font-semibold text-gray-500 uppercase tracking-wider">Masa Pendaftaran</p>
-            <p className="text-xs sm:text-sm font-bold text-[#062940]">
-              {formatDateOrRange(regStart, regEnd)}
-            </p>
-            <p className="text-[11px] text-gray-400 mt-0.5">(Online &amp; Unggah Berkas)</p>
-          </div>
-        </div>
-
-        {/* Item 2: Verifikasi Berkas */}
-        <div className="flex items-start gap-3 p-3.5 rounded-xl bg-slate-50 border border-gray-100 h-full">
-          <div className="w-8 h-8 rounded-lg bg-[#0A3D62] text-white flex items-center justify-center shrink-0 mt-0.5">
-            <FileText className="w-4 h-4" aria-hidden="true" />
-          </div>
-          <div>
-            <p className="text-[11px] font-semibold text-gray-500 uppercase tracking-wider">Verifikasi Berkas</p>
-            <p className="text-xs sm:text-sm font-bold text-[#062940]">
-              {formatDateOrRange(verifStart, verifEnd)}
-            </p>
-            <p className="text-[11px] text-gray-400 mt-0.5">(Validasi Dokumen)</p>
-          </div>
-        </div>
-
-        {/* Item 3: Pengumuman Kelulusan */}
-        <div className="flex items-start gap-3 p-3.5 rounded-xl bg-slate-50 border border-gray-100 h-full">
-          <div className="w-8 h-8 rounded-lg bg-[#0A3D62] text-white flex items-center justify-center shrink-0 mt-0.5">
-            <Award className="w-4 h-4" aria-hidden="true" />
-          </div>
-          <div>
-            <p className="text-[11px] font-semibold text-gray-500 uppercase tracking-wider">Pengumuman Kelulusan</p>
-            <p className="text-xs sm:text-sm font-bold text-[#062940]">
-              {formatDateOrRange(announcementDate)}
-            </p>
-            <p className="text-[11px] text-gray-400 mt-0.5">(Online di Website)</p>
-          </div>
-        </div>
-
-        {/* Item 4: Daftar Ulang */}
-        <div className="flex items-start gap-3 p-3.5 rounded-xl bg-slate-50 border border-gray-100 h-full">
-          <div className="w-8 h-8 rounded-lg bg-[#0A3D62] text-white flex items-center justify-center shrink-0 mt-0.5">
-            <GraduationCap className="w-4 h-4" aria-hidden="true" />
-          </div>
-          <div>
-            <p className="text-[11px] font-semibold text-gray-500 uppercase tracking-wider">Daftar Ulang</p>
-            <p className="text-xs sm:text-sm font-bold text-[#062940]">
-              {formatDateOrRange(reRegStart, reRegEnd)}
-            </p>
-            <p className="text-[11px] text-gray-400 mt-0.5">(Konfirmasi &amp; Lengkapi Data)</p>
-          </div>
         </div>
       </div>
     </div>

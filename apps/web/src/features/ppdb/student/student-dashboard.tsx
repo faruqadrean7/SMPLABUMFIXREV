@@ -13,9 +13,12 @@ interface ParentFormRow {
   gender: 'L' | 'P';
   birth_place: string;
   birth_date: string;
+  religion: string;
+  nationality: string;
   education: string;
   occupation: string;
   income_range: string;
+  special_needs: string;
   phone: string;
   whatsapp_number: string;
   email: string;
@@ -25,6 +28,13 @@ interface ParentFormRow {
   domicile_same_as_ktp: boolean;
   domicile_same_as_father?: boolean;
   address: string;
+  rt_rw: string;
+  dusun: string;
+  village: string;
+  district: string;
+  city: string;
+  province: string;
+  postal_code: string;
   latitude: string;
   longitude: string;
   work_address: string;
@@ -44,11 +54,14 @@ interface SelectionDashboardData {
   id: string;
   registration_no: string;
   full_name: string;
+  gender?: string | null;
   nis: string | null;
+  nisn?: string | null;
   origin_school: string | null;
   program_choice: string | null;
   program_label?: string | null;
   whatsapp_number?: string | null;
+  mother_name?: string | null;
   status: string;
   payment_status?: string | null;
   payment_reject_reason?: string | null;
@@ -86,7 +99,7 @@ interface SelectionDashboardData {
   } | null;
   step_data?: {
     personal?: Record<string, string | number | boolean | null | undefined>;
-    origin_school?: Record<string, string | number | null | undefined>;
+    origin_school?: Record<string, string | number | boolean | null | undefined>;
     grades?: Record<string, string | number | null | undefined>;
   };
   parents?: Array<Partial<ParentFormRow>>;
@@ -135,9 +148,12 @@ const emptyParent = (type: 'ayah' | 'ibu' | 'wali', primary = false): ParentForm
   gender: type === 'ibu' ? 'P' : 'L',
   birth_place: '',
   birth_date: '',
+  religion: 'Islam',
+  nationality: 'WNI',
   education: 'SMA',
   occupation: '',
   income_range: '',
+  special_needs: '',
   phone: '',
   whatsapp_number: '',
   email: '',
@@ -147,6 +163,13 @@ const emptyParent = (type: 'ayah' | 'ibu' | 'wali', primary = false): ParentForm
   domicile_same_as_ktp: true,
   domicile_same_as_father: false,
   address: '',
+  rt_rw: '',
+  dusun: '',
+  village: '',
+  district: '',
+  city: '',
+  province: '',
+  postal_code: '',
   latitude: '',
   longitude: '',
   work_address: '',
@@ -179,20 +202,43 @@ export default function StudentPpdbDashboard() {
   const [activeTab, setActiveTab] = useState<'personal' | 'parents' | 'school' | 'grades' | 'docs'>('personal');
   const [personal, setPersonal] = useState<Record<string, string>>({
     full_name: '',
+    nickname: '',
     nik: '',
     kk_number: '',
+    akta_reg_no: '',
     nisn: '',
     gender: 'L',
     birth_place: '',
     birth_date: '',
     religion: 'Islam',
+    nationality: 'WNI',
+    special_needs: 'Tidak Ada',
     whatsapp_number: '',
     email: '',
     child_order: '1',
-    siblings_count: '1',
+    siblings_count: '0',
+    siblings_step_count: '0',
+    siblings_foster_count: '0',
+    blood_type: '',
+    orphan_status: 'Tidak',
+    home_language: 'Bahasa Indonesia / Jawa',
     living_with: 'Orang Tua',
+    distance_km: '',
+    travel_time_minutes: '',
+    transportation_mode: '',
+    medical_history: '',
+    physical_disability: '',
+    height_cm: '',
+    weight_kg: '',
+    head_circumference_cm: '',
+    hobby: '',
+    aspiration: '',
+    arts_interest: '',
+    sports_interest: '',
+    organization_interest: '',
     address: '',
     rt_rw: '',
+    dusun: '',
     village: '',
     district: '',
     city: 'Kota Malang',
@@ -203,6 +249,7 @@ export default function StudentPpdbDashboard() {
     domicile_same_as_ktp: 'false',
     ktp_address: '',
     ktp_rt_rw: '',
+    ktp_dusun: '',
     ktp_village: '',
     ktp_district: '',
     ktp_city: 'Kota Malang',
@@ -216,12 +263,26 @@ export default function StudentPpdbDashboard() {
     emptyParent('ibu', false),
   ]);
   const [originSchool, setOriginSchool] = useState<Record<string, string>>({
+    paud_formal: 'false',
+    paud_nonformal: 'false',
     school_name: '',
     npsn: '',
     school_address: '',
+    sd_district: '',
+    sd_city: '',
+    sd_province: '',
     graduation_year: String(new Date().getFullYear()),
     ijazah_number: '',
+    ijazah_date: '',
     skhun_number: '',
+    sd_study_duration_years: '6',
+    admission_type: 'Baru',
+    transfer_from_school: '',
+    transfer_from_npsn: '',
+    transfer_from_district: '',
+    transfer_from_city: '',
+    transfer_from_province: '',
+    transfer_reason: '',
   });
   const [grades, setGrades] = useState<Record<string, string>>({
     matematika: '',
@@ -251,20 +312,43 @@ export default function StudentPpdbDashboard() {
       setPersonal((prev) => ({
         ...prev,
         full_name: String(sp.full_name ?? d.full_name ?? ''),
+        nickname: String(sp.nickname ?? ''),
         nik: String(sp.nik ?? ''),
         kk_number: String(sp.kk_number ?? ''),
-        nisn: String(sp.nisn ?? d.nis ?? ''),
-        gender: String(sp.gender ?? 'L'),
+        akta_reg_no: String(sp.akta_reg_no ?? ''),
+        nisn: String(sp.nisn ?? d.nisn ?? d.nis ?? ''),
+        gender: String(sp.gender ?? d.gender ?? 'L'),
         birth_place: String(sp.birth_place ?? ''),
         birth_date: String(sp.birth_date ?? ''),
         religion: String(sp.religion ?? 'Islam'),
+        nationality: String(sp.nationality ?? 'WNI'),
+        special_needs: String(sp.special_needs ?? 'Tidak Ada'),
         whatsapp_number: String(sp.whatsapp_number ?? d.whatsapp_number ?? ''),
         email: String(sp.email ?? ''),
         child_order: String(sp.child_order ?? '1'),
-        siblings_count: String(sp.siblings_count ?? '1'),
+        siblings_count: String(sp.siblings_count ?? '0'),
+        siblings_step_count: String(sp.siblings_step_count ?? '0'),
+        siblings_foster_count: String(sp.siblings_foster_count ?? '0'),
+        blood_type: String(sp.blood_type ?? ''),
+        orphan_status: String(sp.orphan_status ?? 'Tidak'),
+        home_language: String(sp.home_language ?? 'Bahasa Indonesia / Jawa'),
         living_with: String(sp.living_with ?? 'Orang Tua'),
+        distance_km: String(sp.distance_km ?? ''),
+        travel_time_minutes: String(sp.travel_time_minutes ?? ''),
+        transportation_mode: String(sp.transportation_mode ?? ''),
+        medical_history: String(sp.medical_history ?? ''),
+        physical_disability: String(sp.physical_disability ?? ''),
+        height_cm: String(sp.height_cm ?? ''),
+        weight_kg: String(sp.weight_kg ?? ''),
+        head_circumference_cm: String(sp.head_circumference_cm ?? ''),
+        hobby: String(sp.hobby ?? ''),
+        aspiration: String(sp.aspiration ?? ''),
+        arts_interest: String(sp.arts_interest ?? ''),
+        sports_interest: String(sp.sports_interest ?? ''),
+        organization_interest: String(sp.organization_interest ?? ''),
         address: String(sp.address ?? ''),
         rt_rw: String(sp.rt_rw ?? ''),
+        dusun: String(sp.dusun ?? ''),
         village: String(sp.village ?? ''),
         district: String(sp.district ?? ''),
         city: String(sp.city ?? 'Kota Malang'),
@@ -275,6 +359,7 @@ export default function StudentPpdbDashboard() {
         domicile_same_as_ktp: sp.domicile_same_as_ktp === true || sp.domicile_same_as_ktp === 'true' ? 'true' : 'false',
         ktp_address: String(sp.ktp_address ?? ''),
         ktp_rt_rw: String(sp.ktp_rt_rw ?? ''),
+        ktp_dusun: String(sp.ktp_dusun ?? ''),
         ktp_village: String(sp.ktp_village ?? ''),
         ktp_district: String(sp.ktp_district ?? ''),
         ktp_city: String(sp.ktp_city ?? 'Kota Malang'),
@@ -285,44 +370,78 @@ export default function StudentPpdbDashboard() {
       }));
 
       if (d.parents && d.parents.length > 0) {
-        setParents(
-          d.parents.map((p, idx) => ({
-            ...emptyParent((p.parent_type as 'ayah' | 'ibu' | 'wali') ?? 'ayah', idx === 0),
-            ...p,
-            name: String(p.name ?? ''),
-            nik: String(p.nik ?? ''),
-            birth_place: String(p.birth_place ?? ''),
-            birth_date: String(p.birth_date ?? ''),
-            education: String(p.education ?? 'SMA'),
-            occupation: String(p.occupation ?? ''),
-            income_range: String(p.income_range ?? ''),
-            phone: String(p.phone ?? ''),
-            whatsapp_number: String(p.whatsapp_number ?? ''),
-            email: String(p.email ?? ''),
-            ktp_address: String(p.ktp_address ?? ''),
-            ktp_latitude: String(p.ktp_latitude ?? ''),
-            ktp_longitude: String(p.ktp_longitude ?? ''),
-            domicile_same_as_ktp: Boolean(p.domicile_same_as_ktp),
-            domicile_same_as_father: Boolean(p.domicile_same_as_father),
-            address: String(p.address ?? ''),
-            latitude: String(p.latitude ?? ''),
-            longitude: String(p.longitude ?? ''),
-            work_address: String(p.work_address ?? ''),
-            is_alive: p.is_alive ?? true,
-            is_primary_contact: Boolean(p.is_primary_contact),
-          }))
-        );
+        const mapped: ParentFormRow[] = d.parents.map((p, idx) => ({
+          ...emptyParent((p.parent_type as 'ayah' | 'ibu' | 'wali') ?? 'ayah', idx === 0),
+          ...p,
+          name: String(p.name ?? ''),
+          nik: String(p.nik ?? ''),
+          birth_place: String(p.birth_place ?? ''),
+          birth_date: String(p.birth_date ?? ''),
+          religion: String(p.religion ?? 'Islam'),
+          nationality: String(p.nationality ?? 'WNI'),
+          education: String(p.education ?? 'SMA'),
+          occupation: String(p.occupation ?? ''),
+          income_range: String(p.income_range ?? ''),
+          special_needs: String(p.special_needs ?? ''),
+          phone: String(p.phone ?? ''),
+          whatsapp_number: String(p.whatsapp_number ?? ''),
+          email: String(p.email ?? ''),
+          ktp_address: String(p.ktp_address ?? ''),
+          ktp_latitude: String(p.ktp_latitude ?? ''),
+          ktp_longitude: String(p.ktp_longitude ?? ''),
+          domicile_same_as_ktp: Boolean(p.domicile_same_as_ktp),
+          domicile_same_as_father: Boolean(p.domicile_same_as_father),
+          address: String(p.address ?? ''),
+          rt_rw: String(p.rt_rw ?? ''),
+          dusun: String(p.dusun ?? ''),
+          village: String(p.village ?? ''),
+          district: String(p.district ?? ''),
+          city: String(p.city ?? ''),
+          province: String(p.province ?? ''),
+          postal_code: String(p.postal_code ?? ''),
+          latitude: String(p.latitude ?? ''),
+          longitude: String(p.longitude ?? ''),
+          work_address: String(p.work_address ?? ''),
+          is_alive: p.is_alive ?? true,
+          is_primary_contact: Boolean(p.is_primary_contact),
+        }));
+        if (!mapped.some((p) => p.parent_type === 'ayah')) {
+          mapped.unshift(emptyParent('ayah', false));
+        }
+        if (!mapped.some((p) => p.parent_type === 'ibu')) {
+          mapped.push(emptyParent('ibu', false));
+        }
+        setParents(mapped);
+      } else if (d.mother_name) {
+        setParents([
+          emptyParent('ayah', true),
+          { ...emptyParent('ibu', false), name: String(d.mother_name) },
+        ]);
       }
 
       const ss = d.step_data?.origin_school ?? {};
       setOriginSchool((prev) => ({
         ...prev,
+        paud_formal: ss.paud_formal === true || ss.paud_formal === 'true' ? 'true' : 'false',
+        paud_nonformal: ss.paud_nonformal === true || ss.paud_nonformal === 'true' ? 'true' : 'false',
         school_name: String(ss.school_name ?? d.origin_school ?? ''),
         npsn: String(ss.npsn ?? ''),
         school_address: String(ss.school_address ?? ''),
+        sd_district: String(ss.sd_district ?? ''),
+        sd_city: String(ss.sd_city ?? ''),
+        sd_province: String(ss.sd_province ?? ''),
         graduation_year: String(ss.graduation_year ?? new Date().getFullYear()),
         ijazah_number: String(ss.ijazah_number ?? ''),
+        ijazah_date: String(ss.ijazah_date ?? ''),
         skhun_number: String(ss.skhun_number ?? ''),
+        sd_study_duration_years: String(ss.sd_study_duration_years ?? '6'),
+        admission_type: String(ss.admission_type ?? 'Baru'),
+        transfer_from_school: String(ss.transfer_from_school ?? ''),
+        transfer_from_npsn: String(ss.transfer_from_npsn ?? ''),
+        transfer_from_district: String(ss.transfer_from_district ?? ''),
+        transfer_from_city: String(ss.transfer_from_city ?? ''),
+        transfer_from_province: String(ss.transfer_from_province ?? ''),
+        transfer_reason: String(ss.transfer_reason ?? ''),
       }));
 
       const sg = d.step_data?.grades ?? {};
@@ -425,8 +544,15 @@ export default function StudentPpdbDashboard() {
         JSON.stringify({
           ...personal,
           domicile_same_as_ktp: personal.domicile_same_as_ktp === 'true',
-          child_order: personal.child_order ? Number(personal.child_order) : null,
-          siblings_count: personal.siblings_count ? Number(personal.siblings_count) : null,
+          child_order: personal.child_order !== '' ? Number(personal.child_order) : null,
+          siblings_count: personal.siblings_count !== '' ? Number(personal.siblings_count) : null,
+          siblings_step_count: personal.siblings_step_count !== '' ? Number(personal.siblings_step_count) : null,
+          siblings_foster_count: personal.siblings_foster_count !== '' ? Number(personal.siblings_foster_count) : null,
+          distance_km: personal.distance_km !== '' ? Number(personal.distance_km) : null,
+          travel_time_minutes: personal.travel_time_minutes !== '' ? Number(personal.travel_time_minutes) : null,
+          height_cm: personal.height_cm !== '' ? Number(personal.height_cm) : null,
+          weight_kg: personal.weight_kg !== '' ? Number(personal.weight_kg) : null,
+          head_circumference_cm: personal.head_circumference_cm !== '' ? Number(personal.head_circumference_cm) : null,
         })
       );
       fd.append(
@@ -437,7 +563,13 @@ export default function StudentPpdbDashboard() {
         'origin_school',
         JSON.stringify({
           ...originSchool,
+          paud_formal: originSchool.paud_formal === 'true',
+          paud_nonformal: originSchool.paud_nonformal === 'true',
           graduation_year: originSchool.graduation_year ? Number(originSchool.graduation_year) : null,
+          sd_study_duration_years: originSchool.sd_study_duration_years
+            ? Number(originSchool.sd_study_duration_years)
+            : null,
+          ijazah_date: originSchool.ijazah_date || null,
         })
       );
       fd.append('grades', JSON.stringify(grades));
@@ -510,37 +642,50 @@ export default function StudentPpdbDashboard() {
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div>
             <p className="text-xs font-medium uppercase tracking-wider text-slate-500">
-              Dashboard Calon Siswa SPMB • {data.registration_no}
+              Dashboard Calon Siswa SPMB • No. Pendaftaran &amp; Daftar Ulang:{' '}
+              <span className="font-mono font-bold text-slate-800">{data.registration_no}</span>
             </p>
             <h1 className="mt-1 text-2xl font-bold text-slate-900">{data.full_name}</h1>
             <p className="mt-1 text-sm text-slate-600">
               Program: <span className="font-semibold">{data.program_label ?? data.program_choice ?? '-'}</span> • Asal Sekolah:{' '}
               <span className="font-semibold">{data.origin_school ?? '-'}</span>
             </p>
+            <p className="mt-0.5 text-xs text-slate-500">
+              NISN: <span className="font-mono font-semibold text-slate-700">{data.nisn ?? data.nis ?? '-'}</span>
+              {' • '}Jenis Kelamin:{' '}
+              <span className="font-semibold text-slate-700">
+                {data.gender === 'P' ? 'Perempuan' : data.gender === 'L' ? 'Laki-laki' : '-'}
+              </span>
+              {data.mother_name ? (
+                <>
+                  {' • '}Nama Ibu Kandung: <span className="font-semibold text-slate-700">{data.mother_name}</span>
+                </>
+              ) : null}
+            </p>
           </div>
           <span className={`inline-flex rounded-full px-3 py-1 text-xs font-semibold ${badge.color}`}>
-            {isEnrolled ? 'Resmi Peserta Didik SMP LAB Malang' : isAcceptedFinal ? 'Diterima Resmi — Menunggu Aktivasi Akun' : badge.label}
+            {isEnrolled ? 'Resmi Peserta Didik SMP LAB Malang' : isAcceptedFinal ? 'Diterima Resmi — Pengambilan Seragam' : badge.label}
           </span>
         </div>
       </div>
 
-      {/* Alur 4 Tahap: posisi calon siswa saat ini */}
+      {/* Alur Pendaftaran Calon Siswa */}
       <div className="rounded-xl border bg-white p-4 shadow-sm">
         <div className="grid gap-2 sm:grid-cols-4">
           {(() => {
             const steps = [
-              { label: '1. Bayar Formulir', done: data.payment_status === 'verified', active: data.payment_status !== 'verified' },
+              { label: '1. Akun & Verifikasi Bayar', done: data.payment_status === 'verified', active: data.payment_status !== 'verified' },
               {
-                label: '2. Ujian & Wawancara',
+                label: '2. Tes Akademik & Wawancara',
                 done: data.selection_status === 'passed' || data.selection_status === 'failed',
                 active: data.payment_status === 'verified' && ['pending', 'scheduled'].includes(data.selection_status),
               },
               {
-                label: '3. Daftar Ulang',
+                label: '3. Pengumuman & Daftar Ulang',
                 done: data.status === 'accepted_final' || data.status === 'enrolled',
                 active: data.selection_status === 'passed' && data.status !== 'accepted_final' && data.status !== 'enrolled',
               },
-              { label: '4. Aktivasi Akun', done: data.status === 'enrolled', active: data.status === 'accepted_final' },
+              { label: '4. Pengambilan Seragam', done: data.status === 'enrolled', active: data.status === 'accepted_final' },
             ];
             return steps.map((step) => (
               <div
@@ -768,12 +913,20 @@ export default function StudentPpdbDashboard() {
                   <input value={personal.full_name} onChange={(e) => setPersonal({ ...personal, full_name: e.target.value })} className="mt-1 w-full rounded-lg border px-3 py-2 text-sm" required />
                 </div>
                 <div>
+                  <label className="block text-xs font-medium text-slate-700">Nama Panggilan</label>
+                  <input placeholder="Sesuai panggilan sehari-hari" value={personal.nickname} onChange={(e) => setPersonal({ ...personal, nickname: e.target.value })} className="mt-1 w-full rounded-lg border px-3 py-2 text-sm" />
+                </div>
+                <div>
                   <label className="block text-xs font-medium text-slate-700">NIK Siswa (16 Digit)</label>
                   <input value={personal.nik} onChange={(e) => setPersonal({ ...personal, nik: e.target.value })} className="mt-1 w-full rounded-lg border px-3 py-2 text-sm" />
                 </div>
                 <div>
                   <label className="block text-xs font-medium text-slate-700">Nomor Kartu Keluarga (KK)</label>
                   <input value={personal.kk_number} onChange={(e) => setPersonal({ ...personal, kk_number: e.target.value })} className="mt-1 w-full rounded-lg border px-3 py-2 text-sm" />
+                </div>
+                <div>
+                  <label className="block text-xs font-medium text-slate-700">No. Registrasi Akta Lahir</label>
+                  <input placeholder="Nomor pada kutipan akta kelahiran" value={personal.akta_reg_no} onChange={(e) => setPersonal({ ...personal, akta_reg_no: e.target.value })} className="mt-1 w-full rounded-lg border px-3 py-2 text-sm" />
                 </div>
                 <div>
                   <label className="block text-xs font-medium text-slate-700">NISN</label>
@@ -791,6 +944,10 @@ export default function StudentPpdbDashboard() {
                   <input value={personal.religion} onChange={(e) => setPersonal({ ...personal, religion: e.target.value })} className="mt-1 w-full rounded-lg border px-3 py-2 text-sm" />
                 </div>
                 <div>
+                  <label className="block text-xs font-medium text-slate-700">Kewarganegaraan</label>
+                  <input value={personal.nationality} onChange={(e) => setPersonal({ ...personal, nationality: e.target.value })} className="mt-1 w-full rounded-lg border px-3 py-2 text-sm" />
+                </div>
+                <div>
                   <label className="block text-xs font-medium text-slate-700">Tempat Lahir</label>
                   <input value={personal.birth_place} onChange={(e) => setPersonal({ ...personal, birth_place: e.target.value })} className="mt-1 w-full rounded-lg border px-3 py-2 text-sm" />
                 </div>
@@ -805,6 +962,51 @@ export default function StudentPpdbDashboard() {
                 <div>
                   <label className="block text-xs font-medium text-slate-700">Email Siswa</label>
                   <input type="email" value={personal.email} onChange={(e) => setPersonal({ ...personal, email: e.target.value })} className="mt-1 w-full rounded-lg border px-3 py-2 text-sm" />
+                </div>
+                <div>
+                  <label className="block text-xs font-medium text-slate-700">Berkebutuhan Khusus</label>
+                  <input placeholder="Tidak Ada / Tuna Rungu / Lainnya" value={personal.special_needs} onChange={(e) => setPersonal({ ...personal, special_needs: e.target.value })} className="mt-1 w-full rounded-lg border px-3 py-2 text-sm" />
+                </div>
+                <div>
+                  <label className="block text-xs font-medium text-slate-700">Golongan Darah</label>
+                  <select value={personal.blood_type} onChange={(e) => setPersonal({ ...personal, blood_type: e.target.value })} className="mt-1 w-full rounded-lg border px-3 py-2 text-sm">
+                    <option value="">Belum Diketahui</option>
+                    <option value="A">A</option>
+                    <option value="B">B</option>
+                    <option value="AB">AB</option>
+                    <option value="O">O</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-xs font-medium text-slate-700">Status Yatim / Piatu</label>
+                  <select value={personal.orphan_status} onChange={(e) => setPersonal({ ...personal, orphan_status: e.target.value })} className="mt-1 w-full rounded-lg border px-3 py-2 text-sm">
+                    <option value="Tidak">Tidak (Orang Tua Lengkap)</option>
+                    <option value="Yatim">Yatim</option>
+                    <option value="Piatu">Piatu</option>
+                    <option value="Yatim Piatu">Yatim Piatu</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-xs font-medium text-slate-700">Bahasa Sehari-hari di Rumah</label>
+                  <input value={personal.home_language} onChange={(e) => setPersonal({ ...personal, home_language: e.target.value })} className="mt-1 w-full rounded-lg border px-3 py-2 text-sm" />
+                </div>
+                <div className="md:col-span-2 grid gap-4 sm:grid-cols-4 rounded-xl border border-slate-200 bg-slate-50/40 p-3">
+                  <div>
+                    <label className="block text-xs font-medium text-slate-700">Anak Ke-</label>
+                    <input type="number" min="1" value={personal.child_order} onChange={(e) => setPersonal({ ...personal, child_order: e.target.value })} className="mt-1 w-full rounded-lg border bg-white px-3 py-2 text-sm" />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-medium text-slate-700">Jml. Saudara Kandung</label>
+                    <input type="number" min="0" value={personal.siblings_count} onChange={(e) => setPersonal({ ...personal, siblings_count: e.target.value })} className="mt-1 w-full rounded-lg border bg-white px-3 py-2 text-sm" />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-medium text-slate-700">Jml. Saudara Tiri</label>
+                    <input type="number" min="0" value={personal.siblings_step_count} onChange={(e) => setPersonal({ ...personal, siblings_step_count: e.target.value })} className="mt-1 w-full rounded-lg border bg-white px-3 py-2 text-sm" />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-medium text-slate-700">Jml. Saudara Angkat</label>
+                    <input type="number" min="0" value={personal.siblings_foster_count} onChange={(e) => setPersonal({ ...personal, siblings_foster_count: e.target.value })} className="mt-1 w-full rounded-lg border bg-white px-3 py-2 text-sm" />
+                  </div>
                 </div>
                 <div className="md:col-span-2 rounded-xl border border-slate-200 bg-slate-50/50 p-4 space-y-4">
                   <h4 className="text-xs font-bold uppercase tracking-wide text-slate-800">
@@ -853,6 +1055,21 @@ export default function StudentPpdbDashboard() {
                             ...prev,
                             ktp_postal_code: val,
                             ...(prev.domicile_same_as_ktp === 'true' ? { postal_code: val } : {}),
+                          }));
+                        }}
+                        className="mt-1 w-full rounded-lg border bg-white px-3 py-2 text-sm"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-medium text-slate-700">Dusun / Lingkungan (KTP/KK)</label>
+                      <input
+                        value={personal.ktp_dusun}
+                        onChange={(e) => {
+                          const val = e.target.value;
+                          setPersonal((prev) => ({
+                            ...prev,
+                            ktp_dusun: val,
+                            ...(prev.domicile_same_as_ktp === 'true' ? { dusun: val } : {}),
                           }));
                         }}
                         className="mt-1 w-full rounded-lg border bg-white px-3 py-2 text-sm"
@@ -957,6 +1174,7 @@ export default function StudentPpdbDashboard() {
                               ? {
                                   address: prev.ktp_address,
                                   rt_rw: prev.ktp_rt_rw,
+                                  dusun: prev.ktp_dusun,
                                   village: prev.ktp_village,
                                   district: prev.ktp_district,
                                   city: prev.ktp_city,
@@ -992,6 +1210,10 @@ export default function StudentPpdbDashboard() {
                         <input value={personal.postal_code} onChange={(e) => setPersonal({ ...personal, postal_code: e.target.value })} className="mt-1 w-full rounded-lg border bg-white px-3 py-2 text-sm" />
                       </div>
                       <div>
+                        <label className="block text-xs font-medium text-slate-700">Dusun / Lingkungan Domisili</label>
+                        <input value={personal.dusun} onChange={(e) => setPersonal({ ...personal, dusun: e.target.value })} className="mt-1 w-full rounded-lg border bg-white px-3 py-2 text-sm" />
+                      </div>
+                      <div>
                         <label className="block text-xs font-medium text-slate-700">Kelurahan / Desa Domisili</label>
                         <input value={personal.village} onChange={(e) => setPersonal({ ...personal, village: e.target.value })} className="mt-1 w-full rounded-lg border bg-white px-3 py-2 text-sm" />
                       </div>
@@ -1022,6 +1244,110 @@ export default function StudentPpdbDashboard() {
                       />
                     </div>
                   )}
+                </div>
+
+                {/* Mobilitas & Tempat Tinggal */}
+                <div className="md:col-span-2 rounded-xl border border-slate-200 bg-slate-50/50 p-4 space-y-4">
+                  <h4 className="text-xs font-bold uppercase tracking-wide text-slate-800">
+                    Mobilitas &amp; Tempat Tinggal Siswa
+                  </h4>
+                  <div className="grid gap-4 md:grid-cols-2">
+                    <div>
+                      <label className="block text-xs font-medium text-slate-700">Tinggal Bersama</label>
+                      <select value={personal.living_with} onChange={(e) => setPersonal({ ...personal, living_with: e.target.value })} className="mt-1 w-full rounded-lg border bg-white px-3 py-2 text-sm">
+                        <option value="Orang Tua">Bersama Orang Tua</option>
+                        <option value="Wali">Wali / Saudara</option>
+                        <option value="Kakek/Nenek">Kakek / Nenek</option>
+                        <option value="Asrama / Kos">Asrama / Kos / Pesantren</option>
+                        <option value="Lainnya">Lainnya</option>
+                      </select>
+                    </div>
+                    <div>
+                      <label className="block text-xs font-medium text-slate-700">Alat Transportasi ke Sekolah</label>
+                      <input
+                        list="transport-options"
+                        placeholder="Jalan kaki, Sepeda Motor, Antar Jemput, dll."
+                        value={personal.transportation_mode}
+                        onChange={(e) => setPersonal({ ...personal, transportation_mode: e.target.value })}
+                        className="mt-1 w-full rounded-lg border bg-white px-3 py-2 text-sm"
+                      />
+                      <datalist id="transport-options">
+                        <option value="Jalan kaki" />
+                        <option value="Sepeda" />
+                        <option value="Sepeda Motor" />
+                        <option value="Angkutan Umum / Ojek" />
+                        <option value="Antar Jemput / Kendaraan Pribadi" />
+                      </datalist>
+                    </div>
+                    <div>
+                      <label className="block text-xs font-medium text-slate-700">Jarak Rumah ke Sekolah (km)</label>
+                      <input type="number" step="0.1" min="0" placeholder="Contoh: 2.5" value={personal.distance_km} onChange={(e) => setPersonal({ ...personal, distance_km: e.target.value })} className="mt-1 w-full rounded-lg border bg-white px-3 py-2 text-sm" />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-medium text-slate-700">Waktu Tempuh (menit)</label>
+                      <input type="number" min="0" placeholder="Contoh: 15" value={personal.travel_time_minutes} onChange={(e) => setPersonal({ ...personal, travel_time_minutes: e.target.value })} className="mt-1 w-full rounded-lg border bg-white px-3 py-2 text-sm" />
+                    </div>
+                  </div>
+                </div>
+
+                {/* Bagian C: Kesehatan & Data Fisik */}
+                <div className="md:col-span-2 rounded-xl border border-slate-200 bg-slate-50/50 p-4 space-y-4">
+                  <h4 className="text-xs font-bold uppercase tracking-wide text-slate-800">
+                    Kesehatan &amp; Data Periodik Fisik (Buku Induk Bagian C)
+                  </h4>
+                  <div className="grid gap-4 sm:grid-cols-3">
+                    <div>
+                      <label className="block text-xs font-medium text-slate-700">Tinggi Badan (cm)</label>
+                      <input type="number" min="50" max="250" placeholder="Contoh: 150" value={personal.height_cm} onChange={(e) => setPersonal({ ...personal, height_cm: e.target.value })} className="mt-1 w-full rounded-lg border bg-white px-3 py-2 text-sm" />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-medium text-slate-700">Berat Badan (kg)</label>
+                      <input type="number" min="15" max="200" placeholder="Contoh: 45" value={personal.weight_kg} onChange={(e) => setPersonal({ ...personal, weight_kg: e.target.value })} className="mt-1 w-full rounded-lg border bg-white px-3 py-2 text-sm" />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-medium text-slate-700">Lingkar Kepala (cm)</label>
+                      <input type="number" min="20" max="100" placeholder="Contoh: 54" value={personal.head_circumference_cm} onChange={(e) => setPersonal({ ...personal, head_circumference_cm: e.target.value })} className="mt-1 w-full rounded-lg border bg-white px-3 py-2 text-sm" />
+                    </div>
+                  </div>
+                  <div className="grid gap-4 md:grid-cols-2">
+                    <div>
+                      <label className="block text-xs font-medium text-slate-700">Riwayat Penyakit yang Pernah Diderita</label>
+                      <input placeholder="Kosongkan atau isi Tidak Ada bila tidak ada" value={personal.medical_history} onChange={(e) => setPersonal({ ...personal, medical_history: e.target.value })} className="mt-1 w-full rounded-lg border bg-white px-3 py-2 text-sm" />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-medium text-slate-700">Kelainan Jasmani / Catatan Fisik</label>
+                      <input placeholder="Kosongkan atau isi Tidak Ada bila tidak ada" value={personal.physical_disability} onChange={(e) => setPersonal({ ...personal, physical_disability: e.target.value })} className="mt-1 w-full rounded-lg border bg-white px-3 py-2 text-sm" />
+                    </div>
+                  </div>
+                </div>
+
+                {/* Bagian H: Kegemaran & Minat Bakat */}
+                <div className="md:col-span-2 rounded-xl border border-slate-200 bg-slate-50/50 p-4 space-y-4">
+                  <h4 className="text-xs font-bold uppercase tracking-wide text-slate-800">
+                    Kegemaran, Cita-Cita &amp; Minat Bakat (Buku Induk Bagian H)
+                  </h4>
+                  <div className="grid gap-4 md:grid-cols-2">
+                    <div>
+                      <label className="block text-xs font-medium text-slate-700">Hobi / Kegemaran Utama</label>
+                      <input placeholder="Contoh: Membaca, Robotika" value={personal.hobby} onChange={(e) => setPersonal({ ...personal, hobby: e.target.value })} className="mt-1 w-full rounded-lg border bg-white px-3 py-2 text-sm" />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-medium text-slate-700">Cita-Cita</label>
+                      <input placeholder="Contoh: Dokter, Insinyur, Guru" value={personal.aspiration} onChange={(e) => setPersonal({ ...personal, aspiration: e.target.value })} className="mt-1 w-full rounded-lg border bg-white px-3 py-2 text-sm" />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-medium text-slate-700">Minat Bidang Kesenian</label>
+                      <input placeholder="Contoh: Musik, Lukis, Tari" value={personal.arts_interest} onChange={(e) => setPersonal({ ...personal, arts_interest: e.target.value })} className="mt-1 w-full rounded-lg border bg-white px-3 py-2 text-sm" />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-medium text-slate-700">Minat Bidang Olahraga</label>
+                      <input placeholder="Contoh: Basket, Bulu Tangkis, Renang" value={personal.sports_interest} onChange={(e) => setPersonal({ ...personal, sports_interest: e.target.value })} className="mt-1 w-full rounded-lg border bg-white px-3 py-2 text-sm" />
+                    </div>
+                    <div className="md:col-span-2">
+                      <label className="block text-xs font-medium text-slate-700">Minat Kemasyarakatan / Organisasi</label>
+                      <input placeholder="Contoh: OSIS, Pramuka, PMR" value={personal.organization_interest} onChange={(e) => setPersonal({ ...personal, organization_interest: e.target.value })} className="mt-1 w-full rounded-lg border bg-white px-3 py-2 text-sm" />
+                    </div>
+                  </div>
                 </div>
               </div>
             )}
@@ -1101,6 +1427,18 @@ export default function StudentPpdbDashboard() {
                         <div>
                           <label className="block text-xs font-medium text-slate-700">Email</label>
                           <input placeholder="email@contoh.com" type="email" value={p.email} onChange={(e) => updateParent(idx, { email: e.target.value })} className="mt-1 w-full rounded-lg border bg-white px-3 py-2 text-sm" />
+                        </div>
+                        <div>
+                          <label className="block text-xs font-medium text-slate-700">Agama</label>
+                          <input placeholder="Islam / Kristen / Lainnya" value={p.religion} onChange={(e) => updateParent(idx, { religion: e.target.value })} className="mt-1 w-full rounded-lg border bg-white px-3 py-2 text-sm" />
+                        </div>
+                        <div>
+                          <label className="block text-xs font-medium text-slate-700">Kewarganegaraan</label>
+                          <input value={p.nationality} onChange={(e) => updateParent(idx, { nationality: e.target.value })} className="mt-1 w-full rounded-lg border bg-white px-3 py-2 text-sm" />
+                        </div>
+                        <div>
+                          <label className="block text-xs font-medium text-slate-700">Kebutuhan Khusus</label>
+                          <input placeholder="Tidak Ada" value={p.special_needs} onChange={(e) => updateParent(idx, { special_needs: e.target.value })} className="mt-1 w-full rounded-lg border bg-white px-3 py-2 text-sm" />
                         </div>
                         <div>
                           <label className="block text-xs font-medium text-slate-700">Pendidikan Terakhir</label>
@@ -1251,145 +1589,277 @@ export default function StudentPpdbDashboard() {
                                   checked={p.domicile_same_as_ktp}
                                   onChange={(e) => {
                                     const checked = e.target.checked;
-                                    updateParent(idx, {
-                                      domicile_same_as_ktp: checked,
-                                      domicile_same_as_father: checked ? false : p.domicile_same_as_father,
-                                      ...(checked
-                                        ? {
-                                            address: p.ktp_address,
-                                            latitude: p.ktp_latitude,
-                                            longitude: p.ktp_longitude,
-                                          }
-                                        : {}),
-                                    });
-                                  }}
-                                />
-                                Sama dengan alamat KTP
-                              </label>
-                              {!p.domicile_same_as_ktp && !p.domicile_same_as_father && studentDomicileFull && (
-                                <button
-                                  type="button"
-                                  onClick={() =>
-                                    updateParent(idx, {
-                                      address: studentDomicileFull,
-                                      latitude: personal.latitude,
-                                      longitude: personal.longitude,
-                                    })
-                                  }
-                                  className="rounded-md border border-slate-300 px-2 py-0.5 text-[11px] font-medium text-slate-700 hover:bg-slate-50"
-                                >
-                                  Salin Domisili Siswa
-                                </button>
-                              )}
+                                      updateParent(idx, {
+                                        domicile_same_as_ktp: checked,
+                                        domicile_same_as_father: checked ? false : p.domicile_same_as_father,
+                                        ...(checked
+                                          ? {
+                                              address: p.ktp_address,
+                                              latitude: p.ktp_latitude,
+                                              longitude: p.ktp_longitude,
+                                            }
+                                          : {}),
+                                      });
+                                    }}
+                                  />
+                                  Sama dengan alamat KTP
+                                </label>
+                                {!p.domicile_same_as_ktp && !p.domicile_same_as_father && studentDomicileFull && (
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      updateParent(idx, {
+                                        address: studentDomicileFull,
+                                        rt_rw: personal.rt_rw,
+                                        dusun: personal.dusun,
+                                        village: personal.village,
+                                        district: personal.district,
+                                        city: personal.city,
+                                        province: personal.province,
+                                        postal_code: personal.postal_code,
+                                        latitude: personal.latitude,
+                                        longitude: personal.longitude,
+                                      })
+                                    }
+                                    className="rounded-md border border-slate-300 px-2 py-0.5 text-[11px] font-medium text-slate-700 hover:bg-slate-50"
+                                  >
+                                    Salin Domisili Siswa
+                                  </button>
+                                )}
+                              </div>
                             </div>
-                          </div>
 
-                          {p.domicile_same_as_father ? (
-                            <div className="rounded-lg bg-emerald-50/70 border border-emerald-200 px-3 py-2 text-xs text-emerald-900 space-y-1">
-                              <p className="font-medium">
-                                Alamat domisili mengikuti alamat &amp; koordinat domisili Ayah. Hilangkan centang bila berbeda.
-                              </p>
-                              {fatherDomicileAddress && (
-                                <p className="text-[11px] text-emerald-800">
-                                  Alamat Ayah: {fatherDomicileAddress}
-                                  {fatherDomicileLat && fatherDomicileLng
-                                    ? ` (${fatherDomicileLat}, ${fatherDomicileLng})`
-                                    : ''}
+                            {p.domicile_same_as_father ? (
+                              <div className="rounded-lg bg-emerald-50/70 border border-emerald-200 px-3 py-2 text-xs text-emerald-900 space-y-1">
+                                <p className="font-medium">
+                                  Alamat domisili mengikuti alamat &amp; koordinat domisili Ayah. Hilangkan centang bila berbeda.
                                 </p>
-                              )}
-                            </div>
-                          ) : p.domicile_same_as_ktp ? (
-                            <p className="text-xs text-slate-500">
-                              Alamat domisili mengikuti alamat &amp; koordinat KTP di atas. Hilangkan centang bila berbeda.
-                            </p>
-                          ) : (
-                            <>
-                              <textarea
-                                rows={2}
-                                placeholder="Jalan, No. Rumah, RT/RW, Kelurahan, Kecamatan, Kota/Kabupaten domisili sekarang"
-                                value={p.address}
-                                onChange={(e) => updateParent(idx, { address: e.target.value })}
-                                className="w-full rounded-lg border bg-white px-3 py-2 text-sm"
-                              />
-                              <AddressPreviewMap
-                                compact
-                                title={`Peta Cross-Check Alamat Domisili (${p.parent_type.toUpperCase()})`}
-                                address={p.address}
-                                latitude={p.latitude}
-                                longitude={p.longitude}
-                                onCoordinatesChange={(lat, lng) =>
-                                  updateParent(idx, { latitude: lat, longitude: lng })
-                                }
-                              />
-                            </>
-                          )}
-                        </div>
-                          );
-                        })()}
-
-                        {/* Upload Scan / Foto KTP Orang Tua */}
-                        <div className="md:col-span-2 rounded-lg border border-dashed border-blue-300 bg-blue-50/50 p-3 flex flex-wrap items-center justify-between gap-3">
-                          <div>
-                            <p className="text-xs font-semibold text-slate-800">
-                              Upload Scan / Foto KTP ({p.parent_type.toUpperCase()})
-                            </p>
-                            <p className="text-[11px] text-slate-600">
-                              {existingKtp
-                                ? `Terunggah: ${existingKtp.original_name ?? ktpDocCode} (Status: ${existingKtp.status})`
-                                : 'Format JPG, PNG, atau PDF — maksimal 2 MB'}
-                            </p>
+                                {fatherDomicileAddress && (
+                                  <p className="text-[11px] text-emerald-800">
+                                    Alamat Ayah: {fatherDomicileAddress}
+                                    {fatherDomicileLat && fatherDomicileLng
+                                      ? ` (${fatherDomicileLat}, ${fatherDomicileLng})`
+                                      : ''}
+                                  </p>
+                                )}
+                              </div>
+                            ) : p.domicile_same_as_ktp ? (
+                              <p className="text-xs text-slate-500">
+                                Alamat domisili mengikuti alamat &amp; koordinat KTP di atas. Hilangkan centang bila berbeda.
+                              </p>
+                            ) : (
+                              <>
+                                <textarea
+                                  rows={2}
+                                  placeholder="Jalan, No. Rumah domisili sekarang"
+                                  value={p.address}
+                                  onChange={(e) => updateParent(idx, { address: e.target.value })}
+                                  className="w-full rounded-lg border bg-white px-3 py-2 text-sm"
+                                />
+                                <div className="grid gap-3 sm:grid-cols-3 pt-1">
+                                  <div>
+                                    <label className="block text-[11px] font-medium text-slate-700">RT / RW</label>
+                                    <input placeholder="001 / 002" value={p.rt_rw} onChange={(e) => updateParent(idx, { rt_rw: e.target.value })} className="mt-1 w-full rounded-lg border bg-white px-2.5 py-1.5 text-xs" />
+                                  </div>
+                                  <div>
+                                    <label className="block text-[11px] font-medium text-slate-700">Dusun / Lingkungan</label>
+                                    <input value={p.dusun} onChange={(e) => updateParent(idx, { dusun: e.target.value })} className="mt-1 w-full rounded-lg border bg-white px-2.5 py-1.5 text-xs" />
+                                  </div>
+                                  <div>
+                                    <label className="block text-[11px] font-medium text-slate-700">Kelurahan / Desa</label>
+                                    <input value={p.village} onChange={(e) => updateParent(idx, { village: e.target.value })} className="mt-1 w-full rounded-lg border bg-white px-2.5 py-1.5 text-xs" />
+                                  </div>
+                                  <div>
+                                    <label className="block text-[11px] font-medium text-slate-700">Kecamatan</label>
+                                    <input value={p.district} onChange={(e) => updateParent(idx, { district: e.target.value })} className="mt-1 w-full rounded-lg border bg-white px-2.5 py-1.5 text-xs" />
+                                  </div>
+                                  <div>
+                                    <label className="block text-[11px] font-medium text-slate-700">Kota / Kabupaten</label>
+                                    <input value={p.city} onChange={(e) => updateParent(idx, { city: e.target.value })} className="mt-1 w-full rounded-lg border bg-white px-2.5 py-1.5 text-xs" />
+                                  </div>
+                                  <div>
+                                    <label className="block text-[11px] font-medium text-slate-700">Provinsi</label>
+                                    <input value={p.province} onChange={(e) => updateParent(idx, { province: e.target.value })} className="mt-1 w-full rounded-lg border bg-white px-2.5 py-1.5 text-xs" />
+                                  </div>
+                                  <div>
+                                    <label className="block text-[11px] font-medium text-slate-700">Kode Pos</label>
+                                    <input value={p.postal_code} onChange={(e) => updateParent(idx, { postal_code: e.target.value })} className="mt-1 w-full rounded-lg border bg-white px-2.5 py-1.5 text-xs" />
+                                  </div>
+                                </div>
+                                <AddressPreviewMap
+                                  compact
+                                  title={`Peta Cross-Check Alamat Domisili (${p.parent_type.toUpperCase()})`}
+                                  address={p.address}
+                                  latitude={p.latitude}
+                                  longitude={p.longitude}
+                                  onCoordinatesChange={(lat, lng) =>
+                                    updateParent(idx, { latitude: lat, longitude: lng })
+                                  }
+                                />
+                              </>
+                            )}
                           </div>
-                          <input
-                            type="file"
-                            accept=".jpg,.jpeg,.png,.pdf"
-                            disabled={uploadingDoc === ktpDocCode}
-                            onChange={(e) => {
-                              const f = e.target.files?.[0];
-                              if (f) handleUploadDocument(ktpDocCode, f);
-                            }}
-                            className="text-xs"
-                          />
+                            );
+                          })()}
+
+                          {/* Upload Scan / Foto KTP Orang Tua */}
+                          <div className="md:col-span-2 rounded-lg border border-dashed border-blue-300 bg-blue-50/50 p-3 flex flex-wrap items-center justify-between gap-3">
+                            <div>
+                              <p className="text-xs font-semibold text-slate-800">
+                                Upload Scan / Foto KTP ({p.parent_type.toUpperCase()})
+                              </p>
+                              <p className="text-[11px] text-slate-600">
+                                {existingKtp
+                                  ? `Terunggah: ${existingKtp.original_name ?? ktpDocCode} (Status: ${existingKtp.status})`
+                                  : 'Format JPG, PNG, atau PDF — maksimal 2 MB'}
+                              </p>
+                            </div>
+                            <input
+                              type="file"
+                              accept=".jpg,.jpeg,.png,.pdf"
+                              disabled={uploadingDoc === ktpDocCode}
+                              onChange={(e) => {
+                                const f = e.target.files?.[0];
+                                if (f) handleUploadDocument(ktpDocCode, f);
+                              }}
+                              className="text-xs"
+                            />
+                          </div>
+                        </div>
+                      </div>
+                    );
+                  })}
+                  {parents.length < 3 && (
+                    <button
+                      type="button"
+                      onClick={() => setParents([...parents, emptyParent('wali', false)])}
+                      className="rounded-lg border border-dashed border-slate-400 px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
+                    >
+                      + Tambah Data Wali (Opsional)
+                    </button>
+                  )}
+                </div>
+              )}
+
+              {activeTab === 'school' && (
+                <div className="space-y-4">
+                  <div className="rounded-xl border border-slate-200 bg-slate-50/60 p-4 space-y-3">
+                    <h4 className="text-xs font-bold uppercase tracking-wide text-slate-800">
+                      Riwayat PAUD / TK &amp; Status Pendaftaran (Buku Induk Bagian D)
+                    </h4>
+                    <div className="flex flex-wrap gap-6">
+                      <label className="inline-flex items-center gap-2 text-xs font-medium text-slate-700 cursor-pointer">
+                        <input
+                          type="checkbox"
+                          checked={originSchool.paud_formal === 'true'}
+                          onChange={(e) =>
+                            setOriginSchool({ ...originSchool, paud_formal: e.target.checked ? 'true' : 'false' })
+                          }
+                        />
+                        Pernah PAUD Formal / TK / RA
+                      </label>
+                      <label className="inline-flex items-center gap-2 text-xs font-medium text-slate-700 cursor-pointer">
+                        <input
+                          type="checkbox"
+                          checked={originSchool.paud_nonformal === 'true'}
+                          onChange={(e) =>
+                            setOriginSchool({ ...originSchool, paud_nonformal: e.target.checked ? 'true' : 'false' })
+                          }
+                        />
+                        Pernah PAUD Nonformal (KB / TPA / SPS)
+                      </label>
+                    </div>
+                  </div>
+
+                  <div className="grid gap-4 md:grid-cols-2">
+                    <div>
+                      <label className="block text-xs font-medium text-slate-700">Nama Sekolah Asal (SD/MI)</label>
+                      <input value={originSchool.school_name} onChange={(e) => setOriginSchool({ ...originSchool, school_name: e.target.value })} className="mt-1 w-full rounded-lg border px-3 py-2 text-sm" />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-medium text-slate-700">NPSN Sekolah Asal</label>
+                      <input value={originSchool.npsn} onChange={(e) => setOriginSchool({ ...originSchool, npsn: e.target.value })} className="mt-1 w-full rounded-lg border px-3 py-2 text-sm" />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-medium text-slate-700">Kecamatan SD / MI</label>
+                      <input value={originSchool.sd_district} onChange={(e) => setOriginSchool({ ...originSchool, sd_district: e.target.value })} className="mt-1 w-full rounded-lg border px-3 py-2 text-sm" />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-medium text-slate-700">Kota / Kabupaten SD / MI</label>
+                      <input value={originSchool.sd_city} onChange={(e) => setOriginSchool({ ...originSchool, sd_city: e.target.value })} className="mt-1 w-full rounded-lg border px-3 py-2 text-sm" />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-medium text-slate-700">Provinsi SD / MI</label>
+                      <input value={originSchool.sd_province} onChange={(e) => setOriginSchool({ ...originSchool, sd_province: e.target.value })} className="mt-1 w-full rounded-lg border px-3 py-2 text-sm" />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-medium text-slate-700">Lama Belajar di SD / MI (Tahun)</label>
+                      <input type="number" min="1" max="10" value={originSchool.sd_study_duration_years} onChange={(e) => setOriginSchool({ ...originSchool, sd_study_duration_years: e.target.value })} className="mt-1 w-full rounded-lg border px-3 py-2 text-sm" />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-medium text-slate-700">Tahun Lulus</label>
+                      <input type="number" value={originSchool.graduation_year} onChange={(e) => setOriginSchool({ ...originSchool, graduation_year: e.target.value })} className="mt-1 w-full rounded-lg border px-3 py-2 text-sm" />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-medium text-slate-700">Tanggal Ijazah SD / MI</label>
+                      <input type="date" value={originSchool.ijazah_date} onChange={(e) => setOriginSchool({ ...originSchool, ijazah_date: e.target.value })} className="mt-1 w-full rounded-lg border px-3 py-2 text-sm" />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-medium text-slate-700">Nomor Ijazah</label>
+                      <input value={originSchool.ijazah_number} onChange={(e) => setOriginSchool({ ...originSchool, ijazah_number: e.target.value })} className="mt-1 w-full rounded-lg border px-3 py-2 text-sm" />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-medium text-slate-700">Nomor SKHUN (Bila Ada)</label>
+                      <input value={originSchool.skhun_number} onChange={(e) => setOriginSchool({ ...originSchool, skhun_number: e.target.value })} className="mt-1 w-full rounded-lg border px-3 py-2 text-sm" />
+                    </div>
+                    <div className="md:col-span-2">
+                      <label className="block text-xs font-medium text-slate-700">Alamat Sekolah Asal</label>
+                      <textarea rows={2} value={originSchool.school_address} onChange={(e) => setOriginSchool({ ...originSchool, school_address: e.target.value })} className="mt-1 w-full rounded-lg border px-3 py-2 text-sm" />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-medium text-slate-700">Jenis Pendaftaran</label>
+                      <select value={originSchool.admission_type} onChange={(e) => setOriginSchool({ ...originSchool, admission_type: e.target.value })} className="mt-1 w-full rounded-lg border px-3 py-2 text-sm">
+                        <option value="Baru">Siswa Baru (Lulusan SD/MI)</option>
+                        <option value="Pindahan">Siswa Pindahan (Mutasi Masuk)</option>
+                      </select>
+                    </div>
+                  </div>
+
+                  {originSchool.admission_type === 'Pindahan' && (
+                    <div className="rounded-xl border border-amber-200 bg-amber-50/50 p-4 space-y-3">
+                      <h4 className="text-xs font-bold uppercase tracking-wide text-amber-900">
+                        Keterangan Asal Sekolah Pindahan
+                      </h4>
+                      <div className="grid gap-4 md:grid-cols-2">
+                        <div>
+                          <label className="block text-xs font-medium text-slate-700">Nama SMP / MTs Asal</label>
+                          <input value={originSchool.transfer_from_school} onChange={(e) => setOriginSchool({ ...originSchool, transfer_from_school: e.target.value })} className="mt-1 w-full rounded-lg border bg-white px-3 py-2 text-sm" />
+                        </div>
+                        <div>
+                          <label className="block text-xs font-medium text-slate-700">NPSN SMP / MTs Asal</label>
+                          <input value={originSchool.transfer_from_npsn} onChange={(e) => setOriginSchool({ ...originSchool, transfer_from_npsn: e.target.value })} className="mt-1 w-full rounded-lg border bg-white px-3 py-2 text-sm" />
+                        </div>
+                        <div>
+                          <label className="block text-xs font-medium text-slate-700">Kecamatan SMP Asal</label>
+                          <input value={originSchool.transfer_from_district} onChange={(e) => setOriginSchool({ ...originSchool, transfer_from_district: e.target.value })} className="mt-1 w-full rounded-lg border bg-white px-3 py-2 text-sm" />
+                        </div>
+                        <div>
+                          <label className="block text-xs font-medium text-slate-700">Kota / Kabupaten SMP Asal</label>
+                          <input value={originSchool.transfer_from_city} onChange={(e) => setOriginSchool({ ...originSchool, transfer_from_city: e.target.value })} className="mt-1 w-full rounded-lg border bg-white px-3 py-2 text-sm" />
+                        </div>
+                        <div>
+                          <label className="block text-xs font-medium text-slate-700">Provinsi SMP Asal</label>
+                          <input value={originSchool.transfer_from_province} onChange={(e) => setOriginSchool({ ...originSchool, transfer_from_province: e.target.value })} className="mt-1 w-full rounded-lg border bg-white px-3 py-2 text-sm" />
+                        </div>
+                        <div>
+                          <label className="block text-xs font-medium text-slate-700">Alasan Pindah</label>
+                          <input value={originSchool.transfer_reason} onChange={(e) => setOriginSchool({ ...originSchool, transfer_reason: e.target.value })} className="mt-1 w-full rounded-lg border bg-white px-3 py-2 text-sm" />
                         </div>
                       </div>
                     </div>
-                  );
-                })}
-                {parents.length < 3 && (
-                  <button
-                    type="button"
-                    onClick={() => setParents([...parents, emptyParent('wali', false)])}
-                    className="rounded-lg border border-dashed border-slate-400 px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
-                  >
-                    + Tambah Data Wali (Opsional)
-                  </button>
-                )}
-              </div>
-            )}
-
-            {activeTab === 'school' && (
-              <div className="grid gap-4 md:grid-cols-2">
-                <div>
-                  <label className="block text-xs font-medium text-slate-700">Nama Sekolah Asal (SD/MI)</label>
-                  <input value={originSchool.school_name} onChange={(e) => setOriginSchool({ ...originSchool, school_name: e.target.value })} className="mt-1 w-full rounded-lg border px-3 py-2 text-sm" />
+                  )}
                 </div>
-                <div>
-                  <label className="block text-xs font-medium text-slate-700">NPSN Sekolah Asal</label>
-                  <input value={originSchool.npsn} onChange={(e) => setOriginSchool({ ...originSchool, npsn: e.target.value })} className="mt-1 w-full rounded-lg border px-3 py-2 text-sm" />
-                </div>
-                <div>
-                  <label className="block text-xs font-medium text-slate-700">Tahun Lulus</label>
-                  <input type="number" value={originSchool.graduation_year} onChange={(e) => setOriginSchool({ ...originSchool, graduation_year: e.target.value })} className="mt-1 w-full rounded-lg border px-3 py-2 text-sm" />
-                </div>
-                <div>
-                  <label className="block text-xs font-medium text-slate-700">Nomor Ijazah</label>
-                  <input value={originSchool.ijazah_number} onChange={(e) => setOriginSchool({ ...originSchool, ijazah_number: e.target.value })} className="mt-1 w-full rounded-lg border px-3 py-2 text-sm" />
-                </div>
-                <div className="md:col-span-2">
-                  <label className="block text-xs font-medium text-slate-700">Alamat Sekolah Asal</label>
-                  <textarea rows={2} value={originSchool.school_address} onChange={(e) => setOriginSchool({ ...originSchool, school_address: e.target.value })} className="mt-1 w-full rounded-lg border px-3 py-2 text-sm" />
-                </div>
-              </div>
-            )}
+              )}
 
             {activeTab === 'grades' && (
               <div className="grid gap-4 md:grid-cols-2">

@@ -242,14 +242,14 @@ export function SpmbTrackCardsEditor({
     onChangeTracks([
       ...tracks,
       {
-        code: `JALUR-${tracks.length + 1}`,
-        title: `Jalur Baru ${tracks.length + 1}`,
+        code: `PROGRAM-${tracks.length + 1}`,
+        title: `Program Baru ${tracks.length + 1}`,
         quota_label: 'Kuota Terbatas',
-        description: 'Tuliskan deskripsi jalur pendaftaran, kriteria pendaftar, dan fasilitas program.',
-        highlights: ['Keunggulan utama jalur', 'Persyaratan khusus'],
+        description: 'Tuliskan deskripsi program, kurikulum, dan keunggulan pembinaan.',
+        highlights: ['Keunggulan utama program', 'Kegiatan pembelajaran'],
         image_url: '/images/ppdb-students.jpg',
         accent: 'navy',
-        cta_label: 'Detail & Daftar Jalur',
+        cta_label: 'DAFTAR',
       },
     ]);
   };
@@ -298,10 +298,10 @@ export function SpmbTrackCardsEditor({
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-4">
         <div>
           <h2 className="text-sm font-bold uppercase tracking-wider text-slate-500">
-            Pengaturan Jalur Pendaftaran &amp; Gambar
+            Pengaturan Program SPMB &amp; Gambar
           </h2>
           <p className="mt-0.5 text-xs text-slate-500">
-            Tambah, kurangi, ubah urutan, atau pasang gambar pada setiap kartu jalur pendaftaran di portal SPMB publik.
+            Tambah, kurangi, ubah urutan, atau pasang gambar pada setiap kartu program (Reguler, ICP, Tahfiz, Inklusi) di portal SPMB publik.
           </p>
         </div>
         <div className="flex items-center gap-2">
@@ -319,7 +319,7 @@ export function SpmbTrackCardsEditor({
             className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-700"
           >
             <Plus className="h-3.5 w-3.5" />
-            Tambah Jalur
+            Tambah Program
           </button>
         </div>
       </div>
@@ -330,7 +330,7 @@ export function SpmbTrackCardsEditor({
 
       {tracks.length === 0 ? (
         <div className="rounded-lg border border-dashed border-slate-300 bg-slate-50 p-6 text-center text-xs text-slate-500">
-          Belum ada kartu jalur pendaftaran. Klik <strong>Tambah Jalur</strong> atau <strong>Reset Bawaan</strong>.
+          Belum ada kartu program. Klik <strong>Tambah Program</strong> atau <strong>Reset Bawaan</strong>.
         </div>
       ) : (
         <div className="space-y-4">
@@ -338,7 +338,7 @@ export function SpmbTrackCardsEditor({
             <div key={`${idx}-${track.code || track.title}`} className="rounded-xl border border-slate-200 bg-slate-50/70 p-4 space-y-4">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <span className="text-xs font-bold text-slate-800">
-                  Jalur #{idx + 1}: {track.title || 'Tanpa Judul'}
+                  Program #{idx + 1}: {track.title || 'Tanpa Judul'}
                 </span>
                 <div className="flex items-center gap-1">
                   <button
@@ -362,7 +362,7 @@ export function SpmbTrackCardsEditor({
                   <button
                     type="button"
                     onClick={() => handleRemove(idx)}
-                    title="Hapus jalur"
+                    title="Hapus program"
                     className="rounded border border-rose-200 bg-white p-1.5 text-rose-600 hover:bg-rose-50"
                   >
                     <Trash2 className="h-3.5 w-3.5" />
@@ -372,7 +372,7 @@ export function SpmbTrackCardsEditor({
 
               <div className="grid gap-3 sm:grid-cols-3">
                 <label className="text-xs font-medium text-slate-700">
-                  Nama Jalur *
+                  Nama Program *
                   <input
                     type="text"
                     value={track.title}
@@ -388,7 +388,7 @@ export function SpmbTrackCardsEditor({
                     type="text"
                     value={track.quota_label}
                     onChange={(e) => handleUpdate(idx, { quota_label: e.target.value })}
-                    placeholder="Contoh: Kuota 60% Rombel"
+                    placeholder="Contoh: 4 Kelas • 128 Siswa"
                     maxLength={80}
                     className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs"
                   />
@@ -411,7 +411,7 @@ export function SpmbTrackCardsEditor({
 
               <div className="grid gap-3 sm:grid-cols-2">
                 <label className="text-xs font-medium text-slate-700">
-                  Deskripsi Jalur
+                  Deskripsi Program
                   <textarea
                     rows={3}
                     value={track.description}

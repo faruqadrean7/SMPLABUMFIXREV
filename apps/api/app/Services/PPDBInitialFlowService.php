@@ -11,6 +11,7 @@ use App\Models\PPDBReRegistration;
 use App\Models\PPDBTrack;
 use App\Models\PPDBWave;
 use App\Models\Role;
+use App\Models\SiteSetting;
 use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Http\UploadedFile;
@@ -33,6 +34,88 @@ class PPDBInitialFlowService
         'icp' => 'ICP (International Class Program)',
         'inklusi' => 'Inklusi',
     ];
+
+    public const REG_SCHOOL_CODE = '3599';
+
+    public const DEFAULT_ADMISSION_YEAR_2DIGIT = '27';
+
+    public static function normalizeGender(?string $value): string
+    {
+        $v = strtolower(trim((string) $value));
+        if (in_array($v, ['p', 'perempuan', 'female', 'f'], true)) {
+            return 'P';
+        }
+
+        return 'L';
+    }
+
+    public static function resolveAdmissionYearCode(): string
+    {
+        $setting = SiteSetting::where('setting_key', PPDBScheduleService::SETTING_KEY)->first();
+        $academicYear = trim((string) ($setting?->setting_value['academic_year'] ?? ''));
+        if (preg_match('/(20\d{2})/', $academicYear, $m)) {
+            return substr($m[1], -2);
+        }
+
+        return self::DEFAULT_ADMISSION_YEAR_2DIGIT;
+    }
+
+    public static function resolveWaveCode(?PPDBWave $wave): string
+    {
+        $name = strtolower(trim((string) ($wave?->name ?? '')));
+        if (preg_match('/gelombang\s*0?(\d+)\b|\bgel\s*0?(\d+)\b|\bwave\s*0?(\d+)\b/', $name, $m)) {
+            $num = $m[1] ?: ($m[2] ?: $m[3]);
+
+            return str_pad($num, 2, '0', STR_PAD_LEFT);
+        }
+
+        return '01';
+    }
+
+    /**
+     * Hasilkan nomor pendaftaran berurutan secara atomik: 3599-27-01-001.
+     * Nomor pendaftaran ini sekaligus dipakai sebagai nomor daftar ulang.
+     */
+    public static function generateOfficialRegistrationNo(?PPDBWave $wave = null): string
+    {
+        $yearCode = self::resolveAdmissionYearCode();
+        $waveCode = self::resolveWaveCode($wave);
+        $prefix = self::REG_SCHOOL_CODE."-{$yearCode}-{$waveCode}-";
+
+        if (DB::getDriverName() === 'pgsql') {
+            DB::selectOne('SELECT pg_advisory_xact_lock(?)', [crc32('ppdb_reg_seq:'.$prefix)]);
+            $row = DB::selectOne(
+                "SELECT MAX(CAST(SUBSTRING(registration_no FROM ?) AS INTEGER)) AS max_seq
+                 FROM applicants
+                 WHERE registration_no LIKE ? AND SUBSTRING(registration_no FROM ?) ~ '^[0-9]+$'",
+                [strlen($prefix) + 1, $prefix.'%', strlen($prefix) + 1]
+            );
+            $maxSeq = (int) ($row->max_seq ?? 0);
+        } else {
+            $existingNumbers = Applicant::where('registration_no', 'like', "{$prefix}%")
+                ->pluck('registration_no');
+
+            $maxSeq = 0;
+            foreach ($existingNumbers as $regNum) {
+                $numStr = substr((string) $regNum, strlen($prefix));
+                if (ctype_digit($numStr) && (int) $numStr > $maxSeq) {
+                    $maxSeq = (int) $numStr;
+                }
+            }
+        }
+
+        $seq = $maxSeq + 1;
+        do {
+            $candidate = sprintf('%s%03d', $prefix, $seq);
+            $exists = Applicant::where('registration_no', $candidate)->exists();
+            if (! $exists) {
+                return $candidate;
+            }
+            $seq++;
+        } while ($exists);
+
+        return sprintf('%s%03d', $prefix, $seq);
+    }
 
     public static function normalizeProgramChoice(?string $value): string
     {
@@ -148,25 +231,72 @@ class PPDBInitialFlowService
                 'checksum' => @hash_file('sha256', $paymentProof->getRealPath()) ?: null,
             ]);
 
-            $registrationNo = 'PPDB-'.date('Y').'-'.strtoupper(Str::random(6));
-            while (Applicant::where('registration_no', $registrationNo)->exists()) {
-                $registrationNo = 'PPDB-'.date('Y').'-'.strtoupper(Str::random(6));
+            $registrationNo = self::generateOfficialRegistrationNo($wave);
+            $fullName = mb_strtoupper(trim((string) $data['full_name']), 'UTF-8');
+            $nisn = trim((string) ($data['nisn'] ?? $data['nis'] ?? ''));
+            $nis = ! empty($data['nis']) ? trim((string) $data['nis']) : null;
+            $gender = ! empty($data['gender']) ? self::normalizeGender((string) $data['gender']) : 'L';
+            $whatsappNumber = trim((string) $data['whatsapp_number']);
+            $originSchool = trim((string) $data['origin_school']);
+            $motherName = ! empty($data['mother_name'])
+                ? mb_strtoupper(trim((string) $data['mother_name']), 'UTF-8')
+                : null;
+
+            $stepData = [
+                'personal' => [
+                    'full_name' => $fullName,
+                    'nisn' => $nisn,
+                    'gender' => $gender,
+                    'whatsapp_number' => $whatsappNumber,
+                ],
+                'origin_school' => [
+                    'school_name' => $originSchool,
+                ],
+            ];
+
+            if ($motherName !== null) {
+                $stepData['parents'] = [
+                    [
+                        'parent_type' => 'ibu',
+                        'name' => $motherName,
+                        'gender' => 'P',
+                        'whatsapp_number' => $whatsappNumber,
+                        'is_alive' => true,
+                        'is_primary_contact' => true,
+                    ],
+                ];
             }
 
             $applicant = Applicant::create([
                 'wave_id' => $wave->id,
                 'track_id' => $track->id,
                 'registration_no' => $registrationNo,
-                'full_name' => trim($data['full_name']),
-                'nis' => trim($data['nis']),
-                'origin_school' => trim($data['origin_school']),
+                'full_name' => $fullName,
+                'gender' => $gender,
+                'nis' => $nis ?? $nisn,
+                'nisn' => $nisn,
+                'origin_school' => $originSchool,
                 'program_choice' => $programChoice,
-                'whatsapp_number' => trim($data['whatsapp_number']),
+                'whatsapp_number' => $whatsappNumber,
+                'mother_name' => $motherName,
                 'payment_proof_file_id' => $file->id,
                 'payment_status' => 'pending',
                 'status' => 'submitted',
                 'selection_status' => 'pending',
+                'step_data' => $stepData,
             ]);
+
+            if ($motherName !== null) {
+                ApplicantParent::create([
+                    'applicant_id' => $applicant->id,
+                    'parent_type' => 'ibu',
+                    'name' => $motherName,
+                    'gender' => 'P',
+                    'whatsapp_number' => $whatsappNumber,
+                    'is_alive' => true,
+                    'is_primary_contact' => true,
+                ]);
+            }
 
             ApplicantStatusHistory::create([
                 'applicant_id' => $applicant->id,
@@ -185,6 +315,9 @@ class PPDBInitialFlowService
                 'id' => $applicant->id,
                 'registration_no' => $applicant->registration_no,
                 'full_name' => $applicant->full_name,
+                'gender' => $applicant->gender,
+                'nisn' => $applicant->nisn,
+                'mother_name' => $applicant->mother_name,
                 'program_choice' => $applicant->program_choice,
                 'status' => $applicant->status,
                 'payment_status' => $applicant->payment_status,
@@ -468,11 +601,14 @@ class PPDBInitialFlowService
             'id' => $applicant->id,
             'registration_no' => $applicant->registration_no,
             'full_name' => $applicant->full_name,
+            'gender' => $applicant->gender ?? ($applicant->step_data['personal']['gender'] ?? 'L'),
             'nis' => $applicant->nis,
+            'nisn' => $applicant->nisn ?? ($applicant->step_data['personal']['nisn'] ?? $applicant->nis),
             'origin_school' => $applicant->origin_school,
             'program_choice' => $applicant->program_choice,
             'program_label' => self::FIXED_PROGRAMS[$applicant->program_choice] ?? ucfirst((string) $applicant->program_choice),
             'whatsapp_number' => $applicant->whatsapp_number,
+            'mother_name' => $applicant->mother_name,
             'status' => $applicant->status,
             'payment_status' => $applicant->payment_status,
             'payment_reject_reason' => $applicant->payment_reject_reason,
@@ -501,13 +637,23 @@ class PPDBInitialFlowService
                     'gender' => $p->gender,
                     'birth_place' => $p->birth_place,
                     'birth_date' => $p->birth_date?->toDateString(),
+                    'religion' => $extra['religion'] ?? null,
+                    'nationality' => $extra['nationality'] ?? 'WNI',
                     'education' => $p->education,
                     'occupation' => $p->occupation,
                     'income_range' => $p->income_range,
+                    'special_needs' => $extra['special_needs'] ?? null,
                     'phone' => $p->phone,
                     'whatsapp_number' => $p->whatsapp_number,
                     'email' => $p->email,
                     'address' => $p->address,
+                    'rt_rw' => $extra['rt_rw'] ?? null,
+                    'dusun' => $extra['dusun'] ?? null,
+                    'village' => $extra['village'] ?? null,
+                    'district' => $extra['district'] ?? null,
+                    'city' => $extra['city'] ?? null,
+                    'province' => $extra['province'] ?? null,
+                    'postal_code' => $extra['postal_code'] ?? null,
                     'latitude' => $extra['latitude'] ?? null,
                     'longitude' => $extra['longitude'] ?? null,
                     'domicile_same_as_ktp' => (bool) ($extra['domicile_same_as_ktp'] ?? false),
@@ -598,6 +744,12 @@ class PPDBInitialFlowService
 
             if (! empty($personal['full_name'])) {
                 $applicantUpdates['full_name'] = trim((string) $personal['full_name']);
+            }
+            if (! empty($personal['nisn'])) {
+                $applicantUpdates['nisn'] = trim((string) $personal['nisn']);
+            }
+            if (! empty($personal['gender'])) {
+                $applicantUpdates['gender'] = self::normalizeGender((string) $personal['gender']);
             }
             if (! empty($personal['birth_date'])) {
                 $applicantUpdates['birth_date'] = $personal['birth_date'];

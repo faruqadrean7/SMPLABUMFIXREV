@@ -97,15 +97,15 @@ export function SpmbTracksSection({ schedule }: { schedule: PublicSpmbSchedule |
       : DEFAULT_TRACK_CARDS;
 
   return (
-    <section aria-label="Jalur Pendaftaran SPMB" className="py-10 sm:py-14 w-full bg-slate-50">
+    <section id="program-pendaftaran" aria-label="Program SPMB" className="py-10 sm:py-14 w-full bg-slate-50 scroll-mt-20">
       <div className="w-full px-4 sm:px-8 lg:px-12 xl:px-16">
         <FadeIn direction="up">
           <div className="mb-8">
             <h2 className="font-pub-heading text-2xl sm:text-3xl font-bold text-[#062940]">
-              Jalur Pendaftaran
+              Program
             </h2>
             <p className="text-gray-500 text-xs sm:text-sm mt-1 leading-relaxed">
-              Pilih jalur yang sesuai dengan potensi dan prestasi terbaikmu.
+              Pilih program yang sesuai dengan potensi dan prestasi terbaikmu.
             </p>
           </div>
         </FadeIn>
@@ -175,10 +175,10 @@ export function SpmbTracksSection({ schedule }: { schedule: PublicSpmbSchedule |
 
                   <div className="px-6 py-4 border-t border-gray-100">
                     <Link
-                      href="/ppdb/daftar"
-                      className={`inline-flex items-center gap-1.5 text-xs font-semibold transition-colors ${style.ctaText}`}
+                      href={`/ppdb/daftar?program=${encodeURIComponent((track.code || 'reguler').toLowerCase())}`}
+                      className={`inline-flex items-center gap-1.5 text-xs font-bold tracking-wide transition-colors ${style.ctaText}`}
                     >
-                      <span>{track.cta_label || 'Detail & Daftar Jalur'}</span>
+                      <span>{track.cta_label || 'DAFTAR'}</span>
                       <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
                     </Link>
                   </div>

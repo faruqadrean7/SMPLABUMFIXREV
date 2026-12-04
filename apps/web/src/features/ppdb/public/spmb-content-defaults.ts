@@ -46,89 +46,102 @@ export interface SpmbProgramQuotaConfig {
 }
 
 export const DEFAULT_PROGRAM_QUOTAS: SpmbProgramQuotaConfig[] = [
-  { code: 'reguler', label: 'Reguler', rombel_count: 0, student_quota: 0, offline_filled_quota: 0 },
-  { code: 'tahfidz', label: 'Tahfidz', rombel_count: 0, student_quota: 0, offline_filled_quota: 0 },
-  { code: 'icp', label: 'ICP (International Class Program)', rombel_count: 0, student_quota: 0, offline_filled_quota: 0 },
+  { code: 'reguler', label: 'Reguler', rombel_count: 4, student_quota: 128, offline_filled_quota: 0 },
+  { code: 'icp', label: 'ICP (International Class Program)', rombel_count: 2, student_quota: 64, offline_filled_quota: 0 },
+  { code: 'tahfidz', label: 'Tahfiz', rombel_count: 2, student_quota: 64, offline_filled_quota: 0 },
   { code: 'inklusi', label: 'Inklusi', rombel_count: 0, student_quota: 0, offline_filled_quota: 0 },
 ];
 
-export const DEFAULT_FLOW_TITLE = 'Alur Pendaftaran — 4 Tahap';
+export const DEFAULT_FLOW_TITLE = 'Alur Pendaftaran — 6 Tahap';
 export const DEFAULT_FLOW_SUBTITLE =
-  'Pendaftaran, seleksi ujian & wawancara, daftar ulang, sampai resmi menjadi peserta didik SMP Laboratorium UM.';
+  'Pendaftaran, verifikasi data, pengumpulan berkas, tes akademik & wawancara, daftar ulang, hingga pengambilan seragam.';
 
 export const DEFAULT_FLOW_STEPS: SpmbFlowStepItem[] = [
   {
     step: '01',
     icon: 'FileText',
-    title: 'Formulir Pendaftaran',
-    desc: 'Isi nama, NIS, asal sekolah, program pilihan, nomor WhatsApp, dan unggah bukti pembayaran formulir',
+    title: 'Akun Pendaftaran',
+    desc: 'Calon murid melakukan pembayaran formulir dengan (klik pada menu DAFTAR sesuai dengan program yang dipilih).',
   },
   {
     step: '02',
     icon: 'CheckCircle2',
-    title: 'Verifikasi & Akun',
-    desc: 'Panitia memverifikasi pembayaran, lalu akun Dashboard Calon Siswa dikirim melalui WhatsApp',
+    title: 'Verifikasi Data',
+    desc: 'Panitia memverifikasi pembayaran, lalu akun Dashboard Calon Siswa dikirim melalui WhatsApp.',
   },
   {
     step: '03',
-    icon: 'Users',
-    title: 'Ujian & Wawancara',
-    desc: 'Ikuti ujian seleksi dan wawancara sesuai jadwal yang tampil di dashboard',
+    icon: 'UploadCloud',
+    title: 'Pengumpulan Berkas',
+    desc: 'Calon peserta didik atau orang tua menyerahkan dokumen persyaratan pendaftaran kepada panitia PPDB untuk diperiksa dan diverifikasi kelengkapannya.',
   },
   {
     step: '04',
-    icon: 'UploadCloud',
-    title: 'Pengumuman & Daftar Ulang',
-    desc: 'Jika lulus: lengkapi data diri, orang tua, asal sekolah, nilai, berkas, dan bayar daftar ulang',
+    icon: 'Users',
+    title: 'Tes Akademik dan Wawancara',
+    desc: 'Calon murid mengikuti tes akademik dan wawancara sesuai dengan jadwal yang tampil pada Dashboard.',
   },
   {
     step: '05',
+    icon: 'Award',
+    title: 'Pengumuman dan Daftar Ulang',
+    desc: 'Jika dinyatakan lolos maka melakukan pembayaran daftar ulang dan melengkapi berkas.',
+  },
+  {
+    step: '06',
     icon: 'GraduationCap',
-    title: 'Aktivasi Akun Resmi',
-    desc: 'Akun siswa & orang tua diterbitkan, data masuk master data sekolah — resmi jadi peserta didik',
+    title: 'Pengambilan Seragam',
+    desc: 'Peserta didik yang telah menyelesaikan proses pendaftaran dan administrasi dapat mengambil seragam sekolah sesuai jadwal dan ketentuan yang ditetapkan oleh panitia.',
   },
 ];
 
 export const DEFAULT_TRACK_CARDS: SpmbTrackCardItem[] = [
   {
-    code: 'REGULER',
-    title: 'Jalur Reguler',
-    quota_label: 'Kuota 60% Rombel',
-    description: 'Penilaian nilai rapor, tes pemetaan skolastik, dan wawancara peminatan.',
-    highlights: ['Kurikulum Merdeka', 'Mastery Learning', 'Pembinaan karakter & adab'],
+    code: 'reguler',
+    title: 'Program Reguler',
+    quota_label: '4 Kelas • 128 Siswa',
+    description: 'Program reguler SMP Laboratorium UM berbasis Kurikulum Merdeka dan penguatan pengalaman industri.',
+    highlights: ['Menggunakan kurikulum merdeka', 'EDUI (Edukasi Dunia Usaha dan Industri)'],
     image_url: '/images/hero-academic.jpg',
     accent: 'navy',
-    cta_label: 'Detail & Daftar Jalur',
+    cta_label: 'DAFTAR',
   },
   {
-    code: 'PRESTASI',
-    title: 'Jalur Prestasi',
-    quota_label: 'Kuota 20% Rombel',
-    description: 'Untuk peraih juara OSN, O2SN, FLS2N, atau prestasi non-akademik lainnya.',
-    highlights: ['Bebas tes tulis akademik', 'Prioritas kuota', 'Sertifikat / piagam prestasi'],
-    image_url: '/images/news-osn.jpg',
-    accent: 'gold',
-    cta_label: 'Detail & Daftar Jalur',
+    code: 'icp',
+    title: 'Program ICP',
+    quota_label: '2 Kelas • 64 Siswa',
+    description: 'International Class Program yang memadukan Kurikulum Merdeka dengan kurikulum Cambridge.',
+    highlights: [
+      'Menggunakan kurikulum merdeka',
+      'Menggunakan kurikulum Cambridge (mapel Science, Math, English)',
+      'LABEL',
+      'IPT',
+      'Checkpoint',
+      'English Fun Adventure (EFA)',
+    ],
+    image_url: '/images/news-lesson-study.jpg',
+    accent: 'teal',
+    cta_label: 'DAFTAR',
   },
   {
-    code: 'AFIRMASI',
-    title: 'Jalur Afirmasi',
-    quota_label: 'Kuota 15% Rombel',
-    description: 'Untuk pemegang KIP, PKH, atau terdaftar DTKS.',
-    highlights: ['Bantuan subsidi pendidikan', 'Kesempatan yang sama', 'Pendampingan khusus'],
-    image_url: '/images/keunggulan-03.jpg',
-    accent: 'green',
-    cta_label: 'Detail & Daftar Jalur',
-  },
-  {
-    code: 'TAHFIDZ',
-    title: "Jalur Tahfidz Qur'an",
-    quota_label: 'Kuota 5% Rombel',
-    description: "Untuk penghafal Al-Qur'an minimal 2 Juz mutqin.",
-    highlights: ["Uji tasmi' langsung", 'Pembinaan intensif', 'Integrasi kurikulum akademik'],
+    code: 'tahfidz',
+    title: 'Program Tahfiz',
+    quota_label: '2 Kelas • 64 Siswa',
+    description: 'Program pembinaan tahfiz Al-Qur\'an terpadu dengan metode UMMI dan evaluasi uji publik.',
+    highlights: ['Metode UMMI', 'Pondok Tahfiz', 'LABBAIK', 'Uji Publik (Wisuda Tahfidz)'],
     image_url: '/images/keunggulan-04.jpg',
     accent: 'purple',
-    cta_label: 'Detail & Daftar Jalur',
+    cta_label: 'DAFTAR',
+  },
+  {
+    code: 'inklusi',
+    title: 'Program Inklusi',
+    quota_label: '4 Siswa',
+    description: 'Layanan pendidikan inklusif dengan pendampingan pengembangan diri dan pembelajaran luar ruang.',
+    highlights: ['Kelas Pengembangan Diri', 'Outdoor Learning'],
+    image_url: '/images/keunggulan-03.jpg',
+    accent: 'green',
+    cta_label: 'DAFTAR',
   },
 ];
 

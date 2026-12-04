@@ -931,7 +931,7 @@ export default function HomePage() {
               id="ppdb-cta-heading"
               className="font-pub-heading text-2xl sm:text-3xl lg:text-[42px] font-bold text-white tracking-tight leading-tight"
             >
-              <span>SPMB 2026/2027</span>
+              <span>SPMB 2027/2028</span>
               <span className="sr-only"> - {PPDB_BANNER_CONTENT.title}</span>
             </h2>
 

@@ -48,6 +48,7 @@ export function StudentDetailDialog({ isOpen, onClose, student }: StudentDetailD
   const ktpFullAddress = [
     currentStudent.ktp_address,
     currentStudent.ktp_rt_rw ? `RT/RW ${currentStudent.ktp_rt_rw}` : null,
+    currentStudent.ktp_dusun ? `Dusun ${currentStudent.ktp_dusun}` : null,
     currentStudent.ktp_village,
     currentStudent.ktp_district,
     currentStudent.ktp_city,
@@ -60,6 +61,7 @@ export function StudentDetailDialog({ isOpen, onClose, student }: StudentDetailD
   const domicileFullAddress = [
     currentStudent.address,
     currentStudent.rt_rw ? `RT/RW ${currentStudent.rt_rw}` : null,
+    currentStudent.dusun ? `Dusun ${currentStudent.dusun}` : null,
     currentStudent.village,
     currentStudent.district,
     currentStudent.city,
@@ -157,6 +159,16 @@ export function StudentDetailDialog({ isOpen, onClose, student }: StudentDetailD
               </h3>
               <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 p-3 rounded-lg bg-slate-50 border border-slate-100">
                 <div>
+                  <span className="text-[11px] text-slate-400 block">Nama Panggilan</span>
+                  <span className="font-medium text-slate-800">{currentStudent.nickname || '-'}</span>
+                </div>
+                <div>
+                  <span className="text-[11px] text-slate-400 block">NIK / No. KK / Akta Lahir</span>
+                  <span className="font-mono font-medium text-slate-800">
+                    {currentStudent.nik || '-'} • {currentStudent.kk_number || '-'} • {currentStudent.akta_reg_no || '-'}
+                  </span>
+                </div>
+                <div>
                   <span className="text-[11px] text-slate-400 block">Jenis Kelamin</span>
                   <span className="font-medium text-slate-800">
                     {currentStudent.gender === 'L' ? 'Laki-laki (L)' : 'Perempuan (P)'}
@@ -176,32 +188,73 @@ export function StudentDetailDialog({ isOpen, onClose, student }: StudentDetailD
                   </span>
                 </div>
                 <div>
-                  <span className="text-[11px] text-slate-400 block">Tanggal Masuk</span>
+                  <span className="text-[11px] text-slate-400 block">Tanggal Masuk / Program</span>
                   <span className="font-medium text-slate-800">
-                    {currentStudent.entry_date ? new Date(currentStudent.entry_date).toLocaleDateString('id-ID') : '-'}
+                    {currentStudent.entry_date ? new Date(currentStudent.entry_date).toLocaleDateString('id-ID') : '-'} •{' '}
+                    <span className="font-semibold uppercase">{currentStudent.program_type || 'reguler'}</span>
                   </span>
                 </div>
                 <div>
-                  <span className="text-[11px] text-slate-400 block">Program</span>
-                  <span className="font-semibold uppercase text-slate-800">{currentStudent.program_type || 'reguler'}</span>
-                </div>
-                <div>
-                  <span className="text-[11px] text-slate-400 block">WhatsApp / HP</span>
-                  <span className="font-medium text-slate-800">{currentStudent.whatsapp_number || currentStudent.phone || '-'}</span>
-                </div>
-                <div>
-                  <span className="text-[11px] text-slate-400 block">Email</span>
-                  <span className="font-medium text-slate-800">{currentStudent.email || '-'}</span>
-                </div>
-                <div>
-                  <span className="text-[11px] text-slate-400 block">Anak ke- / Saudara / Tinggal</span>
+                  <span className="text-[11px] text-slate-400 block">WhatsApp / HP &amp; Email</span>
                   <span className="font-medium text-slate-800">
-                    {currentStudent.child_order ?? '-'} dari {currentStudent.siblings_count ?? '-'} ({currentStudent.living_with || '-'})
+                    {currentStudent.whatsapp_number || currentStudent.phone || '-'} • {currentStudent.email || '-'}
+                  </span>
+                </div>
+                <div>
+                  <span className="text-[11px] text-slate-400 block">Berkebutuhan Khusus / Yatim</span>
+                  <span className="font-medium text-slate-800">
+                    {currentStudent.special_needs || 'Tidak Ada'} • {currentStudent.orphan_status || 'Tidak'}
+                  </span>
+                </div>
+                <div>
+                  <span className="text-[11px] text-slate-400 block">Gol. Darah &amp; Bahasa di Rumah</span>
+                  <span className="font-medium text-slate-800">
+                    {currentStudent.blood_type || '-'} • {currentStudent.home_language || '-'}
+                  </span>
+                </div>
+                <div>
+                  <span className="text-[11px] text-slate-400 block">Anak ke- / Saudara (Kandung/Tiri/Angkat)</span>
+                  <span className="font-medium text-slate-800">
+                    {currentStudent.child_order ?? '-'} / {currentStudent.siblings_count ?? 0} •{' '}
+                    {currentStudent.siblings_step_count ?? 0} • {currentStudent.siblings_foster_count ?? 0}
+                  </span>
+                </div>
+                <div>
+                  <span className="text-[11px] text-slate-400 block">Tinggal Bersama &amp; Transportasi</span>
+                  <span className="font-medium text-slate-800">
+                    {currentStudent.living_with || '-'} • {currentStudent.transportation_mode || '-'}
+                  </span>
+                </div>
+                <div>
+                  <span className="text-[11px] text-slate-400 block">Jarak &amp; Waktu Tempuh</span>
+                  <span className="font-medium text-slate-800">
+                    {currentStudent.distance_km ?? '-'} km • {currentStudent.travel_time_minutes ?? '-'} menit
+                  </span>
+                </div>
+                <div>
+                  <span className="text-[11px] text-slate-400 block">Tinggi / Berat / Lingkar Kepala</span>
+                  <span className="font-medium text-slate-800">
+                    {currentStudent.height_cm ?? '-'} cm / {currentStudent.weight_kg ?? '-'} kg /{' '}
+                    {currentStudent.head_circumference_cm ?? '-'} cm
+                  </span>
+                </div>
+                <div>
+                  <span className="text-[11px] text-slate-400 block">Riwayat Penyakit / Kelainan Fisik</span>
+                  <span className="font-medium text-slate-800">
+                    {currentStudent.medical_history || '-'} • {currentStudent.physical_disability || '-'}
                   </span>
                 </div>
                 <div>
                   <span className="text-[11px] text-slate-400 block">No. Registrasi SPMB</span>
                   <span className="font-mono font-medium text-slate-800">{currentStudent.ppdb_registration_no || '-'}</span>
+                </div>
+                <div className="col-span-2 sm:col-span-3">
+                  <span className="text-[11px] text-slate-400 block">Kegemaran, Cita-Cita &amp; Minat Bakat</span>
+                  <span className="font-medium text-slate-800">
+                    Hobi: {currentStudent.hobby || '-'} • Cita-cita: {currentStudent.aspiration || '-'} • Seni:{' '}
+                    {currentStudent.arts_interest || '-'} • Olahraga: {currentStudent.sports_interest || '-'} • Organisasi:{' '}
+                    {currentStudent.organization_interest || '-'}
+                  </span>
                 </div>
 
                 <div className="col-span-2 sm:col-span-3 border-t border-slate-200 pt-2">
@@ -388,6 +441,22 @@ export function StudentDetailDialog({ isOpen, onClose, student }: StudentDetailD
               </h3>
               <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 p-3 rounded-lg bg-slate-50 border border-slate-100">
                 <div>
+                  <span className="text-[11px] text-slate-400 block">Jenis Pendaftaran</span>
+                  <span className="font-medium text-slate-800">{currentStudent.admission_type || 'Baru'}</span>
+                </div>
+                <div>
+                  <span className="text-[11px] text-slate-400 block">PAUD Formal / Nonformal</span>
+                  <span className="font-medium text-slate-800">
+                    {currentStudent.paud_formal ? 'Ya' : 'Tidak'} / {currentStudent.paud_nonformal ? 'Ya' : 'Tidak'}
+                  </span>
+                </div>
+                <div>
+                  <span className="text-[11px] text-slate-400 block">Lama Belajar SD/MI</span>
+                  <span className="font-medium text-slate-800">
+                    {currentStudent.sd_study_duration_years ? `${currentStudent.sd_study_duration_years} tahun` : '-'}
+                  </span>
+                </div>
+                <div>
                   <span className="text-[11px] text-slate-400 block">Sekolah Asal</span>
                   <span className="font-medium text-slate-800">{currentStudent.origin_school_name || '-'}</span>
                 </div>
@@ -398,9 +467,18 @@ export function StudentDetailDialog({ isOpen, onClose, student }: StudentDetailD
                   </span>
                 </div>
                 <div>
-                  <span className="text-[11px] text-slate-400 block">No. Ijazah / SKHUN</span>
+                  <span className="text-[11px] text-slate-400 block">Kec / Kota / Prov SD</span>
+                  <span className="font-medium text-slate-800">
+                    {[currentStudent.sd_district, currentStudent.sd_city, currentStudent.sd_province]
+                      .filter(Boolean)
+                      .join(', ') || '-'}
+                  </span>
+                </div>
+                <div>
+                  <span className="text-[11px] text-slate-400 block">No. &amp; Tgl Ijazah / SKHUN</span>
                   <span className="font-medium text-slate-800">
                     {currentStudent.ijazah_number || '-'}
+                    {currentStudent.ijazah_date ? ` (${currentStudent.ijazah_date.split('T')[0]})` : ''}
                     {currentStudent.skhun_number ? ` / ${currentStudent.skhun_number}` : ''}
                   </span>
                 </div>
@@ -408,6 +486,16 @@ export function StudentDetailDialog({ isOpen, onClose, student }: StudentDetailD
                   <span className="text-[11px] text-slate-400 block">Alamat Sekolah Asal</span>
                   <span className="font-medium text-slate-800">{currentStudent.origin_school_address || '-'}</span>
                 </div>
+                {currentStudent.admission_type === 'Pindahan' && (
+                  <div className="col-span-2 sm:col-span-3 rounded border border-amber-200 bg-amber-50 p-2 text-[11px] text-amber-900">
+                    <strong>Asal Pindahan:</strong> {currentStudent.transfer_from_school || '-'} (NPSN:{' '}
+                    {currentStudent.transfer_from_npsn || '-'}) —{' '}
+                    {[currentStudent.transfer_from_district, currentStudent.transfer_from_city, currentStudent.transfer_from_province]
+                      .filter(Boolean)
+                      .join(', ') || '-'}
+                    {currentStudent.transfer_reason ? ` | Alasan: ${currentStudent.transfer_reason}` : ''}
+                  </div>
+                )}
                 {currentStudent.previous_academic_scores && (
                   <div className="col-span-2 sm:col-span-3 flex flex-wrap gap-2 pt-1">
                     {Object.entries(currentStudent.previous_academic_scores).map(([k, v]) => (

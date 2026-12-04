@@ -244,11 +244,12 @@ class StudentService
         return DB::transaction(function () use ($data, $request) {
             $status = $data['status'] ?? 'aktif';
 
-            $student = Student::create([
+            $payload = [
                 'school_id' => $data['school_id'] ?? $request->user()?->school_id,
                 'nis' => $data['nis'],
                 'nisn' => $data['nisn'],
                 'nik_enc' => $data['nik'],
+                'kk_number_enc' => $data['kk_number'] ?? null,
                 'full_name' => $data['full_name'],
                 'gender' => $data['gender'],
                 'birth_place' => $data['birth_place'],
@@ -259,7 +260,35 @@ class StudentService
                 'status' => $status,
                 'entry_date' => $data['entry_date'],
                 'program_type' => $data['program_type'] ?? 'reguler',
-            ]);
+            ];
+
+            $optionalFields = [
+                'akta_reg_no', 'nickname', 'special_needs', 'phone', 'whatsapp_number',
+                'email', 'nationality', 'child_order', 'siblings_count', 'siblings_step_count',
+                'siblings_foster_count', 'blood_type', 'orphan_status', 'home_language',
+                'living_with', 'distance_km', 'travel_time_minutes', 'transportation_mode',
+                'medical_history', 'physical_disability', 'height_cm', 'weight_kg',
+                'head_circumference_cm', 'paud_formal', 'paud_nonformal',
+                'rt_rw', 'dusun', 'village', 'district', 'city', 'province', 'postal_code',
+                'ktp_address', 'ktp_rt_rw', 'ktp_dusun', 'ktp_village', 'ktp_district',
+                'ktp_city', 'ktp_province', 'ktp_postal_code',
+                'origin_school_name', 'origin_school_npsn', 'origin_school_address',
+                'sd_district', 'sd_city', 'sd_province', 'sd_study_duration_years',
+                'transfer_from_school', 'transfer_from_npsn', 'transfer_from_district',
+                'transfer_from_city', 'transfer_from_province', 'transfer_reason',
+                'admission_type', 'admission_grade_level',
+                'hobby', 'aspiration', 'arts_interest', 'sports_interest',
+                'organization_interest', 'important_notes',
+                'graduation_year', 'ijazah_number', 'ijazah_date', 'skhun_number',
+            ];
+
+            foreach ($optionalFields as $field) {
+                if (array_key_exists($field, $data)) {
+                    $payload[$field] = $data[$field];
+                }
+            }
+
+            $student = Student::create($payload);
 
             // Initial status history entry
             StudentStatusHistory::create([

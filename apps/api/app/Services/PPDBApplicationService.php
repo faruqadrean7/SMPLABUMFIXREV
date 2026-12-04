@@ -142,10 +142,11 @@ class PPDBApplicationService
             'nis' => $a->nis,
             'program_choice' => $a->program_choice,
             'whatsapp_number' => $a->whatsapp_number,
-            'gender' => $personal['gender'] ?? 'L',
+            'mother_name' => $a->mother_name,
+            'gender' => $a->gender ?? ($personal['gender'] ?? 'L'),
             'birth_place' => $personal['birth_place'] ?? null,
             'birth_date' => $a->birth_date,
-            'nisn' => $personal['nisn'] ?? null,
+            'nisn' => $a->nisn ?? ($personal['nisn'] ?? null),
             'nik' => $a->nik_enc ?: ($personal['nik'] ?? null),
             'school_origin' => $originSchool['school_name'] ?? ($school['origin_school'] ?? ($personal['school_origin'] ?? $a->origin_school)),
             'origin_school' => $a->origin_school,
@@ -183,6 +184,8 @@ class PPDBApplicationService
                     'gender' => $p->gender,
                     'birth_place' => $p->birth_place,
                     'birth_date' => $p->birth_date?->toDateString(),
+                    'religion' => $extra['religion'] ?? null,
+                    'nationality' => $extra['nationality'] ?? 'WNI',
                     'education' => $p->education,
                     'phone' => $p->phone,
                     'whatsapp_number' => $p->whatsapp_number,
@@ -190,7 +193,15 @@ class PPDBApplicationService
                     'occupation' => $p->occupation,
                     'income' => $p->income_range,
                     'income_range' => $p->income_range,
+                    'special_needs' => $extra['special_needs'] ?? null,
                     'address' => $p->address,
+                    'rt_rw' => $extra['rt_rw'] ?? null,
+                    'dusun' => $extra['dusun'] ?? null,
+                    'village' => $extra['village'] ?? null,
+                    'district' => $extra['district'] ?? null,
+                    'city' => $extra['city'] ?? null,
+                    'province' => $extra['province'] ?? null,
+                    'postal_code' => $extra['postal_code'] ?? null,
                     'latitude' => $extra['latitude'] ?? null,
                     'longitude' => $extra['longitude'] ?? null,
                     'domicile_same_as_ktp' => (bool) ($extra['domicile_same_as_ktp'] ?? false),
@@ -550,43 +561,9 @@ class PPDBApplicationService
 
             $oldStatus = $applicant->status;
 
-            // Generate unique official registration number atomically if currently draft (P0-23)
+            // Generate unique official registration number atomically if currently draft (3599-27-01-001)
             if (str_starts_with($applicant->registration_no, 'DFT-')) {
-                $year = Carbon::now()->format('Y');
-                $prefix = "PPDB-{$year}-";
-
-                if (DB::getDriverName() === 'pgsql') {
-                    DB::selectOne('SELECT pg_advisory_xact_lock(?)', [crc32('ppdb_reg_seq:'.$prefix)]);
-                    $row = DB::selectOne(
-                        "SELECT MAX(CAST(SUBSTRING(registration_no FROM ?) AS INTEGER)) AS max_seq
-                         FROM applicants
-                         WHERE registration_no LIKE ? AND SUBSTRING(registration_no FROM ?) ~ '^[0-9]+$'",
-                        [strlen($prefix) + 1, $prefix.'%', strlen($prefix) + 1]
-                    );
-                    $maxSeq = (int) ($row->max_seq ?? 0);
-                } else {
-                    $existingNumbers = Applicant::where('registration_no', 'like', "{$prefix}%")
-                        ->pluck('registration_no');
-
-                    $maxSeq = 0;
-                    foreach ($existingNumbers as $regNum) {
-                        $numStr = substr($regNum, strlen($prefix));
-                        if (is_numeric($numStr) && (int) $numStr > $maxSeq) {
-                            $maxSeq = (int) $numStr;
-                        }
-                    }
-                }
-
-                $seq = $maxSeq + 1;
-                do {
-                    $candidate = sprintf('%s%05d', $prefix, $seq);
-                    $exists = Applicant::where('registration_no', $candidate)->exists();
-                    if (! $exists) {
-                        $applicant->registration_no = $candidate;
-                        break;
-                    }
-                    $seq++;
-                } while ($exists);
+                $applicant->registration_no = PPDBInitialFlowService::generateOfficialRegistrationNo($wave);
             }
 
             $applicant->status = 'submitted';

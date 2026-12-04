@@ -205,6 +205,14 @@ describe('BATCH 3: PPDB End-to-End Remediation & Re-registration Suite', () => {
       expect(screen.getByText(/Jadwal Wawancara/i)).toBeInTheDocument();
       expect(screen.getByText(/Jadwal Resmi SPMB/i)).toBeInTheDocument();
       expect(screen.getByText(/Tahap 3: Daftar Ulang/i)).toBeInTheDocument();
+      expect(screen.getByText(/Nama Panggilan/i)).toBeInTheDocument();
+      expect(screen.getByText(/No\. Registrasi Akta Lahir/i)).toBeInTheDocument();
+      expect(screen.getByText(/Tinggi Badan \(cm\)/i)).toBeInTheDocument();
+      expect(screen.getByText(/Hobi \/ Kegemaran Utama/i)).toBeInTheDocument();
+
+      fireEvent.click(screen.getByRole('button', { name: /3\. Asal Sekolah/i }));
+      expect(screen.getByText(/Pernah PAUD Formal \/ TK \/ RA/i)).toBeInTheDocument();
+      expect(screen.getByText(/Kecamatan SD \/ MI/i)).toBeInTheDocument();
     });
 
     it('menampilkan status resmi peserta didik beserta NIS setelah aktivasi akun selesai', async () => {

@@ -59,7 +59,7 @@ describe('Public HomePage Tests (WEB-HOME-01)', () => {
 
     renderWithClient(<HomePage />);
 
-    const ppdbBtn = screen.getByRole('link', { name: /pendaftaran (ppdb|spmb) 2026\/2027/i });
+    const ppdbBtn = screen.getByRole('link', { name: /pendaftaran (ppdb|spmb) 2027\/2028/i });
     expect(ppdbBtn).toHaveAttribute('href', '/ppdb');
 
     const profilBtn = screen.getByRole('link', { name: /kenali (profil sekolah|sekolah kami)/i });

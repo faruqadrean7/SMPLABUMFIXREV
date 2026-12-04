@@ -339,7 +339,7 @@ class PPDBApplicationTest extends TestCase
             ->assertJsonPath('data.status', 'submitted');
 
         $officialRegNo = $resSubmit->json('data.registration_no');
-        $this->assertStringStartsWith('PPDB-'.Carbon::now()->format('Y').'-', $officialRegNo);
+        $this->assertMatchesRegularExpression('/^3599-\d{2}-\d{2}-\d{3}$/', $officialRegNo);
 
         $this->assertDatabaseHas('applicants', [
             'id' => $applicant->id,
@@ -433,8 +433,6 @@ class PPDBApplicationTest extends TestCase
 
     public function test_be_ppdb_03_submit_sequence_increments_atomically(): void
     {
-        $year = Carbon::now()->format('Y');
-
         // App 1
         $app1 = Applicant::create([
             'wave_id' => $this->activeWave->id,
@@ -469,7 +467,7 @@ class PPDBApplicationTest extends TestCase
         $res2->assertOk();
         $regNo2 = $res2->json('data.registration_no');
 
-        $this->assertEquals("PPDB-{$year}-00001", $regNo1);
-        $this->assertEquals("PPDB-{$year}-00002", $regNo2);
+        $this->assertEquals('3599-27-01-001', $regNo1);
+        $this->assertEquals('3599-27-01-002', $regNo2);
     }
 }

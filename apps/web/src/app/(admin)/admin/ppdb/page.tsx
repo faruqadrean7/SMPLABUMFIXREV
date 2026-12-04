@@ -103,10 +103,11 @@ function PpdbOverview() {
     <div className="space-y-6 p-6">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-bold text-slate-900">Sistem Penerimaan Murid Baru (SPMB)</h1>
+          <h1 className="text-2xl font-bold text-slate-900">Sistem Penerimaan Murid Baru (SPMB) 2027/2028</h1>
           <p className="mt-1 max-w-3xl text-sm text-slate-600">
-            Alur 4 tahap: pendaftaran awal &amp; verifikasi pembayaran → seleksi ujian dan wawancara → daftar ulang &amp;
-            pelengkapan data → aktivasi akun siswa/orang tua dan integrasi master data sekolah.
+            Alur admin 4 tahap (selaras 6 tahap publik): verifikasi pembayaran &amp; akun pendaftaran → seleksi tes akademik
+            &amp; wawancara → verifikasi pengumpulan berkas &amp; daftar ulang → aktivasi master data &amp; pengambilan
+            seragam. Nomor pendaftaran berurutan (<span className="font-mono">3599-27-01-001</span>) sekaligus sebagai nomor daftar ulang.
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
@@ -114,7 +115,7 @@ function PpdbOverview() {
             href="/admin/ppdb/jadwal"
             className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
           >
-            Atur Timeline &amp; Kuota SPMB
+            Atur Jadwal, Kuota &amp; Program
           </Link>
           <Link
             href="/ppdb"
@@ -124,6 +125,17 @@ function PpdbOverview() {
           >
             Buka Portal SPMB Publik
           </Link>
+        </div>
+      </div>
+
+      <div className="grid gap-3 rounded-xl border border-slate-200 bg-slate-50 p-4 text-xs text-slate-700 sm:grid-cols-2">
+        <div>
+          <span className="font-bold text-slate-900 block">Jadwal Gelombang T.A. 2027/2028</span>
+          <span>Gelombang 1 (Januari – Februari 2027) • Gelombang 2 (Maret 2027 – kuota terpenuhi)</span>
+        </div>
+        <div>
+          <span className="font-bold text-slate-900 block">Target Pagu: 256 Siswa (8 Rombel)</span>
+          <span>Reguler 4 kelas (128) • ICP 2 kelas (64) • Tahfiz 2 kelas (64) • Inklusi 4 siswa</span>
         </div>
       </div>
 

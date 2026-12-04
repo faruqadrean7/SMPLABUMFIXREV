@@ -1,7 +1,8 @@
 'use client';
 
-import { FormEvent, useEffect, useState } from 'react';
+import { FormEvent, Suspense, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
+import { useSearchParams } from 'next/navigation';
 import { CopyableVaBox } from '@/features/ppdb/public/copyable-va-box';
 
 interface RegisterResult {
@@ -33,10 +34,20 @@ interface ScheduleInfo {
 
 const FALLBACK_PROGRAMS: ProgramOption[] = [
   { code: 'reguler', label: 'Reguler' },
-  { code: 'tahfidz', label: 'Tahfidz' },
   { code: 'icp', label: 'ICP (International Class Program)' },
+  { code: 'tahfidz', label: 'Tahfiz' },
   { code: 'inklusi', label: 'Inklusi' },
 ];
+
+function normalizeProgramParam(raw: string | null): string | null {
+  if (!raw) return null;
+  const val = raw.trim().toLowerCase();
+  if (val === 'reguler') return 'reguler';
+  if (val === 'icp') return 'icp';
+  if (val === 'tahfidz' || val === 'tahfiz') return 'tahfidz';
+  if (val === 'inklusi') return 'inklusi';
+  return null;
+}
 
 function formatDate(value?: string): string | null {
   if (!value) return null;
@@ -45,12 +56,20 @@ function formatDate(value?: string): string | null {
   return date.toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' });
 }
 
-export default function PpdbInitialRegisterPage() {
+function PpdbInitialRegisterContent() {
+  const searchParams = useSearchParams();
+  const lockedProgram = useMemo(
+    () => normalizeProgramParam(searchParams.get('program')),
+    [searchParams]
+  );
+
   const [fullName, setFullName] = useState('');
-  const [nis, setNis] = useState('');
+  const [gender, setGender] = useState('');
+  const [nisn, setNisn] = useState('');
   const [originSchool, setOriginSchool] = useState('');
-  const [programChoice, setProgramChoice] = useState('reguler');
+  const [programChoice, setProgramChoice] = useState(lockedProgram ?? 'reguler');
   const [whatsappNumber, setWhatsappNumber] = useState('');
+  const [motherName, setMotherName] = useState('');
   const [paymentProof, setPaymentProof] = useState<File | null>(null);
 
   const [programs, setPrograms] = useState<ProgramOption[]>(FALLBACK_PROGRAMS);
@@ -59,6 +78,12 @@ export default function PpdbInitialRegisterPage() {
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<RegisterResult | null>(null);
+
+  useEffect(() => {
+    if (lockedProgram) {
+      setProgramChoice(lockedProgram);
+    }
+  }, [lockedProgram]);
 
   useEffect(() => {
     fetch('/api/v1/public/ppdb/programs', { headers: { Accept: 'application/json' } })
@@ -74,9 +99,21 @@ export default function PpdbInitialRegisterPage() {
       .catch(() => undefined);
   }, []);
 
+  const selectedProgram = programs.find((p) => p.code === programChoice) ?? FALLBACK_PROGRAMS[0];
+
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
     setError(null);
+
+    if (!gender) {
+      setError('Mohon pilih jenis kelamin calon siswa.');
+      return;
+    }
+
+    if (!motherName.trim()) {
+      setError('Mohon isi nama ibu kandung calon siswa.');
+      return;
+    }
 
     if (!paymentProof) {
       setError('Mohon unggah bukti pembayaran formulir pendaftaran.');
@@ -86,11 +123,13 @@ export default function PpdbInitialRegisterPage() {
     setSubmitting(true);
     try {
       const formData = new FormData();
-      formData.append('full_name', fullName);
-      formData.append('nis', nis);
-      formData.append('origin_school', originSchool);
+      formData.append('full_name', fullName.trim().toUpperCase());
+      formData.append('gender', gender);
+      formData.append('nisn', nisn.trim());
+      formData.append('origin_school', originSchool.trim());
       formData.append('program_choice', programChoice);
-      formData.append('whatsapp_number', whatsappNumber);
+      formData.append('whatsapp_number', whatsappNumber.trim());
+      formData.append('mother_name', motherName.trim().toUpperCase());
       formData.append('payment_proof', paymentProof);
 
       const res = await fetch('/api/v1/public/ppdb/initial-register', {
@@ -124,7 +163,9 @@ export default function PpdbInitialRegisterPage() {
             <div className="rounded-xl border border-dashed border-emerald-300 bg-emerald-50 p-4 text-center">
               <p className="text-xs font-medium text-emerald-700">Nomor Pendaftaran Anda</p>
               <p className="mt-1 font-mono text-2xl font-bold tracking-wide text-emerald-900">{result.registration_no}</p>
-              <p className="mt-1 text-[11px] text-emerald-700">Simpan nomor ini — dipakai untuk menanyakan status ke panitia.</p>
+              <p className="mt-1 text-[11px] text-emerald-700">
+                Simpan nomor ini — sekaligus dipakai sebagai nomor daftar ulang dan konfirmasi ke panitia.
+              </p>
             </div>
 
             <div>
@@ -136,7 +177,7 @@ export default function PpdbInitialRegisterPage() {
                 </li>
                 <li className="flex gap-2">
                   <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-slate-900 text-[11px] font-bold text-white">2</span>
-                  Akun dan kata sandi Dashboard Calon Siswa dikirim melalui WhatsApp ke nomor yang Anda daftarkan.
+                  Akun dan kata sandi Dashboard Calon Siswa dikirim melalui WhatsApp ke nomor orang tua yang Anda daftarkan.
                 </li>
                 <li className="flex gap-2">
                   <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-slate-900 text-[11px] font-bold text-white">3</span>
@@ -181,11 +222,11 @@ export default function PpdbInitialRegisterPage() {
         {/* Panel informasi */}
         <aside className="space-y-4">
           <div className="rounded-2xl border bg-white p-5 shadow-sm">
-            <h2 className="text-sm font-bold uppercase tracking-wider text-slate-500">Tahap 1 — Pendaftaran Awal</h2>
+            <h2 className="text-sm font-bold uppercase tracking-wider text-slate-500">Tahap 1 — Akun Pendaftaran</h2>
             <ol className="mt-3 space-y-3 text-xs text-slate-700">
               <li className="flex gap-2">
                 <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[#0A3D62] text-[11px] font-bold text-white">1</span>
-                Lengkapi 5 data calon siswa dan unggah bukti pembayaran formulir.
+                Lengkapi data calon siswa dan unggah bukti pembayaran formulir.
               </li>
               <li className="flex gap-2">
                 <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[#0A3D62] text-[11px] font-bold text-white">2</span>
@@ -193,7 +234,7 @@ export default function PpdbInitialRegisterPage() {
               </li>
               <li className="flex gap-2">
                 <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[#0A3D62] text-[11px] font-bold text-white">3</span>
-                Akun Dashboard Calon Siswa dikirim melalui WhatsApp.
+                Akun Dashboard Calon Siswa dikirim melalui WhatsApp orang tua.
               </li>
             </ol>
           </div>
@@ -220,7 +261,7 @@ export default function PpdbInitialRegisterPage() {
             <h2 className="text-xs font-bold uppercase tracking-wider text-slate-500">Berkas yang diunggah</h2>
             <p className="mt-2 text-xs text-slate-600">
               Bukti pembayaran formulir pendaftaran (foto/scan struk transfer). Format JPG, PNG, atau PDF, maksimal 5 MB.
-              Berkas lain dilengkapi pada tahap daftar ulang.
+              Berkas lain dilengkapi pada tahap pengumpulan berkas dan daftar ulang.
             </p>
           </div>
         </aside>
@@ -234,28 +275,58 @@ export default function PpdbInitialRegisterPage() {
           <form onSubmit={handleSubmit} className="space-y-4">
             <div className="grid gap-4 sm:grid-cols-2">
               <label className="text-sm font-medium text-slate-700 sm:col-span-2">
-                Nama Lengkap <span className="text-rose-500">*</span>
+                <span>
+                  Nama Lengkap <span className="text-rose-500">*</span>{' '}
+                  <span className="text-xs font-semibold text-[#0A3D62]">(gunakan huruf KAPITAL)</span>
+                </span>
                 <input
                   type="text"
                   required
                   value={fullName}
-                  onChange={(e) => setFullName(e.target.value)}
-                  className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-[#0A3D62] focus:outline-none"
-                  placeholder="Contoh: Ahmad Fauzi"
+                  onChange={(e) => setFullName(e.target.value.toUpperCase())}
+                  className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm uppercase focus:border-[#0A3D62] focus:outline-none"
+                  placeholder="CONTOH: AHMAD FAUZI"
                 />
               </label>
 
               <label className="text-sm font-medium text-slate-700">
-                NIS (Nomor Induk Siswa) <span className="text-rose-500">*</span>
-                <input
-                  type="text"
+                Jenis Kelamin <span className="text-rose-500">*</span>
+                <select
                   required
-                  value={nis}
-                  onChange={(e) => setNis(e.target.value)}
+                  value={gender}
+                  onChange={(e) => setGender(e.target.value)}
                   className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-[#0A3D62] focus:outline-none"
-                  placeholder="Masukkan NIS"
-                />
+                >
+                  <option value="">-- Pilih Jenis Kelamin --</option>
+                  <option value="L">Laki-laki</option>
+                  <option value="P">Perempuan</option>
+                </select>
               </label>
+
+              <div className="text-sm font-medium text-slate-700">
+                <label className="block">
+                  NISN (Nomor Induk Siswa Nasional) <span className="text-rose-500">*</span>
+                  <input
+                    type="text"
+                    required
+                    value={nisn}
+                    onChange={(e) => setNisn(e.target.value)}
+                    className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-mono focus:border-[#0A3D62] focus:outline-none"
+                    placeholder="Masukkan NISN"
+                  />
+                </label>
+                <p className="mt-1 text-[11px] font-normal text-slate-500">
+                  Belum tahu NISN?{' '}
+                  <a
+                    href="https://nisn.data.kemdikbud.go.id/index.php/Cindex/formcaribynama"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="font-semibold text-[#0A3D62] underline hover:text-[#C89332]"
+                  >
+                    Cari NISN di Kemendikbud &rarr;
+                  </a>
+                </p>
+              </div>
 
               <label className="text-sm font-medium text-slate-700">
                 Asal Sekolah <span className="text-rose-500">*</span>
@@ -269,47 +340,62 @@ export default function PpdbInitialRegisterPage() {
                 />
               </label>
 
-              <label className="text-sm font-medium text-slate-700">
-                Program yang Dipilih <span className="text-rose-500">*</span>
-                <select
-                  value={programChoice}
-                  onChange={(e) => setProgramChoice(e.target.value)}
-                  className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-[#0A3D62] focus:outline-none"
-                >
-                  {programs.map((p) => {
-                    const rombelInfo = p.rombel_count && p.rombel_count > 0 ? `${p.rombel_count} Rombel` : '';
-                    const quotaInfo =
-                      p.student_quota && p.student_quota > 0 && p.remaining_quota !== null && p.remaining_quota !== undefined
-                        ? `Sisa ${p.remaining_quota}/${p.student_quota} siswa`
-                        : '';
-                    const detail = [rombelInfo, quotaInfo].filter(Boolean).join(' • ');
-                    return (
-                      <option key={p.code} value={p.code}>
-                        {p.label}
-                        {detail ? ` (${detail})` : ''}
-                      </option>
-                    );
-                  })}
-                </select>
-                {(() => {
-                  const selected = programs.find((p) => p.code === programChoice);
-                  if (!selected || (!selected.rombel_count && !selected.student_quota)) return null;
-                  return (
-                    <span className="mt-1 block text-[11px] font-medium text-[#0A3D62]">
-                      {selected.rombel_count && selected.rombel_count > 0 ? `${selected.rombel_count} Kelas Rombel` : ''}
-                      {selected.rombel_count && selected.student_quota ? ' • ' : ''}
-                      {selected.student_quota && selected.student_quota > 0 && selected.remaining_quota !== null && selected.remaining_quota !== undefined
-                        ? selected.remaining_quota === 0
-                          ? `Kuota program penuh (${selected.student_quota} siswa)`
-                          : `Tersisa ${selected.remaining_quota} dari ${selected.student_quota} kuota siswa`
-                        : ''}
+              <div className="text-sm font-medium text-slate-700">
+                <span>
+                  Program yang Dipilih <span className="text-rose-500">*</span>
+                </span>
+                {lockedProgram ? (
+                  <div className="mt-1 flex items-center justify-between gap-2 rounded-lg border border-[#C8DFEE] bg-[#F4F9FD] px-3 py-2">
+                    <span className="text-sm font-bold text-[#062940]">
+                      {selectedProgram?.label || lockedProgram}
                     </span>
-                  );
-                })()}
-              </label>
+                    <Link
+                      href="/ppdb#program-pendaftaran"
+                      className="text-[11px] font-semibold text-[#0A3D62] hover:underline shrink-0"
+                    >
+                      Ubah program
+                    </Link>
+                  </div>
+                ) : (
+                  <select
+                    value={programChoice}
+                    onChange={(e) => setProgramChoice(e.target.value)}
+                    className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-[#0A3D62] focus:outline-none"
+                  >
+                    {programs.map((p) => {
+                      const rombelInfo = p.rombel_count && p.rombel_count > 0 ? `${p.rombel_count} Rombel` : '';
+                      const quotaInfo =
+                        p.student_quota && p.student_quota > 0 && p.remaining_quota !== null && p.remaining_quota !== undefined
+                          ? `Sisa ${p.remaining_quota}/${p.student_quota} siswa`
+                          : '';
+                      const detail = [rombelInfo, quotaInfo].filter(Boolean).join(' • ');
+                      return (
+                        <option key={p.code} value={p.code}>
+                          {p.label}
+                          {detail ? ` (${detail})` : ''}
+                        </option>
+                      );
+                    })}
+                  </select>
+                )}
+                {selectedProgram && (selectedProgram.rombel_count || selectedProgram.student_quota) ? (
+                  <span className="mt-1 block text-[11px] font-medium text-[#0A3D62]">
+                    {selectedProgram.rombel_count && selectedProgram.rombel_count > 0 ? `${selectedProgram.rombel_count} Kelas Rombel` : ''}
+                    {selectedProgram.rombel_count && selectedProgram.student_quota ? ' • ' : ''}
+                    {selectedProgram.student_quota &&
+                    selectedProgram.student_quota > 0 &&
+                    selectedProgram.remaining_quota !== null &&
+                    selectedProgram.remaining_quota !== undefined
+                      ? selectedProgram.remaining_quota === 0
+                        ? `Kuota program penuh (${selectedProgram.student_quota} siswa)`
+                        : `Tersisa ${selectedProgram.remaining_quota} dari ${selectedProgram.student_quota} kuota siswa`
+                      : ''}
+                  </span>
+                ) : null}
+              </div>
 
               <label className="text-sm font-medium text-slate-700">
-                Nomor HP / WhatsApp <span className="text-rose-500">*</span>
+                Nomor HP / WhatsApp Ortu Aktif <span className="text-rose-500">*</span>
                 <input
                   type="tel"
                   required
@@ -319,8 +405,20 @@ export default function PpdbInitialRegisterPage() {
                   placeholder="Contoh: 081234567890"
                 />
                 <span className="mt-1 block text-[11px] font-normal text-slate-500">
-                  Akun dan kata sandi akan dikirim ke nomor WhatsApp ini.
+                  Akun dan kata sandi akan dikirim ke nomor WhatsApp orang tua ini.
                 </span>
+              </label>
+
+              <label className="text-sm font-medium text-slate-700">
+                Nama Ibu Kandung <span className="text-rose-500">*</span>
+                <input
+                  type="text"
+                  required
+                  value={motherName}
+                  onChange={(e) => setMotherName(e.target.value.toUpperCase())}
+                  className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm uppercase focus:border-[#0A3D62] focus:outline-none"
+                  placeholder="CONTOH: SITI AMINAH"
+                />
               </label>
             </div>
 
@@ -362,5 +460,19 @@ export default function PpdbInitialRegisterPage() {
         </div>
       </div>
     </div>
+  );
+}
+
+export default function PpdbInitialRegisterPage() {
+  return (
+    <Suspense
+      fallback={
+        <div className="mx-auto w-full max-w-6xl px-4 py-10 sm:px-8 text-sm text-slate-500">
+          Memuat formulir pendaftaran SPMB...
+        </div>
+      }
+    >
+      <PpdbInitialRegisterContent />
+    </Suspense>
   );
 }

@@ -69,7 +69,7 @@ export default function PPDBLoginPage() {
       if (code === 'INVALID_CREDENTIALS' || err.response?.status === 401) {
         setErrorMessage('Kredensial tidak sesuai. Periksa kembali email/nomor registrasi dan kata sandi Anda.');
       } else if (code === 'ACCOUNT_INACTIVE' || err.response?.status === 403) {
-        setErrorMessage('Akun pendaftar ini belum aktif atau belum diverifikasi OTP. Silakan lakukan verifikasi.');
+        setErrorMessage('Akun pendaftar ini belum aktif. Pastikan pembayaran formulir sudah diverifikasi panitia SPMB.');
       } else if (code === 'RATE_LIMITED' || err.response?.status === 429) {
         setErrorMessage('Terlalu banyak percobaan masuk yang gagal. Silakan tunggu beberapa saat sebelum mencoba kembali.');
       } else {
@@ -96,7 +96,7 @@ export default function PPDBLoginPage() {
             Masuk Akun Pendaftar
           </h1>
           <p className="mt-2 text-xs sm:text-sm text-slate-600">
-            Akses dashboard pendaftar, lengkapi formulir bertahap, pantau verifikasi berkas, dan cetak kartu tanda peserta.
+            Akses dashboard calon siswa, pantau jadwal tes akademik &amp; wawancara, hasil seleksi, dan lengkapi data daftar ulang.
           </p>
         </div>
 
@@ -122,7 +122,7 @@ export default function PPDBLoginPage() {
                 <UserCheck className="absolute left-3.5 top-3 h-4 w-4 text-slate-400" />
                 <Input
                   type="text"
-                  placeholder="Contoh: REG-2026-0001 atau email Anda"
+                  placeholder="Contoh: 3599-27-01-001 atau email Anda"
                   value={identifier}
                   onChange={(e) => setIdentifier(e.target.value)}
                   className="pl-10 text-sm"
@@ -130,7 +130,7 @@ export default function PPDBLoginPage() {
                 />
               </div>
               <p className="text-[11px] text-slate-500 mt-1">
-                Bisa menggunakan email pendaftaran, nomor HP, atau nomor registrasi resmi.
+                Bisa menggunakan email pendaftaran, nomor WhatsApp, atau nomor pendaftaran (3599-27-01-xxx).
               </p>
             </div>
 
@@ -177,9 +177,9 @@ export default function PPDBLoginPage() {
           {/* Opsi Tambahan */}
           <div className="mt-6 pt-5 border-t border-slate-100 space-y-3 text-center">
             <p className="text-xs text-slate-600">
-              Belum mendaftarkan akun calon siswa?{' '}
-              <Link href="/ppdb/daftar" className="text-brand-blue font-semibold hover:underline">
-                Daftar Akun Baru Sekarang
+              Belum mendaftar SPMB?{' '}
+              <Link href="/ppdb#program-pendaftaran" className="text-brand-blue font-semibold hover:underline">
+                Pilih Program &amp; Daftar Sekarang
               </Link>
             </p>
 

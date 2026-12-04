@@ -23,84 +23,41 @@ beforeAll(() => {
   }
 });
 
-describe('SPMB Timeline, Countdown & Remaining Quota (SpmbTimelineCard)', () => {
-  it('menampilkan countdown menuju hari masa pendaftaran saat tanggal sekarang sebelum tanggal buka', () => {
-    const nowMs = Date.parse('2026-04-28T10:00:00+07:00');
-    const state = resolveRegistrationCountdown('2026-05-01', '2026-05-30', nowMs);
-
-    expect(state.phase).toBe('upcoming');
-    expect(state.badgeLabel).toBe('Pendaftaran Segera Dibuka');
-    expect(state.headline).toBe('Hitung Mundur Menuju Hari Masa Pendaftaran');
-    expect(state.countdown).toEqual({
-      days: 2,
-      hours: 14,
-      minutes: 0,
-      seconds: 0,
-    });
-  });
-
-  it('menampilkan countdown menuju akhir pendaftaran saat berada di dalam masa pendaftaran', () => {
-    const nowMs = Date.parse('2026-05-15T12:30:00+07:00');
-    const state = resolveRegistrationCountdown('2026-05-01', '2026-05-30', nowMs);
+describe('SPMB Wave Schedule, Quota & Program Cards', () => {
+  it('tetap menyediakan helper resolveRegistrationCountdown untuk status badge gelombang', () => {
+    const nowMs = Date.parse('2027-01-15T12:30:00+07:00');
+    const state = resolveRegistrationCountdown('2027-01-01', '2027-02-28', nowMs);
 
     expect(state.phase).toBe('open');
     expect(state.badgeLabel).toBe('Pendaftaran Sedang Dibuka');
-    expect(state.headline).toBe('Hitung Mundur Menuju Akhir Pendaftaran');
-    expect(state.countdown).toEqual({
-      days: 15,
-      hours: 11,
-      minutes: 29,
-      seconds: 59,
-    });
   });
 
-  it('merender tanggal timeline dari Admin Timeline SPMB beserta sisa kuota penerimaan', () => {
-    const schedule: PublicSpmbSchedule = {
-      academic_year: '2026/2027',
-      wave_name: 'Gelombang 1 - Reguler & Prestasi',
-      registration_start: '2026-05-01',
-      registration_end: '2026-05-30',
-      verification_start: '2026-06-01',
-      verification_end: '2026-06-03',
-      announcement_date: '2026-06-05',
-      re_registration_start: '2026-06-08',
-      re_registration_end: '2026-06-12',
-      is_published: true,
-      has_schedule: true,
-      server_now: '2026-05-10T08:00:00+07:00',
-      quota_summary: {
-        total_quota: 120,
-        track_quota_total: 120,
-        system_filled_quota: 35,
-        offline_filled_quota: 5,
-        filled_quota: 40,
-        remaining_quota: 80,
-        source: 'timeline_setting',
-      },
-    };
+  it('menampilkan ringkasan jadwal Gelombang 1 & 2 serta kuota default 256 siswa / 8 rombel tanpa countdown atau 4 kotak tanggal', () => {
+    render(<SpmbTimelineCard schedule={null} activeWave={null} />);
 
-    render(<SpmbTimelineCard schedule={schedule} activeWave={null} />);
+    expect(screen.getByText('Pendaftaran SPMB 2027/2028')).toBeInTheDocument();
+    expect(screen.getByText('Jadwal Pendaftaran PPDB 2027')).toBeInTheDocument();
+    expect(screen.getByText('Januari – Februari 2027')).toBeInTheDocument();
+    expect(screen.getByText('Maret 2027 – Kuota Terpenuhi')).toBeInTheDocument();
+    expect(screen.getByText('256')).toBeInTheDocument();
+    expect(screen.getByText('Total 8 Kelas Rombel')).toBeInTheDocument();
+    expect(screen.getByText('4 Kelas')).toBeInTheDocument();
+    expect(screen.getByText('Bagian dari kuota Reguler')).toBeInTheDocument();
 
-    expect(screen.getByText('Gelombang 1 - Reguler & Prestasi')).toBeInTheDocument();
-    expect(screen.getByText('Pendaftaran Sedang Dibuka')).toBeInTheDocument();
-    expect(screen.getByText('Hitung Mundur Menuju Akhir Pendaftaran')).toBeInTheDocument();
-    expect(screen.getByText('80')).toBeInTheDocument();
-    expect(screen.getByText(/Kursi Tersisa/i)).toBeInTheDocument();
-    expect(screen.getByText(/Terisi/i)).toBeInTheDocument();
-    expect(screen.getByText(/1 Mei 2026 – 30 Mei 2026/i)).toBeInTheDocument();
-    expect(screen.getByText(/1 Juni 2026 – 3 Juni 2026/i)).toBeInTheDocument();
-    expect(screen.getByText(/5 Juni 2026/i)).toBeInTheDocument();
-    expect(screen.getByText(/8 Juni 2026 – 12 Juni 2026/i)).toBeInTheDocument();
+    expect(screen.queryByTestId('spmb-countdown-panel')).not.toBeInTheDocument();
+    expect(screen.queryByText(/Masa Pendaftaran/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Verifikasi Berkas/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Pengumuman Kelulusan/i)).not.toBeInTheDocument();
   });
 
-  it('menampilkan status Kuota Penuh saat remaining_quota = 0 dan Masa Pendaftaran Ditutup saat melewati batas akhir', () => {
+  it('merender kuota live dari Admin Timeline SPMB beserta status Kuota Penuh saat remaining_quota = 0', () => {
     const schedule: PublicSpmbSchedule = {
       wave_name: 'Gelombang Khusus',
-      registration_start: '2026-05-01',
-      registration_end: '2026-05-10',
+      registration_start: '2027-01-01',
+      registration_end: '2027-02-10',
       is_published: true,
       has_schedule: true,
-      server_now: '2026-05-12T08:00:00+07:00',
+      server_now: '2027-02-12T08:00:00+07:00',
       quota_summary: {
         total_quota: 50,
         track_quota_total: 50,
@@ -118,94 +75,33 @@ describe('SPMB Timeline, Countdown & Remaining Quota (SpmbTimelineCard)', () => 
     expect(screen.getByText('Kuota Penuh')).toBeInTheDocument();
   });
 
-  it('merender alur pendaftaran dan jalur bergambar sesuai pengaturan admin Timeline SPMB', () => {
-    const customSchedule: PublicSpmbSchedule = {
-      flow_title: 'Alur Pendaftaran — 3 Langkah',
-      flow_subtitle: 'Alur khusus gelombang akselerasi.',
-      flow_steps: [
-        { step: '01', icon: 'FileText', title: 'Registrasi Daring', desc: 'Isi biodata' },
-        { step: '02', icon: 'Users', title: 'Wawancara', desc: 'Sesi tatap muka' },
-        { step: '03', icon: 'GraduationCap', title: 'Daftar Ulang', desc: 'Verifikasi final' },
-      ],
-      track_cards: [
-        {
-          code: 'ICP',
-          title: 'Jalur ICP Khusus',
-          quota_label: 'Kuota 32 Kursi',
-          description: 'Kelas internasional Cambridge.',
-          highlights: ['Bilingual Class', 'Sertifikasi Cambridge'],
-          image_url: '/images/news-lesson-study.jpg',
-          accent: 'teal',
-          cta_label: 'Daftar ICP',
-        },
-      ],
-    };
-
+  it('merender 6 tahap alur pendaftaran bawaan dan 4 program dengan tombol DAFTAR mengarah ke ?program=', () => {
     render(
       <>
-        <SpmbFlowSection schedule={customSchedule} />
-        <SpmbTracksSection schedule={customSchedule} />
+        <SpmbFlowSection schedule={null} />
+        <SpmbTracksSection schedule={null} />
       </>
     );
 
-    expect(screen.getByText('Alur Pendaftaran — 3 Langkah')).toBeInTheDocument();
-    expect(screen.getByText('Registrasi Daring')).toBeInTheDocument();
-    expect(screen.getByText('Jalur ICP Khusus')).toBeInTheDocument();
-    expect(screen.getByText('Kuota 32 Kursi')).toBeInTheDocument();
-    expect(screen.getByText('Bilingual Class')).toBeInTheDocument();
-    const img = screen.getByRole('img', { name: 'Jalur ICP Khusus' });
-    expect(img).toHaveAttribute('src', '/images/news-lesson-study.jpg');
-  });
+    expect(screen.getByText('Alur Pendaftaran — 6 Tahap')).toBeInTheDocument();
+    expect(screen.getByText('Akun Pendaftaran')).toBeInTheDocument();
+    expect(screen.getByText('Pengumpulan Berkas')).toBeInTheDocument();
+    expect(screen.getByText('Pengambilan Seragam')).toBeInTheDocument();
+    expect(screen.queryByText('Aktivasi Akun Resmi')).not.toBeInTheDocument();
 
-  it('menampilkan rincian kuota tiap program lengkap dengan jumlah siswa dan kelas rombel', () => {
-    const scheduleWithPrograms: PublicSpmbSchedule = {
-      wave_name: 'Gelombang 1 - Reguler & Program Khusus',
-      registration_start: '2026-05-01',
-      registration_end: '2026-05-30',
-      is_published: true,
-      has_schedule: true,
-      server_now: '2026-05-10T08:00:00+07:00',
-      quota_summary: {
-        total_quota: 168,
-        total_rombel: 6,
-        track_quota_total: 168,
-        system_filled_quota: 2,
-        offline_filled_quota: 0,
-        filled_quota: 2,
-        remaining_quota: 166,
-        source: 'program_quotas',
-      },
-      program_quotas_summary: [
-        {
-          code: 'reguler',
-          label: 'Reguler',
-          rombel_count: 4,
-          student_quota: 120,
-          system_filled_quota: 1,
-          offline_filled_quota: 0,
-          filled_quota: 1,
-          remaining_quota: 119,
-        },
-        {
-          code: 'icp',
-          label: 'ICP (International Class Program)',
-          rombel_count: 2,
-          student_quota: 48,
-          system_filled_quota: 1,
-          offline_filled_quota: 0,
-          filled_quota: 1,
-          remaining_quota: 47,
-        },
-      ],
-    };
+    expect(screen.getByRole('heading', { level: 2, name: 'Program' })).toBeInTheDocument();
+    expect(screen.getByText('Pilih program yang sesuai dengan potensi dan prestasi terbaikmu.')).toBeInTheDocument();
+    expect(screen.getByText('Program Reguler')).toBeInTheDocument();
+    expect(screen.getByText('Program ICP')).toBeInTheDocument();
+    expect(screen.getByText('Program Tahfiz')).toBeInTheDocument();
+    expect(screen.getByText('Program Inklusi')).toBeInTheDocument();
 
-    render(<SpmbTimelineCard schedule={scheduleWithPrograms} activeWave={null} />);
-
-    expect(screen.getByText('Total 6 Kelas Rombel')).toBeInTheDocument();
-    expect(screen.getByText('4 Rombel')).toBeInTheDocument();
-    expect(screen.getByText('2 Rombel')).toBeInTheDocument();
-    expect(screen.getByText(/119/)).toBeInTheDocument();
-    expect(screen.getByText(/47/)).toBeInTheDocument();
+    const daftarLinks = screen.getAllByRole('link', { name: 'DAFTAR' });
+    expect(daftarLinks).toHaveLength(4);
+    expect(daftarLinks[0]).toHaveAttribute('href', '/ppdb/daftar?program=reguler');
+    expect(daftarLinks[1]).toHaveAttribute('href', '/ppdb/daftar?program=icp');
+    expect(daftarLinks[2]).toHaveAttribute('href', '/ppdb/daftar?program=tahfidz');
+    expect(daftarLinks[3]).toHaveAttribute('href', '/ppdb/daftar?program=inklusi');
   });
 
   it('menampilkan kolom nomor Virtual Account yang dapat disalin ke clipboard', async () => {
@@ -218,20 +114,20 @@ describe('SPMB Timeline, Countdown & Remaining Quota (SpmbTimelineCard)', () => 
     render(
       <CopyableVaBox
         bankName="Bank Jatim Virtual Account"
-        vaNumber="88100020260001"
+        vaNumber="88100020270001"
         accountName="SMP Laboratorium UM"
         feeNote="Rp 150.000"
       />
     );
 
-    expect(screen.getByDisplayValue('88100020260001')).toBeInTheDocument();
+    expect(screen.getByDisplayValue('88100020270001')).toBeInTheDocument();
     expect(screen.getByText('Bank Jatim Virtual Account')).toBeInTheDocument();
     expect(screen.getByText('SMP Laboratorium UM')).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: /Salin Nomor/i }));
 
     await waitFor(() => {
-      expect(writeTextMock).toHaveBeenCalledWith('88100020260001');
+      expect(writeTextMock).toHaveBeenCalledWith('88100020270001');
       expect(screen.getByText('Tersalin')).toBeInTheDocument();
     });
   });

@@ -146,7 +146,7 @@ export default function PublicPPDBPage() {
 
               {/* Badge Pill Emas Persis Referensi */}
               <div className="inline-flex items-center gap-2 bg-[#C89332] text-white text-xs font-semibold px-4 py-1.5 rounded-full w-fit shadow-2xs">
-                <span>Sistem Penerimaan Murid Baru – T.A. 2026/2027</span>
+                <span>Sistem Penerimaan Murid Baru – T.A. 2027/2028</span>
               </div>
 
               <div>
@@ -168,13 +168,13 @@ export default function PublicPPDBPage() {
 
               {/* 3 Tombol Aksi Hero Persis Referensi */}
               <div className="flex flex-wrap items-center gap-3 pt-1">
-                <Link
-                  href="/ppdb/daftar"
+                <a
+                  href="#program-pendaftaran"
                   className="inline-flex items-center gap-2 bg-[#C89332] hover:bg-[#B57C23] text-white font-bold text-xs sm:text-sm px-5 py-2.5 rounded-xl shadow-xs transition-all focus:outline-none focus:ring-2 focus:ring-white"
                 >
                   <span>Daftar Akun Calon Siswa</span>
                   <ArrowRight className="w-4 h-4" aria-hidden="true" />
-                </Link>
+                </a>
                 <Link
                   href="/ppdb/masuk"
                   className="inline-flex items-center gap-2 bg-[#062940] hover:bg-white/10 border border-white/30 text-white font-semibold text-xs sm:text-sm px-4 py-2.5 rounded-xl transition-all focus:outline-none focus:ring-2 focus:ring-[#C89332]"
@@ -270,7 +270,7 @@ export default function PublicPPDBPage() {
                         <input
                           id="reg-no-input"
                           type="text"
-                          placeholder="REG-202610-xxxx"
+                          placeholder="3599-27-01-001"
                           value={searchRegNo}
                           onChange={(e) => setSearchRegNo(e.target.value)}
                           disabled={isChecking}

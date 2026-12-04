@@ -30,12 +30,22 @@ interface ApplicantParentDetail {
   phone?: string | null;
   whatsapp_number?: string | null;
   email?: string | null;
+  religion?: string | null;
+  nationality?: string | null;
+  special_needs?: string | null;
   ktp_address?: string | null;
   ktp_latitude?: string | null;
   ktp_longitude?: string | null;
   domicile_same_as_ktp?: boolean;
   domicile_same_as_father?: boolean;
   address?: string | null;
+  rt_rw?: string | null;
+  dusun?: string | null;
+  village?: string | null;
+  district?: string | null;
+  city?: string | null;
+  province?: string | null;
+  postal_code?: string | null;
   latitude?: string | null;
   longitude?: string | null;
   work_address?: string | null;
@@ -75,7 +85,7 @@ interface ApplicantDetailData {
   origin_school?: string | null;
   step_data?: {
     personal?: Record<string, string | number | boolean | null | undefined>;
-    origin_school?: Record<string, string | number | null | undefined>;
+    origin_school?: Record<string, string | number | boolean | null | undefined>;
     grades?: Record<string, string | number | null | undefined>;
   };
   parents?: ApplicantParentDetail[];
@@ -87,10 +97,13 @@ interface ApplicantItem {
   id: string;
   registration_no: string;
   full_name: string;
+  gender?: string | null;
   nis?: string | null;
+  nisn?: string | null;
   origin_school?: string | null;
   program_choice?: string | null;
   whatsapp_number?: string | null;
+  mother_name?: string | null;
   status: string;
   payment_status?: string | null;
   payment_reject_reason?: string | null;
@@ -200,7 +213,7 @@ const MODE_META: Record<WorkspaceMode, { title: string; description: string; sta
 
 const PROGRAM_LABELS: Record<string, string> = {
   reguler: 'Reguler',
-  tahfidz: 'Tahfidz',
+  tahfidz: 'Tahfiz',
   icp: 'ICP',
   inklusi: 'Inklusi',
 };
@@ -402,7 +415,7 @@ export function PpdbAdminWorkspace({ mode = 'all' }: { mode?: WorkspaceMode }) {
     const q = searchQuery.trim().toLowerCase();
     return applicants.filter((item) => {
       if (q) {
-        const hay = `${item.full_name} ${item.registration_no} ${item.nis ?? ''} ${item.origin_school ?? ''} ${item.whatsapp_number ?? ''}`.toLowerCase();
+        const hay = `${item.full_name} ${item.registration_no} ${item.nisn ?? ''} ${item.nis ?? ''} ${item.origin_school ?? ''} ${item.whatsapp_number ?? ''} ${item.mother_name ?? ''}`.toLowerCase();
         if (!hay.includes(q)) return false;
       }
       if (focused) return true;
@@ -700,7 +713,7 @@ export function PpdbAdminWorkspace({ mode = 'all' }: { mode?: WorkspaceMode }) {
           type="search"
           value={searchQuery}
           onChange={(e) => setSearchQuery(e.target.value)}
-          placeholder="Cari nama, no. pendaftaran, NIS, sekolah..."
+          placeholder="Cari nama, no. 3599-..., NISN, sekolah..."
           className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs sm:w-72"
         />
       </div>
@@ -837,9 +850,21 @@ export function PpdbAdminWorkspace({ mode = 'all' }: { mode?: WorkspaceMode }) {
                 return (
                   <tr key={item.id} className="hover:bg-slate-50">
                     <td className="px-4 py-3">
-                      <div className="font-semibold text-slate-900">{item.full_name}</div>
-                      <div className="font-mono text-xs text-slate-500">{item.registration_no} • NIS: {item.nis ?? '-'}</div>
-                      <div className="text-[11px] text-slate-500">WA: {item.whatsapp_number ?? '-'}</div>
+                      <div className="font-semibold text-slate-900">
+                        {item.full_name}
+                        {item.gender && (
+                          <span className="ml-1.5 rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-semibold text-slate-600">
+                            {item.gender === 'P' ? 'P' : 'L'}
+                          </span>
+                        )}
+                      </div>
+                      <div className="font-mono text-xs text-slate-500">
+                        {item.registration_no} • NISN: {item.nisn ?? item.nis ?? '-'}
+                      </div>
+                      <div className="text-[11px] text-slate-500">
+                        WA Ortu: {item.whatsapp_number ?? '-'}
+                        {item.mother_name ? ` • Ibu: ${item.mother_name}` : ''}
+                      </div>
                     </td>
                     <td className="px-4 py-3">
                       <div className="font-medium text-slate-800">{PROGRAM_LABELS[item.program_choice ?? ''] ?? item.program_choice ?? '-'}</div>
@@ -965,8 +990,10 @@ export function PpdbAdminWorkspace({ mode = 'all' }: { mode?: WorkspaceMode }) {
 
             <div className="grid grid-cols-2 gap-2 rounded-lg border bg-slate-50 p-3 text-xs">
               <div><span className="text-slate-400 block">Asal Sekolah</span><strong>{verifyingPayment.origin_school ?? '-'}</strong></div>
-              <div><span className="text-slate-400 block">WhatsApp</span><strong>{verifyingPayment.whatsapp_number ?? '-'}</strong></div>
-              <div><span className="text-slate-400 block">NIS</span><strong>{verifyingPayment.nis ?? '-'}</strong></div>
+              <div><span className="text-slate-400 block">WhatsApp Ortu</span><strong>{verifyingPayment.whatsapp_number ?? '-'}</strong></div>
+              <div><span className="text-slate-400 block">NISN</span><strong className="font-mono">{verifyingPayment.nisn ?? verifyingPayment.nis ?? '-'}</strong></div>
+              <div><span className="text-slate-400 block">Jenis Kelamin</span><strong>{verifyingPayment.gender === 'P' ? 'Perempuan' : verifyingPayment.gender === 'L' ? 'Laki-laki' : '-'}</strong></div>
+              <div><span className="text-slate-400 block">Nama Ibu Kandung</span><strong>{verifyingPayment.mother_name ?? '-'}</strong></div>
               <div><span className="text-slate-400 block">Status Pembayaran</span><strong className="uppercase">{verifyingPayment.payment_status ?? 'pending'}</strong></div>
             </div>
 
@@ -1265,16 +1292,25 @@ export function PpdbAdminWorkspace({ mode = 'all' }: { mode?: WorkspaceMode }) {
               <div className="rounded-xl border border-slate-200 bg-slate-50 p-4 space-y-3 text-xs">
                 <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
                   <div><span className="text-slate-400 block">Nama Lengkap</span><strong className="text-slate-900">{String(personal.full_name || reRegDetail?.full_name || '-')}</strong></div>
+                  <div><span className="text-slate-400 block">Nama Panggilan</span><strong className="text-slate-900">{String(personal.nickname || '-')}</strong></div>
                   <div><span className="text-slate-400 block">NIK Siswa</span><strong className="font-mono text-slate-900">{String(personal.nik || reRegDetail?.nik || '-')}</strong></div>
                   <div><span className="text-slate-400 block">No. KK</span><strong className="font-mono text-slate-900">{String(personal.kk_number || '-')}</strong></div>
+                  <div><span className="text-slate-400 block">No. Reg. Akta Lahir</span><strong className="font-mono text-slate-900">{String(personal.akta_reg_no || '-')}</strong></div>
                   <div><span className="text-slate-400 block">NISN</span><strong className="font-mono text-slate-900">{String(personal.nisn || reRegDetail?.nisn || '-')}</strong></div>
                   <div><span className="text-slate-400 block">Jenis Kelamin</span><strong className="text-slate-900">{personal.gender === 'P' ? 'Perempuan' : 'Laki-laki'}</strong></div>
-                  <div><span className="text-slate-400 block">Agama</span><strong className="text-slate-900">{String(personal.religion || '-')}</strong></div>
+                  <div><span className="text-slate-400 block">Agama / Kewarganegaraan</span><strong className="text-slate-900">{String(personal.religion || '-')} • {String(personal.nationality || 'WNI')}</strong></div>
                   <div><span className="text-slate-400 block">Tempat, Tanggal Lahir</span><strong className="text-slate-900">{String(personal.birth_place || '-')}, {String(personal.birth_date || '-')}</strong></div>
                   <div><span className="text-slate-400 block">No. WhatsApp Siswa</span><strong className="font-mono text-slate-900">{String(personal.whatsapp_number || verifyingReReg.whatsapp_number || '-')}</strong></div>
                   <div><span className="text-slate-400 block">Email Siswa</span><strong className="text-slate-900">{String(personal.email || '-')}</strong></div>
-                  <div><span className="text-slate-400 block">Anak ke- / Saudara</span><strong className="text-slate-900">{String(personal.child_order ?? '-')} dari {String(personal.siblings_count ?? '-')}</strong></div>
+                  <div><span className="text-slate-400 block">Berkebutuhan Khusus</span><strong className="text-slate-900">{String(personal.special_needs || 'Tidak Ada')}</strong></div>
+                  <div><span className="text-slate-400 block">Gol. Darah / Status Yatim</span><strong className="text-slate-900">{String(personal.blood_type || '-')} • {String(personal.orphan_status || 'Tidak')}</strong></div>
+                  <div><span className="text-slate-400 block">Anak ke- / Saudara (Kandung/Tiri/Angkat)</span><strong className="text-slate-900">{String(personal.child_order ?? '-')} / {String(personal.siblings_count ?? '0')} • {String(personal.siblings_step_count ?? '0')} • {String(personal.siblings_foster_count ?? '0')}</strong></div>
+                  <div><span className="text-slate-400 block">Bahasa di Rumah</span><strong className="text-slate-900">{String(personal.home_language || '-')}</strong></div>
                   <div><span className="text-slate-400 block">Tinggal Bersama</span><strong className="text-slate-900">{String(personal.living_with || '-')}</strong></div>
+                  <div><span className="text-slate-400 block">Jarak / Waktu Tempuh / Transportasi</span><strong className="text-slate-900">{String(personal.distance_km ?? '-')} km • {String(personal.travel_time_minutes ?? '-')} mnt • {String(personal.transportation_mode || '-')}</strong></div>
+                  <div><span className="text-slate-400 block">Tinggi / Berat / Lingkar Kepala</span><strong className="text-slate-900">{String(personal.height_cm ?? '-')} cm / {String(personal.weight_kg ?? '-')} kg / {String(personal.head_circumference_cm ?? '-')} cm</strong></div>
+                  <div><span className="text-slate-400 block">Riwayat Penyakit / Kelainan Jasmani</span><strong className="text-slate-900">{String(personal.medical_history || '-')} • {String(personal.physical_disability || '-')}</strong></div>
+                  <div className="col-span-2 sm:col-span-3"><span className="text-slate-400 block">Hobi / Cita-cita / Minat (Seni, Olahraga, Organisasi)</span><strong className="text-slate-900">{String(personal.hobby || '-')} • {String(personal.aspiration || '-')} • Seni: {String(personal.arts_interest || '-')} • Olahraga: {String(personal.sports_interest || '-')} • Organisasi: {String(personal.organization_interest || '-')}</strong></div>
                 </div>
                 <div className="border-t border-slate-200 pt-2.5">
                   <div className="flex flex-wrap items-center justify-between gap-2">
@@ -1290,7 +1326,10 @@ export function PpdbAdminWorkspace({ mode = 'all' }: { mode?: WorkspaceMode }) {
                       </a>
                     )}
                   </div>
-                  <p className="mt-0.5 font-medium text-slate-900">{ktpFullAddr || '-'}</p>
+                  <p className="mt-0.5 font-medium text-slate-900">
+                    {ktpFullAddr || '-'}
+                    {personal.ktp_dusun ? ` (Dusun: ${String(personal.ktp_dusun)})` : ''}
+                  </p>
                 </div>
                 <div className="border-t border-slate-200 pt-2.5">
                   <div className="flex flex-wrap items-center justify-between gap-2">
@@ -1308,7 +1347,10 @@ export function PpdbAdminWorkspace({ mode = 'all' }: { mode?: WorkspaceMode }) {
                       </a>
                     )}
                   </div>
-                  <p className="mt-0.5 font-medium text-slate-900">{domFullAddr || '-'}</p>
+                  <p className="mt-0.5 font-medium text-slate-900">
+                    {domFullAddr || '-'}
+                    {personal.dusun ? ` (Dusun: ${String(personal.dusun)})` : ''}
+                  </p>
                 </div>
               </div>
             )}
@@ -1340,13 +1382,15 @@ export function PpdbAdminWorkspace({ mode = 'all' }: { mode?: WorkspaceMode }) {
                       <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
                         <div><span className="text-slate-400 block">NIK</span><strong className="font-mono text-slate-800">{p.nik || '-'}</strong></div>
                         <div><span className="text-slate-400 block">Jenis Kelamin</span><strong className="text-slate-800">{p.gender === 'P' ? 'Perempuan' : p.gender === 'L' ? 'Laki-laki' : '-'}</strong></div>
+                        <div><span className="text-slate-400 block">Agama / Kewarganegaraan</span><strong className="text-slate-800">{p.religion || '-'} • {p.nationality || 'WNI'}</strong></div>
                         <div><span className="text-slate-400 block">TTL</span><strong className="text-slate-800">{p.birth_place || '-'}, {p.birth_date || '-'}</strong></div>
                         <div><span className="text-slate-400 block">No. HP / WhatsApp</span><strong className="font-mono text-slate-800">{p.whatsapp_number || p.phone || '-'}</strong></div>
                         <div><span className="text-slate-400 block">Email</span><strong className="text-slate-800">{p.email || '-'}</strong></div>
                         <div><span className="text-slate-400 block">Pendidikan</span><strong className="text-slate-800">{p.education || '-'}</strong></div>
                         <div><span className="text-slate-400 block">Pekerjaan</span><strong className="text-slate-800">{p.occupation || '-'}</strong></div>
                         <div><span className="text-slate-400 block">Penghasilan</span><strong className="text-slate-800">{p.income_range || p.income || '-'}</strong></div>
-                        <div><span className="text-slate-400 block">Alamat Kerja</span><strong className="text-slate-800">{p.work_address || '-'}</strong></div>
+                        <div><span className="text-slate-400 block">Berkebutuhan Khusus</span><strong className="text-slate-800">{p.special_needs || 'Tidak Ada'}</strong></div>
+                        <div className="sm:col-span-2"><span className="text-slate-400 block">Alamat Kerja</span><strong className="text-slate-800">{p.work_address || '-'}</strong></div>
                       </div>
                       <div className="border-t border-slate-200 pt-2 space-y-1.5">
                         <div>
@@ -1367,7 +1411,11 @@ export function PpdbAdminWorkspace({ mode = 'all' }: { mode?: WorkspaceMode }) {
                           <span className="text-slate-400">
                             Alamat Domisili{p.domicile_same_as_father ? ' (Sama dgn Ayah)' : p.domicile_same_as_ktp ? ' (Sama dgn KTP)' : ''}:{' '}
                           </span>
-                          <strong className="text-slate-800">{p.address || '-'}</strong>
+                          <strong className="text-slate-800">
+                            {[p.address, p.rt_rw ? `RT/RW ${p.rt_rw}` : '', p.dusun ? `Dusun ${p.dusun}` : '', p.village, p.district, p.city, p.province, p.postal_code]
+                              .filter(Boolean)
+                              .join(', ') || '-'}
+                          </strong>
                           {p.latitude && p.longitude && (
                             <a
                               href={`https://www.google.com/maps?q=${p.latitude},${p.longitude}`}
@@ -1389,12 +1437,26 @@ export function PpdbAdminWorkspace({ mode = 'all' }: { mode?: WorkspaceMode }) {
             {reRegTab === 'school' && !reRegDetailLoading && (
               <div className="rounded-xl border border-slate-200 bg-slate-50 p-4 space-y-4 text-xs">
                 <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+                  <div><span className="text-slate-400 block">Jenis Pendaftaran</span><strong className="text-slate-900">{String(originSchool.admission_type || 'Baru')}</strong></div>
+                  <div><span className="text-slate-400 block">Pernah PAUD Formal / Nonformal</span><strong className="text-slate-900">{originSchool.paud_formal ? 'Ya' : 'Tidak'} / {originSchool.paud_nonformal ? 'Ya' : 'Tidak'}</strong></div>
+                  <div><span className="text-slate-400 block">Lama Belajar SD/MI</span><strong className="text-slate-900">{String(originSchool.sd_study_duration_years ?? '-')} tahun</strong></div>
                   <div><span className="text-slate-400 block">Nama Sekolah Asal</span><strong className="text-slate-900">{String(originSchool.school_name || reRegDetail?.origin_school || '-')}</strong></div>
                   <div><span className="text-slate-400 block">NPSN</span><strong className="font-mono text-slate-900">{String(originSchool.npsn || '-')}</strong></div>
                   <div><span className="text-slate-400 block">Tahun Lulus</span><strong className="text-slate-900">{String(originSchool.graduation_year || '-')}</strong></div>
-                  <div><span className="text-slate-400 block">Nomor Ijazah</span><strong className="font-mono text-slate-900">{String(originSchool.ijazah_number || '-')}</strong></div>
+                  <div><span className="text-slate-400 block">Nomor / Tgl Ijazah</span><strong className="font-mono text-slate-900">{String(originSchool.ijazah_number || '-')} ({String(originSchool.ijazah_date || '-')})</strong></div>
                   <div><span className="text-slate-400 block">Nomor SKHUN</span><strong className="font-mono text-slate-900">{String(originSchool.skhun_number || '-')}</strong></div>
+                  <div><span className="text-slate-400 block">Kec / Kota / Prov SD</span><strong className="text-slate-900">{[originSchool.sd_district, originSchool.sd_city, originSchool.sd_province].filter(Boolean).join(', ') || '-'}</strong></div>
                   <div className="col-span-2 sm:col-span-3"><span className="text-slate-400 block">Alamat Sekolah Asal</span><strong className="text-slate-900">{String(originSchool.school_address || '-')}</strong></div>
+                  {originSchool.admission_type === 'Pindahan' && (
+                    <div className="col-span-2 sm:col-span-3 rounded-lg border border-amber-200 bg-amber-50 p-2.5">
+                      <span className="text-amber-900 font-semibold block">Data Pindahan:</span>
+                      <span className="text-amber-900">
+                        {String(originSchool.transfer_from_school || '-')} (NPSN: {String(originSchool.transfer_from_npsn || '-')}) —{' '}
+                        {[originSchool.transfer_from_district, originSchool.transfer_from_city, originSchool.transfer_from_province].filter(Boolean).join(', ') || '-'}
+                        {originSchool.transfer_reason ? ` | Alasan: ${String(originSchool.transfer_reason)}` : ''}
+                      </span>
+                    </div>
+                  )}
                 </div>
                 <div className="border-t border-slate-200 pt-3">
                   <p className="font-semibold text-slate-800 mb-2">Data Nilai Rapor / Kelulusan</p>

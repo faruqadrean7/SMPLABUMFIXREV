@@ -225,7 +225,7 @@ function PpdbScheduleForm() {
         track_cards: Array.isArray(saved.track_cards) && saved.track_cards.length > 0 ? saved.track_cards : prev.track_cards,
         program_quotas: Array.isArray(saved.program_quotas) && saved.program_quotas.length > 0 ? saved.program_quotas : prev.program_quotas,
       }));
-      setFeedback(json.message ?? 'Timeline, Alur, & Jalur SPMB berhasil disimpan.');
+      setFeedback(json.message ?? 'Jadwal, Kuota, Alur, & Program SPMB berhasil disimpan.');
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Gagal menyimpan timeline SPMB.');
     } finally {
@@ -294,10 +294,10 @@ function PpdbScheduleForm() {
   return (
     <div className="space-y-6 p-6">
       <div>
-        <h1 className="text-2xl font-bold text-slate-900">Timeline &amp; Kuota SPMB</h1>
+        <h1 className="text-2xl font-bold text-slate-900">Timeline, Kuota &amp; Program SPMB</h1>
         <p className="mt-1 max-w-3xl text-sm text-slate-600">
-          Atur tanggal resmi pendaftaran, verifikasi berkas, ujian, pengumuman, daftar ulang, dan total kuota penerimaan.
-          Countdown masa pendaftaran serta sisa kuota pada halaman publik SPMB akan mengikuti data di halaman ini secara real-time.
+          Atur gelombang, kuota 256 siswa / 8 rombel per program, nomor Virtual Account / rekening resmi, alur 6 tahap,
+          serta kartu program (Reguler, ICP, Tahfiz, Inklusi) yang tampil di halaman publik SPMB dan Dashboard Calon Siswa.
         </p>
       </div>
 
@@ -311,9 +311,9 @@ function PpdbScheduleForm() {
           {/* Tab Switcher */}
           <div className="flex flex-wrap gap-2 rounded-xl border bg-white p-2 shadow-sm">
             {[
-              { id: 'timeline' as const, label: '1. Timeline & Kuota' },
-              { id: 'flow' as const, label: `2. Alur Pendaftaran (${form.flow_steps.length})` },
-              { id: 'tracks' as const, label: `3. Jalur & Gambar (${form.track_cards.length})` },
+              { id: 'timeline' as const, label: '1. Jadwal, Kuota & VA' },
+              { id: 'flow' as const, label: `2. Alur 6 Tahap (${form.flow_steps.length})` },
+              { id: 'tracks' as const, label: `3. Program & Gambar (${form.track_cards.length})` },
             ].map((tab) => (
               <button
                 key={tab.id}
@@ -341,7 +341,7 @@ function PpdbScheduleForm() {
                   type="text"
                   value={form.wave_name}
                   onChange={(e) => set('wave_name', e.target.value)}
-                  placeholder="Contoh: Gelombang 1 - Reguler & Prestasi"
+                  placeholder="Contoh: Gelombang 1 (Januari - Februari 2027)"
                   className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
                 />
               </label>
@@ -351,7 +351,7 @@ function PpdbScheduleForm() {
                   type="text"
                   value={form.academic_year}
                   onChange={(e) => set('academic_year', e.target.value)}
-                  placeholder="2026/2027"
+                  placeholder="2027/2028"
                   className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
                 />
               </label>
@@ -407,7 +407,7 @@ function PpdbScheduleForm() {
                       ? `Otomatis ${sumProgramStudentQuota} (total program)`
                       : trackQuotaTotal > 0
                         ? `Otomatis ${trackQuotaTotal} (total jalur aktif)`
-                        : 'Contoh: 240'
+                        : 'Contoh: 256'
                   }
                   className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
                 />
@@ -706,7 +706,7 @@ function PpdbScheduleForm() {
                 onChange={(e) => set('is_published', e.target.checked)}
                 className="h-4 w-4 rounded border-slate-300"
               />
-              Tampilkan timeline, countdown, alur &amp; jalur di halaman publik SPMB
+              Tampilkan jadwal gelombang, kuota, alur &amp; program di halaman publik SPMB
             </label>
             <button
               type="submit"

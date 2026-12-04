@@ -32,7 +32,7 @@ export const HERO_CONTENT = {
   description:
     'SMP Laboratorium menyelenggarakan modul pembelajaran inovatif, Lesson Study, dan wawasan global di bawah naungan P2LP Universitas Negeri Malang untuk melahirkan lulusan unggul.',
   ctaPrimary: {
-    label: 'Pendaftaran SPMB 2026/2027',
+    label: 'Pendaftaran SPMB 2027/2028',
     href: '/ppdb',
   },
   ctaSecondary: {
@@ -134,7 +134,7 @@ export const APPROACH_PILLARS: ApproachPillar[] = [
 ];
 
 export const PPDB_BANNER_CONTENT = {
-  badge: 'Penerimaan Murid Baru 2026/2027',
+  badge: 'Penerimaan Murid Baru 2027/2028',
   title: 'Raih Masa Depan Gemilang Bersama SMP Laboratorium UM',
   description:
     'Sistem pendaftaran daring satu pintu untuk jalur Reguler, Prestasi, ICP, Tahfidz, dan Inklusi. Kuota terbatas untuk memastikan rasio pembelajaran optimal.',
