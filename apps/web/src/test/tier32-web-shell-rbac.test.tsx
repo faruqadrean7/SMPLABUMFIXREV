@@ -85,10 +85,10 @@ describe('Tier 3-2 Web Shell, RBAC & CMS Navigation', () => {
     render(<AdminDashboardPage />);
     expect(execSpy).not.toHaveBeenCalled();
     expect(screen.getByTestId('dashboard-adaptive-workspace')).toBeInTheDocument();
-    expect(screen.getByText('Manajemen Keuangan')).toBeInTheDocument();
+    expect(screen.getByText('Anggaran & Pembayaran')).toBeInTheDocument();
   });
 
-  it('P1-35: AdminSidebar hanya menampilkan menu Buku Induk, SPMB, dan CMS Portal Sekolah serta menyembunyikan menu lain sambil tetap auto-expand submenu aktif', () => {
+  it('P1-35: AdminSidebar menampilkan 15 modul sekolah termasuk Buku Induk, SPMB, dan auto-expand submenu aktif', () => {
     vi.mocked(NavigationModule.usePathname).mockReturnValue('/admin/ppdb/pembayaran');
 
     const superAdminUser: User = {
@@ -117,20 +117,15 @@ describe('Tier 3-2 Web Shell, RBAC & CMS Navigation', () => {
     });
 
     render(<AdminSidebar />);
+    expect(screen.getByRole('link', { name: 'Beranda Admin' })).toHaveAttribute('href', '/admin');
+    expect(screen.getByRole('button', { name: /Pusat Administrasi TU/i })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Buku Induk/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Guru & Tenaga Kependidikan/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Data & Pembinaan Siswa/i })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Penerimaan Murid \(SPMB\)/i })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'CMS Portal Sekolah' })).toHaveAttribute('href', '/admin/cms');
+    expect(screen.getByRole('button', { name: /UKS dan Kesehatan/i })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: '1. Verifikasi Pembayaran' })).toHaveAttribute('href', '/admin/ppdb/pembayaran');
-
-    // Menu selain Buku Induk, SPMB, dan CMS Portal Sekolah disembunyikan dari sidebar
-    expect(screen.queryByRole('link', { name: 'Beranda Admin' })).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: /Master Data/i })).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: /KBM & Presensi/i })).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: /Sarana & Prasarana/i })).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: /Kesiswaan & Disiplin/i })).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: /Manajemen Keuangan/i })).not.toBeInTheDocument();
-    expect(screen.queryByRole('link', { name: 'Pusat Laporan Terpadu' })).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: /Hak Akses & Pengguna/i })).not.toBeInTheDocument();
   });
 
   it('P0-27 & P1-33 & P1-34: TeacherLayout memakai rute /portal/guru/* lengkap termasuk halaman orphan dan T.A./mapel dinamis tanpa hardcoded Informatika', async () => {

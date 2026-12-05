@@ -54,14 +54,53 @@ class GuardianService
         }
 
         if ($q !== '') {
-            $query->where(function ($sub) use ($q) {
-                $sub->where('full_name', 'like', "%{$q}%")
+            $lowerQ = '%'.strtolower($q).'%';
+            $query->where(function ($sub) use ($q, $lowerQ) {
+                $sub->whereRaw('LOWER(full_name) LIKE ?', [$lowerQ])
                     ->orWhere('phone', 'like', "%{$q}%")
-                    ->orWhere('occupation', 'like', "%{$q}%");
+                    ->orWhere('whatsapp_number', 'like', "%{$q}%")
+                    ->orWhereRaw('LOWER(COALESCE(occupation, \'\')) LIKE ?', [$lowerQ])
+                    ->orWhereHas('students', function ($sq) use ($lowerQ) {
+                        $sq->whereRaw('LOWER(full_name) LIKE ?', [$lowerQ]);
+                    });
             });
         }
 
-        return $query->orderBy('full_name', 'asc')->paginate($limit);
+        if ($request->has('has_account') && $request->query('has_account') !== '') {
+            $hasAccount = filter_var($request->query('has_account'), FILTER_VALIDATE_BOOLEAN, FILTER_NULL_ON_FAILURE);
+            if ($hasAccount === true) {
+                $query->whereNotNull('user_id');
+            } elseif ($hasAccount === false) {
+                $query->whereNull('user_id');
+            }
+        }
+
+        $relationship = strtolower(trim((string) $request->query('relationship', '')));
+        if (in_array($relationship, ['ayah', 'ibu', 'wali'], true)) {
+            $query->whereHas('students', function ($sq) use ($relationship) {
+                $sq->where('student_guardians.relationship', $relationship);
+            });
+        }
+
+        $classId = $request->query('class_id');
+        if ($classId) {
+            $query->whereHas('students.classes', function ($cq) use ($classId) {
+                $cq->where('classes.id', $classId)->whereNull('class_students.left_at');
+            });
+        }
+
+        $sortBy = (string) $request->query('sort_by', 'full_name');
+        $sortDir = strtolower((string) $request->query('sort_dir', 'asc')) === 'desc' ? 'desc' : 'asc';
+
+        if ($sortBy === 'students_count') {
+            $query->orderBy('students_count', $sortDir)->orderBy('full_name', 'asc');
+        } elseif ($sortBy === 'created_at') {
+            $query->orderBy('created_at', $sortDir)->orderBy('full_name', 'asc');
+        } else {
+            $query->orderBy('full_name', $sortDir);
+        }
+
+        return $query->paginate($limit);
     }
 
     /**

@@ -2,12 +2,18 @@
 
 namespace App\Services;
 
+use App\Models\AcademicYear;
 use App\Models\AuditLog;
+use App\Models\ClassStudent;
+use App\Models\GradeLevel;
+use App\Models\Guardian;
+use App\Models\SchoolClass;
 use App\Models\Student;
 use App\Models\StudentDocument;
 use App\Models\StudentStatusHistory;
 use App\Models\User;
 use App\Services\Concerns\ProvisionsLoginAccount;
+use App\Services\Integration\StudentLifecycleSyncService;
 use App\Support\PaginationHelper;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Collection;
@@ -88,8 +94,19 @@ class StudentService
         if ($status) {
             if ($status === 'mutasi_keluar') {
                 $query->whereIn('status', ['mutasi_keluar', 'pindah', 'keluar']);
+            } elseif (in_array(strtolower($status), ['aktif', 'active'], true)) {
+                $query->whereIn('status', ['aktif', 'active']);
             } else {
                 $query->where('status', $status);
+            }
+        }
+
+        if ($request->has('has_account') && $request->query('has_account') !== '') {
+            $hasAccount = filter_var($request->query('has_account'), FILTER_VALIDATE_BOOLEAN, FILTER_NULL_ON_FAILURE);
+            if ($hasAccount === true) {
+                $query->whereNotNull('user_id');
+            } elseif ($hasAccount === false) {
+                $query->whereNull('user_id');
             }
         }
 
@@ -155,7 +172,7 @@ class StudentService
             });
         }
 
-        // Search q (nis, nisn, full_name, origin_school_name, city, district)
+        // Search q (nis, nisn, full_name, origin_school_name, city, district, guardian name)
         if ($q !== '') {
             $lowerQ = '%'.strtolower($q).'%';
             $query->where(function ($sub) use ($q, $lowerQ) {
@@ -164,7 +181,10 @@ class StudentService
                     ->orWhereRaw('LOWER(full_name) LIKE ?', [$lowerQ])
                     ->orWhereRaw('LOWER(COALESCE(origin_school_name, \'\')) LIKE ?', [$lowerQ])
                     ->orWhereRaw('LOWER(COALESCE(city, \'\')) LIKE ?', [$lowerQ])
-                    ->orWhereRaw('LOWER(COALESCE(district, \'\')) LIKE ?', [$lowerQ]);
+                    ->orWhereRaw('LOWER(COALESCE(district, \'\')) LIKE ?', [$lowerQ])
+                    ->orWhereHas('guardians', function ($gq) use ($lowerQ) {
+                        $gq->whereRaw('LOWER(full_name) LIKE ?', [$lowerQ]);
+                    });
             });
         }
 
@@ -194,6 +214,17 @@ class StudentService
                     ->orderByRaw("LOWER(COALESCE(village, ktp_village, '')) asc")
                     ->orderBy('full_name', 'asc');
                 break;
+            case 'class_name':
+                $classSubquery = "(SELECT c.name FROM class_students cs JOIN classes c ON c.id = cs.class_id WHERE cs.student_id = students.id AND cs.left_at IS NULL ORDER BY cs.joined_at DESC LIMIT 1)";
+                if (DB::getDriverName() === 'pgsql') {
+                    $query->orderByRaw("{$classSubquery} {$sortDir} NULLS LAST")
+                        ->orderBy('full_name', 'asc');
+                } else {
+                    $query->orderByRaw("{$classSubquery} {$sortDir}")
+                        ->orderBy('full_name', 'asc');
+                }
+                break;
+            case 'status':
             case 'nis':
             case 'nisn':
             case 'gender':
@@ -202,7 +233,11 @@ class StudentService
             case 'program_type':
             case 'entry_date':
             case 'origin_school_name':
-                $query->orderBy($sortBy, $sortDir)->orderBy('full_name', 'asc');
+                if (DB::getDriverName() === 'pgsql') {
+                    $query->orderByRaw("{$sortBy} {$sortDir} NULLS LAST")->orderBy('full_name', 'asc');
+                } else {
+                    $query->orderBy($sortBy, $sortDir)->orderBy('full_name', 'asc');
+                }
                 break;
             case 'full_name':
             default:
@@ -543,6 +578,7 @@ class StudentService
 
     /**
      * BE-MST-02: Import students from CSV with comprehensive row-by-row validation.
+     * Supports mode=upsert (anti-konflik kelas 7/8/9 & ortu) and mode=insert_only (strict).
      */
     public function importStudents(UploadedFile $file, Request $request): array
     {
@@ -552,9 +588,9 @@ class StudentService
             throw new HttpException(400, 'Berkas tidak dapat dibaca.', null, [], 400);
         }
 
-        // Detect delimiter
+        // Detect delimiter & strip UTF-8 BOM if present
         $firstLine = fgets($handle);
-        $delimiter = str_contains($firstLine, ';') ? ';' : ',';
+        $delimiter = str_contains((string) $firstLine, ';') ? ';' : ',';
         rewind($handle);
 
         $header = fgetcsv($handle, 0, $delimiter);
@@ -563,14 +599,128 @@ class StudentService
             throw new HttpException(400, 'Berkas CSV kosong atau tidak memiliki baris header.', null, [], 400);
         }
 
-        // Normalize header keys: trim, lowercase, remove quotes
-        $headerMap = [];
-        foreach ($header as $idx => $col) {
-            $colName = strtolower(trim($col, " \t\n\r\0\x0B\"'"));
-            $headerMap[$colName] = $idx;
+        // Jika baris pertama hanya nomor urut kolom (format Master_Siswa: 1,2,3...), lompati ke baris ke-2
+        $nonEmptyFirst = array_filter($header, fn ($v) => trim((string) $v) !== '');
+        $allNumericHeader = ! empty($nonEmptyFirst) && count(array_filter($nonEmptyFirst, fn ($v) => ! is_numeric(trim((string) $v)))) === 0;
+        if ($allNumericHeader) {
+            $secondRow = fgetcsv($handle, 0, $delimiter);
+            if ($secondRow) {
+                $header = $secondRow;
+            }
         }
 
-        $requiredHeaders = ['nis', 'nisn', 'nik', 'full_name', 'gender', 'birth_place', 'birth_date', 'entry_date'];
+        // Normalize header keys: trim, lowercase, remove quotes, BOM, & strip Dapodik/Master_Siswa prefixes
+        $headerMap = [];
+        foreach ($header as $idx => $col) {
+            $colClean = preg_replace('/^\xEF\xBB\xBF/', '', (string) $col);
+            $colName = strtolower(trim((string) $colClean, " \t\n\r\0\x0B\"'"));
+            // Handle merged Dapodik header cells ("Pengunduh: ... NIPD", "Daftar Peserta Didik ... No")
+            if (str_contains($colName, 'nipd')) {
+                $colName = 'nipd';
+            } elseif (str_starts_with($colName, 'daftar peserta didik')) {
+                $colName = 'no';
+            }
+            // Strip Master_Siswa numbering prefixes like "1a.", "3.a", "16." followed by dot/space
+            $colName = preg_replace('/^\d+(?:\.[a-z]+|[a-z])?\.?\s+/i', '', $colName);
+            $colName = preg_replace('/\s*\([^)]*\)/', '', $colName);
+            $colName = trim((string) $colName);
+            if ($colName !== '' && ! isset($headerMap[$colName])) {
+                $headerMap[$colName] = $idx;
+            }
+        }
+
+        $mode = $request->input('mode', 'insert_only') === 'upsert' ? 'upsert' : 'insert_only';
+        $provisionAccounts = $request->boolean('provision_accounts');
+        $schoolId = $request->user()?->school_id;
+
+        // Alias header Bahasa Indonesia, Dapodik & Master_Siswa -> canonical key
+        $headerAliases = [
+            'nipd' => 'nis',
+            'no_induk' => 'nis',
+            'no_induk_siswa' => 'nis',
+            'nama_lengkap' => 'full_name',
+            'nama' => 'full_name',
+            'nama_siswa' => 'full_name',
+            'nama_panggilan' => 'nickname',
+            'jk' => 'gender',
+            'jenis_kelamin' => 'gender',
+            'tempat_lahir' => 'birth_place',
+            'tanggal_lahir' => 'birth_date',
+            'tgl_lahir' => 'birth_date',
+            'tanggal_masuk' => 'entry_date',
+            'tgl_masuk' => 'entry_date',
+            'kelas' => 'class_name',
+            'kls' => 'class_name',
+            'rombel' => 'class_name',
+            'rombel_saat_ini' => 'class_name',
+            'agama' => 'religion',
+            'kewarganegaraan' => 'nationality',
+            'berkebutuhan_khusus' => 'special_needs',
+            'kebutuhan_khusus' => 'special_needs',
+            'golongan_darah' => 'blood_type',
+            'keaktifan_siswa' => 'status',
+            'alamat' => 'address',
+            'nama_jalan' => 'address',
+            'kota' => 'city',
+            'kabupaten' => 'city',
+            'kota/kabupaten' => 'city',
+            'kota_kabupaten' => 'city',
+            'kecamatan' => 'district',
+            'kelurahan' => 'village',
+            'kelurahan/desa' => 'village',
+            'kelurahan_desa' => 'village',
+            'desa' => 'village',
+            'kode_pos' => 'postal_code',
+            'kodepos' => 'postal_code',
+            'jenis_tinggal' => 'living_with',
+            'alat_transportasi' => 'transportation_mode',
+            'asal_sekolah' => 'origin_school_name',
+            'sekolah_asal' => 'origin_school_name',
+            'no_kk' => 'kk_number_enc',
+            'nomor_kartu_keluarga' => 'kk_number_enc',
+            'no_registrasi_akta_lahir' => 'akta_reg_no',
+            'reg_akta_lahir' => 'akta_reg_no',
+            'no_hp' => 'phone',
+            'hp' => 'phone',
+            'telepon' => 'phone',
+            'nomor_telepon_siswa' => 'phone',
+            'wa' => 'whatsapp_number',
+            'no_wa' => 'whatsapp_number',
+            'whatsapp' => 'whatsapp_number',
+            'e_mail' => 'email',
+            'email_siswa' => 'email',
+            'nama_ayah' => 'father_name',
+            'data_ayah_nama' => 'father_name',
+            'ayah' => 'father_name',
+            'hp_ayah' => 'father_phone',
+            'wa_ayah' => 'father_phone',
+            'nama_ibu' => 'mother_name',
+            'data_ibu_nama' => 'mother_name',
+            'ibu' => 'mother_name',
+            'hp_ibu' => 'mother_phone',
+            'wa_ibu' => 'mother_phone',
+            'nama_wali' => 'guardian_name',
+            'data_wali_nama' => 'guardian_name',
+            'wali' => 'guardian_name',
+            'hp_wali' => 'guardian_phone',
+            'wa_wali' => 'guardian_phone',
+        ];
+
+        $normalizedHeaderMap = [];
+        foreach ($headerMap as $rawCol => $idx) {
+            $snake = preg_replace('/[\s\-\/]+/', '_', $rawCol);
+            $snake = trim((string) $snake, '_');
+            $canonical = $headerAliases[$snake] ?? $snake;
+            if (! isset($normalizedHeaderMap[$canonical])) {
+                $normalizedHeaderMap[$canonical] = $idx;
+            }
+        }
+        $headerMap = $normalizedHeaderMap;
+
+        $requiredHeaders = $mode === 'upsert'
+            ? ['full_name']
+            : ['nis', 'nisn', 'nik', 'full_name', 'gender', 'birth_place', 'birth_date', 'entry_date'];
+
         foreach ($requiredHeaders as $req) {
             if (! isset($headerMap[$req])) {
                 fclose($handle);
@@ -578,9 +728,40 @@ class StudentService
             }
         }
 
+        $parseFlexibleDate = static function (?string $raw): ?string {
+            $val = trim((string) $raw);
+            if ($val === '') {
+                return null;
+            }
+            if (preg_match('/^(\d{2})[\/\-](\d{2})[\/\-](\d{4})$/', $val, $m)) {
+                return "{$m[3]}-{$m[2]}-{$m[1]}";
+            }
+            if (preg_match('/^(\d{4})[\/\-](\d{2})[\/\-](\d{2})$/', $val, $m)) {
+                return "{$m[1]}-{$m[2]}-{$m[3]}";
+            }
+            $ts = strtotime($val);
+
+            return $ts ? date('Y-m-d', $ts) : null;
+        };
+
+        $normalizePhone = static function (?string $raw): ?string {
+            $digits = preg_replace('/[^0-9]/', '', (string) $raw);
+            if ($digits === '') {
+                return null;
+            }
+            if (str_starts_with($digits, '62')) {
+                return '0'.substr($digits, 2);
+            }
+            if (str_starts_with($digits, '8')) {
+                return '0'.$digits;
+            }
+
+            return $digits;
+        };
+
         $rowNumber = 1; // header is row 1
         $errors = [];
-        $recordsToInsert = [];
+        $recordsToProcess = [];
         $seenNis = [];
         $seenNisn = [];
 
@@ -602,29 +783,50 @@ class StudentService
             }
 
             $rowErrors = [];
+            $nisVal = $rowData['nis'] ?? '';
+            $nisnVal = $rowData['nisn'] ?? '';
+
+            if ($mode === 'upsert') {
+                if ($nisVal === '' && $nisnVal === '') {
+                    $rowErrors[] = 'Minimal NIS atau NISN wajib diisi';
+                } elseif ($nisVal === '') {
+                    $nisVal = $nisnVal;
+                } elseif ($nisnVal === '') {
+                    $nisnVal = $nisVal;
+                }
+            }
 
             // 1. NIS validation
-            if (empty($rowData['nis'])) {
+            if ($nisVal === '') {
                 $rowErrors[] = 'NIS wajib diisi';
-            } elseif (isset($existingNis[$rowData['nis']]) || isset($seenNis[$rowData['nis']])) {
-                $rowErrors[] = "NIS '{$rowData['nis']}' sudah terdaftar";
+            } elseif (isset($seenNis[$nisVal])) {
+                $rowErrors[] = "NIS '{$nisVal}' duplikat di dalam berkas";
+            } elseif ($mode === 'insert_only' && isset($existingNis[$nisVal])) {
+                $rowErrors[] = "NIS '{$nisVal}' sudah terdaftar";
             } else {
-                $seenNis[$rowData['nis']] = true;
+                $seenNis[$nisVal] = true;
             }
 
             // 2. NISN validation
-            if (empty($rowData['nisn'])) {
+            if ($nisnVal === '') {
                 $rowErrors[] = 'NISN wajib diisi';
-            } elseif (isset($existingNisn[$rowData['nisn']]) || isset($seenNisn[$rowData['nisn']])) {
-                $rowErrors[] = "NISN '{$rowData['nisn']}' sudah terdaftar";
+            } elseif (isset($seenNisn[$nisnVal])) {
+                $rowErrors[] = "NISN '{$nisnVal}' duplikat di dalam berkas";
+            } elseif ($mode === 'insert_only' && isset($existingNisn[$nisnVal])) {
+                $rowErrors[] = "NISN '{$nisnVal}' sudah terdaftar";
             } else {
-                $seenNisn[$rowData['nisn']] = true;
+                $seenNisn[$nisnVal] = true;
             }
 
-            // 3. NIK validation
-            if (empty($rowData['nik'])) {
-                $rowErrors[] = 'NIK wajib diisi';
-            } elseif (! preg_match('/^[0-9]{16}$/', $rowData['nik'])) {
+            // 3. NIK validation (opsional pada mode upsert jika belum ada di file sekolah)
+            $nikVal = preg_replace('/[^0-9]/', '', (string) ($rowData['nik'] ?? ''));
+            if ($nikVal === '') {
+                if ($mode === 'insert_only') {
+                    $rowErrors[] = 'NIK wajib diisi';
+                } else {
+                    $nikVal = '0000000000000000';
+                }
+            } elseif (! preg_match('/^[0-9]{16}$/', $nikVal)) {
                 $rowErrors[] = 'NIK harus 16 digit angka';
             }
 
@@ -633,25 +835,47 @@ class StudentService
                 $rowErrors[] = 'Nama lengkap wajib diisi';
             }
 
-            // 5. Gender
-            $gender = strtoupper($rowData['gender']);
-            if (! in_array($gender, ['L', 'P'], true)) {
-                $rowErrors[] = 'Jenis kelamin harus L atau P';
+            // 5. Gender (mendukung L/P/Laki-laki/Perempuan)
+            $rawGender = strtoupper(trim((string) ($rowData['gender'] ?? '')));
+            if (in_array($rawGender, ['L', 'LAKI-LAKI', 'LAKI', 'M'], true)) {
+                $gender = 'L';
+            } elseif (in_array($rawGender, ['P', 'PEREMPUAN', 'WANITA', 'F'], true)) {
+                $gender = 'P';
+            } else {
+                $gender = $mode === 'upsert' && $rawGender === '' ? 'L' : '';
+                if ($gender === '') {
+                    $rowErrors[] = 'Jenis kelamin harus L/P atau Laki-laki/Perempuan';
+                }
             }
 
-            // 6. Tanggal lahir
-            if (empty($rowData['birth_date']) || ! strtotime($rowData['birth_date'])) {
-                $rowErrors[] = 'Format tanggal lahir tidak valid (gunakan YYYY-MM-DD)';
+            // 6. Tanggal lahir (mendukung YYYY-MM-DD, DD-MM-YYYY, DD/MM/YYYY)
+            $parsedBirthDate = $parseFlexibleDate($rowData['birth_date'] ?? '');
+            if (! $parsedBirthDate) {
+                if ($mode === 'insert_only') {
+                    $rowErrors[] = 'Format tanggal lahir tidak valid (gunakan YYYY-MM-DD atau DD-MM-YYYY)';
+                } else {
+                    $parsedBirthDate = '2013-01-01';
+                }
             }
 
             // 7. Tempat lahir
-            if (empty($rowData['birth_place'])) {
-                $rowErrors[] = 'Tempat lahir wajib diisi';
+            $birthPlaceVal = trim((string) ($rowData['birth_place'] ?? ''));
+            if ($birthPlaceVal === '') {
+                if ($mode === 'insert_only') {
+                    $rowErrors[] = 'Tempat lahir wajib diisi';
+                } else {
+                    $birthPlaceVal = 'Malang';
+                }
             }
 
             // 8. Tanggal masuk
-            if (empty($rowData['entry_date']) || ! strtotime($rowData['entry_date'])) {
-                $rowErrors[] = 'Format tanggal masuk tidak valid (gunakan YYYY-MM-DD)';
+            $parsedEntryDate = $parseFlexibleDate($rowData['entry_date'] ?? '');
+            if (! $parsedEntryDate) {
+                if ($mode === 'insert_only') {
+                    $rowErrors[] = 'Format tanggal masuk tidak valid (gunakan YYYY-MM-DD atau DD-MM-YYYY)';
+                } else {
+                    $parsedEntryDate = now()->toDateString();
+                }
             }
 
             if (! empty($rowErrors)) {
@@ -660,18 +884,33 @@ class StudentService
                     'messages' => $rowErrors,
                 ];
             } else {
-                $recordsToInsert[] = [
-                    'nis' => $rowData['nis'],
-                    'nisn' => $rowData['nisn'],
-                    'nik' => $rowData['nik'],
+                $recordsToProcess[] = [
+                    'nis' => $nisVal,
+                    'nisn' => $nisnVal,
+                    'nik' => $nikVal,
                     'full_name' => $rowData['full_name'],
                     'gender' => $gender,
-                    'birth_place' => $rowData['birth_place'],
-                    'birth_date' => $rowData['birth_date'],
-                    'religion' => $rowData['religion'] ?? null,
-                    'address' => $rowData['address'] ?? null,
-                    'entry_date' => $rowData['entry_date'],
+                    'birth_place' => $birthPlaceVal,
+                    'birth_date' => $parsedBirthDate,
+                    'religion' => ($rowData['religion'] ?? '') !== '' ? $rowData['religion'] : null,
+                    'address' => ($rowData['address'] ?? '') !== '' ? $rowData['address'] : null,
+                    'phone' => $normalizePhone($rowData['phone'] ?? ''),
+                    'whatsapp_number' => $normalizePhone($rowData['whatsapp_number'] ?? ''),
+                    'email' => ($rowData['email'] ?? '') !== '' ? $rowData['email'] : null,
+                    'city' => ($rowData['city'] ?? '') !== '' ? $rowData['city'] : null,
+                    'district' => ($rowData['district'] ?? '') !== '' ? $rowData['district'] : null,
+                    'village' => ($rowData['village'] ?? '') !== '' ? $rowData['village'] : null,
+                    'origin_school_name' => ($rowData['origin_school_name'] ?? '') !== '' ? $rowData['origin_school_name'] : null,
+                    'program_type' => ($rowData['program_type'] ?? '') !== '' ? strtolower($rowData['program_type']) : null,
+                    'entry_date' => $parsedEntryDate,
                     'status' => ! empty($rowData['status']) ? strtolower($rowData['status']) : 'aktif',
+                    'class_name' => ($rowData['class_name'] ?? '') !== '' ? trim($rowData['class_name']) : null,
+                    'father_name' => ($rowData['father_name'] ?? '') !== '' ? $rowData['father_name'] : null,
+                    'father_phone' => $normalizePhone($rowData['father_phone'] ?? ''),
+                    'mother_name' => ($rowData['mother_name'] ?? '') !== '' ? $rowData['mother_name'] : null,
+                    'mother_phone' => $normalizePhone($rowData['mother_phone'] ?? ''),
+                    'guardian_name' => ($rowData['guardian_name'] ?? '') !== '' ? $rowData['guardian_name'] : null,
+                    'guardian_phone' => $normalizePhone($rowData['guardian_phone'] ?? ''),
                 ];
             }
         }
@@ -681,37 +920,240 @@ class StudentService
         if (! empty($errors)) {
             return [
                 'success' => false,
-                'total' => count($recordsToInsert) + count($errors),
+                'total' => count($recordsToProcess) + count($errors),
                 'imported' => 0,
+                'updated' => 0,
                 'failed' => count($errors),
                 'errors' => $errors,
             ];
         }
 
-        // Commit all valid records
-        DB::transaction(function () use ($recordsToInsert, $request) {
-            foreach ($recordsToInsert as $item) {
-                $student = Student::create([
-                    'school_id' => $request->user()?->school_id,
-                    'nis' => $item['nis'],
-                    'nisn' => $item['nisn'],
-                    'nik_enc' => $item['nik'],
-                    'full_name' => $item['full_name'],
-                    'gender' => $item['gender'],
-                    'birth_place' => $item['birth_place'],
-                    'birth_date' => $item['birth_date'],
-                    'religion' => $item['religion'],
-                    'address' => $item['address'],
-                    'status' => $item['status'],
-                    'entry_date' => $item['entry_date'],
-                ]);
+        $stats = [
+            'inserted' => 0,
+            'updated' => 0,
+            'classes_assigned' => 0,
+            'guardians_linked' => 0,
+            'accounts_created' => 0,
+            'credentials' => [],
+        ];
 
-                StudentStatusHistory::create([
-                    'student_id' => $student->id,
-                    'status' => $item['status'],
-                    'reason' => 'Import data siswa',
-                    'effective_date' => $item['entry_date'],
-                ]);
+        DB::transaction(function () use ($recordsToProcess, $mode, $provisionAccounts, $schoolId, $request, &$stats) {
+            $syncService = app(StudentLifecycleSyncService::class);
+            $actor = $request->user();
+
+            foreach ($recordsToProcess as $item) {
+                $existing = null;
+                if ($mode === 'upsert') {
+                    $existing = Student::query()
+                        ->when($schoolId, fn ($q) => $q->where('school_id', $schoolId))
+                        ->where(function ($q) use ($item) {
+                            $q->where('nisn', $item['nisn'])->orWhere('nis', $item['nis']);
+                        })
+                        ->first();
+                }
+
+                if ($existing) {
+                    // Non-destructive merge: hanya isi kolom yang masih kosong agar data lengkap tidak tertimpa
+                    $mergeFields = [
+                        'religion', 'address', 'phone', 'whatsapp_number', 'email',
+                        'city', 'district', 'village', 'origin_school_name', 'program_type',
+                    ];
+                    $dirty = false;
+                    foreach ($mergeFields as $field) {
+                        if (empty($existing->{$field}) && ! empty($item[$field])) {
+                            $existing->{$field} = $item[$field];
+                            $dirty = true;
+                        }
+                    }
+                    if ($dirty) {
+                        $existing->save();
+                    }
+                    $student = $existing;
+                    $stats['updated']++;
+                } else {
+                    $student = Student::create([
+                        'school_id' => $schoolId,
+                        'nis' => $item['nis'],
+                        'nisn' => $item['nisn'],
+                        'nik_enc' => $item['nik'],
+                        'full_name' => $item['full_name'],
+                        'gender' => $item['gender'],
+                        'birth_place' => $item['birth_place'],
+                        'birth_date' => $item['birth_date'],
+                        'religion' => $item['religion'],
+                        'address' => $item['address'],
+                        'phone' => $item['phone'],
+                        'whatsapp_number' => $item['whatsapp_number'],
+                        'email' => $item['email'],
+                        'city' => $item['city'],
+                        'district' => $item['district'],
+                        'village' => $item['village'],
+                        'origin_school_name' => $item['origin_school_name'],
+                        'program_type' => $item['program_type'] ?? 'reguler',
+                        'status' => $item['status'],
+                        'entry_date' => $item['entry_date'],
+                    ]);
+
+                    StudentStatusHistory::create([
+                        'student_id' => $student->id,
+                        'status' => $item['status'],
+                        'reason' => 'Import data siswa',
+                        'effective_date' => $item['entry_date'],
+                    ]);
+                    $stats['inserted']++;
+                }
+
+                // Penempatan kelas otomatis jika class_name diisi (auto-buat kelas di T.A. aktif jika belum ada)
+                if (! empty($item['class_name'])) {
+                    $class = SchoolClass::query()
+                        ->when($schoolId, fn ($q) => $q->where('school_id', $schoolId))
+                        ->whereRaw('LOWER(name) = ?', [strtolower($item['class_name'])])
+                        ->latest()
+                        ->first();
+
+                    if (! $class && $mode === 'upsert') {
+                        $activeYear = AcademicYear::query()
+                            ->when($schoolId, fn ($q) => $q->where('school_id', $schoolId))
+                            ->where('is_active', true)
+                            ->first()
+                            ?? AcademicYear::where('is_active', true)->first();
+
+                        if ($activeYear) {
+                            preg_match('/^(\d+)/', $item['class_name'], $lvlMatch);
+                            $lvlNum = isset($lvlMatch[1]) ? (int) $lvlMatch[1] : 7;
+                            $gradeLevel = GradeLevel::firstOrCreate(
+                                ['school_id' => $schoolId, 'name' => 'Kelas '.$lvlNum],
+                                ['sort_order' => $lvlNum]
+                            );
+                            $class = SchoolClass::create([
+                                'school_id' => $schoolId,
+                                'academic_year_id' => $activeYear->id,
+                                'grade_level_id' => $gradeLevel->id,
+                                'name' => $item['class_name'],
+                                'capacity' => 36,
+                            ]);
+                        }
+                    }
+
+                    if ($class) {
+                        $alreadyInClass = ClassStudent::where('student_id', $student->id)
+                            ->where('class_id', $class->id)
+                            ->whereNull('left_at')
+                            ->exists();
+
+                        if (! $alreadyInClass) {
+                            ClassStudent::where('student_id', $student->id)
+                                ->whereNull('left_at')
+                                ->update(['left_at' => $item['entry_date']]);
+
+                            ClassStudent::create([
+                                'class_id' => $class->id,
+                                'student_id' => $student->id,
+                                'joined_at' => $item['entry_date'],
+                            ]);
+                            $stats['classes_assigned']++;
+                        }
+                    }
+                }
+
+                // Sinkronisasi orang tua / wali anti-konflik (reuse saudara kandung)
+                $guardianSpecs = [
+                    ['relationship' => 'ayah', 'name' => $item['father_name'], 'phone' => $item['father_phone'], 'primary' => true],
+                    ['relationship' => 'ibu', 'name' => $item['mother_name'], 'phone' => $item['mother_phone'], 'primary' => empty($item['father_name'])],
+                    ['relationship' => 'wali', 'name' => $item['guardian_name'], 'phone' => $item['guardian_phone'], 'primary' => empty($item['father_name']) && empty($item['mother_name'])],
+                ];
+
+                $primaryGuardian = null;
+                foreach ($guardianSpecs as $spec) {
+                    if (empty($spec['name'])) {
+                        continue;
+                    }
+                    $phoneClean = preg_replace('/\s+/', '', (string) ($spec['phone'] ?? ''));
+                    $guardianQuery = Guardian::query()
+                        ->when($schoolId, fn ($q) => $q->where('school_id', $schoolId));
+
+                    if ($phoneClean !== '') {
+                        $guardian = (clone $guardianQuery)
+                            ->where(function ($q) use ($phoneClean) {
+                                $q->where('phone', $phoneClean)->orWhere('whatsapp_number', $phoneClean);
+                            })
+                            ->whereRaw('LOWER(full_name) = ?', [strtolower($spec['name'])])
+                            ->first();
+                    } else {
+                        $guardian = (clone $guardianQuery)
+                            ->whereRaw('LOWER(full_name) = ?', [strtolower($spec['name'])])
+                            ->first();
+                    }
+
+                    if (! $guardian) {
+                        $guardian = Guardian::create([
+                            'school_id' => $schoolId,
+                            'full_name' => $spec['name'],
+                            'phone' => $phoneClean !== '' ? $phoneClean : '-',
+                            'whatsapp_number' => $phoneClean !== '' ? $phoneClean : null,
+                            'address' => $item['address'],
+                        ]);
+                    }
+
+                    $student->guardians()->syncWithoutDetaching([
+                        $guardian->id => [
+                            'relationship' => $spec['relationship'],
+                            'is_primary' => $spec['primary'],
+                        ],
+                    ]);
+                    $stats['guardians_linked']++;
+
+                    if ($spec['primary'] && ! $primaryGuardian) {
+                        $primaryGuardian = $guardian;
+                    }
+                }
+
+                // Sinkronisasi non-destruktif ke UKS & Perpustakaan
+                $syncService->syncAfterStudentEnrolled($student, $actor);
+
+                // Buat akun login otomatis jika diminta & belum punya akun (anti-konflik)
+                if ($provisionAccounts) {
+                    if (! $student->user_id) {
+                        $fallback = $student->nisn ?: $student->nis;
+                        $stuUser = $this->upsertLoginAccount(
+                            $student,
+                            'student',
+                            'Siswa',
+                            ['username' => $fallback, 'email' => $student->email],
+                            $student->school_id,
+                            $student->whatsapp_number ?: $student->phone,
+                            $fallback
+                        );
+                        $stats['accounts_created']++;
+                        $stats['credentials'][] = [
+                            'role' => 'siswa',
+                            'name' => $student->full_name,
+                            'username' => $stuUser->username,
+                            'default_password' => 'Password123!',
+                        ];
+                    }
+
+                    if ($primaryGuardian && ! $primaryGuardian->user_id) {
+                        $rawPhone = preg_replace('/\D/', '', (string) ($primaryGuardian->whatsapp_number ?: $primaryGuardian->phone));
+                        $gFallback = $rawPhone !== '' ? $rawPhone : 'wali_'.substr((string) $primaryGuardian->id, 0, 8);
+                        $gUser = $this->upsertLoginAccount(
+                            $primaryGuardian,
+                            'guardian',
+                            'Orang Tua / Wali',
+                            ['username' => $gFallback, 'email' => $primaryGuardian->email],
+                            $primaryGuardian->school_id,
+                            $primaryGuardian->whatsapp_number ?: $primaryGuardian->phone,
+                            $gFallback
+                        );
+                        $stats['accounts_created']++;
+                        $stats['credentials'][] = [
+                            'role' => 'orang_tua',
+                            'name' => $primaryGuardian->full_name,
+                            'username' => $gUser->username,
+                            'default_password' => 'Password123!',
+                        ];
+                    }
+                }
             }
 
             $this->logAudit(
@@ -720,17 +1162,158 @@ class StudentService
                 'Student',
                 null,
                 null,
-                ['count' => count($recordsToInsert)],
+                [
+                    'mode' => $mode,
+                    'total' => count($recordsToProcess),
+                    'inserted' => $stats['inserted'],
+                    'updated' => $stats['updated'],
+                    'classes_assigned' => $stats['classes_assigned'],
+                    'guardians_linked' => $stats['guardians_linked'],
+                    'accounts_created' => $stats['accounts_created'],
+                ],
                 $request
             );
         });
 
         return [
             'success' => true,
-            'total' => count($recordsToInsert),
-            'imported' => count($recordsToInsert),
+            'mode' => $mode,
+            'total' => count($recordsToProcess),
+            'imported' => $stats['inserted'],
+            'updated' => $stats['updated'],
+            'classes_assigned' => $stats['classes_assigned'],
+            'guardians_linked' => $stats['guardians_linked'],
+            'accounts_created' => $stats['accounts_created'],
+            'credentials' => $stats['credentials'],
             'failed' => 0,
             'errors' => [],
+        ];
+    }
+
+    /**
+     * Unduh template CSV resmi untuk upload data siswa kelas 7/8/9 + orang tua anti-konflik.
+     */
+    public function downloadImportTemplate(): StreamedResponse
+    {
+        $headers = [
+            'nis', 'nisn', 'nik', 'full_name', 'gender', 'birth_place', 'birth_date', 'entry_date',
+            'class_name', 'religion', 'address', 'city', 'district', 'village', 'origin_school_name',
+            'phone', 'whatsapp_number', 'father_name', 'father_phone', 'mother_name', 'mother_phone',
+        ];
+
+        $sample = [
+            '202607001', '0091122334', '3573010101130001', 'Contoh Siswa Kelas 7', 'L', 'Malang', '2013-12-05', '2026-07-15',
+            '7A', 'Islam', 'Jl. Semarang No. 5', 'Kota Malang', 'Klojen', 'Sumbersari', 'SDN Percobaan 1 Malang',
+            '081234567890', '081234567890', 'Nama Ayah Contoh', '081211112222', 'Nama Ibu Contoh', '081233334444',
+        ];
+
+        return response()->streamDownload(function () use ($headers, $sample) {
+            $out = fopen('php://output', 'w');
+            fwrite($out, "\xEF\xBB\xBF");
+            fputcsv($out, $headers);
+            fputcsv($out, $sample);
+            fclose($out);
+        }, 'template-import-siswa-ortu-kelas.csv', [
+            'Content-Type' => 'text/csv; charset=UTF-8',
+        ]);
+    }
+
+    /**
+     * Pembuatan akun login massal (anti-konflik) untuk siswa kelas 7/8/9 & orang tua yang belum punya akun.
+     */
+    public function batchProvisionAccounts(Request $request): array
+    {
+        $user = $request->user();
+        $schoolId = $user && ! $user->hasRole('super_admin') ? $user->school_id : null;
+        $classId = $request->input('class_id');
+        $includeGuardians = $request->boolean('include_guardians', true);
+
+        $students = Student::with(['user', 'guardians.user'])
+            ->when($schoolId, fn ($q) => $q->where('school_id', $schoolId))
+            ->whereIn('status', ['aktif', 'active'])
+            ->when($classId, function ($q) use ($classId) {
+                $q->whereHas('classes', fn ($cq) => $cq->where('classes.id', $classId)->whereNull('class_students.left_at'));
+            })
+            ->get();
+
+        $createdStudents = 0;
+        $createdGuardians = 0;
+        $skipped = 0;
+        $credentials = [];
+
+        DB::transaction(function () use ($students, $includeGuardians, &$createdStudents, &$createdGuardians, &$skipped, &$credentials, $request) {
+            foreach ($students as $student) {
+                if (! $student->user_id) {
+                    $fallback = $student->nisn ?: $student->nis;
+                    $stuUser = $this->upsertLoginAccount(
+                        $student,
+                        'student',
+                        'Siswa',
+                        ['username' => $fallback, 'email' => $student->email],
+                        $student->school_id,
+                        $student->whatsapp_number ?: $student->phone,
+                        $fallback
+                    );
+                    $createdStudents++;
+                    $credentials[] = [
+                        'role' => 'siswa',
+                        'nis' => $student->nis,
+                        'name' => $student->full_name,
+                        'username' => $stuUser->username,
+                        'default_password' => 'Password123!',
+                    ];
+                } else {
+                    $skipped++;
+                }
+
+                if ($includeGuardians) {
+                    foreach ($student->guardians as $guardian) {
+                        $guardian->refresh();
+                        if (! $guardian->user_id) {
+                            $rawPhone = preg_replace('/\D/', '', (string) ($guardian->whatsapp_number ?: $guardian->phone));
+                            $gFallback = $rawPhone !== '' ? $rawPhone : 'wali_'.substr((string) $guardian->id, 0, 8);
+                            $gUser = $this->upsertLoginAccount(
+                                $guardian,
+                                'guardian',
+                                'Orang Tua / Wali',
+                                ['username' => $gFallback, 'email' => $guardian->email],
+                                $guardian->school_id,
+                                $guardian->whatsapp_number ?: $guardian->phone,
+                                $gFallback
+                            );
+                            $createdGuardians++;
+                            $credentials[] = [
+                                'role' => 'orang_tua',
+                                'nis' => $student->nis,
+                                'name' => $guardian->full_name,
+                                'username' => $gUser->username,
+                                'default_password' => 'Password123!',
+                            ];
+                        }
+                    }
+                }
+            }
+
+            $this->logAudit(
+                $request->user()?->id,
+                'student.batch_accounts_provisioned',
+                'Student',
+                null,
+                null,
+                [
+                    'created_students' => $createdStudents,
+                    'created_guardians' => $createdGuardians,
+                    'skipped_existing' => $skipped,
+                ],
+                $request
+            );
+        });
+
+        return [
+            'created_students' => $createdStudents,
+            'created_guardians' => $createdGuardians,
+            'skipped_existing' => $skipped,
+            'credentials' => $credentials,
         ];
     }
 

@@ -93,6 +93,34 @@ class StudentController extends Controller
     }
 
     /**
+     * Download CSV template for importing students (Grade 7/8/9) & guardians.
+     * GET /api/v1/students/import-template
+     */
+    public function importTemplate(): StreamedResponse
+    {
+        return $this->studentService->downloadImportTemplate();
+    }
+
+    /**
+     * Batch provision login accounts for existing students & guardians without accounts.
+     * POST /api/v1/students/batch-accounts
+     */
+    public function batchAccounts(Request $request): JsonResponse
+    {
+        try {
+            $result = $this->studentService->batchProvisionAccounts($request);
+
+            return $this->successResponse($result, 201);
+        } catch (HttpException $e) {
+            return $this->handleHttpException($e);
+        } catch (Throwable $e) {
+            report($e);
+
+            return $this->errorResponse('Gagal membuat akun massal siswa & orang tua', 'INTERNAL_ERROR', 500);
+        }
+    }
+
+    /**
      * BE-MST-02: Create Student
      * POST /api/v1/students
      */

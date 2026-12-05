@@ -24,6 +24,7 @@ export interface StudentListParams {
   religion?: string;
   program_type?: string;
   living_with?: string;
+  has_account?: 'true' | 'false' | '';
   region_scope?: 'dalam_kota' | 'luar_kota';
   city?: string;
   district?: string;
@@ -48,6 +49,7 @@ function buildStudentQueryParams(params?: StudentListParams) {
     religion: params?.religion || undefined,
     program_type: params?.program_type || undefined,
     living_with: params?.living_with || undefined,
+    has_account: params?.has_account || undefined,
     region_scope: params?.region_scope || undefined,
     city: params?.city || undefined,
     district: params?.district || undefined,
@@ -151,6 +153,66 @@ export const studentsApi = {
    */
   async getBukuInduk(id: string): Promise<BukuIndukData> {
     const res = await apiClient.get<ApiResponse<BukuIndukData>>(`/students/${id}/buku-induk`);
+    return res.data.data;
+  },
+
+  /**
+   * Unduh template CSV import siswa kelas 7/8/9 & orang tua anti-konflik
+   */
+  async downloadImportTemplate(): Promise<void> {
+    const res = await apiClient.get<Blob>('/students/import-template', {
+      responseType: 'blob',
+    });
+    const url = URL.createObjectURL(res.data);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = 'template-import-siswa-ortu-kelas.csv';
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 10_000);
+  },
+
+  /**
+   * Import CSV siswa (support mode=upsert anti-konflik & provision_accounts)
+   */
+  async importCsv(
+    file: File,
+    options?: { mode?: 'upsert' | 'insert_only'; provisionAccounts?: boolean }
+  ): Promise<{
+    success: boolean;
+    total: number;
+    imported: number;
+    updated?: number;
+    classes_assigned?: number;
+    guardians_linked?: number;
+    accounts_created?: number;
+    credentials?: Array<{ role: string; name: string; username: string; default_password: string }>;
+  }> {
+    const formData = new FormData();
+    formData.append('file', file);
+    formData.append('mode', options?.mode ?? 'upsert');
+    formData.append('provision_accounts', options?.provisionAccounts ? '1' : '0');
+
+    const res = await apiClient.post<ApiResponse<any>>('/students/import', formData, {
+      headers: { 'Content-Type': 'multipart/form-data' },
+    });
+    return res.data.data;
+  },
+
+  /**
+   * Buat akun login massal untuk siswa kelas 7/8/9 & orang tua yang belum punya akun
+   */
+  async batchProvisionAccounts(payload?: {
+    class_id?: string;
+    include_guardians?: boolean;
+  }): Promise<{
+    created_students: number;
+    created_guardians: number;
+    skipped_existing: number;
+    credentials: Array<{ role: string; nis?: string; name: string; username: string; default_password: string }>;
+  }> {
+    const res = await apiClient.post<ApiResponse<any>>('/students/batch-accounts', payload || {});
     return res.data.data;
   },
 

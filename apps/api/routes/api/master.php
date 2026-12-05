@@ -45,12 +45,16 @@ Route::middleware(['auth:sanctum', 'permission:master.academic_year.manage'])->g
 // BE-MST-02: Master Data - Siswa
 // =========================================================================
 Route::middleware('auth:sanctum')->group(function () {
-    // Export: master.student.read
+    // Export & Template: master.student.read
     Route::get('/students/export', [StudentController::class, 'export'])
+        ->middleware('permission:master.student.read');
+    Route::get('/students/import-template', [StudentController::class, 'importTemplate'])
         ->middleware('permission:master.student.read');
 
     // Write actions: master.student.write
     Route::post('/students/import', [StudentController::class, 'import'])
+        ->middleware('permission:master.student.write');
+    Route::post('/students/batch-accounts', [StudentController::class, 'batchAccounts'])
         ->middleware('permission:master.student.write');
     Route::post('/students', [StudentController::class, 'store'])
         ->middleware('permission:master.student.write');

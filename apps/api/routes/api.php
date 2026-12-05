@@ -18,4 +18,18 @@ Route::prefix('v1')->group(function () {
     require __DIR__.'/api/notifications.php';
     require __DIR__.'/api/reports.php';
     require __DIR__.'/api/finance.php';
+    require __DIR__.'/api/tata_usaha.php';
+    require __DIR__.'/api/hrm.php';
+    require __DIR__.'/api/kesiswaan.php';
+    require __DIR__.'/api/academic_curriculum.php';
+    require __DIR__.'/api/keuangan_workspace.php';
+    require __DIR__.'/api/absensi_workspace.php';
+    require __DIR__.'/api/sarpras_workspace.php';
+    require __DIR__.'/api/library_workspace.php';
+    require __DIR__.'/api/bk_workspace.php';
+    require __DIR__.'/api/humas_workspace.php';
+    require __DIR__.'/api/uks_workspace.php';
+    require __DIR__.'/api/ekskul_workspace.php';
+    require __DIR__.'/api/digital_learning_workspace.php';
+    require __DIR__.'/api/pelaporan_workspace.php';
 });

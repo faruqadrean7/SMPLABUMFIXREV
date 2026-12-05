@@ -311,8 +311,9 @@ describe('BE-RPT-01 / BE-RPT-02 / ADM-DASH-01 / ADM-DASH-02 / ADM-RPT-01: Lapora
       const reportsItem = allItems.find((item) => item.href === '/admin/reports');
 
       expect(reportsItem).toBeDefined();
-      expect(reportsItem?.title).toBe('Pusat Laporan Terpadu');
+      expect(reportsItem?.title).toBe('Evaluasi & Laporan Manajemen');
       expect(reportsItem?.icon).toBe('BarChart3');
+      expect(reportsItem?.children?.some((c) => c.title === 'Pusat Laporan Terpadu')).toBe(true);
     });
 
     it('memetakan payload eksekutif nyata secara akurat tanpa kuota PPDB hardcoded dan mengizinkan baca KBM untuk principal', () => {

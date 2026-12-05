@@ -31,10 +31,14 @@ import { Input } from '@/components/ui/input';
 export default function GuardiansMasterPage() {
   const queryClient = useQueryClient();
 
-  // State Paginasi & Pencarian
+  // State Paginasi, Pencarian, Filter & Sortir
   const [page, setPage] = useState(1);
   const [pageSize] = useState(20);
   const [search, setSearch] = useState('');
+  const [hasAccountFilter, setHasAccountFilter] = useState<'true' | 'false' | ''>('');
+  const [relationshipFilter, setRelationshipFilter] = useState<'ayah' | 'ibu' | 'wali' | ''>('');
+  const [sortBy, setSortBy] = useState<'full_name' | 'students_count' | 'created_at'>('full_name');
+  const [sortDir, setSortDir] = useState<'asc' | 'desc'>('asc');
 
   // State Dialog
   const [isCreateOpen, setIsCreateOpen] = useState(false);
@@ -56,12 +60,16 @@ export default function GuardiansMasterPage() {
     error: queryError,
     refetch,
   } = useQuery({
-    queryKey: ['guardians', { page, limit: pageSize, q: search }],
+    queryKey: ['guardians', { page, limit: pageSize, q: search, hasAccountFilter, relationshipFilter, sortBy, sortDir }],
     queryFn: () =>
       guardiansApi.list({
         page,
         limit: pageSize,
         q: search || undefined,
+        has_account: hasAccountFilter || undefined,
+        relationship: relationshipFilter || undefined,
+        sort_by: sortBy,
+        sort_dir: sortDir,
       }),
   });
 
@@ -309,6 +317,70 @@ export default function GuardiansMasterPage() {
           </button>
         </div>
       )}
+
+      {/* Panel Filter & Sort By Orang Tua / Wali */}
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 rounded-xl border border-slate-200 bg-white p-4 shadow-2xs text-xs">
+        <div>
+          <label className="block text-[11px] font-medium text-slate-500 mb-1">Urutkan (Sort By)</label>
+          <select
+            value={sortBy}
+            onChange={(e) => {
+              setSortBy(e.target.value as 'full_name' | 'students_count' | 'created_at');
+              setPage(1);
+            }}
+            className="w-full rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs text-slate-800"
+          >
+            <option value="full_name">Nama Wali</option>
+            <option value="students_count">Jumlah Anak</option>
+            <option value="created_at">Tanggal Terdaftar</option>
+          </select>
+        </div>
+        <div>
+          <label className="block text-[11px] font-medium text-slate-500 mb-1">Arah Urutan</label>
+          <select
+            value={sortDir}
+            onChange={(e) => {
+              setSortDir(e.target.value as 'asc' | 'desc');
+              setPage(1);
+            }}
+            className="w-full rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs text-slate-800"
+          >
+            <option value="asc">Naik (A-Z / Terkecil)</option>
+            <option value="desc">Turun (Z-A / Terbanyak)</option>
+          </select>
+        </div>
+        <div>
+          <label className="block text-[11px] font-medium text-slate-500 mb-1">Hubungan Keluarga</label>
+          <select
+            value={relationshipFilter}
+            onChange={(e) => {
+              setRelationshipFilter(e.target.value as 'ayah' | 'ibu' | 'wali' | '');
+              setPage(1);
+            }}
+            className="w-full rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs text-slate-800"
+          >
+            <option value="">Semua Hubungan</option>
+            <option value="ayah">Ayah</option>
+            <option value="ibu">Ibu</option>
+            <option value="wali">Wali</option>
+          </select>
+        </div>
+        <div>
+          <label className="block text-[11px] font-medium text-slate-500 mb-1">Akun Portal Wali</label>
+          <select
+            value={hasAccountFilter}
+            onChange={(e) => {
+              setHasAccountFilter(e.target.value as 'true' | 'false' | '');
+              setPage(1);
+            }}
+            className="w-full rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs text-slate-800"
+          >
+            <option value="">Semua Akun</option>
+            <option value="true">Sudah Punya Akun</option>
+            <option value="false">Belum Punya Akun</option>
+          </select>
+        </div>
+      </div>
 
       {/* Tabel Data Wali */}
       <DataTable<GuardianItem>

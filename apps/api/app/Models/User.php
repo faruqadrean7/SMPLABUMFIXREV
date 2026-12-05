@@ -36,6 +36,11 @@ class User extends Authenticatable
         'operator_cms',
         'admin_kurikulum',
         'kurikulum',
+        'kepegawaian',
+        'absensi_staff',
+        'uks_staff',
+        'ekstrakurikuler_staff',
+        'digital_learning_staff',
     ];
 
     /**

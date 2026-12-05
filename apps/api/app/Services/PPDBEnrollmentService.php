@@ -629,6 +629,14 @@ class PPDBEnrollmentService
                 'actor_id' => $currentUser->id,
             ]);
 
+            // I2. Non-blocking cross-module lifecycle sync (UKS & Perpustakaan) tanpa mengubah kolom students
+            try {
+                app(\App\Services\Integration\StudentLifecycleSyncService::class)
+                    ->syncAfterStudentEnrolled($student, $currentUser);
+            } catch (\Throwable $e) {
+                report($e);
+            }
+
             // J. Dispatch Hybrid WhatsApp Notifications for Official Student & Primary Parent Accounts
             $studentPhone = $student->whatsapp_number ?: $applicant->whatsapp_number;
             $studentWa = $this->dispatchStudentAccountWhatsApp(

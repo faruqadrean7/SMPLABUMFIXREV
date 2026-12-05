@@ -19,6 +19,11 @@ export const ADMIN_SHELL_ROLES: RoleCode[] = [
   'operator_cms',
   'admin_kurikulum',
   'kurikulum',
+  'kepegawaian',
+  'absensi_staff',
+  'uks_staff',
+  'ekstrakurikuler_staff',
+  'digital_learning_staff',
 ];
 
 export const MANDATORY_2FA_ROLES: RoleCode[] = [];

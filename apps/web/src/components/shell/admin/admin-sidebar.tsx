@@ -55,6 +55,7 @@ import {
   AlertCircle,
   Briefcase,
   ExternalLink,
+  HeartPulse,
 } from 'lucide-react';
 
 const ICON_MAP: Record<string, React.ElementType> = {
@@ -98,6 +99,8 @@ const ICON_MAP: Record<string, React.ElementType> = {
   CreditCard,
   Coins,
   AlertCircle,
+  Briefcase,
+  HeartPulse,
 };
 
 function isNavItemActive(item: NavItem, pathname: string): boolean {

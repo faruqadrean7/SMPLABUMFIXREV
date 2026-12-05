@@ -10,6 +10,7 @@ import {
   StudentStatus,
   ChangeStudentStatusFormValues,
 } from '@/types/master';
+import { apiClient } from '@/lib/api/api-client';
 import { DataTable, ColumnDef } from '@/components/shared/data-table';
 import { ConfirmDialog } from '@/components/shared/confirm-dialog';
 import { StudentDialog } from '@/features/master/student-dialog';
@@ -30,6 +31,8 @@ import {
   AlertTriangle,
   FileText,
   GitCompare,
+  Upload,
+  KeyRound,
 } from 'lucide-react';
 
 export default function StudentsMasterPage() {
@@ -49,11 +52,25 @@ export default function StudentsMasterPage() {
   const [regionScopeFilter, setRegionScopeFilter] = useState<'dalam_kota' | 'luar_kota' | ''>('');
   const [cityFilter, setCityFilter] = useState<string>('');
   const [districtFilter, setDistrictFilter] = useState<string>('');
+  const [classFilter, setClassFilter] = useState<string>('');
+  const [hasAccountFilter, setHasAccountFilter] = useState<'true' | 'false' | ''>('');
   const [sortBy, setSortBy] = useState<string>('full_name');
   const [sortDir, setSortDir] = useState<'asc' | 'desc'>('asc');
 
   // State Dialog
   const [isCreateOpen, setIsCreateOpen] = useState(false);
+  const [isImportOpen, setIsImportOpen] = useState(false);
+  const [importFile, setImportFile] = useState<File | null>(null);
+  const [importProvisionAccounts, setImportProvisionAccounts] = useState(true);
+  const [importLoading, setImportLoading] = useState(false);
+  const [importResult, setImportResult] = useState<string | null>(null);
+  const [batchLoading, setBatchLoading] = useState(false);
+  const [batchResult, setBatchResult] = useState<{
+    created_students: number;
+    created_guardians: number;
+    skipped_existing: number;
+    credentials: Array<{ role: string; nis?: string; name: string; username: string; default_password: string }>;
+  } | null>(null);
   const [editingStudent, setEditingStudent] = useState<StudentItem | null>(null);
   const [detailStudent, setDetailStudent] = useState<StudentItem | null>(null);
   const [statusStudent, setStatusStudent] = useState<StudentItem | null>(null);
@@ -65,6 +82,8 @@ export default function StudentsMasterPage() {
     limit: pageSize,
     q: search || undefined,
     status: statusFilter || undefined,
+    class_id: classFilter || undefined,
+    has_account: hasAccountFilter || undefined,
     gender: genderFilter || undefined,
     birth_month: birthMonthFilter ? Number(birthMonthFilter) : undefined,
     birth_year: birthYearFilter ? Number(birthYearFilter) : undefined,
@@ -77,6 +96,16 @@ export default function StudentsMasterPage() {
     sort_by: sortBy,
     sort_dir: sortDir,
   };
+
+  const { data: classesList = [] } = useQuery<Array<{ id: string; name: string }>>({
+    queryKey: ['classes-lookup'],
+    queryFn: async () => {
+      const res = await apiClient.get<{ data: Array<{ id: string; name: string }> }>('/classes', {
+        params: { limit: 100 },
+      });
+      return res.data.data ?? [];
+    },
+  });
 
   // TanStack Query: List Siswa
   const {
@@ -154,6 +183,8 @@ export default function StudentsMasterPage() {
 
   const hasActiveFilters = Boolean(
     statusFilter ||
+      classFilter ||
+      hasAccountFilter ||
       genderFilter ||
       birthMonthFilter ||
       birthYearFilter ||
@@ -169,6 +200,8 @@ export default function StudentsMasterPage() {
   const resetAllFilters = () => {
     setSearch('');
     setStatusFilter('');
+    setClassFilter('');
+    setHasAccountFilter('');
     setGenderFilter('');
     setBirthMonthFilter('');
     setBirthYearFilter('');
@@ -181,6 +214,48 @@ export default function StudentsMasterPage() {
     setSortBy('full_name');
     setSortDir('asc');
     setPage(1);
+  };
+
+  const handleImportSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!importFile) return;
+    setImportLoading(true);
+    setErrorMessage(null);
+    setImportResult(null);
+    try {
+      const res = await studentsApi.importCsv(importFile, {
+        mode: 'upsert',
+        provisionAccounts: importProvisionAccounts,
+      });
+      setImportResult(
+        `Berhasil: ${res.imported} siswa baru, ${res.updated ?? 0} diperbarui (anti-konflik), ${res.classes_assigned ?? 0} penempatan kelas, ${res.guardians_linked ?? 0} tautan ortu, ${res.accounts_created ?? 0} akun dibuat.`
+      );
+      setImportFile(null);
+      queryClient.invalidateQueries({ queryKey: ['students'] });
+      queryClient.invalidateQueries({ queryKey: ['guardians'] });
+    } catch (err: any) {
+      setErrorMessage(err?.response?.data?.message || err?.message || 'Gagal mengimpor berkas CSV siswa.');
+    } finally {
+      setImportLoading(false);
+    }
+  };
+
+  const handleBatchAccounts = async () => {
+    setBatchLoading(true);
+    setErrorMessage(null);
+    try {
+      const res = await studentsApi.batchProvisionAccounts({
+        class_id: classFilter || undefined,
+        include_guardians: true,
+      });
+      setBatchResult(res);
+      queryClient.invalidateQueries({ queryKey: ['students'] });
+      queryClient.invalidateQueries({ queryKey: ['guardians'] });
+    } catch (err: any) {
+      setErrorMessage(err?.response?.data?.message || err?.message || 'Gagal membuat akun massal.');
+    } finally {
+      setBatchLoading(false);
+    }
   };
 
   // Kolom DataTable
@@ -401,6 +476,30 @@ export default function StudentsMasterPage() {
           <Button
             variant="outline"
             size="sm"
+            onClick={() => {
+              setImportResult(null);
+              setIsImportOpen(true);
+            }}
+            className="h-9 gap-1.5 text-xs text-emerald-700 border-emerald-300 hover:bg-emerald-50"
+          >
+            <Upload className="h-4 w-4" />
+            <span>Upload Kelas 7/8/9 &amp; Ortu</span>
+          </Button>
+
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={handleBatchAccounts}
+            disabled={batchLoading}
+            className="h-9 gap-1.5 text-xs text-indigo-700 border-indigo-300 hover:bg-indigo-50"
+          >
+            <KeyRound className="h-4 w-4" />
+            <span>{batchLoading ? 'Membuat Akun...' : 'Buat Akun Massal'}</span>
+          </Button>
+
+          <Button
+            variant="outline"
+            size="sm"
             onClick={handleExportCsv}
             className="h-9 gap-1.5 text-xs text-slate-700"
           >
@@ -536,6 +635,8 @@ export default function StudentsMasterPage() {
               className="w-full rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-800"
             >
               <option value="full_name">Nama Siswa</option>
+              <option value="class_name">Kelas / Rombel</option>
+              <option value="status">Status Siswa</option>
               <option value="city">Daerah (Kota / Kab)</option>
               <option value="district">Kecamatan</option>
               <option value="birth_month">Bulan Lahir (Jan–Des)</option>
@@ -679,6 +780,41 @@ export default function StudentsMasterPage() {
             </select>
           </div>
 
+          <div>
+            <label className="block text-[11px] font-medium text-slate-500 mb-1">Kelas (7/8/9)</label>
+            <select
+              value={classFilter}
+              onChange={(e) => {
+                setClassFilter(e.target.value);
+                setPage(1);
+              }}
+              className="w-full rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs text-slate-800"
+            >
+              <option value="">Semua Kelas</option>
+              {classesList.map((cls) => (
+                <option key={cls.id} value={cls.id}>
+                  {cls.name}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div>
+            <label className="block text-[11px] font-medium text-slate-500 mb-1">Akun Portal</label>
+            <select
+              value={hasAccountFilter}
+              onChange={(e) => {
+                setHasAccountFilter(e.target.value as 'true' | 'false' | '');
+                setPage(1);
+              }}
+              className="w-full rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs text-slate-800"
+            >
+              <option value="">Semua Akun</option>
+              <option value="true">Sudah Punya Akun</option>
+              <option value="false">Belum Punya Akun</option>
+            </select>
+          </div>
+
           <div className="col-span-2">
             <label className="block text-[11px] font-medium text-slate-500 mb-1">Filter Kota / Kabupaten</label>
             <input
@@ -801,6 +937,132 @@ export default function StudentsMasterPage() {
         isLoading={deleteMutation.isPending}
         error={errorMessage}
       />
+
+      {/* Modal Upload Data Siswa Kelas 7/8/9 & Orang Tua Anti-Konflik */}
+      {isImportOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-xs">
+          <div className="relative w-full max-w-lg rounded-xl bg-white p-5 shadow-elevated border border-slate-200 space-y-4">
+            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+              <h3 className="text-sm font-bold text-slate-900">
+                Upload Data Siswa Kelas 7/8/9 &amp; Orang Tua (Anti-Konflik)
+              </h3>
+              <button
+                type="button"
+                onClick={() => setIsImportOpen(false)}
+                className="text-slate-400 hover:text-slate-700 text-sm font-bold"
+              >
+                ✕
+              </button>
+            </div>
+
+            <p className="text-xs text-slate-600">
+              Mode <strong>Upsert Anti-Konflik</strong> mendukung header Bahasa Indonesia/Excel (<code>Nama Lengkap</code>, <code>Jenis Kelamin</code>, <code>Tanggal Lahir</code> DD-MM-YYYY, <code>Kelas</code>, <code>Nama Ayah</code>, <code>HP Ayah</code>), otomatis membuat rombel bila belum ada, mencocokkan NIS/NISN tanpa menimpa data lengkap, serta menautkan wali (saudara kandung memakai 1 akun wali).
+            </p>
+
+            <div className="flex items-center justify-between rounded-lg bg-slate-50 p-3 border border-slate-200">
+              <span className="text-xs text-slate-700 font-medium">Unduh template kolom resmi CSV:</span>
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                onClick={() => studentsApi.downloadImportTemplate()}
+                className="h-8 text-xs gap-1.5"
+              >
+                <Download className="h-3.5 w-3.5" />
+                Template CSV
+              </Button>
+            </div>
+
+            {importResult && (
+              <div className="rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-xs text-emerald-800">
+                {importResult}
+              </div>
+            )}
+
+            <form onSubmit={handleImportSubmit} className="space-y-3">
+              <div>
+                <label className="block text-xs font-medium text-slate-700 mb-1">Pilih Berkas CSV</label>
+                <input
+                  type="file"
+                  accept=".csv,text/csv"
+                  onChange={(e) => setImportFile(e.target.files?.[0] ?? null)}
+                  className="block w-full text-xs text-slate-700 file:mr-3 file:rounded-md file:border-0 file:bg-slate-100 file:px-3 file:py-1.5 file:text-xs file:font-semibold"
+                  required
+                />
+              </div>
+
+              <label className="flex items-center gap-2 text-xs text-slate-700 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={importProvisionAccounts}
+                  onChange={(e) => setImportProvisionAccounts(e.target.checked)}
+                />
+                <span>Sekaligus buat akun login untuk siswa &amp; wali yang belum punya akun</span>
+              </label>
+
+              <div className="flex justify-end gap-2 pt-2">
+                <Button type="button" variant="outline" size="sm" onClick={() => setIsImportOpen(false)}>
+                  Tutup
+                </Button>
+                <Button type="submit" size="sm" disabled={importLoading || !importFile}>
+                  {importLoading ? 'Mengunggah...' : 'Proses Upload Anti-Konflik'}
+                </Button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Modal Hasil Batch Provisioning Akun */}
+      {batchResult && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-xs">
+          <div className="relative w-full max-w-lg rounded-xl bg-white p-5 shadow-elevated border border-slate-200 space-y-4">
+            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+              <h3 className="text-sm font-bold text-slate-900">Hasil Pembuatan Akun Massal</h3>
+              <button
+                type="button"
+                onClick={() => setBatchResult(null)}
+                className="text-slate-400 hover:text-slate-700 text-sm font-bold"
+              >
+                ✕
+              </button>
+            </div>
+            <div className="grid grid-cols-3 gap-2 text-center">
+              <div className="rounded-lg bg-emerald-50 p-3 border border-emerald-200">
+                <div className="text-lg font-bold text-emerald-700">{batchResult.created_students}</div>
+                <div className="text-[11px] text-emerald-800">Akun Siswa Baru</div>
+              </div>
+              <div className="rounded-lg bg-blue-50 p-3 border border-blue-200">
+                <div className="text-lg font-bold text-blue-700">{batchResult.created_guardians}</div>
+                <div className="text-[11px] text-blue-800">Akun Wali Baru</div>
+              </div>
+              <div className="rounded-lg bg-slate-50 p-3 border border-slate-200">
+                <div className="text-lg font-bold text-slate-700">{batchResult.skipped_existing}</div>
+                <div className="text-[11px] text-slate-600">Sudah Punya Akun</div>
+              </div>
+            </div>
+            {batchResult.credentials.length > 0 && (
+              <div className="max-h-48 overflow-y-auto rounded-lg border border-slate-200 p-2 text-xs space-y-1">
+                {batchResult.credentials.map((c, idx) => (
+                  <div key={idx} className="flex items-center justify-between border-b border-slate-100 pb-1 last:border-0">
+                    <span>
+                      <strong>{c.role}</strong> — {c.name}
+                    </span>
+                    <span className="font-mono text-slate-700">
+                      {c.username} / {c.default_password}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            )}
+            <div className="flex justify-end">
+              <Button size="sm" onClick={() => setBatchResult(null)}>
+                Selesai
+              </Button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

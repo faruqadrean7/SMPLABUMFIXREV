@@ -10,12 +10,22 @@ export const guardiansApi = {
     page?: number;
     limit?: number;
     q?: string;
+    has_account?: 'true' | 'false' | '';
+    relationship?: 'ayah' | 'ibu' | 'wali' | '';
+    class_id?: string;
+    sort_by?: 'full_name' | 'students_count' | 'created_at';
+    sort_dir?: 'asc' | 'desc';
   }): Promise<PaginatedResponse<GuardianItem>> {
     const res = await apiClient.get<PaginatedResponse<GuardianItem>>('/guardians', {
       params: {
         page: params?.page || 1,
         limit: params?.limit || 20,
         q: params?.q || undefined,
+        has_account: params?.has_account || undefined,
+        relationship: params?.relationship || undefined,
+        class_id: params?.class_id || undefined,
+        sort_by: params?.sort_by || undefined,
+        sort_dir: params?.sort_dir || undefined,
       },
     });
     return res.data;
