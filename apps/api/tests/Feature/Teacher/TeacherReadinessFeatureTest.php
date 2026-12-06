@@ -77,15 +77,21 @@ class TeacherReadinessFeatureTest extends TestCase
      */
     public function test_01_teacher_dashboard_returns_real_data_matching_database(): void
     {
-        $response = $this->actingAs($this->userMtk)
-            ->getJson('/api/v1/me/teacher/dashboard');
+        \Illuminate\Support\Carbon::setTestNow(\Illuminate\Support\Carbon::now()->startOfWeek()->setTime(9, 0));
 
-        $response->assertOk()
-            ->assertJsonPath('data.teacherName', $this->teacherMtk->full_name)
-            ->assertJsonPath('data.nip', $this->teacherMtk->nip)
-            ->assertJsonPath('data.assignedClassesCount', 1);
+        try {
+            $response = $this->actingAs($this->userMtk)
+                ->getJson('/api/v1/me/teacher/dashboard');
 
-        $this->assertGreaterThanOrEqual(1, $response->json('data.todaySchedulesCount'));
+            $response->assertOk()
+                ->assertJsonPath('data.teacherName', $this->teacherMtk->full_name)
+                ->assertJsonPath('data.nip', $this->teacherMtk->nip)
+                ->assertJsonPath('data.assignedClassesCount', 1);
+
+            $this->assertGreaterThanOrEqual(1, $response->json('data.todaySchedulesCount'));
+        } finally {
+            \Illuminate\Support\Carbon::setTestNow();
+        }
     }
 
     /**

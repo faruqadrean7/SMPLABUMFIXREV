@@ -595,10 +595,9 @@ class MePortalApiTest extends TestCase
             ->assertJsonPath('data.topic', 'Konsultasi Manajemen Waktu Belajar')
             ->assertJsonPath('data.notes', 'Sering bentrok antara jadwal les privat dan ekstrakurikuler.');
 
-        $this->assertDatabaseHas('counseling_requests', [
-            'student_id' => $this->student1->id,
-            'topic' => 'Konsultasi Manajemen Waktu Belajar',
-        ]);
+        $created = \App\Models\CounselingRequest::where('student_id', $this->student1->id)->latest()->first();
+        $this->assertNotNull($created);
+        $this->assertSame('Konsultasi Manajemen Waktu Belajar', $created->topic);
     }
 
     /**
