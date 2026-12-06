@@ -168,4 +168,39 @@ class HrmController extends Controller
             'data' => $this->service->createOffboarding($request->user(), $validated, $request),
         ], 201);
     }
+
+    public function indexFamilies(Request $request): JsonResponse
+    {
+        return response()->json([
+            'data' => $this->service->listFamilies($request->user(), $request->query('search')),
+        ]);
+    }
+
+    public function storeFamily(Request $request): JsonResponse
+    {
+        $validated = $request->validate([
+            'employee_profile_id' => ['required', 'uuid'],
+            'full_name' => ['required', 'string', 'max:200'],
+            'relationship' => ['required', 'in:pasangan,anak,orang_tua,wali'],
+            'child_order' => ['nullable', 'integer', 'min:1', 'max:30'],
+            'gender' => ['nullable', 'in:L,P'],
+            'birth_place' => ['nullable', 'string', 'max:100'],
+            'birth_date' => ['nullable', 'date'],
+            'education_level' => ['nullable', 'string', 'max:80'],
+            'occupation' => ['nullable', 'string', 'max:100'],
+            'marital_status' => ['nullable', 'string', 'max:50'],
+        ]);
+
+        return response()->json([
+            'message' => 'Data anggota keluarga pegawai berhasil disimpan.',
+            'data' => $this->service->createFamilyMember($request->user(), $validated, $request),
+        ], 201);
+    }
+
+    public function destroyFamily(Request $request, string $id): JsonResponse
+    {
+        $this->service->deleteFamilyMember($request->user(), $id, $request);
+
+        return response()->json(['message' => 'Data anggota keluarga pegawai dihapus.']);
+    }
 }

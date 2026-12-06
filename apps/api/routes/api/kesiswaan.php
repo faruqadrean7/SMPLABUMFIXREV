@@ -14,6 +14,7 @@ Route::middleware(['auth:sanctum', 'permission:student.point.read,master.student
     Route::get('/kesiswaan/mutations', [KesiswaanController::class, 'indexMutations']);
     Route::get('/kesiswaan/scholarships', [KesiswaanController::class, 'indexScholarships']);
     Route::get('/kesiswaan/organizations', [KesiswaanController::class, 'indexOrganizations']);
+    Route::get('/kesiswaan/families', [KesiswaanController::class, 'indexFamilies']);
 });
 
 Route::middleware(['auth:sanctum', 'permission:student.point.write,master.student.write'])->group(function () {
@@ -22,4 +23,6 @@ Route::middleware(['auth:sanctum', 'permission:student.point.write,master.studen
     Route::post('/kesiswaan/mutations', [KesiswaanController::class, 'storeMutation']);
     Route::post('/kesiswaan/scholarships', [KesiswaanController::class, 'storeScholarship']);
     Route::post('/kesiswaan/organizations', [KesiswaanController::class, 'storeOrganization']);
+    Route::post('/kesiswaan/families', [KesiswaanController::class, 'storeFamily']);
+    Route::delete('/kesiswaan/families/{studentId}/guardians/{guardianId}', [KesiswaanController::class, 'destroyFamilyGuardian']);
 });

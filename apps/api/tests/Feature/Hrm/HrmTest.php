@@ -117,4 +117,53 @@ class HrmTest extends TestCase
             'sk_number' => '099/SK-PENSIUN/2030',
         ])->assertStatus(201);
     }
+
+    public function test_hrm_family_crud(): void
+    {
+        $school = School::create(['name' => 'SMP LAB Malang', 'npsn' => '20533001']);
+        $hrmAdmin = $this->createHrmAdmin($school);
+
+        $emp = EmployeeProfile::create([
+            'school_id' => $school->id,
+            'employee_category' => 'guru_kepsek',
+            'full_name' => 'Ibu Ratna Dewi, S.Pd.',
+            'gender' => 'P',
+            'job_title' => 'Guru Bahasa Indonesia',
+            'is_active' => true,
+        ]);
+
+        $res = $this->actingAs($hrmAdmin)->postJson('/api/v1/hrm/families', [
+            'employee_profile_id' => $emp->id,
+            'full_name' => 'Raka Pratama',
+            'relationship' => 'anak',
+            'gender' => 'L',
+            'occupation' => 'Pelajar SMP',
+        ])->assertStatus(201);
+
+        $memberId = $res->json('data.id');
+        $this->assertDatabaseHas('employee_family_members', [
+            'id' => $memberId,
+            'employee_profile_id' => $emp->id,
+            'full_name' => 'Raka Pratama',
+        ]);
+        $this->assertDatabaseHas('employee_profiles', [
+            'id' => $emp->id,
+            'children_count' => 1,
+        ]);
+
+        $this->actingAs($hrmAdmin)
+            ->getJson('/api/v1/hrm/families')
+            ->assertStatus(200)
+            ->assertJsonFragment(['full_name' => 'Raka Pratama']);
+
+        $this->actingAs($hrmAdmin)
+            ->deleteJson("/api/v1/hrm/families/{$memberId}")
+            ->assertStatus(200);
+
+        $this->assertDatabaseMissing('employee_family_members', ['id' => $memberId]);
+        $this->assertDatabaseHas('employee_profiles', [
+            'id' => $emp->id,
+            'children_count' => 0,
+        ]);
+    }
 }

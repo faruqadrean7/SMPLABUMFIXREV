@@ -82,4 +82,34 @@ export const kesiswaanApi = {
     const res = await apiClient.post<ApiResponse<any>>('/kesiswaan/organizations', payload);
     return res.data.data;
   },
+
+  async listFamilies(search?: string): Promise<any[]> {
+    const res = await apiClient.get<ApiResponse<any[]>>('/kesiswaan/families', {
+      params: search ? { search } : undefined,
+    });
+    return res.data.data ?? [];
+  },
+
+  async createFamily(payload: {
+    student_id: string;
+    guardian_name: string;
+    relationship: 'ayah' | 'ibu' | 'wali';
+    phone?: string;
+    whatsapp_number?: string;
+    occupation?: string;
+    income_range?: string;
+    education?: string;
+    is_primary?: boolean;
+    child_order?: number;
+    siblings_count?: number;
+    orphan_status?: string;
+    living_with?: string;
+  }): Promise<any> {
+    const res = await apiClient.post<ApiResponse<any>>('/kesiswaan/families', payload);
+    return res.data.data;
+  },
+
+  async deleteFamilyGuardian(studentId: string, guardianId: string): Promise<void> {
+    await apiClient.delete(`/kesiswaan/families/${studentId}/guardians/${guardianId}`);
+  },
 };

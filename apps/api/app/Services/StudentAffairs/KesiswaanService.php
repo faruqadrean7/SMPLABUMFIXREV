@@ -5,6 +5,7 @@ namespace App\Services\StudentAffairs;
 use App\Models\Alumni;
 use App\Models\AuditLog;
 use App\Models\ClassStudent;
+use App\Models\Guardian;
 use App\Models\SchoolClass;
 use App\Models\Student;
 use App\Models\StudentMutation;
@@ -237,6 +238,89 @@ class KesiswaanService
         $this->logAudit($user->id, 'kesiswaan.organization.created', 'StudentOrganization', $item->id, null, $item->toArray(), $request);
 
         return $item->load('student:id,nis,full_name');
+    }
+
+    public function listStudentFamilies(User $user, ?string $search = null)
+    {
+        $schoolId = $this->schoolScope($user);
+
+        return Student::with([
+            'guardians:id,full_name,phone,whatsapp_number,occupation,income_range,education',
+            'activeClasses:id,name',
+        ])
+            ->when($schoolId, fn ($q) => $q->where('school_id', $schoolId))
+            ->when($search, function ($q) use ($search) {
+                $s = trim($search);
+                $q->where(function ($sub) use ($s) {
+                    $sub->where('full_name', 'ilike', "%{$s}%")
+                        ->orWhere('nis', 'ilike', "%{$s}%")
+                        ->orWhere('nisn', 'ilike', "%{$s}%");
+                });
+            })
+            ->select(['id', 'school_id', 'nis', 'nisn', 'full_name', 'child_order', 'siblings_count', 'orphan_status', 'living_with'])
+            ->orderBy('full_name')
+            ->limit(100)
+            ->get();
+    }
+
+    public function createStudentFamily(User $user, array $data, Request $request): Student
+    {
+        $student = $this->findStudentScoped($data['student_id'], $user);
+
+        return DB::transaction(function () use ($student, $data, $user, $request) {
+            $studentUpdates = array_filter([
+                'child_order' => $data['child_order'] ?? null,
+                'siblings_count' => $data['siblings_count'] ?? null,
+                'orphan_status' => $data['orphan_status'] ?? null,
+                'living_with' => $data['living_with'] ?? null,
+            ], fn ($v) => $v !== null && $v !== '');
+
+            if (! empty($studentUpdates)) {
+                $student->update($studentUpdates);
+            }
+
+            $guardian = Guardian::create([
+                'school_id' => $student->school_id ?? $user->school_id,
+                'full_name' => $data['guardian_name'],
+                'phone' => $data['phone'] ?? null,
+                'whatsapp_number' => $data['whatsapp_number'] ?? ($data['phone'] ?? null),
+                'occupation' => $data['occupation'] ?? null,
+                'income_range' => $data['income_range'] ?? null,
+                'education' => $data['education'] ?? null,
+                'is_alive' => true,
+            ]);
+
+            $isPrimary = (bool) ($data['is_primary'] ?? false);
+            if ($isPrimary) {
+                DB::table('student_guardians')
+                    ->where('student_id', $student->id)
+                    ->update(['is_primary' => false]);
+            }
+
+            $student->guardians()->attach($guardian->id, [
+                'relationship' => $data['relationship'],
+                'is_primary' => $isPrimary,
+            ]);
+
+            $this->logAudit($user->id, 'kesiswaan.family.created', 'Guardian', $guardian->id, null, [
+                'student_id' => $student->id,
+                'relationship' => $data['relationship'],
+                'guardian_name' => $guardian->full_name,
+                'is_primary' => $isPrimary,
+            ], $request);
+
+            return $student->fresh(['guardians:id,full_name,phone,whatsapp_number,occupation,income_range,education', 'activeClasses:id,name']);
+        });
+    }
+
+    public function deleteStudentGuardian(User $user, string $studentId, string $guardianId, Request $request): void
+    {
+        $student = $this->findStudentScoped($studentId, $user);
+        $student->guardians()->detach($guardianId);
+
+        $this->logAudit($user->id, 'kesiswaan.family.detached', 'Student', $student->id, [
+            'guardian_id' => $guardianId,
+        ], null, $request);
     }
 
     private function findStudentScoped(string $id, User $user): Student

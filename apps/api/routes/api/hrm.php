@@ -28,4 +28,8 @@ Route::middleware(['auth:sanctum', 'permission:kepegawaian.manage,master.teacher
 
     Route::get('/hrm/offboardings', [HrmController::class, 'indexOffboardings']);
     Route::post('/hrm/offboardings', [HrmController::class, 'storeOffboarding']);
+
+    Route::get('/hrm/families', [HrmController::class, 'indexFamilies']);
+    Route::post('/hrm/families', [HrmController::class, 'storeFamily']);
+    Route::delete('/hrm/families/{id}', [HrmController::class, 'destroyFamily']);
 });

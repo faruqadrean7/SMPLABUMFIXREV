@@ -21,9 +21,11 @@ export function HrmSubmoduleWorkspace({ submoduleSlug }: { submoduleSlug: string
   const [fieldA, setFieldA] = useState('');
   const [fieldB, setFieldB] = useState('');
   const [fieldC, setFieldC] = useState('');
+  const [fieldD, setFieldD] = useState('');
   const [dateVal, setDateVal] = useState(new Date().toISOString().slice(0, 10));
 
   const isWritable = [
+    'identitas-keluarga',
     'kontrak-kerja',
     'sk-pengangkatan',
     'penugasan-guru',
@@ -43,7 +45,9 @@ export function HrmSubmoduleWorkspace({ submoduleSlug }: { submoduleSlug: string
         setEmployeeId(empList[0].id);
       }
 
-      if (['identitas-keluarga', 'jabatan-struktur', 'status-kepegawaian'].includes(submoduleSlug)) {
+      if (submoduleSlug === 'identitas-keluarga') {
+        setRows(await hrmApi.listFamilies(search || undefined));
+      } else if (['jabatan-struktur', 'status-kepegawaian'].includes(submoduleSlug)) {
         setRows(empList);
       } else if (submoduleSlug === 'riwayat-pendidikan') {
         setRows(await hrmApi.listEducations(search || undefined));
@@ -79,7 +83,15 @@ export function HrmSubmoduleWorkspace({ submoduleSlug }: { submoduleSlug: string
     if (!employeeId) return;
     setError(null);
     try {
-      if (submoduleSlug === 'kontrak-kerja' || submoduleSlug === 'sk-pengangkatan') {
+      if (submoduleSlug === 'identitas-keluarga') {
+        await hrmApi.createFamilyMember({
+          employee_profile_id: employeeId,
+          full_name: fieldA,
+          relationship: (fieldB as 'pasangan' | 'anak' | 'orang_tua' | 'wali') || 'anak',
+          gender: (fieldC as 'L' | 'P') || undefined,
+          occupation: fieldD || undefined,
+        });
+      } else if (submoduleSlug === 'kontrak-kerja' || submoduleSlug === 'sk-pengangkatan') {
         await hrmApi.createContract({
           employee_profile_id: employeeId,
           record_type: submoduleSlug === 'sk-pengangkatan' ? 'sk_pengangkatan' : 'kontrak',
@@ -121,6 +133,7 @@ export function HrmSubmoduleWorkspace({ submoduleSlug }: { submoduleSlug: string
       setFieldA('');
       setFieldB('');
       setFieldC('');
+      setFieldD('');
       setShowForm(false);
       await loadData();
     } catch (err: any) {
@@ -176,48 +189,88 @@ export function HrmSubmoduleWorkspace({ submoduleSlug }: { submoduleSlug: string
                   ))}
                 </select>
               </div>
-              <div>
-                <label className="block text-xs font-medium mb-1">
-                  {submoduleSlug === 'kontrak-kerja' || submoduleSlug === 'sk-pengangkatan'
-                    ? 'Nomor SK / Kontrak'
-                    : submoduleSlug === 'penugasan-guru' || submoduleSlug === 'beban-kerja'
-                      ? 'Mata Pelajaran / Tugas'
-                      : submoduleSlug === 'penilaian-kinerja'
-                        ? 'Periode Penilaian'
-                        : submoduleSlug === 'penggajian-tunjangan'
-                          ? 'Periode Bulan (YYYY-MM)'
-                          : 'Jenis (pensiun / mutasi / berhenti)'}
-                </label>
-                <Input required value={fieldA} onChange={(e) => setFieldA(e.target.value)} className="text-xs" />
-              </div>
-              <div>
-                <label className="block text-xs font-medium mb-1">
-                  {submoduleSlug === 'kontrak-kerja' || submoduleSlug === 'sk-pengangkatan'
-                    ? 'Judul Kontrak / SK'
-                    : submoduleSlug === 'penugasan-guru' || submoduleSlug === 'beban-kerja'
-                      ? 'Jam Tatap Muka (JTM/Minggu)'
-                      : submoduleSlug === 'penilaian-kinerja'
-                        ? 'Nilai Kinerja (0-100)'
-                        : submoduleSlug === 'penggajian-tunjangan'
-                          ? 'Gaji Pokok (Rp)'
-                          : 'Nomor SK'}
-                </label>
-                <Input required value={fieldB} onChange={(e) => setFieldB(e.target.value)} className="text-xs" />
-              </div>
-              <div>
-                <label className="block text-xs font-medium mb-1">
-                  {submoduleSlug === 'kontrak-kerja' || submoduleSlug === 'sk-pengangkatan'
-                    ? 'Penerbit SK'
-                    : submoduleSlug === 'penugasan-guru' || submoduleSlug === 'beban-kerja'
-                      ? 'Ekuivalensi Jam'
-                      : submoduleSlug === 'penilaian-kinerja'
-                        ? 'Predikat (Amat Baik / Baik)'
-                        : submoduleSlug === 'penggajian-tunjangan'
-                          ? 'Tunjangan (Rp)'
-                          : 'Alasan / Keterangan'}
-                </label>
-                <Input value={fieldC} onChange={(e) => setFieldC(e.target.value)} className="text-xs" />
-              </div>
+              {submoduleSlug === 'identitas-keluarga' ? (
+                <>
+                  <div>
+                    <label className="block text-xs font-medium mb-1">Nama Anggota Keluarga</label>
+                    <Input required value={fieldA} onChange={(e) => setFieldA(e.target.value)} placeholder="Contoh: Siti Aminah" className="text-xs" />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-medium mb-1">Hubungan dengan Pegawai</label>
+                    <select
+                      value={fieldB || 'anak'}
+                      onChange={(e) => setFieldB(e.target.value)}
+                      className="w-full rounded-md border border-slate-200 bg-white px-3 py-2 text-xs text-slate-800"
+                    >
+                      <option value="pasangan">Pasangan (Suami / Istri)</option>
+                      <option value="anak">Anak</option>
+                      <option value="orang_tua">Orang Tua</option>
+                      <option value="wali">Wali / Tanggungan Lain</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block text-xs font-medium mb-1">Jenis Kelamin</label>
+                    <select
+                      value={fieldC || ''}
+                      onChange={(e) => setFieldC(e.target.value)}
+                      className="w-full rounded-md border border-slate-200 bg-white px-3 py-2 text-xs text-slate-800"
+                    >
+                      <option value="">-- Opsional --</option>
+                      <option value="L">Laki-laki (L)</option>
+                      <option value="P">Perempuan (P)</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block text-xs font-medium mb-1">Pekerjaan / Pendidikan</label>
+                    <Input value={fieldD} onChange={(e) => setFieldD(e.target.value)} placeholder="Contoh: Pelajar / Guru" className="text-xs" />
+                  </div>
+                </>
+              ) : (
+                <>
+                  <div>
+                    <label className="block text-xs font-medium mb-1">
+                      {submoduleSlug === 'kontrak-kerja' || submoduleSlug === 'sk-pengangkatan'
+                        ? 'Nomor SK / Kontrak'
+                        : submoduleSlug === 'penugasan-guru' || submoduleSlug === 'beban-kerja'
+                          ? 'Mata Pelajaran / Tugas'
+                          : submoduleSlug === 'penilaian-kinerja'
+                            ? 'Periode Penilaian'
+                            : submoduleSlug === 'penggajian-tunjangan'
+                              ? 'Periode Bulan (YYYY-MM)'
+                              : 'Jenis (pensiun / mutasi / berhenti)'}
+                    </label>
+                    <Input required value={fieldA} onChange={(e) => setFieldA(e.target.value)} className="text-xs" />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-medium mb-1">
+                      {submoduleSlug === 'kontrak-kerja' || submoduleSlug === 'sk-pengangkatan'
+                        ? 'Judul Kontrak / SK'
+                        : submoduleSlug === 'penugasan-guru' || submoduleSlug === 'beban-kerja'
+                          ? 'Jam Tatap Muka (JTM/Minggu)'
+                          : submoduleSlug === 'penilaian-kinerja'
+                            ? 'Nilai Kinerja (0-100)'
+                            : submoduleSlug === 'penggajian-tunjangan'
+                              ? 'Gaji Pokok (Rp)'
+                              : 'Nomor SK'}
+                    </label>
+                    <Input required value={fieldB} onChange={(e) => setFieldB(e.target.value)} className="text-xs" />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-medium mb-1">
+                      {submoduleSlug === 'kontrak-kerja' || submoduleSlug === 'sk-pengangkatan'
+                        ? 'Penerbit SK'
+                        : submoduleSlug === 'penugasan-guru' || submoduleSlug === 'beban-kerja'
+                          ? 'Ekuivalensi Jam'
+                          : submoduleSlug === 'penilaian-kinerja'
+                            ? 'Predikat (Amat Baik / Baik)'
+                            : submoduleSlug === 'penggajian-tunjangan'
+                              ? 'Tunjangan (Rp)'
+                              : 'Alasan / Keterangan'}
+                    </label>
+                    <Input value={fieldC} onChange={(e) => setFieldC(e.target.value)} className="text-xs" />
+                  </div>
+                </>
+              )}
               {(submoduleSlug === 'kontrak-kerja' || submoduleSlug === 'sk-pengangkatan' || submoduleSlug === 'pensiun-pemberhentian') && (
                 <div>
                   <label className="block text-xs font-medium mb-1">Tanggal Berlaku / Efektif</label>
@@ -258,63 +311,128 @@ export function HrmSubmoduleWorkspace({ submoduleSlug }: { submoduleSlug: string
             <div className="overflow-x-auto">
               <table className="w-full text-left text-xs">
                 <thead className="bg-slate-50 text-slate-600 uppercase">
-                  <tr>
-                    <th className="px-3 py-2">Nama Pegawai</th>
-                    <th className="px-3 py-2">Detail Utama</th>
-                    <th className="px-3 py-2">Informasi Tambahan</th>
-                    <th className="px-3 py-2">Status</th>
-                    {isWritable && <th className="px-3 py-2">Aksi</th>}
-                  </tr>
+                  {submoduleSlug === 'identitas-keluarga' ? (
+                    <tr>
+                      <th className="px-3 py-2">Nama Pegawai / Guru</th>
+                      <th className="px-3 py-2">Status & Pasangan</th>
+                      <th className="px-3 py-2">Anggota Keluarga Tercatat</th>
+                      <th className="px-3 py-2">Status</th>
+                    </tr>
+                  ) : (
+                    <tr>
+                      <th className="px-3 py-2">Nama Pegawai</th>
+                      <th className="px-3 py-2">Detail Utama</th>
+                      <th className="px-3 py-2">Informasi Tambahan</th>
+                      <th className="px-3 py-2">Status</th>
+                      {isWritable && <th className="px-3 py-2">Aksi</th>}
+                    </tr>
+                  )}
                 </thead>
                 <tbody className="divide-y">
-                  {rows.map((r: any) => (
-                    <tr key={r.id}>
-                      <td className="px-3 py-2 font-medium text-slate-900">
-                        {r.full_name || r.employee?.full_name || r.employee_profile?.full_name || '-'}
-                      </td>
-                      <td className="px-3 py-2">
-                        {r.title || r.role_or_subject || r.institution_name || r.certificate_name || r.period_label || r.period_month || r.job_title || r.offboarding_type || '-'}
-                      </td>
-                      <td className="px-3 py-2 text-slate-600">
-                        {r.number || r.sk_number || r.graduation_year || r.year || r.status_upt || r.net_salary || r.score || (r.weekly_hours !== undefined ? `${r.weekly_hours} JTM` : '-')}
-                      </td>
-                      <td className="px-3 py-2">
-                        <Badge variant="outline">
-                          {r.status || r.predicate || (r.is_active === false ? 'Nonaktif' : 'Aktif')}
-                        </Badge>
-                      </td>
-                      {isWritable && (
+                  {rows.map((r: any) =>
+                    submoduleSlug === 'identitas-keluarga' ? (
+                      <tr key={r.id}>
+                        <td className="px-3 py-2 font-medium text-slate-900">
+                          <div>{r.full_name}</div>
+                          <div className="text-[11px] font-normal text-slate-500">
+                            {r.job_title || r.employee_category || 'Pegawai'}
+                            {r.nip ? ` • NIP: ${r.nip}` : ''}
+                          </div>
+                        </td>
+                        <td className="px-3 py-2 text-slate-600">
+                          <div>Status: {r.marital_status || '-'}</div>
+                          <div className="text-[11px] text-slate-500">
+                            Pasangan: {r.spouse_name || '-'} ({r.children_count ?? 0} anak)
+                          </div>
+                        </td>
                         <td className="px-3 py-2">
-                          {(submoduleSlug === 'kontrak-kerja' || submoduleSlug === 'sk-pengangkatan') && (
-                            <Button
-                              size="sm"
-                              variant="outline"
-                              className="h-7 text-rose-600"
-                              onClick={async () => {
-                                await hrmApi.deleteContract(r.id);
-                                await loadData();
-                              }}
-                            >
-                              <Trash2 className="h-3 w-3" />
-                            </Button>
-                          )}
-                          {(submoduleSlug === 'penugasan-guru' || submoduleSlug === 'beban-kerja') && (
-                            <Button
-                              size="sm"
-                              variant="outline"
-                              className="h-7 text-rose-600"
-                              onClick={async () => {
-                                await hrmApi.deleteAssignment(r.id);
-                                await loadData();
-                              }}
-                            >
-                              <Trash2 className="h-3 w-3" />
-                            </Button>
+                          {Array.isArray(r.family_members) && r.family_members.length > 0 ? (
+                            <div className="space-y-1">
+                              {r.family_members.map((fm: any) => (
+                                <div key={fm.id} className="flex items-center justify-between gap-2 rounded bg-slate-50 px-2 py-1">
+                                  <div>
+                                    <span className="font-medium capitalize text-slate-800">
+                                      {fm.relationship?.replace('_', ' ') || 'keluarga'}: {fm.full_name}
+                                    </span>
+                                    <div className="text-[11px] text-slate-500">
+                                      {fm.gender ? `${fm.gender}` : '-'}
+                                      {fm.occupation ? ` • ${fm.occupation}` : fm.education_level ? ` • ${fm.education_level}` : ''}
+                                    </div>
+                                  </div>
+                                  <Button
+                                    type="button"
+                                    size="sm"
+                                    variant="outline"
+                                    className="h-6 px-1.5 text-rose-600"
+                                    onClick={async () => {
+                                      await hrmApi.deleteFamilyMember(fm.id);
+                                      await loadData();
+                                    }}
+                                  >
+                                    <Trash2 className="h-3 w-3" />
+                                  </Button>
+                                </div>
+                              ))}
+                            </div>
+                          ) : (
+                            <span className="text-slate-400">Belum ada anggota keluarga tercatat</span>
                           )}
                         </td>
-                      )}
-                    </tr>
-                  ))}
+                        <td className="px-3 py-2">
+                          <Badge variant="outline">
+                            {(Array.isArray(r.family_members) && r.family_members.length > 0) || r.spouse_name ? 'Tercatat' : 'Belum Diisi'}
+                          </Badge>
+                        </td>
+                      </tr>
+                    ) : (
+                      <tr key={r.id}>
+                        <td className="px-3 py-2 font-medium text-slate-900">
+                          {r.full_name || r.employee?.full_name || r.employee_profile?.full_name || '-'}
+                        </td>
+                        <td className="px-3 py-2">
+                          {r.title || r.role_or_subject || r.institution_name || r.certificate_name || r.period_label || r.period_month || r.job_title || r.offboarding_type || '-'}
+                        </td>
+                        <td className="px-3 py-2 text-slate-600">
+                          {r.number || r.sk_number || r.graduation_year || r.year || r.status_upt || r.net_salary || r.score || (r.weekly_hours !== undefined ? `${r.weekly_hours} JTM` : '-')}
+                        </td>
+                        <td className="px-3 py-2">
+                          <Badge variant="outline">
+                            {r.status || r.predicate || (r.is_active === false ? 'Nonaktif' : 'Aktif')}
+                          </Badge>
+                        </td>
+                        {isWritable && (
+                          <td className="px-3 py-2">
+                            {(submoduleSlug === 'kontrak-kerja' || submoduleSlug === 'sk-pengangkatan') && (
+                              <Button
+                                size="sm"
+                                variant="outline"
+                                className="h-7 text-rose-600"
+                                onClick={async () => {
+                                  await hrmApi.deleteContract(r.id);
+                                  await loadData();
+                                }}
+                              >
+                                <Trash2 className="h-3 w-3" />
+                              </Button>
+                            )}
+                            {(submoduleSlug === 'penugasan-guru' || submoduleSlug === 'beban-kerja') && (
+                              <Button
+                                size="sm"
+                                variant="outline"
+                                className="h-7 text-rose-600"
+                                onClick={async () => {
+                                  await hrmApi.deleteAssignment(r.id);
+                                  await loadData();
+                                }}
+                              >
+                                <Trash2 className="h-3 w-3" />
+                              </Button>
+                            )}
+                          </td>
+                        )}
+                      </tr>
+                    ),
+                  )}
                 </tbody>
               </table>
             </div>

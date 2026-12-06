@@ -138,4 +138,31 @@ export const hrmApi = {
     const res = await apiClient.post<ApiResponse<any>>('/hrm/offboardings', payload);
     return res.data.data;
   },
+
+  async listFamilies(search?: string): Promise<any[]> {
+    const res = await apiClient.get<ApiResponse<any[]>>('/hrm/families', {
+      params: search ? { search } : undefined,
+    });
+    return res.data.data ?? [];
+  },
+
+  async createFamilyMember(payload: {
+    employee_profile_id: string;
+    full_name: string;
+    relationship: 'pasangan' | 'anak' | 'orang_tua' | 'wali';
+    child_order?: number;
+    gender?: 'L' | 'P';
+    birth_place?: string;
+    birth_date?: string;
+    education_level?: string;
+    occupation?: string;
+    marital_status?: string;
+  }): Promise<any> {
+    const res = await apiClient.post<ApiResponse<any>>('/hrm/families', payload);
+    return res.data.data;
+  },
+
+  async deleteFamilyMember(id: string): Promise<void> {
+    await apiClient.delete(`/hrm/families/${id}`);
+  },
 };

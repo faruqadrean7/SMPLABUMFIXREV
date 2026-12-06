@@ -6,7 +6,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
-import { Plus, Search } from 'lucide-react';
+import { Plus, Search, Trash2 } from 'lucide-react';
 
 export function KesiswaanSubmoduleWorkspace({ submoduleSlug }: { submoduleSlug: string }) {
   const [rows, setRows] = useState<any[]>([]);
@@ -22,9 +22,11 @@ export function KesiswaanSubmoduleWorkspace({ submoduleSlug }: { submoduleSlug: 
   const [fieldA, setFieldA] = useState('');
   const [fieldB, setFieldB] = useState('');
   const [fieldC, setFieldC] = useState('');
+  const [fieldD, setFieldD] = useState('');
+  const [isPrimary, setIsPrimary] = useState(true);
   const [dateVal, setDateVal] = useState(new Date().toISOString().slice(0, 10));
 
-  const isWritable = ['mutasi-siswa', 'kenaikan-kelas', 'kelulusan', 'beasiswa', 'organisasi-siswa'].includes(submoduleSlug);
+  const isWritable = ['data-keluarga', 'mutasi-siswa', 'kenaikan-kelas', 'kelulusan', 'beasiswa', 'organisasi-siswa'].includes(submoduleSlug);
 
   async function loadData() {
     setLoading(true);
@@ -39,7 +41,9 @@ export function KesiswaanSubmoduleWorkspace({ submoduleSlug }: { submoduleSlug: 
       if (!studentId && stuList.length > 0) setStudentId(stuList[0].id);
       if (!targetClassId && clsList.length > 0) setTargetClassId(clsList[0].id);
 
-      if (['data-keluarga', 'alamat-kontak-darurat', 'riwayat-pendidikan', 'kartu-pelajar'].includes(submoduleSlug)) {
+      if (submoduleSlug === 'data-keluarga') {
+        setRows(await kesiswaanApi.listFamilies(search || undefined));
+      } else if (['alamat-kontak-darurat', 'riwayat-pendidikan', 'kartu-pelajar'].includes(submoduleSlug)) {
         setRows(stuList);
       } else if (submoduleSlug === 'riwayat-kelas' || submoduleSlug === 'kenaikan-kelas') {
         setRows(await kesiswaanApi.listClassHistories(search || undefined));
@@ -69,7 +73,16 @@ export function KesiswaanSubmoduleWorkspace({ submoduleSlug }: { submoduleSlug: 
     if (!studentId) return;
     setError(null);
     try {
-      if (submoduleSlug === 'kenaikan-kelas') {
+      if (submoduleSlug === 'data-keluarga') {
+        await kesiswaanApi.createFamily({
+          student_id: studentId,
+          guardian_name: fieldA,
+          relationship: (fieldB as 'ayah' | 'ibu' | 'wali') || 'ayah',
+          phone: fieldC || undefined,
+          occupation: fieldD || undefined,
+          is_primary: isPrimary,
+        });
+      } else if (submoduleSlug === 'kenaikan-kelas') {
         await kesiswaanApi.promoteStudent({
           student_id: studentId,
           target_class_id: targetClassId,
@@ -107,6 +120,7 @@ export function KesiswaanSubmoduleWorkspace({ submoduleSlug }: { submoduleSlug: 
       setFieldA('');
       setFieldB('');
       setFieldC('');
+      setFieldD('');
       setShowForm(false);
       await loadData();
     } catch (err: any) {
@@ -160,7 +174,46 @@ export function KesiswaanSubmoduleWorkspace({ submoduleSlug }: { submoduleSlug: 
                   ))}
                 </select>
               </div>
-              {submoduleSlug === 'kenaikan-kelas' ? (
+              {submoduleSlug === 'data-keluarga' ? (
+                <>
+                  <div>
+                    <label className="block text-xs font-medium mb-1">Nama Orang Tua / Wali</label>
+                    <Input required value={fieldA} onChange={(e) => setFieldA(e.target.value)} placeholder="Contoh: Budi Santoso" className="text-xs" />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-medium mb-1">Hubungan Keluarga</label>
+                    <select
+                      value={fieldB || 'ayah'}
+                      onChange={(e) => setFieldB(e.target.value)}
+                      className="w-full rounded-md border border-slate-200 bg-white px-3 py-2 text-xs text-slate-800"
+                    >
+                      <option value="ayah">Ayah</option>
+                      <option value="ibu">Ibu</option>
+                      <option value="wali">Wali</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block text-xs font-medium mb-1">No. HP / WhatsApp</label>
+                    <Input value={fieldC} onChange={(e) => setFieldC(e.target.value)} placeholder="08..." className="text-xs" />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-medium mb-1">Pekerjaan</label>
+                    <Input value={fieldD} onChange={(e) => setFieldD(e.target.value)} placeholder="Contoh: Karyawan Swasta" className="text-xs" />
+                  </div>
+                  <div className="sm:col-span-2 flex items-center gap-2 pt-1">
+                    <input
+                      id="is-primary-guardian"
+                      type="checkbox"
+                      checked={isPrimary}
+                      onChange={(e) => setIsPrimary(e.target.checked)}
+                      className="h-3.5 w-3.5 rounded border-slate-300"
+                    />
+                    <label htmlFor="is-primary-guardian" className="text-xs text-slate-700">
+                      Jadikan sebagai Wali Utama (penerima tagihan & notifikasi)
+                    </label>
+                  </div>
+                </>
+              ) : submoduleSlug === 'kenaikan-kelas' ? (
                 <div>
                   <label className="block text-xs font-medium mb-1">Kelas Tujuan</label>
                   <select
@@ -264,30 +317,96 @@ export function KesiswaanSubmoduleWorkspace({ submoduleSlug }: { submoduleSlug: 
             <div className="overflow-x-auto">
               <table className="w-full text-left text-xs">
                 <thead className="bg-slate-50 text-slate-600 uppercase">
-                  <tr>
-                    <th className="px-3 py-2">Nama Siswa</th>
-                    <th className="px-3 py-2">Detail</th>
-                    <th className="px-3 py-2">Keterangan</th>
-                    <th className="px-3 py-2">Status</th>
-                  </tr>
+                  {submoduleSlug === 'data-keluarga' ? (
+                    <tr>
+                      <th className="px-3 py-2">Nama Siswa</th>
+                      <th className="px-3 py-2">Info Keluarga</th>
+                      <th className="px-3 py-2">Orang Tua / Wali</th>
+                      <th className="px-3 py-2">Status</th>
+                    </tr>
+                  ) : (
+                    <tr>
+                      <th className="px-3 py-2">Nama Siswa</th>
+                      <th className="px-3 py-2">Detail</th>
+                      <th className="px-3 py-2">Keterangan</th>
+                      <th className="px-3 py-2">Status</th>
+                    </tr>
+                  )}
                 </thead>
                 <tbody className="divide-y">
-                  {rows.map((r: any) => (
-                    <tr key={r.id}>
-                      <td className="px-3 py-2 font-medium text-slate-900">
-                        {r.full_name || r.student?.full_name || '-'}
-                      </td>
-                      <td className="px-3 py-2">
-                        {r.class?.name || r.school_class?.name || r.program_name || r.organization_name || r.origin_or_target_school || r.origin_school_name || r.address || (r.graduation_year ? `Lulus ${r.graduation_year}` : '-')}
-                      </td>
-                      <td className="px-3 py-2 text-slate-600">
-                        {r.position || r.provider || r.next_institution || r.emergency_contact_phone || r.nis || '-'}
-                      </td>
-                      <td className="px-3 py-2">
-                        <Badge variant="outline">{r.status || r.current_status || 'aktif'}</Badge>
-                      </td>
-                    </tr>
-                  ))}
+                  {rows.map((r: any) =>
+                    submoduleSlug === 'data-keluarga' ? (
+                      <tr key={r.id}>
+                        <td className="px-3 py-2 font-medium text-slate-900">
+                          <div>{r.full_name}</div>
+                          <div className="text-[11px] font-normal text-slate-500">
+                            NIS: {r.nis || '-'}
+                            {r.active_classes?.[0]?.name ? ` • ${r.active_classes[0].name}` : ''}
+                          </div>
+                        </td>
+                        <td className="px-3 py-2 text-slate-600">
+                          <div>{r.child_order ? `Anak ke-${r.child_order}` : 'Anak ke- (-)'}{r.siblings_count !== null && r.siblings_count !== undefined ? ` • ${r.siblings_count} saudara` : ''}</div>
+                          <div className="text-[11px] text-slate-500">{r.living_with ? `Tinggal: ${r.living_with}` : 'Tinggal bersama orang tua'}</div>
+                        </td>
+                        <td className="px-3 py-2">
+                          {Array.isArray(r.guardians) && r.guardians.length > 0 ? (
+                            <div className="space-y-1">
+                              {r.guardians.map((g: any) => (
+                                <div key={g.id} className="flex items-center justify-between gap-2 rounded bg-slate-50 px-2 py-1">
+                                  <div>
+                                    <span className="font-medium capitalize text-slate-800">
+                                      {g.pivot?.relationship || 'wali'}: {g.full_name}
+                                    </span>
+                                    {g.pivot?.is_primary && (
+                                      <Badge variant="outline" className="ml-1.5 text-[10px] border-emerald-300 text-emerald-700">Utama</Badge>
+                                    )}
+                                    <div className="text-[11px] text-slate-500">
+                                      {g.phone || g.whatsapp_number || '-'}
+                                      {g.occupation ? ` • ${g.occupation}` : ''}
+                                    </div>
+                                  </div>
+                                  <Button
+                                    type="button"
+                                    size="sm"
+                                    variant="outline"
+                                    className="h-6 px-1.5 text-rose-600"
+                                    onClick={async () => {
+                                      await kesiswaanApi.deleteFamilyGuardian(r.id, g.id);
+                                      await loadData();
+                                    }}
+                                  >
+                                    <Trash2 className="h-3 w-3" />
+                                  </Button>
+                                </div>
+                              ))}
+                            </div>
+                          ) : (
+                            <span className="text-slate-400">Belum ada data orang tua/wali</span>
+                          )}
+                        </td>
+                        <td className="px-3 py-2">
+                          <Badge variant="outline">
+                            {Array.isArray(r.guardians) && r.guardians.length > 0 ? 'Tercatat' : 'Belum Lengkap'}
+                          </Badge>
+                        </td>
+                      </tr>
+                    ) : (
+                      <tr key={r.id}>
+                        <td className="px-3 py-2 font-medium text-slate-900">
+                          {r.full_name || r.student?.full_name || '-'}
+                        </td>
+                        <td className="px-3 py-2">
+                          {r.class?.name || r.school_class?.name || r.program_name || r.organization_name || r.origin_or_target_school || r.origin_school_name || r.address || (r.graduation_year ? `Lulus ${r.graduation_year}` : '-')}
+                        </td>
+                        <td className="px-3 py-2 text-slate-600">
+                          {r.position || r.provider || r.next_institution || r.phone || r.nis || '-'}
+                        </td>
+                        <td className="px-3 py-2">
+                          <Badge variant="outline">{r.status || r.current_status || 'aktif'}</Badge>
+                        </td>
+                      </tr>
+                    ),
+                  )}
                 </tbody>
               </table>
             </div>

@@ -6,6 +6,7 @@ use App\Models\AuditLog;
 use App\Models\EmployeeCareerHistory;
 use App\Models\EmployeeCertification;
 use App\Models\EmployeeEducation;
+use App\Models\EmployeeFamilyMember;
 use App\Models\EmployeeProfile;
 use App\Models\HrmAssignment;
 use App\Models\HrmContract;
@@ -16,6 +17,7 @@ use App\Models\Staff;
 use App\Models\Teacher;
 use App\Models\User;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Symfony\Component\HttpKernel\Exception\HttpException;
 
 class HrmService
@@ -320,6 +322,92 @@ class HrmService
         $this->logAudit($user->id, 'hrm.offboarding.created', 'HrmOffboarding', $item->id, null, $item->toArray(), $request);
 
         return $item->load('employee:id,full_name,nip,job_title');
+    }
+
+    public function listFamilies(User $user, ?string $search = null)
+    {
+        $schoolId = $this->schoolScope($user);
+        $this->syncTeachersAndStaffToProfiles($schoolId);
+
+        return EmployeeProfile::with(['familyMembers' => fn ($q) => $q->orderBy('child_order')->orderBy('full_name')])
+            ->when($schoolId, fn ($q) => $q->where('school_id', $schoolId))
+            ->when($search, fn ($q) => $q->where(function ($sub) use ($search) {
+                $s = trim($search);
+                $sub->where('full_name', 'ilike', "%{$s}%")
+                    ->orWhere('nip', 'ilike', "%{$s}%");
+            }))
+            ->select([
+                'id', 'school_id', 'full_name', 'nip', 'job_title', 'employee_category',
+                'marital_status', 'children_count', 'mother_name',
+                'spouse_name', 'spouse_nip', 'spouse_occupation', 'spouse_phone',
+            ])
+            ->orderBy('full_name')
+            ->limit(100)
+            ->get();
+    }
+
+    public function createFamilyMember(User $user, array $data, Request $request): EmployeeFamilyMember
+    {
+        $emp = $this->findEmployeeScoped($data['employee_profile_id'], $user);
+
+        return DB::transaction(function () use ($emp, $data, $user, $request) {
+            $member = EmployeeFamilyMember::create([
+                'employee_profile_id' => $emp->id,
+                'full_name' => $data['full_name'],
+                'relationship' => $data['relationship'],
+                'child_order' => $data['child_order'] ?? null,
+                'gender' => $data['gender'] ?? null,
+                'birth_place' => $data['birth_place'] ?? null,
+                'birth_date' => $data['birth_date'] ?? null,
+                'education_level' => $data['education_level'] ?? null,
+                'occupation' => $data['occupation'] ?? null,
+            ]);
+
+            $profileUpdates = [];
+            if (! empty($data['marital_status'])) {
+                $profileUpdates['marital_status'] = $data['marital_status'];
+            }
+            if (strtolower((string) $data['relationship']) === 'pasangan') {
+                $profileUpdates['spouse_name'] = $data['full_name'];
+                if (! empty($data['occupation'])) {
+                    $profileUpdates['spouse_occupation'] = $data['occupation'];
+                }
+            }
+            if (strtolower((string) $data['relationship']) === 'anak') {
+                $profileUpdates['children_count'] = $emp->familyMembers()
+                    ->whereRaw('LOWER(relationship) = ?', ['anak'])
+                    ->count();
+            }
+            if (! empty($profileUpdates)) {
+                $emp->update($profileUpdates);
+            }
+
+            $this->logAudit($user->id, 'hrm.family.created', 'EmployeeFamilyMember', $member->id, null, $member->toArray(), $request);
+
+            return $member;
+        });
+    }
+
+    public function deleteFamilyMember(User $user, string $id, Request $request): void
+    {
+        $member = EmployeeFamilyMember::with('employeeProfile')->findOrFail($id);
+        $emp = $member->employeeProfile;
+
+        if ($emp && ! $user->hasRole('super_admin') && ! empty($user->school_id) && ! empty($emp->school_id) && (string) $emp->school_id !== (string) $user->school_id) {
+            throw new HttpException(403, 'Akses ditolak: Data keluarga berada di luar sekolah penugasan Anda.');
+        }
+
+        $old = $member->toArray();
+        $isChild = strtolower((string) $member->relationship) === 'anak';
+        $member->delete();
+
+        if ($emp && $isChild) {
+            $emp->update([
+                'children_count' => $emp->familyMembers()->whereRaw('LOWER(relationship) = ?', ['anak'])->count(),
+            ]);
+        }
+
+        $this->logAudit($user->id, 'hrm.family.deleted', 'EmployeeFamilyMember', $id, $old, null, $request);
     }
 
     private function findEmployeeScoped(string $id, User $user): EmployeeProfile

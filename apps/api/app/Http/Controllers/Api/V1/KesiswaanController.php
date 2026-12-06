@@ -122,4 +122,42 @@ class KesiswaanController extends Controller
             'data' => $this->service->createOrganization($request->user(), $validated, $request),
         ], 201);
     }
+
+    public function indexFamilies(Request $request): JsonResponse
+    {
+        return response()->json([
+            'data' => $this->service->listStudentFamilies($request->user(), $request->query('search')),
+        ]);
+    }
+
+    public function storeFamily(Request $request): JsonResponse
+    {
+        $validated = $request->validate([
+            'student_id' => ['required', 'uuid'],
+            'guardian_name' => ['required', 'string', 'max:200'],
+            'relationship' => ['required', 'in:ayah,ibu,wali'],
+            'phone' => ['nullable', 'string', 'max:30'],
+            'whatsapp_number' => ['nullable', 'string', 'max:30'],
+            'occupation' => ['nullable', 'string', 'max:100'],
+            'income_range' => ['nullable', 'string', 'max:100'],
+            'education' => ['nullable', 'string', 'max:80'],
+            'is_primary' => ['nullable', 'boolean'],
+            'child_order' => ['nullable', 'integer', 'min:1', 'max:20'],
+            'siblings_count' => ['nullable', 'integer', 'min:0', 'max:20'],
+            'orphan_status' => ['nullable', 'string', 'max:50'],
+            'living_with' => ['nullable', 'string', 'max:80'],
+        ]);
+
+        return response()->json([
+            'message' => 'Data keluarga & wali siswa berhasil disimpan.',
+            'data' => $this->service->createStudentFamily($request->user(), $validated, $request),
+        ], 201);
+    }
+
+    public function destroyFamilyGuardian(Request $request, string $studentId, string $guardianId): JsonResponse
+    {
+        $this->service->deleteStudentGuardian($request->user(), $studentId, $guardianId, $request);
+
+        return response()->json(['message' => 'Relasi orang tua / wali siswa dihapus.']);
+    }
 }
