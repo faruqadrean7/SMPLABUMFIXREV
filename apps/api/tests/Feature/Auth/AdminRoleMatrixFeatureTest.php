@@ -41,6 +41,7 @@ class AdminRoleMatrixFeatureTest extends TestCase
 
         // 1. Uji setiap Admin Role
         foreach ($adminRoles as $roleCode) {
+            Cache::flush();
             $role = Role::firstOrCreate(['code' => $roleCode], ['name' => ucfirst($roleCode)]);
             $username = 'matrix_adm_'.$roleCode;
             $user = User::create([
@@ -77,6 +78,7 @@ class AdminRoleMatrixFeatureTest extends TestCase
 
         // 2. Uji setiap Civitas / Non-Admin Role
         foreach ($civitasRoles as $roleCode) {
+            Cache::flush();
             $role = Role::firstOrCreate(['code' => $roleCode], ['name' => ucfirst($roleCode)]);
             $username = 'matrix_civ_'.$roleCode;
             $user = User::create([
