@@ -173,6 +173,9 @@ export function EkskulSubmoduleWorkspace({ submoduleSlug }: { submoduleSlug: str
                   className="h-10 w-full rounded-md border border-slate-200 bg-white px-3 text-sm"
                   required
                 >
+                  <option value="">
+                    {lookups.extracurriculars.length === 0 ? '-- Belum ada ekstrakurikuler --' : '-- Pilih Ekstrakurikuler --'}
+                  </option>
                   {lookups.extracurriculars.map((ex) => (
                     <option key={ex.id} value={ex.id}>
                       {ex.name} ({ex.category})
@@ -190,6 +193,9 @@ export function EkskulSubmoduleWorkspace({ submoduleSlug }: { submoduleSlug: str
                     className="h-10 w-full rounded-md border border-slate-200 bg-white px-3 text-sm"
                     required
                   >
+                    <option value="">
+                      {lookups.students.length === 0 ? '-- Belum ada data siswa --' : '-- Pilih Siswa --'}
+                    </option>
                     {lookups.students.map((s) => (
                       <option key={s.id} value={s.id}>
                         {s.nis} — {s.full_name}

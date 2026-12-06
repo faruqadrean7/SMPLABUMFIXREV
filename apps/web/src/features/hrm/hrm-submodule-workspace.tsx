@@ -161,9 +161,14 @@ export function HrmSubmoduleWorkspace({ submoduleSlug }: { submoduleSlug: string
                 <select
                   value={employeeId}
                   onChange={(e) => setEmployeeId(e.target.value)}
-                  className="w-full rounded-md border px-3 py-2 text-xs"
+                  className="w-full rounded-md border border-slate-200 bg-white px-3 py-2 text-xs text-slate-800"
                   required
                 >
+                  <option value="">
+                    {employees.length === 0
+                      ? '-- Belum ada data pegawai/guru (tambahkan di Data Guru/Pegawai) --'
+                      : '-- Pilih Pegawai / Guru --'}
+                  </option>
                   {employees.map((emp) => (
                     <option key={emp.id} value={emp.id}>
                       {emp.full_name} ({emp.job_title || emp.employee_category || 'Pegawai'})

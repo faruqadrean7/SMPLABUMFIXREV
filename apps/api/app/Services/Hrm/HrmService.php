@@ -12,6 +12,8 @@ use App\Models\HrmContract;
 use App\Models\HrmOffboarding;
 use App\Models\HrmPayroll;
 use App\Models\HrmPerformanceReview;
+use App\Models\Staff;
+use App\Models\Teacher;
 use App\Models\User;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpKernel\Exception\HttpException;
@@ -27,6 +29,9 @@ class HrmService
     {
         $schoolId = $this->schoolScope($user);
 
+        // Sinkronkan guru & staf yang belum memiliki EmployeeProfile agar select dropdown tidak kosong
+        $this->syncTeachersAndStaffToProfiles($schoolId);
+
         return EmployeeProfile::query()
             ->when($schoolId, fn ($q) => $q->where('school_id', $schoolId))
             ->when($search, fn ($q) => $q->where('full_name', 'ilike', '%'.trim($search).'%'))
@@ -34,6 +39,72 @@ class HrmService
             ->orderBy('full_name')
             ->limit(100)
             ->get();
+    }
+
+    private function syncTeachersAndStaffToProfiles(?string $schoolId): void
+    {
+        Teacher::query()
+            ->when($schoolId, fn ($q) => $q->where('school_id', $schoolId))
+            ->get()
+            ->each(function (Teacher $teacher) {
+                $exists = EmployeeProfile::query()
+                    ->where(function ($q) use ($teacher) {
+                        if ($teacher->user_id) {
+                            $q->where('user_id', $teacher->user_id);
+                        }
+                        if ($teacher->nip) {
+                            $q->orWhere('nip', $teacher->nip);
+                        }
+                        $q->orWhereRaw('LOWER(full_name) = ?', [strtolower($teacher->full_name)]);
+                    })
+                    ->exists();
+
+                if (! $exists) {
+                    EmployeeProfile::create([
+                        'school_id' => $teacher->school_id,
+                        'user_id' => $teacher->user_id,
+                        'full_name' => $teacher->full_name,
+                        'nip' => $teacher->nip,
+                        'nuptk' => $teacher->nuptk ?? null,
+                        'job_title' => 'Guru',
+                        'employee_category' => 'guru',
+                        'phone' => $teacher->phone ?? null,
+                        'is_active' => true,
+                    ]);
+                }
+            });
+
+        if (class_exists(Staff::class)) {
+            Staff::query()
+                ->when($schoolId, fn ($q) => $q->where('school_id', $schoolId))
+                ->get()
+                ->each(function (Staff $staff) {
+                    $exists = EmployeeProfile::query()
+                        ->where(function ($q) use ($staff) {
+                            if ($staff->user_id) {
+                                $q->where('user_id', $staff->user_id);
+                            }
+                            if ($staff->nip) {
+                                $q->orWhere('nip', $staff->nip);
+                            }
+                            $q->orWhereRaw('LOWER(full_name) = ?', [strtolower($staff->full_name)]);
+                        })
+                        ->exists();
+
+                    if (! $exists) {
+                        EmployeeProfile::create([
+                            'school_id' => $staff->school_id,
+                            'user_id' => $staff->user_id,
+                            'full_name' => $staff->full_name,
+                            'nip' => $staff->nip,
+                            'job_title' => $staff->position ?? 'Tenaga Kependidikan',
+                            'employee_category' => 'tendik',
+                            'phone' => $staff->phone ?? null,
+                            'is_active' => true,
+                        ]);
+                    }
+                });
+        }
     }
 
     public function listEducations(User $user, ?string $search = null)

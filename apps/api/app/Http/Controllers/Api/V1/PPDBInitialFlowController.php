@@ -80,6 +80,7 @@ class PPDBInitialFlowController extends Controller
         $validated = $request->validate([
             'action' => ['nullable', 'in:approve,reject'],
             'reject_reason' => ['required_if:action,reject', 'nullable', 'string', 'max:500'],
+            'payment_amount' => ['nullable', 'numeric', 'min:0'],
         ], [
             'reject_reason.required_if' => 'Alasan penolakan bukti pembayaran wajib diisi.',
         ]);
@@ -303,6 +304,7 @@ class PPDBInitialFlowController extends Controller
             'decision' => ['required', 'in:approve,revision'],
             'notes' => ['nullable', 'string', 'max:1000'],
             'reject_payment' => ['nullable', 'boolean'],
+            'payment_amount' => ['nullable', 'numeric', 'min:0'],
         ]);
 
         $result = $this->service->adminVerifyReRegistration($id, $validated, $request);

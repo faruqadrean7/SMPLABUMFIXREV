@@ -220,6 +220,9 @@ export function UksSubmoduleWorkspace({ submoduleSlug }: { submoduleSlug: string
                     className="h-10 w-full rounded-md border border-slate-200 bg-white px-3 text-sm"
                     required
                   >
+                    <option value="">
+                      {students.length === 0 ? '-- Belum ada data siswa --' : '-- Pilih Siswa --'}
+                    </option>
                     {students.map((s) => (
                       <option key={s.id} value={s.id}>
                         {s.nis} — {s.full_name}

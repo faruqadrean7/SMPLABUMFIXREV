@@ -112,7 +112,10 @@ export function AkademikSubmoduleWorkspace({ submoduleSlug }: { submoduleSlug: s
               {['capaian-pembelajaran', 'modul-ajar', 'uts-uas-asesmen'].includes(submoduleSlug) && (
                 <div>
                   <label className="block text-xs font-medium mb-1">Mata Pelajaran</label>
-                  <select value={subjectId} onChange={(e) => setSubjectId(e.target.value)} className="w-full rounded-md border px-3 py-2 text-xs">
+                  <select value={subjectId} onChange={(e) => setSubjectId(e.target.value)} className="w-full rounded-md border border-slate-200 bg-white px-3 py-2 text-xs text-slate-800">
+                    <option value="">
+                      {subjects.length === 0 ? '-- Belum ada data mata pelajaran --' : '-- Pilih Mata Pelajaran --'}
+                    </option>
                     {subjects.map((s) => (
                       <option key={s.id} value={s.id}>{s.name}</option>
                     ))}

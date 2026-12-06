@@ -6,7 +6,9 @@ use App\Models\Applicant;
 use App\Models\ApplicantParent;
 use App\Models\ApplicantStatusHistory;
 use App\Models\AuditLog;
+use App\Models\FeeType;
 use App\Models\File;
+use App\Models\FinanceCashTransaction;
 use App\Models\PPDBReRegistration;
 use App\Models\PPDBTrack;
 use App\Models\PPDBWave;
@@ -423,6 +425,17 @@ class PPDBInitialFlowService
                 'note' => 'Pembayaran formulir diverifikasi & akun calon siswa diterbitkan.',
                 'actor_id' => $actor->id,
             ]);
+
+            $this->recordPpdbFinanceIncome(
+                $applicant,
+                'PPDB-FORM-'.$applicant->registration_no,
+                'PPDB - Formulir Pendaftaran',
+                "Pembayaran formulir SPMB {$applicant->full_name} ({$applicant->registration_no})",
+                isset($data['payment_amount']) ? (float) $data['payment_amount'] : null,
+                'pendaftaran',
+                250000.0,
+                $actor
+            );
 
             $loginUrl = rtrim((string) config('app.frontend_url', config('app.url')), '/').'/ppdb/masuk';
             $waMessage = "Halo {$applicant->full_name},\n"
@@ -935,6 +948,19 @@ class PPDBInitialFlowService
                 'actor_id' => $actor->id,
             ]);
 
+            $this->recordPpdbFinanceIncome(
+                $applicant,
+                'PPDB-REG-'.$applicant->registration_no,
+                'PPDB - Daftar Ulang',
+                "Pembayaran daftar ulang SPMB {$applicant->full_name} ({$applicant->registration_no})",
+                isset($data['payment_amount'])
+                    ? (float) $data['payment_amount']
+                    : ($reReg->payment_amount !== null ? (float) $reReg->payment_amount : null),
+                'daftar_ulang',
+                0.0,
+                $actor
+            );
+
             $this->logAudit($actor->id, 'ppdb.accepted_final', 'Applicant', $applicant->id, ['status' => $oldStatus], [
                 'status' => 'accepted_final',
             ], $request);
@@ -944,6 +970,46 @@ class PPDBInitialFlowService
                 're_registration' => $reReg->fresh(),
             ];
         });
+    }
+
+    protected function recordPpdbFinanceIncome(
+        Applicant $applicant,
+        string $transactionNo,
+        string $category,
+        string $description,
+        ?float $explicitAmount,
+        string $feeCategoryFallback,
+        float $defaultAmount,
+        User $actor
+    ): void {
+        $schoolId = $applicant->wave?->school_id ?? $actor->school_id;
+        $amount = $explicitAmount;
+
+        if ($amount === null) {
+            $feeAmount = FeeType::query()
+                ->when($schoolId, fn ($q) => $q->where('school_id', $schoolId))
+                ->where('category', $feeCategoryFallback)
+                ->value('amount');
+            $amount = $feeAmount !== null ? (float) $feeAmount : $defaultAmount;
+        }
+
+        if ($amount <= 0) {
+            return;
+        }
+
+        FinanceCashTransaction::firstOrCreate(
+            ['transaction_no' => $transactionNo],
+            [
+                'school_id' => $schoolId,
+                'transaction_type' => 'masuk',
+                'category' => $category,
+                'description' => $description,
+                'amount' => $amount,
+                'transaction_date' => now()->toDateString(),
+                'status' => 'tercatat',
+                'created_by' => $actor->id,
+            ]
+        );
     }
 
     protected function assertSchoolScope(User $actor, Applicant $applicant): void

@@ -147,9 +147,12 @@ export function KesiswaanSubmoduleWorkspace({ submoduleSlug }: { submoduleSlug: 
                 <select
                   value={studentId}
                   onChange={(e) => setStudentId(e.target.value)}
-                  className="w-full rounded-md border px-3 py-2 text-xs"
+                  className="w-full rounded-md border border-slate-200 bg-white px-3 py-2 text-xs text-slate-800"
                   required
                 >
+                  <option value="">
+                    {students.length === 0 ? '-- Belum ada data siswa --' : '-- Pilih Siswa --'}
+                  </option>
                   {students.map((s) => (
                     <option key={s.id} value={s.id}>
                       {s.full_name} (NIS: {s.nis || '-'})
@@ -163,9 +166,12 @@ export function KesiswaanSubmoduleWorkspace({ submoduleSlug }: { submoduleSlug: 
                   <select
                     value={targetClassId}
                     onChange={(e) => setTargetClassId(e.target.value)}
-                    className="w-full rounded-md border px-3 py-2 text-xs"
+                    className="w-full rounded-md border border-slate-200 bg-white px-3 py-2 text-xs text-slate-800"
                     required
                   >
+                    <option value="">
+                      {classes.length === 0 ? '-- Belum ada data kelas --' : '-- Pilih Kelas Tujuan --'}
+                    </option>
                     {classes.map((c) => (
                       <option key={c.id} value={c.id}>
                         {c.name}
