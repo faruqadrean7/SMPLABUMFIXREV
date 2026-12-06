@@ -105,7 +105,7 @@ class LibraryWorkspaceService
         return Loan::with(['book:id,title,isbn', 'borrower:id,username,email'])
             ->whereHas('book', fn ($q) => $q->when($schoolId, fn ($s) => $s->where('school_id', $schoolId)))
             ->when($finesOnly, fn ($q) => $q->where('fine_amount', '>', 0))
-            ->orderByDesc('borrowed_at')
+            ->orderByDesc('loan_date')
             ->limit(100)
             ->get();
     }

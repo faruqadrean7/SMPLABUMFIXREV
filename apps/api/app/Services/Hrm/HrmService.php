@@ -49,9 +49,7 @@ class HrmService
             ->each(function (Teacher $teacher) {
                 $exists = EmployeeProfile::query()
                     ->where(function ($q) use ($teacher) {
-                        if ($teacher->user_id) {
-                            $q->where('user_id', $teacher->user_id);
-                        }
+                        $q->where('teacher_id', $teacher->id);
                         if ($teacher->nip) {
                             $q->orWhere('nip', $teacher->nip);
                         }
@@ -62,7 +60,7 @@ class HrmService
                 if (! $exists) {
                     EmployeeProfile::create([
                         'school_id' => $teacher->school_id,
-                        'user_id' => $teacher->user_id,
+                        'teacher_id' => $teacher->id,
                         'full_name' => $teacher->full_name,
                         'nip' => $teacher->nip,
                         'nuptk' => $teacher->nuptk ?? null,
@@ -81,9 +79,7 @@ class HrmService
                 ->each(function (Staff $staff) {
                     $exists = EmployeeProfile::query()
                         ->where(function ($q) use ($staff) {
-                            if ($staff->user_id) {
-                                $q->where('user_id', $staff->user_id);
-                            }
+                            $q->where('staff_id', $staff->id);
                             if ($staff->nip) {
                                 $q->orWhere('nip', $staff->nip);
                             }
@@ -94,7 +90,7 @@ class HrmService
                     if (! $exists) {
                         EmployeeProfile::create([
                             'school_id' => $staff->school_id,
-                            'user_id' => $staff->user_id,
+                            'staff_id' => $staff->id,
                             'full_name' => $staff->full_name,
                             'nip' => $staff->nip,
                             'job_title' => $staff->position ?? 'Tenaga Kependidikan',
@@ -130,7 +126,7 @@ class HrmService
                 $q->when($schoolId, fn ($s) => $s->where('school_id', $schoolId))
                     ->when($search, fn ($s) => $s->where('full_name', 'ilike', '%'.trim($search).'%'));
             })
-            ->orderByDesc('tmt_date')
+            ->orderByDesc('sk_date')
             ->limit(100)
             ->get();
     }
@@ -144,7 +140,7 @@ class HrmService
                 $q->when($schoolId, fn ($s) => $s->where('school_id', $schoolId))
                     ->when($search, fn ($s) => $s->where('full_name', 'ilike', '%'.trim($search).'%'));
             })
-            ->orderByDesc('year')
+            ->orderByDesc('valid_from')
             ->limit(100)
             ->get();
     }

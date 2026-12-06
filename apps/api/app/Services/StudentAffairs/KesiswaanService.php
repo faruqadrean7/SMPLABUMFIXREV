@@ -36,7 +36,7 @@ class KesiswaanService
                         ->orWhere('nis', 'ilike', "%{$s}%");
                 });
             })
-            ->select(['id', 'school_id', 'nis', 'nisn', 'full_name', 'gender', 'address', 'status', 'entry_date', 'origin_school_name', 'emergency_contact_name', 'emergency_contact_phone'])
+            ->select(['id', 'school_id', 'nis', 'nisn', 'full_name', 'gender', 'address', 'status', 'entry_date', 'origin_school_name', 'phone', 'whatsapp_number', 'living_with'])
             ->orderBy('full_name')
             ->limit(100)
             ->get();
