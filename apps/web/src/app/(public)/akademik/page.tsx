@@ -39,15 +39,15 @@ import { publicApi } from '@/features/public-site/public-api';
 const PROGRAM_IMAGES: Record<string, { src: string; alt: string }> = {
   reguler: {
     src: '/images/keunggulan-01.jpg',
-    alt: 'Siswa Program Reguler Kurikulum Merdeka SNP',
+    alt: 'Murid Program Reguler Kurikulum Merdeka SNP',
   },
   icp: {
     src: '/images/keunggulan-02.jpg',
     alt: 'Pembelajaran sains dwibahasa Cambridge International Class Program',
   },
-  tahfidz: {
+  tahfiz: {
     src: '/images/keunggulan-03.jpg',
-    alt: 'Bimbingan tartil dan adab Program Tahfidz Quran',
+    alt: "Bimbingan tartil dan adab Program Tahfiz Al-Qur'an",
   },
   inklusi: {
     src: '/images/keunggulan-04.jpg',
@@ -96,23 +96,26 @@ export default function AcademicPage() {
   const programsToRender = useMemo(() => {
     if (hasCmsPrograms) {
       return cmsPrograms.map((cp, idx) => {
-        const fallback = ACADEMIC_PROGRAMS[idx % ACADEMIC_PROGRAMS.length];
+        const fallbackOrder = ['reguler', 'icp', 'tahfiz', 'inklusi'] as const;
         const lowerTitle = (cp.title || '').toLowerCase();
-        let programKey = 'reguler';
+        let programKey: 'reguler' | 'icp' | 'tahfiz' | 'inklusi' = fallbackOrder[idx % fallbackOrder.length];
+        let matchedOfficial = false;
+
         if (lowerTitle.includes('icp') || lowerTitle.includes('cambridge') || lowerTitle.includes('internasional')) {
           programKey = 'icp';
-        } else if (lowerTitle.includes('tahfidz') || lowerTitle.includes('quran')) {
-          programKey = 'tahfidz';
+          matchedOfficial = true;
+        } else if (lowerTitle.includes('tahfiz') || lowerTitle.includes('tahfidz') || lowerTitle.includes('quran')) {
+          programKey = 'tahfiz';
+          matchedOfficial = true;
         } else if (lowerTitle.includes('inklusi')) {
           programKey = 'inklusi';
-        } else if (idx === 1) {
-          programKey = 'icp';
-        } else if (idx === 2) {
-          programKey = 'tahfidz';
-        } else if (idx === 3) {
-          programKey = 'inklusi';
+          matchedOfficial = true;
+        } else if (lowerTitle.includes('reguler')) {
+          programKey = 'reguler';
+          matchedOfficial = true;
         }
 
+        const fallback = ACADEMIC_PROGRAMS.find((item) => item.slug === programKey) ?? ACADEMIC_PROGRAMS[idx % ACADEMIC_PROGRAMS.length];
         const imageInfo = PROGRAM_IMAGES[programKey] || {
           src: '/images/keunggulan-01.jpg',
           alt: cp.title,
@@ -121,7 +124,10 @@ export default function AcademicPage() {
         return {
           id: `cms-prog-${idx}`,
           programKey,
+          matchedOfficial,
+          detailHref: `/akademik/${programKey}`,
           name: cp.title,
+          subtitle: matchedOfficial ? fallback.subtitle : cp.icon || fallback.category,
           badge: cp.icon || fallback.badge,
           description: cp.description || fallback.description,
           imageInfo,
@@ -130,16 +136,19 @@ export default function AcademicPage() {
       });
     }
 
-    // Fallback terkonfirmasi resmi: 4 program standar sekolah
+    // Fallback terkonfirmasi resmi: 4 jalur program standar sekolah (Reguler, ICP, Tahfiz, Inklusi)
     return ACADEMIC_PROGRAMS.map((prog) => ({
       id: prog.id,
-      programKey: prog.id,
+      programKey: prog.slug,
+      matchedOfficial: true,
+      detailHref: `/akademik/${prog.slug}`,
       name: prog.name,
+      subtitle: prog.subtitle,
       badge: prog.badge,
       description: prog.description,
-      imageInfo: PROGRAM_IMAGES[prog.id] || {
-        src: '/images/keunggulan-01.jpg',
-        alt: prog.name,
+      imageInfo: PROGRAM_IMAGES[prog.slug] || {
+        src: prog.imageSrc,
+        alt: prog.imageAlt,
       },
       features: prog.keyFeatures,
     }));
@@ -163,12 +172,12 @@ export default function AcademicPage() {
         className="relative bg-[#062940] text-white overflow-hidden border-b border-white/10 w-full"
       >
         <div className="relative w-full min-h-0 lg:min-h-[440px] flex flex-col lg:flex-row lg:items-center">
-          {/* Layer Foto Lab & Riset Siswa di Kanan - Dominan 68% dengan Gradasi Halus */}
+          {/* Layer Foto Lab & Riset Murid di Kanan - Dominan 68% dengan Gradasi Halus */}
           <div className="hidden lg:block absolute inset-y-0 right-0 w-[64%] xl:w-[68%] 2xl:w-[70%] overflow-hidden pointer-events-none select-none">
             <div className="relative w-full h-full">
               <Image
                 src="/images/hero-academic.jpg"
-                alt="Siswa SMP Laboratorium UM dalam kegiatan riset pembelajaran di laboratorium"
+                alt="Murid SMP Laboratorium UM dalam kegiatan riset pembelajaran di laboratorium"
                 fill
                 priority
                 unoptimized
@@ -235,7 +244,7 @@ export default function AcademicPage() {
           <div className="lg:hidden relative aspect-[16/10] sm:aspect-[16/9] w-full overflow-hidden bg-slate-900">
             <Image
               src="/images/hero-academic.jpg"
-              alt="Siswa SMP Laboratorium UM dalam kegiatan riset pembelajaran di laboratorium"
+              alt="Murid SMP Laboratorium UM dalam kegiatan riset pembelajaran di laboratorium"
               fill
               priority
               unoptimized
@@ -320,14 +329,14 @@ export default function AcademicPage() {
                 4 Program Pendidikan Unggulan
               </h2>
               <p className="text-gray-500 text-xs sm:text-sm mt-1 max-w-2xl">
-                Empat jalur program pendidikan yang dirancang sesuai kebutuhan belajar, potensi nalar, dan minat anak.
+                Empat jalur program pendidikan sesuai jalur SPMB (Reguler, ICP, Tahfiz, dan Inklusi) yang dirancang berdasarkan kebutuhan belajar, potensi nalar, dan minat murid.
               </p>
             </div>
             <Link
               href="/ppdb"
               className="inline-flex items-center gap-1.5 text-xs sm:text-sm font-semibold text-[#0A3D62] hover:text-[#C89332] transition-colors shrink-0 group"
             >
-              <span>Lihat Detail Program</span>
+              <span>Lihat Jalur SPMB</span>
               <ArrowRight className="w-4 h-4 group-hover:translate-x-0.5 transition-transform" aria-hidden="true" />
             </Link>
           </div>
@@ -362,7 +371,7 @@ export default function AcademicPage() {
                         <div className="w-8 h-8 rounded-lg bg-[#FAF8F5] border border-slate-200 flex items-center justify-center shrink-0 shadow-2xs">
                           {program.programKey === 'reguler' && <FlaticonBook size={22} />}
                           {program.programKey === 'icp' && <FlaticonGlobe size={22} />}
-                          {program.programKey === 'tahfidz' && <FlaticonQuran size={22} />}
+                          {program.programKey === 'tahfiz' && <FlaticonQuran size={22} />}
                           {program.programKey === 'inklusi' && <FlaticonInclusion size={22} />}
                         </div>
                         <span className="text-[11px] font-bold uppercase tracking-wider text-[#4A6B82]">
@@ -370,16 +379,13 @@ export default function AcademicPage() {
                         </span>
                       </div>
 
-                      {/* Judul H3 Sesuai Persyaratan Tes & Subtitle Sesuai Mockup */}
+                      {/* Judul H3 Sesuai Persyaratan Tes & Subtitle */}
                       <h3 className="font-pub-heading font-bold text-base text-[#062940] leading-snug">
                         {program.name}
                       </h3>
 
                       <p className="text-xs font-semibold text-[#0A3D62] mt-0.5 mb-2">
-                        {program.programKey === 'reguler' && 'Kurikulum Merdeka SNP'}
-                        {program.programKey === 'icp' && 'International Class Program'}
-                        {program.programKey === 'tahfidz' && "Program Tahfidz Qur'an"}
-                        {program.programKey === 'inklusi' && 'Program Inklusi'}
+                        {program.subtitle}
                       </p>
 
                       {/* Deskripsi Memuat Karakteristik Kunci Teruji atau Deskripsi CMS */}
@@ -390,22 +396,22 @@ export default function AcademicPage() {
                           <p>
                             {program.programKey === 'reguler' && (
                               <>
-                                Fondasi akademik yang kuat dengan <strong>Penerapan Kurikulum Nasional SNP</strong> berbasis mastery learning, literasi-numerasi, dan penguatan karakter.
+                                Fondasi akademik yang kuat dengan <strong>Penerapan Kurikulum Nasional SNP</strong> berbasis mastery learning, literasi-numerasi, EDUI, dan penguatan karakter.
                               </>
                             )}
                             {program.programKey === 'icp' && (
                               <>
-                                <strong>Integrasi silabus Cambridge Lower Secondary</strong> dengan pembelajaran bilingual dan persiapan Cambridge Checkpoint.
+                                <strong>Integrasi silabus Cambridge Lower Secondary</strong> (Science, Math, English) dengan pembelajaran bilingual, LABEL, IPT, Checkpoint, dan EFA.
                               </>
                             )}
-                            {program.programKey === 'tahfidz' && (
+                            {program.programKey === 'tahfiz' && (
                               <>
-                                <strong>Bimbingan tahsin dan tahfidz terstruktur</strong> dengan metode talaqqi dan tartil, serta pembiasaan adab islami.
+                                <strong>Bimbingan tahsin dan tahfiz terstruktur</strong> dengan metode UMMI, Pondok Tahfiz, LABBAIK, pembiasaan adab islami, dan Uji Publik (Wisuda Tahfiz).
                               </>
                             )}
                             {program.programKey === 'inklusi' && (
                               <>
-                                <strong>Penyusunan Program Pembelajaran Individual (PPI)</strong> adaptif untuk PDBK dengan GPK dalam ekosistem ramah anak.
+                                <strong>Penyusunan Program Pembelajaran Individual (PPI)</strong> adaptif untuk murid berkebutuhan khusus dengan GPK, Kelas Pengembangan Diri, dan Outdoor Learning.
                               </>
                             )}
                           </p>
@@ -414,10 +420,10 @@ export default function AcademicPage() {
                     </div>
                   </div>
 
-                  {/* Tautan Aksi Bawah */}
+                  {/* Tautan Aksi Bawah menuju Laman Rinci Program */}
                   <div className="p-5 pt-0 mt-auto">
                     <Link
-                      href="/ppdb"
+                      href={program.detailHref}
                       className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#0A3D62] hover:text-[#C89332] transition-colors focus:outline-none focus:underline"
                     >
                       <span>Selengkapnya</span>
@@ -568,7 +574,7 @@ export default function AcademicPage() {
                         </td>
                         <td className="py-3 px-4 font-semibold text-[#062940]">
                           TaBaQu
-                          <span className="sr-only"> (TaBaQu (Tahfidz &amp; Tata Baca Al-Qur&apos;an Terpadu))</span>
+                          <span className="sr-only"> (TaBaQu (Tahfiz &amp; Tata Baca Al-Qur&apos;an Terpadu))</span>
                         </td>
                         <td className="py-3 px-4 text-gray-500 text-[11px] leading-relaxed">
                           Tajwid, hafalan, budi pekerti religius.
@@ -687,7 +693,7 @@ export default function AcademicPage() {
               Sistem Evaluasi &amp; Pelaporan Belajar
             </h2>
             <p className="text-gray-500 text-xs sm:text-sm mt-1 leading-relaxed">
-              Transparan dan terintegrasi melalui Portal Siswa Terpadu.
+              Transparan dan terintegrasi melalui Portal Murid Terpadu.
             </p>
           </div>
 
@@ -770,14 +776,14 @@ export default function AcademicPage() {
                   </div>
                 </div>
 
-                {/* 6. Portal Siswa Terpadu */}
+                {/* 6. Portal Murid Terpadu */}
                 <div className="bg-white p-3.5 rounded-xl border border-slate-200/90 shadow-2xs flex flex-col justify-between">
                   <div className="w-7 h-7 rounded-full border border-slate-200 flex items-center justify-center text-[#0A3D62] mb-2.5">
                     <Layers className="w-3.5 h-3.5" aria-hidden="true" />
                   </div>
                   <div>
                     <h4 className="font-pub-heading font-bold text-xs text-[#062940] mb-1 leading-snug">
-                      Portal Siswa Terpadu
+                      Portal Murid Terpadu
                     </h4>
                     <p className="text-[10px] sm:text-[11px] text-gray-500 leading-snug">
                       Akses nilai, kehadiran, konseling, dan perkembangan.

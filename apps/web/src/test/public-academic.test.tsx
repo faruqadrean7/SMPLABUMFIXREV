@@ -71,14 +71,21 @@ describe('Public Academic Page Tests (WEB-ACA-01)', () => {
     // 4 Programs
     expect(screen.getByRole('heading', { level: 3, name: 'Program Reguler' })).toBeInTheDocument();
     expect(screen.getByRole('heading', { level: 3, name: 'ICP (International Class Program)' })).toBeInTheDocument();
-    expect(screen.getByRole('heading', { level: 3, name: "Program Tahfidz Qur'an" })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 3, name: 'Program Tahfiz' })).toBeInTheDocument();
     expect(screen.getByRole('heading', { level: 3, name: 'Program Pendidikan Inklusi' })).toBeInTheDocument();
 
     // Key features check
     expect(screen.getByText(/Penerapan Kurikulum Nasional SNP/i)).toBeInTheDocument();
     expect(screen.getByText(/Integrasi silabus Cambridge Lower Secondary/i)).toBeInTheDocument();
-    expect(screen.getByText(/Bimbingan tahsin dan tahfidz terstruktur/i)).toBeInTheDocument();
+    expect(screen.getByText(/Bimbingan tahsin dan tahfiz terstruktur/i)).toBeInTheDocument();
     expect(screen.getByText(/Penyusunan Program Pembelajaran Individual \(PPI\)/i)).toBeInTheDocument();
+
+    const detailLinks = screen.getAllByRole('link', { name: /Selengkapnya/i });
+    expect(detailLinks).toHaveLength(4);
+    expect(detailLinks[0]).toHaveAttribute('href', '/akademik/reguler');
+    expect(detailLinks[1]).toHaveAttribute('href', '/akademik/icp');
+    expect(detailLinks[2]).toHaveAttribute('href', '/akademik/tahfiz');
+    expect(detailLinks[3]).toHaveAttribute('href', '/akademik/inklusi');
   });
 
   it('merender metodologi pendekatan inovasi pembelajaran (Lesson Study & Mastery Learning)', () => {
@@ -106,7 +113,7 @@ describe('Public Academic Page Tests (WEB-ACA-01)', () => {
     expect(screen.getByText(/Pendidikan Keterampilan Hidup \(PKH\) & Pramuka/i)).toBeInTheDocument();
 
     expect(screen.getByText('Kelas VIII')).toBeInTheDocument();
-    expect(screen.getByText(/TaBaQu \(Tahfidz & Tata Baca Al-Qur'an Terpadu\)/i)).toBeInTheDocument();
+    expect(screen.getByText(/TaBaQu \(Tahfiz & Tata Baca Al-Qur'an Terpadu\)/i)).toBeInTheDocument();
 
     // Rumpun Minat & Bakat
     expect(screen.getByText('Sains, Teknologi & Riset')).toBeInTheDocument();

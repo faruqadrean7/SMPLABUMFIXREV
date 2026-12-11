@@ -1338,7 +1338,7 @@ export default function CmsAdminPage() {
                     <div className="text-center py-8 border border-dashed border-slate-200 rounded-md bg-slate-50/50">
                       <p className="text-xs text-slate-500">Belum ada program unggulan yang ditambahkan.</p>
                       <p className="text-[11px] text-slate-400 mt-1">
-                        Bila dikosongkan, website publik akan menampilkan program bawaan (Reguler, ICP, Tahfidz, Inklusi).
+                        Bila dikosongkan, website publik akan menampilkan program bawaan (Reguler, ICP, Tahfiz, Inklusi).
                       </p>
                       <Button
                         type="button"

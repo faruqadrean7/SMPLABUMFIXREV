@@ -403,7 +403,7 @@ export default function HomePage() {
                 <div>
                   <p className="text-sm font-bold text-[#062940]">Pilihan Akademik</p>
                   <p className="text-xs text-gray-500 mt-1 leading-relaxed">
-                    Reguler, ICP Cambridge, Tahfidz, Inklusi
+                    Reguler, ICP Cambridge, Tahfiz, Inklusi
                   </p>
                 </div>
               </div>
@@ -443,13 +443,13 @@ export default function HomePage() {
                   </p>
                 </div>
                 <p className="text-xs sm:text-[13px] text-gray-600 leading-relaxed">
-                  Mastery Learning (belajar tuntas) dengan modul adaptif dan rasio kelas ideal.
+                  Mastery Learning (belajar tuntas) dengan modul adaptif, rasio kelas ideal, dan EDUI.
                 </p>
               </div>
 
               <div className="pt-6">
                 <Link
-                  href="/akademik"
+                  href="/akademik/reguler"
                   className="inline-flex items-center gap-1.5 text-xs sm:text-sm font-semibold text-[#0A3D62] hover:text-[#C89332] transition-colors focus:outline-none focus:underline"
                 >
                   <span>Selengkapnya</span>
@@ -471,13 +471,13 @@ export default function HomePage() {
                   </p>
                 </div>
                 <p className="text-xs sm:text-[13px] text-gray-600 leading-relaxed">
-                  Integrasi Cambridge Lower Secondary dengan lingkungan bilingual.
+                  Integrasi Cambridge Lower Secondary dengan lingkungan bilingual, LABEL, IPT, Checkpoint, dan EFA.
                 </p>
               </div>
 
               <div className="pt-6">
                 <Link
-                  href="/akademik"
+                  href="/akademik/icp"
                   className="inline-flex items-center gap-1.5 text-xs sm:text-sm font-semibold text-[#0A3D62] hover:text-[#C89332] transition-colors focus:outline-none focus:underline"
                 >
                   <span>Selengkapnya</span>
@@ -486,26 +486,26 @@ export default function HomePage() {
               </div>
             </article>
 
-            {/* Card 3: Tahfidz Al-Qur'an */}
+            {/* Card 3: Tahfiz Al-Qur'an */}
             <article className="bg-white border border-gray-100 rounded-2xl p-6 sm:p-7 shadow-xs hover:shadow-md transition-shadow flex flex-col justify-between group">
               <div className="space-y-4">
                 <FlaticonQuran size={52} className="shrink-0" />
                 <div className="space-y-1">
                   <h3 className="font-pub-heading font-bold text-lg text-[#0A3D62] group-hover:text-[#C89332] transition-colors leading-tight">
-                    Program Tahfidz
+                    Program Tahfiz
                   </h3>
                   <p className="text-xs font-semibold text-transparent select-none">
                     &nbsp;
                   </p>
                 </div>
                 <p className="text-xs sm:text-[13px] text-gray-600 leading-relaxed">
-                  Metode Ummi, target hafalan bertahap, dan penguatan adab ibadah di Masjid Baitul &apos;Ilmi.
+                  Metode UMMI, Pondok Tahfiz, LABBAIK, dan Uji Publik (Wisuda Tahfiz) di Masjid Baitul &apos;Ilmi.
                 </p>
               </div>
 
               <div className="pt-6">
                 <Link
-                  href="/akademik"
+                  href="/akademik/tahfiz"
                   className="inline-flex items-center gap-1.5 text-xs sm:text-sm font-semibold text-[#0A3D62] hover:text-[#C89332] transition-colors focus:outline-none focus:underline"
                 >
                   <span>Selengkapnya</span>
@@ -527,13 +527,13 @@ export default function HomePage() {
                   </p>
                 </div>
                 <p className="text-xs sm:text-[13px] text-gray-600 leading-relaxed">
-                  Layanan adaptif untuk PDBK dengan Program Pembelajaran Individual (PPI).
+                  Layanan adaptif untuk murid berkebutuhan khusus dengan PPI, Kelas Pengembangan Diri, dan Outdoor Learning.
                 </p>
               </div>
 
               <div className="pt-6">
                 <Link
-                  href="/akademik"
+                  href="/akademik/inklusi"
                   className="inline-flex items-center gap-1.5 text-xs sm:text-sm font-semibold text-[#0A3D62] hover:text-[#C89332] transition-colors focus:outline-none focus:underline"
                 >
                   <span>Selengkapnya</span>
@@ -936,7 +936,7 @@ export default function HomePage() {
             </h2>
 
             <p className="text-white/90 text-sm sm:text-base font-medium">
-              Jalur Reguler &nbsp;|&nbsp; ICP &nbsp;|&nbsp; Tahfidz &nbsp;|&nbsp; Inklusi
+              Jalur Reguler &nbsp;|&nbsp; ICP &nbsp;|&nbsp; Tahfiz &nbsp;|&nbsp; Inklusi
             </p>
 
             {activeWave && (

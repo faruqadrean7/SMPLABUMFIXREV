@@ -88,7 +88,7 @@ describe('Public HomePage Tests (WEB-HOME-01)', () => {
 
     expect(screen.getByRole('heading', { level: 3, name: /program reguler/i })).toBeInTheDocument();
     expect(screen.getByRole('heading', { level: 3, name: /icp \(international class program\)/i })).toBeInTheDocument();
-    expect(screen.getByRole('heading', { level: 3, name: /program tahfidz/i })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 3, name: /program tahfiz/i })).toBeInTheDocument();
     expect(screen.getByRole('heading', { level: 3, name: /program inklusi/i })).toBeInTheDocument();
   });
 
@@ -177,7 +177,7 @@ describe('Public HomePage Tests (WEB-HOME-01)', () => {
       expect(screen.getByText(/gelombang aktif saat ini: Gelombang 1 Reguler & Prestasi\./i)).toBeInTheDocument();
     });
 
-    const registerCta = screen.getByRole('link', { name: /daftar akun calon siswa/i });
+    const registerCta = screen.getByRole('link', { name: /daftar akun calon murid/i });
     expect(registerCta).toHaveAttribute('href', '/ppdb/daftar');
 
     const infoCta = screen.getByRole('link', { name: /pelajari jalur & jadwal spmb/i });

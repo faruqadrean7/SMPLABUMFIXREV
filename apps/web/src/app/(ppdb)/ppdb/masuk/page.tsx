@@ -96,7 +96,7 @@ export default function PPDBLoginPage() {
             Masuk Akun Pendaftar
           </h1>
           <p className="mt-2 text-xs sm:text-sm text-slate-600">
-            Akses dashboard calon siswa, pantau jadwal tes akademik &amp; wawancara, hasil seleksi, dan lengkapi data daftar ulang.
+            Akses dashboard calon murid, pantau jadwal tes akademik &amp; wawancara, hasil seleksi, dan lengkapi data daftar ulang.
           </p>
         </div>
 

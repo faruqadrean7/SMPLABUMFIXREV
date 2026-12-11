@@ -103,7 +103,7 @@ export function WaveDialog({
               <p className="text-xs text-gray-500">
                 {isEditing
                   ? 'Perbarui jadwal dan status gelombang pendaftaran'
-                  : 'Konfigurasi periode baru pendaftaran calon peserta didik'}
+                  : 'Konfigurasi periode baru pendaftaran calon murid'}
               </p>
             </div>
           </div>

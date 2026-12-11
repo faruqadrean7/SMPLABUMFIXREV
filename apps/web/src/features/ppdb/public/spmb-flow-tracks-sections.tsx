@@ -90,6 +90,19 @@ export function SpmbFlowSection({ schedule }: { schedule: PublicSpmbSchedule | n
   );
 }
 
+function resolveProgramDetailHref(code?: string, title?: string): string {
+  const normalized = (code || '').trim().toLowerCase();
+  if (normalized === 'reguler') return '/akademik/reguler';
+  if (normalized === 'icp') return '/akademik/icp';
+  if (normalized === 'tahfidz' || normalized === 'tahfiz') return '/akademik/tahfiz';
+  if (normalized === 'inklusi') return '/akademik/inklusi';
+  const lowerTitle = (title || '').toLowerCase();
+  if (lowerTitle.includes('icp')) return '/akademik/icp';
+  if (lowerTitle.includes('tahfiz') || lowerTitle.includes('tahfidz')) return '/akademik/tahfiz';
+  if (lowerTitle.includes('inklusi')) return '/akademik/inklusi';
+  return '/akademik/reguler';
+}
+
 export function SpmbTracksSection({ schedule }: { schedule: PublicSpmbSchedule | null | undefined }) {
   const tracks =
     schedule?.track_cards && schedule.track_cards.length > 0
@@ -173,13 +186,19 @@ export function SpmbTracksSection({ schedule }: { schedule: PublicSpmbSchedule |
                     </div>
                   </div>
 
-                  <div className="px-6 py-4 border-t border-gray-100">
+                  <div className="px-6 py-4 border-t border-gray-100 flex items-center justify-between gap-3">
                     <Link
                       href={`/ppdb/daftar?program=${encodeURIComponent((track.code || 'reguler').toLowerCase())}`}
                       className={`inline-flex items-center gap-1.5 text-xs font-bold tracking-wide transition-colors ${style.ctaText}`}
                     >
                       <span>{track.cta_label || 'DAFTAR'}</span>
                       <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
+                    </Link>
+                    <Link
+                      href={resolveProgramDetailHref(track.code, track.title)}
+                      className="text-[11px] font-semibold text-slate-500 hover:text-[#0A3D62] transition-colors"
+                    >
+                      Detail Program
                     </Link>
                   </div>
                 </article>

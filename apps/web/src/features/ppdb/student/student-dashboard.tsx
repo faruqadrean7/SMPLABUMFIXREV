@@ -134,7 +134,7 @@ const DOC_TYPES = [
   { code: 'KK', label: 'Kartu Keluarga (KK)' },
   { code: 'AKTA', label: 'Akta Kelahiran' },
   { code: 'IJAZAH_SKL', label: 'Ijazah / SKL SD' },
-  { code: 'PAS_FOTO', label: 'Pas Foto Siswa' },
+  { code: 'PAS_FOTO', label: 'Pas Foto Murid' },
   { code: 'RAPOR', label: 'Scan Rapor SD' },
   { code: 'KTP_AYAH', label: 'Scan / Foto KTP Ayah' },
   { code: 'KTP_IBU', label: 'Scan / Foto KTP Ibu' },
@@ -303,7 +303,7 @@ export default function StudentPpdbDashboard() {
         credentials: 'include',
         headers: { Accept: 'application/json' },
       });
-      if (!res.ok) throw new Error('Gagal memuat data dashboard calon siswa. Pastikan Anda sudah login.');
+      if (!res.ok) throw new Error('Gagal memuat data dashboard calon murid. Pastikan Anda sudah login.');
       const json = await res.json();
       const d: SelectionDashboardData = json.data;
       setData(d);
@@ -596,7 +596,7 @@ export default function StudentPpdbDashboard() {
     return (
       <div className="mx-auto max-w-5xl p-6">
         <div className="rounded-xl border bg-white p-6 text-sm text-slate-600">
-          Memuat Dashboard Calon Siswa SPMB...
+          Memuat Dashboard Calon Murid SPMB...
         </div>
       </div>
     );
@@ -612,7 +612,7 @@ export default function StudentPpdbDashboard() {
           {noApplicant && (
             <div className="mt-3 space-y-2 text-rose-800">
               <p>
-                Akun Dashboard Calon Siswa hanya diterbitkan panitia setelah formulir pendaftaran awal dan bukti
+                Akun Dashboard Calon Murid hanya diterbitkan panitia setelah formulir pendaftaran awal dan bukti
                 pembayaran formulir diverifikasi. Jika Anda belum mendaftar, silakan isi formulir pendaftaran awal
                 terlebih dahulu.
               </p>
@@ -637,12 +637,12 @@ export default function StudentPpdbDashboard() {
 
   return (
     <div className="mx-auto max-w-5xl space-y-6 p-6">
-      {/* Header Status Calon Siswa */}
+      {/* Header Status Calon Murid */}
       <div className="rounded-xl border bg-white p-6 shadow-sm">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div>
             <p className="text-xs font-medium uppercase tracking-wider text-slate-500">
-              Dashboard Calon Siswa SPMB • No. Pendaftaran &amp; Daftar Ulang:{' '}
+              Dashboard Calon Murid SPMB • No. Pendaftaran &amp; Daftar Ulang:{' '}
               <span className="font-mono font-bold text-slate-800">{data.registration_no}</span>
             </p>
             <h1 className="mt-1 text-2xl font-bold text-slate-900">{data.full_name}</h1>
@@ -664,12 +664,12 @@ export default function StudentPpdbDashboard() {
             </p>
           </div>
           <span className={`inline-flex rounded-full px-3 py-1 text-xs font-semibold ${badge.color}`}>
-            {isEnrolled ? 'Resmi Peserta Didik SMP LAB Malang' : isAcceptedFinal ? 'Diterima Resmi — Pengambilan Seragam' : badge.label}
+            {isEnrolled ? 'Resmi Murid SMP LAB Malang' : isAcceptedFinal ? 'Diterima Resmi — Pengambilan Seragam' : badge.label}
           </span>
         </div>
       </div>
 
-      {/* Alur Pendaftaran Calon Siswa */}
+      {/* Alur Pendaftaran Calon Murid */}
       <div className="rounded-xl border bg-white p-4 shadow-sm">
         <div className="grid gap-2 sm:grid-cols-4">
           {(() => {
@@ -780,21 +780,21 @@ export default function StudentPpdbDashboard() {
       {isEnrolled && data.student && (
         <div className="rounded-xl border border-emerald-300 bg-emerald-50 p-6 shadow-sm">
           <h2 className="text-lg font-bold text-emerald-900">
-            Selamat! Anda Resmi Diterima Sebagai Peserta Didik SMP LAB Malang
+            Selamat! Anda Resmi Diterima Sebagai Murid SMP LAB Malang
           </h2>
           <p className="mt-1 text-sm text-emerald-800">
             NIS Resmi: <span className="font-mono font-bold">{data.student.nis}</span> • Program:{' '}
             <span className="font-semibold uppercase">{data.student.program_type}</span>
           </p>
           <p className="mt-2 text-xs text-emerald-700">
-            Informasi akun resmi Siswa &amp; akun Portal Orang Tua utama telah dikirimkan melalui WhatsApp.
+            Informasi akun resmi Murid &amp; akun Portal Orang Tua utama telah dikirimkan melalui WhatsApp.
           </p>
           <div className="mt-4">
             <Link
               href="/portal/siswa"
               className="inline-flex rounded-lg bg-emerald-600 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-700"
             >
-              Masuk ke Portal Siswa
+              Masuk ke Portal Murid
             </Link>
           </div>
         </div>
@@ -884,7 +884,7 @@ export default function StudentPpdbDashboard() {
           {/* Navigasi 5 Kategori */}
           <div className="mt-4 flex flex-wrap gap-2">
             {[
-              { id: 'personal', label: '1. Data Diri Siswa' },
+              { id: 'personal', label: '1. Data Diri Murid' },
               { id: 'parents', label: '2. Data Orang Tua' },
               { id: 'school', label: '3. Asal Sekolah' },
               { id: 'grades', label: '4. Data Nilai' },
@@ -917,7 +917,7 @@ export default function StudentPpdbDashboard() {
                   <input placeholder="Sesuai panggilan sehari-hari" value={personal.nickname} onChange={(e) => setPersonal({ ...personal, nickname: e.target.value })} className="mt-1 w-full rounded-lg border px-3 py-2 text-sm" />
                 </div>
                 <div>
-                  <label className="block text-xs font-medium text-slate-700">NIK Siswa (16 Digit)</label>
+                  <label className="block text-xs font-medium text-slate-700">NIK Murid (16 Digit)</label>
                   <input value={personal.nik} onChange={(e) => setPersonal({ ...personal, nik: e.target.value })} className="mt-1 w-full rounded-lg border px-3 py-2 text-sm" />
                 </div>
                 <div>
@@ -956,11 +956,11 @@ export default function StudentPpdbDashboard() {
                   <input type="date" value={personal.birth_date} onChange={(e) => setPersonal({ ...personal, birth_date: e.target.value })} className="mt-1 w-full rounded-lg border px-3 py-2 text-sm" />
                 </div>
                 <div>
-                  <label className="block text-xs font-medium text-slate-700">Nomor WhatsApp Siswa</label>
+                  <label className="block text-xs font-medium text-slate-700">Nomor WhatsApp Murid</label>
                   <input value={personal.whatsapp_number} onChange={(e) => setPersonal({ ...personal, whatsapp_number: e.target.value })} className="mt-1 w-full rounded-lg border px-3 py-2 text-sm" />
                 </div>
                 <div>
-                  <label className="block text-xs font-medium text-slate-700">Email Siswa</label>
+                  <label className="block text-xs font-medium text-slate-700">Email Murid</label>
                   <input type="email" value={personal.email} onChange={(e) => setPersonal({ ...personal, email: e.target.value })} className="mt-1 w-full rounded-lg border px-3 py-2 text-sm" />
                 </div>
                 <div>
@@ -1249,7 +1249,7 @@ export default function StudentPpdbDashboard() {
                 {/* Mobilitas & Tempat Tinggal */}
                 <div className="md:col-span-2 rounded-xl border border-slate-200 bg-slate-50/50 p-4 space-y-4">
                   <h4 className="text-xs font-bold uppercase tracking-wide text-slate-800">
-                    Mobilitas &amp; Tempat Tinggal Siswa
+                    Mobilitas &amp; Tempat Tinggal Murid
                   </h4>
                   <div className="grid gap-4 md:grid-cols-2">
                     <div>
@@ -1507,7 +1507,7 @@ export default function StudentPpdbDashboard() {
                                 }
                                 className="rounded-md border border-slate-300 px-2 py-0.5 text-[11px] font-medium text-slate-700 hover:bg-slate-50"
                               >
-                                Salin Alamat KTP Siswa
+                                Salin Alamat KTP Murid
                               </button>
                             )}
                           </div>
@@ -1623,7 +1623,7 @@ export default function StudentPpdbDashboard() {
                                     }
                                     className="rounded-md border border-slate-300 px-2 py-0.5 text-[11px] font-medium text-slate-700 hover:bg-slate-50"
                                   >
-                                    Salin Domisili Siswa
+                                    Salin Domisili Murid
                                   </button>
                                 )}
                               </div>
@@ -1819,8 +1819,8 @@ export default function StudentPpdbDashboard() {
                     <div>
                       <label className="block text-xs font-medium text-slate-700">Jenis Pendaftaran</label>
                       <select value={originSchool.admission_type} onChange={(e) => setOriginSchool({ ...originSchool, admission_type: e.target.value })} className="mt-1 w-full rounded-lg border px-3 py-2 text-sm">
-                        <option value="Baru">Siswa Baru (Lulusan SD/MI)</option>
-                        <option value="Pindahan">Siswa Pindahan (Mutasi Masuk)</option>
+                        <option value="Baru">Murid Baru (Lulusan SD/MI)</option>
+                        <option value="Pindahan">Murid Pindahan (Mutasi Masuk)</option>
                       </select>
                     </div>
                   </div>

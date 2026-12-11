@@ -229,7 +229,7 @@ export default function ProfilePage() {
                   Berbasis Riset, Berkarakter, dan Berwawasan Global
                 </p>
                 <p className="text-xs sm:text-sm text-gray-600 leading-relaxed mb-6">
-                  SMP Laboratorium adalah sekolah menengah pertama yang berada di bawah naungan Pusat Pengembangan Laboratorium Pendidikan (P2LP) Universitas Negeri Malang. Berdiri sejak tahun 1990, kami berkomitmen menjadi sekolah laboratorium model yang mengintegrasikan pendidikan berkualitas, riset, dan pengembangan karakter peserta didik.
+                  SMP Laboratorium adalah sekolah menengah pertama yang berada di bawah naungan Pusat Pengembangan Laboratorium Pendidikan (P2LP) Universitas Negeri Malang. Berdiri sejak tahun 1990, kami berkomitmen menjadi sekolah laboratorium model yang mengintegrasikan pendidikan berkualitas, riset, dan pengembangan karakter murid.
                 </p>
               </div>
               <div className="flex flex-wrap items-center gap-2.5 pt-1">
@@ -352,7 +352,7 @@ export default function ProfilePage() {
                     <Layers className="w-4 h-4 text-[#0A3D62] shrink-0 mt-0.5" aria-hidden="true" />
                     <div>
                       <dt className="text-[10px] text-gray-500 font-medium">Kurikulum</dt>
-                      <dd className="font-semibold text-[#062940] leading-tight">Merdeka SNP, ICP, Tahfidz</dd>
+                      <dd className="font-semibold text-[#062940] leading-tight">Merdeka SNP, ICP, Tahfiz, Inklusi</dd>
                     </div>
                   </div>
 
@@ -612,12 +612,12 @@ export default function ProfilePage() {
                   </div>
                 </div>
 
-                {/* Program 3: Program Tahfidz */}
+                {/* Program 3: Program Tahfiz */}
                 <div className="flex items-center gap-3.5 p-3.5 rounded-xl bg-white border border-gray-200/90 shadow-2xs hover:border-[#C89332]/40 transition-colors">
                   <div className="relative w-16 h-14 rounded-lg overflow-hidden shrink-0 bg-gray-100">
                     <Image
                       src="/images/keunggulan-03.jpg"
-                      alt="Program Tahfidz Al-Qur'an"
+                      alt="Program Tahfiz Al-Qur'an"
                       fill
                       unoptimized
                       className="object-cover"
@@ -625,10 +625,10 @@ export default function ProfilePage() {
                   </div>
                   <div>
                     <h4 className="font-pub-heading font-bold text-xs sm:text-[13px] text-[#062940]">
-                      Program Tahfidz Al-Qur&apos;an
+                      Program Tahfiz Al-Qur&apos;an
                     </h4>
                     <p className="text-[11px] text-gray-500 leading-snug">
-                      Tartil metode Ummi, target hafalan bertahap, dan adab ibadah harian di Masjid Baitul &apos;Ilmi.
+                      Tartil metode UMMI, Pondok Tahfiz, LABBAIK, dan Uji Publik di Masjid Baitul &apos;Ilmi.
                     </p>
                   </div>
                 </div>
@@ -649,7 +649,7 @@ export default function ProfilePage() {
                       Layanan Inklusi
                     </h4>
                     <p className="text-[11px] text-gray-500 leading-snug">
-                      Layanan adaptif untuk PDBK dengan Program Pembelajaran Individual (PPI) dan GPK.
+                      Layanan adaptif untuk murid berkebutuhan khusus dengan Program Pembelajaran Individual (PPI) dan GPK.
                     </p>
                   </div>
                 </div>

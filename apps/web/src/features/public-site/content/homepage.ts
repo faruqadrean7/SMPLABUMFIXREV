@@ -69,36 +69,36 @@ export const EDUCATIONAL_PROGRAMS: ProgramItem[] = [
     name: 'Program Reguler',
     category: 'Kurikulum Merdeka SNP',
     description:
-      'Penerapan kurikulum nasional berbasis ketuntasan belajar berkelanjutan dengan pendekatan model Lesson Study yang teruji.',
+      'Penerapan kurikulum nasional berbasis ketuntasan belajar berkelanjutan, pendekatan Lesson Study, dan EDUI.',
     iconName: 'book-open',
-    href: '/akademik',
+    href: '/akademik/reguler',
   },
   {
     id: 'icp',
     name: 'ICP (International Class Program)',
     category: 'Cambridge Integration',
     description:
-      'Kurikulum terintegrasi Cambridge International, pembiasaan komunikasi dwibahasa (bilingual), dan penguatan kompetensi nalar global.',
+      'Kurikulum terintegrasi Cambridge International (Science, Math, English), pembiasaan bilingual, LABEL, IPT, Checkpoint, dan EFA.',
     iconName: 'globe',
-    href: '/akademik',
+    href: '/akademik/icp',
   },
   {
-    id: 'tahfidz',
-    name: 'Program Tahfidz',
-    category: 'Metode Ummi & Adab',
+    id: 'tahfiz',
+    name: 'Program Tahfiz',
+    category: 'Metode UMMI & Adab',
     description:
-      'Bimbingan hafalan dan tata baca Al-Qur\'an metode Ummi, pembiasaan ibadah harian, serta pembinaan akhlak mulia.',
+      'Bimbingan hafalan dan tata baca Al-Qur\'an metode UMMI, Pondok Tahfiz, LABBAIK, serta Uji Publik (Wisuda Tahfiz).',
     iconName: 'book-check',
-    href: '/akademik',
+    href: '/akademik/tahfiz',
   },
   {
     id: 'inklusi',
     name: 'Program Inklusi',
     category: 'Ramah Anak P2LP UM',
     description:
-      'Layanan pendidikan adaptif bagi anak berkebutuhan khusus dengan bimbingan Guru Pendamping Khusus (GPK) binaan pakar UM.',
+      'Layanan pendidikan adaptif bagi murid berkebutuhan khusus dengan Guru Pendamping Khusus (GPK), PPI, Kelas Pengembangan Diri, dan Outdoor Learning.',
     iconName: 'heart-handshake',
-    href: '/akademik',
+    href: '/akademik/inklusi',
   },
 ];
 
@@ -121,7 +121,7 @@ export const APPROACH_PILLARS: ApproachPillar[] = [
     title: 'Pengembangan Minat & Bakat',
     category: '24 Pilihan Ekstrakurikuler',
     description:
-      'Mewadahi potensi siswa di bidang sains dan riset (KIR, Math Club), seni budaya, bahasa, teknologi, kepanduan, dan olahraga prestasi.',
+      'Mewadahi potensi murid di bidang sains dan riset (KIR, Math Club), seni budaya, bahasa, teknologi, kepanduan, dan olahraga prestasi.',
     iconName: 'users',
   },
   {
@@ -137,9 +137,9 @@ export const PPDB_BANNER_CONTENT = {
   badge: 'Penerimaan Murid Baru 2027/2028',
   title: 'Raih Masa Depan Gemilang Bersama SMP Laboratorium UM',
   description:
-    'Sistem pendaftaran daring satu pintu untuk jalur Reguler, Prestasi, ICP, Tahfidz, dan Inklusi. Kuota terbatas untuk memastikan rasio pembelajaran optimal.',
+    'Sistem pendaftaran daring satu pintu untuk jalur Reguler, ICP, Tahfiz, dan Inklusi. Kuota terbatas untuk memastikan rasio pembelajaran optimal.',
   ctaRegister: {
-    label: 'Daftar Akun Calon Siswa',
+    label: 'Daftar Akun Calon Murid',
     href: '/ppdb/daftar',
   },
   ctaInfo: {

@@ -22,7 +22,7 @@ const STAGES = [
     step: '01',
     title: 'Verifikasi Pembayaran',
     href: '/admin/ppdb/pembayaran',
-    desc: 'Periksa bukti pembayaran formulir, lalu terbitkan akun calon siswa.',
+    desc: 'Periksa bukti pembayaran formulir, lalu terbitkan akun calon murid.',
     accent: 'border-amber-300 bg-amber-50 text-amber-900',
   },
   {
@@ -173,7 +173,7 @@ function PpdbOverview() {
         <div className="rounded-xl border bg-white p-5 shadow-sm">
           <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">Resmi Jadi Peserta Didik</p>
           <p className="mt-1 text-2xl font-bold text-indigo-700">{loading ? '...' : counts.enrolled}</p>
-          <p className="mt-1 text-[11px] text-slate-500">Akun siswa &amp; orang tua aktif, data tersimpan di master data</p>
+          <p className="mt-1 text-[11px] text-slate-500">Akun murid &amp; orang tua aktif, data tersimpan di master data</p>
         </div>
       </div>
 
@@ -182,18 +182,18 @@ function PpdbOverview() {
         <ol className="mt-3 grid gap-3 text-xs text-slate-700 sm:grid-cols-2 lg:grid-cols-4">
           <li className="rounded-lg bg-white p-3">
             <span className="font-bold text-slate-900">1.</span> Buka menu <em>Verifikasi Pembayaran</em>, periksa bukti
-            bayar formulir. Setelah valid, akun calon siswa terbit dan bisa dikirim via WhatsApp.
+            bayar formulir. Setelah valid, akun calon murid terbit dan bisa dikirim via WhatsApp.
           </li>
           <li className="rounded-lg bg-white p-3">
             <span className="font-bold text-slate-900">2.</span> Di menu <em>Seleksi</em>, atur jadwal ujian dan
             wawancara, isi nilai, lalu tetapkan lulus/tidak lulus.
           </li>
           <li className="rounded-lg bg-white p-3">
-            <span className="font-bold text-slate-900">3.</span> Calon siswa yang lulus melengkapi data dan membayar
+            <span className="font-bold text-slate-900">3.</span> Calon murid yang lulus melengkapi data dan membayar
             daftar ulang; verifikasi di menu <em>Daftar Ulang</em>.
           </li>
           <li className="rounded-lg bg-white p-3">
-            <span className="font-bold text-slate-900">4.</span> Terakhir, menu <em>Aktivasi</em> membuat akun siswa dan
+            <span className="font-bold text-slate-900">4.</span> Terakhir, menu <em>Aktivasi</em> membuat akun murid dan
             orang tua serta memasukkan data ke master data sekolah.
           </li>
         </ol>

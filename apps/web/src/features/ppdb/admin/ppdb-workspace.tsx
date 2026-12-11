@@ -177,35 +177,35 @@ const MODE_META: Record<WorkspaceMode, { title: string; description: string; sta
   all: {
     title: 'Manajemen SPMB 4 Tahap',
     description:
-      'Pantau seluruh pipeline: verifikasi pembayaran formulir, ujian & wawancara, daftar ulang, sampai aktivasi akun resmi siswa dan orang tua.',
+      'Pantau seluruh pipeline: verifikasi pembayaran formulir, ujian & wawancara, daftar ulang, sampai aktivasi akun resmi murid dan orang tua.',
     stage: 'all',
     query: null,
   },
   payment: {
     title: 'Verifikasi Pembayaran Formulir',
     description:
-      'Tahap 1 — Periksa bukti pembayaran formulir pendaftaran. Jika valid, akun calon siswa diterbitkan dan siap dikirim melalui WhatsApp.',
+      'Tahap 1 — Periksa bukti pembayaran formulir pendaftaran. Jika valid, akun calon murid diterbitkan dan siap dikirim melalui WhatsApp.',
     stage: 'stage1',
     query: 'payment',
   },
   selection: {
     title: 'Proses Seleksi — Ujian & Wawancara',
     description:
-      'Tahap 2 — Atur jadwal ujian dan wawancara, masukkan nilai, lalu tetapkan calon siswa lulus atau tidak lulus seleksi.',
+      'Tahap 2 — Atur jadwal ujian dan wawancara, masukkan nilai, lalu tetapkan calon murid lulus atau tidak lulus seleksi.',
     stage: 'stage2',
     query: 'selection',
   },
   re_registration: {
     title: 'Verifikasi Daftar Ulang',
     description:
-      'Tahap 3 — Periksa kelengkapan data lengkap, berkas dokumen, dan bukti pembayaran daftar ulang dari calon siswa yang sudah lulus seleksi.',
+      'Tahap 3 — Periksa kelengkapan data lengkap, berkas dokumen, dan bukti pembayaran daftar ulang dari calon murid yang sudah lulus seleksi.',
     stage: 'stage3',
     query: 're_registration',
   },
   activation: {
     title: 'Aktivasi Akun & Integrasi Master Data',
     description:
-      'Tahap 4 — Aktifkan akun siswa dan orang tua, kirim kredensial via WhatsApp, lalu masukkan data ke master data sekolah.',
+      'Tahap 4 — Aktifkan akun murid dan orang tua, kirim kredensial via WhatsApp, lalu masukkan data ke master data sekolah.',
     stage: 'stage4',
     query: 'activation',
   },
@@ -732,7 +732,7 @@ export function PpdbAdminWorkspace({ mode = 'all' }: { mode?: WorkspaceMode }) {
             <h2 className="text-base font-bold text-slate-900">
               {issuedInfo.action === 'reject'
                 ? 'Bukti Pembayaran Ditolak — Siap Kirim Catatan via WhatsApp'
-                : 'Pembayaran Diverifikasi — Akun Calon Siswa Siap Dikirim via WhatsApp'}
+                : 'Pembayaran Diverifikasi — Akun Calon Murid Siap Dikirim via WhatsApp'}
             </h2>
             <button onClick={() => setIssuedInfo(null)} className="text-xs underline">Tutup</button>
           </div>
@@ -750,7 +750,7 @@ export function PpdbAdminWorkspace({ mode = 'all' }: { mode?: WorkspaceMode }) {
               rel="noreferrer"
               className="inline-flex rounded-lg bg-emerald-600 px-4 py-2 text-xs font-semibold text-white hover:bg-emerald-700"
             >
-              Kirim / Buka WhatsApp Calon Siswa
+              Kirim / Buka WhatsApp Calon Murid
             </a>
           )}
         </div>
@@ -788,20 +788,20 @@ export function PpdbAdminWorkspace({ mode = 'all' }: { mode?: WorkspaceMode }) {
         <div className="rounded-xl border border-blue-200 bg-blue-50 p-5 space-y-3">
           <div className="flex items-start justify-between">
             <h2 className="text-base font-bold text-blue-900">
-              Aktivasi Selesai! Siswa Resmi Terdaftar (NIS: {enrolledInfo.nis ?? '-'})
+              Aktivasi Selesai! Murid Resmi Terdaftar (NIS: {enrolledInfo.nis ?? '-'})
             </h2>
             <button onClick={() => setEnrolledInfo(null)} className="text-xs text-blue-800 underline">Tutup</button>
           </div>
           <div className="grid gap-3 md:grid-cols-2">
             {enrolledInfo.student && (
               <div className="rounded-lg border bg-white p-3 text-xs space-y-1">
-                <p className="font-bold text-slate-900">Akun Belajar Resmi Siswa</p>
+                <p className="font-bold text-slate-900">Akun Belajar Resmi Murid</p>
                 <p>Username (NISN): <span className="font-mono font-bold text-blue-700">{enrolledInfo.student.username}</span></p>
-                <p>Password Awal Acak: <span className="font-mono font-semibold">{enrolledInfo.student.password}</span> <span className="text-slate-400">(bisa diganti siswa)</span></p>
-                <p>No. WA Siswa: <span className="font-mono">{enrolledInfo.student.whatsapp_number || '-'}</span></p>
+                <p>Password Awal Acak: <span className="font-mono font-semibold">{enrolledInfo.student.password}</span> <span className="text-slate-400">(bisa diganti murid)</span></p>
+                <p>No. WA Murid: <span className="font-mono">{enrolledInfo.student.whatsapp_number || '-'}</span></p>
                 {enrolledInfo.student.whatsapp_url && (
                   <a href={enrolledInfo.student.whatsapp_url} target="_blank" rel="noreferrer" className="mt-2 inline-flex rounded bg-emerald-600 px-3 py-1.5 font-semibold text-white hover:bg-emerald-700">
-                    Kirim Akun Belajar Siswa via WA
+                    Kirim Akun Belajar Murid via WA
                   </a>
                 )}
               </div>
@@ -828,7 +828,7 @@ export function PpdbAdminWorkspace({ mode = 'all' }: { mode?: WorkspaceMode }) {
         <table className="min-w-full divide-y divide-slate-200 text-left text-sm">
           <thead className="bg-slate-50 text-xs font-semibold uppercase text-slate-600">
             <tr>
-              <th className="px-4 py-3">Calon Siswa</th>
+              <th className="px-4 py-3">Calon Murid</th>
               <th className="px-4 py-3">Program &amp; Asal</th>
               <th className="px-4 py-3">Pembayaran Formulir</th>
               <th className="px-4 py-3">Nilai Ujian &amp; Seleksi</th>
@@ -1150,7 +1150,7 @@ export function PpdbAdminWorkspace({ mode = 'all' }: { mode?: WorkspaceMode }) {
                     step="0.01"
                     value={programTestScore}
                     onChange={(e) => setProgramTestScore(e.target.value)}
-                    placeholder="Tahfidz/ICP"
+                    placeholder="Tahfiz/ICP"
                     className="mt-1 w-full rounded-lg border bg-white px-3 py-2 text-sm"
                   />
                 </div>
@@ -1359,7 +1359,7 @@ export function PpdbAdminWorkspace({ mode = 'all' }: { mode?: WorkspaceMode }) {
               <div className="space-y-3 text-xs">
                 {detailParents.length === 0 ? (
                   <div className="rounded-lg border bg-slate-50 p-4 text-slate-500">
-                    Calon siswa belum mengisi data orang tua / wali.
+                    Calon murid belum mengisi data orang tua / wali.
                   </div>
                 ) : (
                   detailParents.map((p) => (
@@ -1482,7 +1482,7 @@ export function PpdbAdminWorkspace({ mode = 'all' }: { mode?: WorkspaceMode }) {
               <div className="space-y-3 text-xs">
                 {detailDocs.length === 0 ? (
                   <div className="rounded-lg border bg-slate-50 p-4 text-slate-500">
-                    Belum ada berkas persyaratan / KTP yang diunggah calon siswa.
+                    Belum ada berkas persyaratan / KTP yang diunggah calon murid.
                   </div>
                 ) : (
                   <div className="space-y-2">

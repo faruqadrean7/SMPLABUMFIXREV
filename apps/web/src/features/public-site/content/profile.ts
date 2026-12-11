@@ -237,7 +237,7 @@ export const SCHOOL_FACILITIES: FacilityItem[] = [
     name: 'Ruang Khusus Inklusi & Resource Center',
     category: 'Layanan Ramah Anak',
     description:
-      'Ruang pendampingan ramah anak yang dirancang untuk stimulasi dan bimbingan individual peserta didik berkebutuhan khusus dengan dukungan Guru Pendamping Khusus (GPK).',
+      'Ruang pendampingan ramah anak yang dirancang untuk stimulasi dan bimbingan individual murid berkebutuhan khusus dengan dukungan Guru Pendamping Khusus (GPK).',
     highlight: 'Pendampingan Berkelanjutan & Tenaga Ahli Terlatih',
     imageSrc: '/images/keunggulan-03.jpg',
   },
@@ -255,7 +255,7 @@ export const SCHOOL_FACILITIES: FacilityItem[] = [
     name: 'Masjid & Ruang Pembiasaan Ibadah',
     category: 'Pembinaan Karakter Spiritual',
     description:
-      'Sarana peribadatan representatif untuk sholat berjamaah harian, sholat Dhuha bersama, setoran hafalan program TaBaQu (Tahfidz Baca Quran), dan keputrian.',
+      'Sarana peribadatan representatif untuk sholat berjamaah harian, sholat Dhuha bersama, setoran hafalan program TaBaQu (Tahfiz Baca Al-Qur\'an), dan keputrian.',
     highlight: 'Pusat Penguatan Adab & Pembiasaan Akhlak Mulia',
     imageSrc: '/images/keunggulan-03.jpg',
   },

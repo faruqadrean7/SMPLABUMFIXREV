@@ -127,19 +127,24 @@ class SiteSettingService
                 ],
                 'featured_programs' => [
                     [
-                        'title' => 'Bilingual Science & Tech',
-                        'description' => 'Kurikulum pengantar dwibahasa untuk peminatan MIPA dan teknologi digital.',
-                        'icon' => 'laptop',
+                        'title' => 'Program Reguler',
+                        'description' => 'Program reguler berbasis Kurikulum Merdeka SNP dengan sistem belajar tuntas (Mastery Learning), literasi-numerasi, dan EDUI (Edukasi Dunia Usaha dan Industri).',
+                        'icon' => 'Kurikulum Merdeka',
                     ],
                     [
-                        'title' => 'Tahfidz & Karakter Qur\'ani',
-                        'description' => 'Bimbingan hafalan Al-Qur\'an dan integrasi adab dalam kehidupan sekolah.',
-                        'icon' => 'book-open',
+                        'title' => 'Program ICP',
+                        'description' => 'International Class Program yang memadukan Kurikulum Merdeka dengan kurikulum Cambridge (Science, Math, English), LABEL, IPT, Checkpoint, dan EFA.',
+                        'icon' => 'Cambridge Lower Secondary',
                     ],
                     [
-                        'title' => 'Riset Siswa & Inkubasi Karya',
-                        'description' => 'Program penelitian karya ilmiah remaja dan kompetisi nasional/internasional.',
-                        'icon' => 'award',
+                        'title' => 'Program Tahfiz',
+                        'description' => 'Program pembinaan hafalan dan tartil Al-Qur\'an terpadu dengan metode UMMI, Pondok Tahfiz, LABBAIK, pembiasaan adab, dan Uji Publik (Wisuda Tahfiz).',
+                        'icon' => 'Metode UMMI & Adab',
+                    ],
+                    [
+                        'title' => 'Program Inklusi',
+                        'description' => 'Layanan pendidikan inklusif ramah anak bagi murid berkebutuhan khusus dengan pendampingan Guru Pendamping Khusus (GPK), PPI, Kelas Pengembangan Diri, dan Outdoor Learning.',
+                        'icon' => 'Ramah Anak P2LP UM',
                     ],
                 ],
             ],

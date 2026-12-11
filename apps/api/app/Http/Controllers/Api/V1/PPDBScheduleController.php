@@ -118,7 +118,7 @@ class PPDBScheduleController extends Controller
             'track_cards.*.title.required' => 'Nama setiap jalur pendaftaran wajib diisi.',
             'track_cards.*.image_url.regex' => 'URL gambar jalur harus diawali "/" atau http(s)://.',
             'program_quotas.*.rombel_count.integer' => 'Jumlah kelas rombel harus berupa angka bulat.',
-            'program_quotas.*.student_quota.integer' => 'Jumlah kuota siswa per program harus berupa angka bulat.',
+            'program_quotas.*.student_quota.integer' => 'Jumlah kuota murid per program harus berupa angka bulat.',
         ]);
 
         $data = $this->service->update($validated, $request->user(), $request);

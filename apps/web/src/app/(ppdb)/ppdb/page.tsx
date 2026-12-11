@@ -69,7 +69,7 @@ export default function PublicPPDBPage() {
     }
 
     if (!birthDate) {
-      setCheckError('Tanggal lahir calon siswa wajib diisi.');
+      setCheckError('Tanggal lahir calon murid wajib diisi.');
       return;
     }
 
@@ -106,7 +106,7 @@ export default function PublicPPDBPage() {
             <div className="relative w-full h-full">
               <Image
                 src="/images/ppdb-students.jpg"
-                alt="Siswa-siswi SMP Laboratorium Universitas Negeri Malang berprestasi dan berkarakter"
+                alt="Murid SMP Laboratorium Universitas Negeri Malang berprestasi dan berkarakter"
                 fill
                 priority
                 unoptimized
@@ -172,7 +172,7 @@ export default function PublicPPDBPage() {
                   href="#program-pendaftaran"
                   className="inline-flex items-center gap-2 bg-[#C89332] hover:bg-[#B57C23] text-white font-bold text-xs sm:text-sm px-5 py-2.5 rounded-xl shadow-xs transition-all focus:outline-none focus:ring-2 focus:ring-white"
                 >
-                  <span>Daftar Akun Calon Siswa</span>
+                  <span>Daftar Akun Calon Murid</span>
                   <ArrowRight className="w-4 h-4" aria-hidden="true" />
                 </a>
                 <Link
@@ -197,7 +197,7 @@ export default function PublicPPDBPage() {
           <div className="lg:hidden relative aspect-[16/10] sm:aspect-[16/9] w-full overflow-hidden bg-slate-900">
             <Image
               src="/images/ppdb-students.jpg"
-              alt="Siswa-siswi SMP Laboratorium Universitas Negeri Malang berprestasi dan berkarakter"
+              alt="Murid SMP Laboratorium Universitas Negeri Malang berprestasi dan berkarakter"
               fill
               priority
               unoptimized
@@ -243,7 +243,7 @@ export default function PublicPPDBPage() {
                   <div className="md:col-span-4 hidden sm:block relative aspect-[3/4] w-full rounded-xl overflow-hidden shadow-xs bg-slate-100">
                     <Image
                       src="/images/news-hero.jpg"
-                      alt="Siswa SMP Laboratorium UM"
+                      alt="Murid SMP Laboratorium UM"
                       fill
                       unoptimized
                       sizes="200px"

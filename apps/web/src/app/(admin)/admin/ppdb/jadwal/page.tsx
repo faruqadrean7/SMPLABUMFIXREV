@@ -296,8 +296,8 @@ function PpdbScheduleForm() {
       <div>
         <h1 className="text-2xl font-bold text-slate-900">Timeline, Kuota &amp; Program SPMB</h1>
         <p className="mt-1 max-w-3xl text-sm text-slate-600">
-          Atur gelombang, kuota 256 siswa / 8 rombel per program, nomor Virtual Account / rekening resmi, alur 6 tahap,
-          serta kartu program (Reguler, ICP, Tahfiz, Inklusi) yang tampil di halaman publik SPMB dan Dashboard Calon Siswa.
+          Atur gelombang, kuota 256 murid / 8 rombel per program, nomor Virtual Account / rekening resmi, alur 6 tahap,
+          serta kartu program (Reguler, ICP, Tahfiz, Inklusi) yang tampil di halaman publik SPMB dan Dashboard Calon Murid.
         </p>
       </div>
 
@@ -666,7 +666,7 @@ function PpdbScheduleForm() {
                 />
               </label>
               <label className="text-sm font-medium text-slate-700 sm:col-span-2">
-                Catatan tambahan untuk calon siswa
+                Catatan tambahan untuk calon murid
                 <textarea
                   rows={3}
                   value={form.notes}
@@ -807,7 +807,7 @@ function PpdbScheduleForm() {
             {form.notes && <p className="mt-2 text-[11px] italic text-slate-600">{form.notes}</p>}
           </div>
           <p className="px-1 text-[11px] leading-relaxed text-slate-500">
-            Perubahan jadwal langsung berlaku di Portal SPMB publik dan Dashboard Calon Siswa setelah tombol Simpan
+            Perubahan jadwal langsung berlaku di Portal SPMB publik dan Dashboard Calon Murid setelah tombol Simpan
             ditekan — tidak perlu deploy ulang.
           </p>
         </aside>

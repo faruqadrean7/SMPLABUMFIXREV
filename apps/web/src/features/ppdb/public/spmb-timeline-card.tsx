@@ -337,7 +337,7 @@ export function SpmbTimelineCard({
                 Maret 2027 – Kuota Terpenuhi
               </p>
               <p className="mt-1 text-[11px] text-slate-500">
-                Dibuka apabila pagu 8 kelas rombel (256 siswa) masih tersedia.
+                Dibuka apabila pagu 8 kelas rombel (256 murid) masih tersedia.
               </p>
             </div>
           </div>
@@ -422,10 +422,10 @@ export function SpmbTimelineCard({
                   <div className="mt-1 font-medium text-slate-600">
                     {prog.student_quota > 0 && prog.remaining_quota !== null ? (
                       prog.remaining_quota === 0 ? (
-                        <span className="font-bold text-rose-600">Kuota Penuh ({prog.student_quota} siswa)</span>
+                        <span className="font-bold text-rose-600">Kuota Penuh ({prog.student_quota} murid)</span>
                       ) : (
                         <span>
-                          Sisa <strong className="text-[#1E7A46]">{prog.remaining_quota}</strong> / {prog.student_quota} siswa
+                          Sisa <strong className="text-[#1E7A46]">{prog.remaining_quota}</strong> / {prog.student_quota} murid
                         </span>
                       )
                     ) : (
@@ -439,7 +439,7 @@ export function SpmbTimelineCard({
                   <div className="flex items-center justify-between gap-1">
                     <span className="font-bold text-[#062940] truncate">Inklusi</span>
                     <span className="shrink-0 rounded bg-emerald-50 px-1.5 py-0.5 text-[10px] font-semibold text-[#1E7A46]">
-                      4 Siswa
+                      4 Murid
                     </span>
                   </div>
                   <div className="mt-1 font-medium text-slate-600">

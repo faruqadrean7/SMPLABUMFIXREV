@@ -343,6 +343,15 @@ class SiteSettingTest extends TestCase
         // Negative assertion: no mention of SMA Labschool anywhere in identity or greeting
         $jsonString = $response->getContent();
         $this->assertStringNotContainsString('SMA Labschool', $jsonString);
+
+        // Default featured_programs aligns with the 4 SPMB program tracks
+        $this->assertCount(4, $response->json('data.profile.featured_programs'));
+        $this->assertEquals([
+            'Program Reguler',
+            'Program ICP',
+            'Program Tahfiz',
+            'Program Inklusi',
+        ], array_column($response->json('data.profile.featured_programs'), 'title'));
     }
 
     /**

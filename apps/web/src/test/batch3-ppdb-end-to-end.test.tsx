@@ -233,11 +233,11 @@ describe('BATCH 3: PPDB End-to-End Remediation & Re-registration Suite', () => {
       render(<ApplicantDashboardPage />);
 
       await waitFor(() => {
-        expect(screen.getByText(/Resmi Diterima Sebagai Peserta Didik/i)).toBeInTheDocument();
+        expect(screen.getByText(/Resmi Diterima Sebagai Murid/i)).toBeInTheDocument();
       });
 
       expect(screen.getAllByText(/202600123/).length).toBeGreaterThanOrEqual(1);
-      expect(screen.getByRole('link', { name: /Masuk ke Portal Siswa/i })).toBeInTheDocument();
+      expect(screen.getByRole('link', { name: /Masuk ke Portal Murid/i })).toBeInTheDocument();
       expect(screen.queryByText(/Tahap 3: Daftar Ulang/i)).not.toBeInTheDocument();
     });
   });

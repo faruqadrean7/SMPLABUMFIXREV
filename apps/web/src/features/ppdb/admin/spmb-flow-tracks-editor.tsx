@@ -388,7 +388,7 @@ export function SpmbTrackCardsEditor({
                     type="text"
                     value={track.quota_label}
                     onChange={(e) => handleUpdate(idx, { quota_label: e.target.value })}
-                    placeholder="Contoh: 4 Kelas • 128 Siswa"
+                    placeholder="Contoh: 4 Kelas • 128 Murid"
                     maxLength={80}
                     className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs"
                   />

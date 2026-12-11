@@ -107,13 +107,13 @@ describe('FE-CMS-PUBLIC-03: Halaman Akademik Membaca Konten CMS (SiteProfile)', 
       // Memastikan 4 program resmi sekolah tetap tampil
       expect(await screen.findByRole('heading', { level: 3, name: 'Program Reguler' })).toBeInTheDocument();
       expect(screen.getByRole('heading', { level: 3, name: 'ICP (International Class Program)' })).toBeInTheDocument();
-      expect(screen.getByRole('heading', { level: 3, name: "Program Tahfidz Qur'an" })).toBeInTheDocument();
+      expect(screen.getByRole('heading', { level: 3, name: 'Program Tahfiz' })).toBeInTheDocument();
       expect(screen.getByRole('heading', { level: 3, name: 'Program Pendidikan Inklusi' })).toBeInTheDocument();
 
       // Karakteristik kunci terkonfirmasi tetap ada
       expect(screen.getByText(/Penerapan Kurikulum Nasional SNP/i)).toBeInTheDocument();
       expect(screen.getByText(/Integrasi silabus Cambridge Lower Secondary/i)).toBeInTheDocument();
-      expect(screen.getByText(/Bimbingan tahsin dan tahfidz terstruktur/i)).toBeInTheDocument();
+      expect(screen.getByText(/Bimbingan tahsin dan tahfiz terstruktur/i)).toBeInTheDocument();
       expect(screen.getByText(/Penyusunan Program Pembelajaran Individual \(PPI\)/i)).toBeInTheDocument();
     });
   });
@@ -158,7 +158,7 @@ describe('FE-CMS-PUBLIC-03: Halaman Akademik Membaca Konten CMS (SiteProfile)', 
       expect(screen.getByText('Kelas VII')).toBeInTheDocument();
       expect(screen.getByText(/Pendidikan Keterampilan Hidup \(PKH\) & Pramuka/i)).toBeInTheDocument();
       expect(screen.getByText('Kelas VIII')).toBeInTheDocument();
-      expect(screen.getByText(/TaBaQu \(Tahfidz & Tata Baca Al-Qur'an Terpadu\)/i)).toBeInTheDocument();
+      expect(screen.getByText(/TaBaQu \(Tahfiz & Tata Baca Al-Qur'an Terpadu\)/i)).toBeInTheDocument();
     });
   });
 });

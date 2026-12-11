@@ -32,7 +32,7 @@ class PPDBInitialFlowService
      */
     public const FIXED_PROGRAMS = [
         'reguler' => 'Reguler',
-        'tahfidz' => 'Tahfidz',
+        'tahfidz' => 'Tahfiz',
         'icp' => 'ICP (International Class Program)',
         'inklusi' => 'Inklusi',
     ];
@@ -988,8 +988,8 @@ class PPDBInitialFlowService
         if ($amount === null) {
             $feeAmount = FeeType::query()
                 ->when($schoolId, fn ($q) => $q->where('school_id', $schoolId))
-                ->where('category', $feeCategoryFallback)
-                ->value('amount');
+                ->where('code', $feeCategoryFallback)
+                ->value('default_amount');
             $amount = $feeAmount !== null ? (float) $feeAmount : $defaultAmount;
         }
 

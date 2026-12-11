@@ -67,13 +67,13 @@ export const DEFAULT_FLOW_STEPS: SpmbFlowStepItem[] = [
     step: '02',
     icon: 'CheckCircle2',
     title: 'Verifikasi Data',
-    desc: 'Panitia memverifikasi pembayaran, lalu akun Dashboard Calon Siswa dikirim melalui WhatsApp.',
+    desc: 'Panitia memverifikasi pembayaran, lalu akun Dashboard Calon Murid dikirim melalui WhatsApp.',
   },
   {
     step: '03',
     icon: 'UploadCloud',
     title: 'Pengumpulan Berkas',
-    desc: 'Calon peserta didik atau orang tua menyerahkan dokumen persyaratan pendaftaran kepada panitia PPDB untuk diperiksa dan diverifikasi kelengkapannya.',
+    desc: 'Calon murid atau orang tua menyerahkan dokumen persyaratan pendaftaran kepada panitia SPMB untuk diperiksa dan diverifikasi kelengkapannya.',
   },
   {
     step: '04',
@@ -91,7 +91,7 @@ export const DEFAULT_FLOW_STEPS: SpmbFlowStepItem[] = [
     step: '06',
     icon: 'GraduationCap',
     title: 'Pengambilan Seragam',
-    desc: 'Peserta didik yang telah menyelesaikan proses pendaftaran dan administrasi dapat mengambil seragam sekolah sesuai jadwal dan ketentuan yang ditetapkan oleh panitia.',
+    desc: 'Calon murid yang telah menyelesaikan proses pendaftaran dan administrasi dapat mengambil seragam sekolah sesuai jadwal dan ketentuan yang ditetapkan oleh panitia.',
   },
 ];
 
@@ -99,7 +99,7 @@ export const DEFAULT_TRACK_CARDS: SpmbTrackCardItem[] = [
   {
     code: 'reguler',
     title: 'Program Reguler',
-    quota_label: '4 Kelas • 128 Siswa',
+    quota_label: '4 Kelas • 128 Murid',
     description: 'Program reguler SMP Laboratorium UM berbasis Kurikulum Merdeka dan penguatan pengalaman industri.',
     highlights: ['Menggunakan kurikulum merdeka', 'EDUI (Edukasi Dunia Usaha dan Industri)'],
     image_url: '/images/hero-academic.jpg',
@@ -109,7 +109,7 @@ export const DEFAULT_TRACK_CARDS: SpmbTrackCardItem[] = [
   {
     code: 'icp',
     title: 'Program ICP',
-    quota_label: '2 Kelas • 64 Siswa',
+    quota_label: '2 Kelas • 64 Murid',
     description: 'International Class Program yang memadukan Kurikulum Merdeka dengan kurikulum Cambridge.',
     highlights: [
       'Menggunakan kurikulum merdeka',
@@ -126,9 +126,9 @@ export const DEFAULT_TRACK_CARDS: SpmbTrackCardItem[] = [
   {
     code: 'tahfidz',
     title: 'Program Tahfiz',
-    quota_label: '2 Kelas • 64 Siswa',
+    quota_label: '2 Kelas • 64 Murid',
     description: 'Program pembinaan tahfiz Al-Qur\'an terpadu dengan metode UMMI dan evaluasi uji publik.',
-    highlights: ['Metode UMMI', 'Pondok Tahfiz', 'LABBAIK', 'Uji Publik (Wisuda Tahfidz)'],
+    highlights: ['Metode UMMI', 'Pondok Tahfiz', 'LABBAIK', 'Uji Publik (Wisuda Tahfiz)'],
     image_url: '/images/keunggulan-04.jpg',
     accent: 'purple',
     cta_label: 'DAFTAR',
@@ -136,7 +136,7 @@ export const DEFAULT_TRACK_CARDS: SpmbTrackCardItem[] = [
   {
     code: 'inklusi',
     title: 'Program Inklusi',
-    quota_label: '4 Siswa',
+    quota_label: '4 Murid',
     description: 'Layanan pendidikan inklusif dengan pendampingan pengembangan diri dan pembelajaran luar ruang.',
     highlights: ['Kelas Pengembangan Diri', 'Outdoor Learning'],
     image_url: '/images/keunggulan-03.jpg',
@@ -202,7 +202,7 @@ export const TRACK_ACCENT_STYLES: Record<
     icon: HeartHandshake,
   },
   purple: {
-    label: 'Ungu Tahfidz',
+    label: 'Ungu Tahfiz',
     iconBg: 'bg-[#7C3AED]',
     titleText: 'text-[#7C3AED]',
     bulletDot: 'bg-[#7C3AED]',
@@ -225,8 +225,8 @@ export const PRESET_TRACK_IMAGES: { label: string; url: string }[] = [
   { label: 'Pembelajaran Akademik', url: '/images/hero-academic.jpg' },
   { label: 'Prestasi & Olimpiade (OSN)', url: '/images/news-osn.jpg' },
   { label: 'Pembinaan & Karakter', url: '/images/keunggulan-03.jpg' },
-  { label: 'Program Tahfidz & Al-Qur\'an', url: '/images/keunggulan-04.jpg' },
+  { label: 'Program Tahfiz & Al-Qur\'an', url: '/images/keunggulan-04.jpg' },
   { label: 'Lesson Study / ICP', url: '/images/news-lesson-study.jpg' },
-  { label: 'Kegiatan Siswa SPMB', url: '/images/ppdb-students.jpg' },
+  { label: 'Kegiatan Murid SPMB', url: '/images/ppdb-students.jpg' },
   { label: 'Lingkungan & Gerbang Sekolah', url: '/images/school-gate.jpg' },
 ];

@@ -106,12 +106,12 @@ function PpdbInitialRegisterContent() {
     setError(null);
 
     if (!gender) {
-      setError('Mohon pilih jenis kelamin calon siswa.');
+      setError('Mohon pilih jenis kelamin calon murid.');
       return;
     }
 
     if (!motherName.trim()) {
-      setError('Mohon isi nama ibu kandung calon siswa.');
+      setError('Mohon isi nama ibu kandung calon murid.');
       return;
     }
 
@@ -177,7 +177,7 @@ function PpdbInitialRegisterContent() {
                 </li>
                 <li className="flex gap-2">
                   <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-slate-900 text-[11px] font-bold text-white">2</span>
-                  Akun dan kata sandi Dashboard Calon Siswa dikirim melalui WhatsApp ke nomor orang tua yang Anda daftarkan.
+                  Akun dan kata sandi Dashboard Calon Murid dikirim melalui WhatsApp ke nomor orang tua yang Anda daftarkan.
                 </li>
                 <li className="flex gap-2">
                   <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-slate-900 text-[11px] font-bold text-white">3</span>
@@ -213,7 +213,7 @@ function PpdbInitialRegisterContent() {
           Formulir Pendaftaran Awal SPMB
         </h1>
         <p className="mt-1 text-sm text-slate-600">
-          Isi data calon siswa dan unggah bukti pembayaran formulir pendaftaran. Data yang Anda kirim langsung masuk ke
+          Isi data calon murid dan unggah bukti pembayaran formulir pendaftaran. Data yang Anda kirim langsung masuk ke
           dashboard panitia SPMB.
         </p>
       </div>
@@ -226,7 +226,7 @@ function PpdbInitialRegisterContent() {
             <ol className="mt-3 space-y-3 text-xs text-slate-700">
               <li className="flex gap-2">
                 <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[#0A3D62] text-[11px] font-bold text-white">1</span>
-                Lengkapi data calon siswa dan unggah bukti pembayaran formulir.
+                Lengkapi data calon murid dan unggah bukti pembayaran formulir.
               </li>
               <li className="flex gap-2">
                 <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[#0A3D62] text-[11px] font-bold text-white">2</span>
@@ -234,7 +234,7 @@ function PpdbInitialRegisterContent() {
               </li>
               <li className="flex gap-2">
                 <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[#0A3D62] text-[11px] font-bold text-white">3</span>
-                Akun Dashboard Calon Siswa dikirim melalui WhatsApp orang tua.
+                Akun Dashboard Calon Murid dikirim melalui WhatsApp orang tua.
               </li>
             </ol>
           </div>
@@ -366,7 +366,7 @@ function PpdbInitialRegisterContent() {
                       const rombelInfo = p.rombel_count && p.rombel_count > 0 ? `${p.rombel_count} Rombel` : '';
                       const quotaInfo =
                         p.student_quota && p.student_quota > 0 && p.remaining_quota !== null && p.remaining_quota !== undefined
-                          ? `Sisa ${p.remaining_quota}/${p.student_quota} siswa`
+                          ? `Sisa ${p.remaining_quota}/${p.student_quota} murid`
                           : '';
                       const detail = [rombelInfo, quotaInfo].filter(Boolean).join(' • ');
                       return (
@@ -387,8 +387,8 @@ function PpdbInitialRegisterContent() {
                     selectedProgram.remaining_quota !== null &&
                     selectedProgram.remaining_quota !== undefined
                       ? selectedProgram.remaining_quota === 0
-                        ? `Kuota program penuh (${selectedProgram.student_quota} siswa)`
-                        : `Tersisa ${selectedProgram.remaining_quota} dari ${selectedProgram.student_quota} kuota siswa`
+                        ? `Kuota program penuh (${selectedProgram.student_quota} murid)`
+                        : `Tersisa ${selectedProgram.remaining_quota} dari ${selectedProgram.student_quota} kuota murid`
                       : ''}
                   </span>
                 ) : null}
