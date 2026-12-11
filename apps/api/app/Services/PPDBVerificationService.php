@@ -22,7 +22,8 @@ class PPDBVerificationService
         /** @var User $user */
         $user = $request->user();
 
-        $document = ApplicantDocument::with(['applicant.track', 'file'])->findOrFail($documentId);
+        $document = ApplicantDocument::with(['applicant.wave', 'applicant.track', 'file'])->findOrFail($documentId);
+        $this->assertSchoolScope($user, $document->applicant);
 
         if ($document->applicant->status === 'draft') {
             throw new HttpException(400, 'Berkas pendaftaran yang masih berupa draf belum dapat diverifikasi oleh panitia');
@@ -61,10 +62,11 @@ class PPDBVerificationService
         /** @var User $user */
         $user = $request->user();
 
-        $applicant = Applicant::with(['track.requirements', 'documents', 'user'])->findOrFail($applicantId);
+        $applicant = Applicant::with(['wave', 'track.requirements', 'documents', 'user'])->findOrFail($applicantId);
+        $this->assertSchoolScope($user, $applicant);
 
         if ($applicant->status === 'draft') {
-            throw new HttpException(400, 'Pendaftaran berstatus draf belum dikirimkan oleh calon siswa');
+            throw new HttpException(400, 'Pendaftaran berstatus draf belum dikirimkan oleh calon murid');
         }
 
         $targetStatus = $data['status'];
@@ -175,6 +177,19 @@ class PPDBVerificationService
 
             return $applicant->fresh(['track', 'documents.file', 'documents.verifier', 'statusHistory.actor']);
         });
+    }
+
+    protected function assertSchoolScope(User $user, ?Applicant $applicant): void
+    {
+        if (
+            $applicant
+            && ! $user->hasRole('super_admin')
+            && ! empty($user->school_id)
+            && ! empty($applicant->wave?->school_id)
+            && (string) $applicant->wave->school_id !== (string) $user->school_id
+        ) {
+            throw new HttpException(403, 'Akses ditolak: Pendaftar berada di luar sekolah penugasan Anda.');
+        }
     }
 
     /**

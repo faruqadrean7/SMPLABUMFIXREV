@@ -38,6 +38,10 @@ class PPDBApplicationService
                 ->get();
         }
 
+        if (! $user->hasRole('super_admin') && ! empty($user->school_id)) {
+            $query->whereHas('wave', fn ($q) => $q->where('school_id', $user->school_id));
+        }
+
         // Admin filters
         if ($request->filled('wave_id')) {
             $query->where('wave_id', $request->query('wave_id'));
@@ -47,15 +51,22 @@ class PPDBApplicationService
             $query->where('track_id', $request->query('track_id'));
         }
 
+        if ($request->filled('program_choice')) {
+            $normalizedProgram = PPDBInitialFlowService::normalizeProgramChoice((string) $request->query('program_choice'));
+            $query->where('program_choice', $normalizedProgram);
+        }
+
         if ($request->filled('status')) {
             $query->where('status', $request->query('status'));
         }
 
         if ($request->filled('search')) {
-            $search = trim($request->query('search'));
+            $search = trim((string) $request->query('search'));
             $query->where(function ($q) use ($search) {
                 $q->where('full_name', 'ilike', "%{$search}%")
-                    ->orWhere('registration_no', 'ilike', "%{$search}%");
+                    ->orWhere('registration_no', 'ilike', "%{$search}%")
+                    ->orWhere('nisn', 'ilike', "%{$search}%")
+                    ->orWhere('origin_school', 'ilike', "%{$search}%");
             });
         }
 
@@ -63,20 +74,25 @@ class PPDBApplicationService
         if ($request->filled('stage')) {
             switch ($request->query('stage')) {
                 case 'payment':
-                    $query->where(function ($q) {
-                        $q->where('payment_status', '!=', 'verified')->orWhereNull('payment_status');
-                    })->whereNull('user_id');
+                    if (! $request->boolean('include_verified')) {
+                        $query->where(function ($q) {
+                            $q->where('payment_status', '!=', 'verified')->orWhereNull('payment_status');
+                        })->whereNull('user_id');
+                    }
                     break;
                 case 'selection':
-                    $query->whereNotNull('user_id')
-                        ->whereNotIn('status', ['selected', 're_registration_submitted', 'revision', 'accepted_final', 'enrolled', 'rejected']);
+                    $excluded = ['selected', 're_registration_submitted', 'revision', 'accepted_final', 'enrolled'];
+                    if (! $request->boolean('include_rejected')) {
+                        $excluded[] = 'rejected';
+                    }
+                    $query->whereNotNull('user_id')->whereNotIn('status', $excluded);
                     break;
                 case 're_registration':
                     $query->whereNotNull('user_id')
                         ->whereIn('status', ['selected', 're_registration_submitted', 'revision']);
                     break;
                 case 'activation':
-                    $query->where('status', 'accepted_final');
+                    $query->whereIn('status', ['accepted_final', 'enrolled']);
                     break;
                 case 'enrolled':
                     $query->where('status', 'enrolled');
@@ -108,9 +124,19 @@ class PPDBApplicationService
             'user',
         ])->findOrFail($id);
 
-        // IDOR check: must be owner or have ppdb.applicant.read permission
-        if ($applicant->user_id !== $user->id && ! $user->hasPermission('ppdb.applicant.read')) {
-            throw new HttpException(403, 'Anda tidak memiliki hak akses untuk melihat data pendaftaran ini');
+        // IDOR check: must be owner or have ppdb.applicant.read permission (same school for non-super_admin)
+        if ($applicant->user_id !== $user->id) {
+            if (! $user->hasPermission('ppdb.applicant.read')) {
+                throw new HttpException(403, 'Anda tidak memiliki hak akses untuk melihat data pendaftaran ini');
+            }
+            if (
+                ! $user->hasRole('super_admin')
+                && ! empty($user->school_id)
+                && ! empty($applicant->wave?->school_id)
+                && (string) $applicant->wave->school_id !== (string) $user->school_id
+            ) {
+                throw new HttpException(403, 'Akses ditolak: Pendaftar berada di luar sekolah penugasan Anda.');
+            }
         }
 
         return $applicant;
@@ -141,8 +167,13 @@ class PPDBApplicationService
             'full_name' => $a->full_name,
             'nis' => $a->nis,
             'program_choice' => $a->program_choice,
+            'program_label' => PPDBInitialFlowService::FIXED_PROGRAMS[$a->program_choice] ?? ucfirst((string) $a->program_choice),
             'whatsapp_number' => $a->whatsapp_number,
             'mother_name' => $a->mother_name,
+            'payment_status' => $a->payment_status,
+            'payment_reject_reason' => $a->payment_reject_reason,
+            'payment_verified_at' => $a->payment_verified_at,
+            'account_issued_at' => $a->account_issued_at,
             'gender' => $a->gender ?? ($personal['gender'] ?? 'L'),
             'birth_place' => $personal['birth_place'] ?? null,
             'birth_date' => $a->birth_date,
@@ -155,6 +186,16 @@ class PPDBApplicationService
             'religion' => $personal['religion'] ?? null,
             'status' => $a->status,
             'selection_status' => $a->selection_status,
+            'exam_schedule_at' => $a->exam_schedule_at,
+            'exam_location' => $a->exam_location,
+            'interview_schedule_at' => $a->interview_schedule_at,
+            'interview_location' => $a->interview_location,
+            'exam_score' => $a->exam_score !== null ? (float) $a->exam_score : null,
+            'interview_score' => $a->interview_score !== null ? (float) $a->interview_score : null,
+            'program_test_score' => $a->program_test_score !== null ? (float) $a->program_test_score : null,
+            'final_selection_score' => $a->final_selection_score !== null ? (float) $a->final_selection_score : null,
+            'scored_at' => $a->scored_at,
+            'selection_notes' => $a->selection_notes,
             'score' => $a->score,
             'rank' => $a->rank,
             'decision' => $a->decision,
@@ -167,7 +208,10 @@ class PPDBApplicationService
                 'confirmed_at' => $reRegistration->confirmed_at,
                 'payment_amount' => $reRegistration->payment_amount,
                 'payment_status' => $reRegistration->payment_status,
+                'has_payment_proof' => (bool) $reRegistration->payment_proof_file_id,
+                'payment_verified_at' => $reRegistration->payment_verified_at,
                 'payment_reject_reason' => $reRegistration->payment_reject_reason,
+                'data_verified_at' => $reRegistration->data_verified_at,
                 'notes' => $reRegistration->notes,
             ] : null,
             'parents' => $a->parents->map(function ($p) use ($stepParents) {

@@ -89,7 +89,7 @@ class PPDBInitialFlowController extends Controller
 
         $message = ($validated['action'] ?? 'approve') === 'reject'
             ? 'Bukti pembayaran formulir ditolak dan catatan perbaikan telah disiapkan.'
-            : 'Pembayaran formulir diverifikasi, akun calon siswa diterbitkan dan siap dikirim via WhatsApp.';
+            : 'Pembayaran formulir diverifikasi, akun calon murid diterbitkan dan siap dikirim via WhatsApp.';
 
         return response()->json([
             'message' => $message,
@@ -311,8 +311,8 @@ class PPDBInitialFlowController extends Controller
 
         return response()->json([
             'message' => $validated['decision'] === 'approve'
-                ? 'Daftar ulang diverifikasi. Siswa dinyatakan resmi diterima dan siap aktivasi akun.'
-                : 'Permintaan revisi daftar ulang berhasil dikirim ke calon siswa.',
+                ? 'Daftar ulang diverifikasi. Calon murid dinyatakan resmi diterima dan siap aktivasi akun.'
+                : 'Permintaan revisi daftar ulang berhasil dikirim ke calon murid.',
             'data' => $result,
         ]);
     }

@@ -8,6 +8,7 @@ interface ReRegistrationSummary {
   status: string;
   payment_status?: string | null;
   payment_amount?: number | string | null;
+  has_payment_proof?: boolean;
   payment_proof_file_id?: string | null;
   payment_reject_reason?: string | null;
   notes?: string | null;
@@ -140,11 +141,21 @@ interface IssuedAccountInfo {
 }
 
 interface SelectionWaBanner {
+  title?: string;
   full_name: string;
   selection_status: string;
   final_score?: number | string | null;
   whatsapp_url?: string | null;
   wa_status?: string;
+}
+
+interface GlobalScheduleHint {
+  exam_date?: string | null;
+  exam_time?: string | null;
+  exam_location?: string | null;
+  interview_date?: string | null;
+  interview_time?: string | null;
+  interview_location?: string | null;
 }
 
 interface EnrolledCredentialsInfo {
@@ -236,6 +247,42 @@ function formatRupiah(val?: number | string | null): string {
   if (Number.isNaN(num)) return String(val);
   return new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', maximumFractionDigits: 0 }).format(num);
 }
+
+function toLocalDateTimeInput(iso?: string | null): string {
+  if (!iso) return '';
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) {
+    return iso.slice(0, 16);
+  }
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
+}
+
+function fromLocalDateTimeInput(localValue: string): string | null {
+  const trimmed = localValue.trim();
+  if (!trimmed) return null;
+  const date = new Date(trimmed);
+  if (Number.isNaN(date.getTime())) return trimmed;
+  return date.toISOString();
+}
+
+function formatScheduleDateTime(iso?: string | null): string {
+  if (!iso) return '-';
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return iso;
+  return date.toLocaleString('id-ID', {
+    day: '2-digit',
+    month: 'short',
+    hour: '2-digit',
+    minute: '2-digit',
+  });
+}
+
+const DOC_STATUS_BADGE: Record<string, { label: string; cls: string }> = {
+  valid: { label: 'Valid', cls: 'bg-emerald-100 text-emerald-800' },
+  ditolak: { label: 'Ditolak', cls: 'bg-rose-100 text-rose-800' },
+  menunggu: { label: 'Menunggu Verifikasi', cls: 'bg-amber-100 text-amber-800' },
+};
 
 function AuthFilePreviewBox({
   apiUrl,
@@ -343,8 +390,12 @@ export function PpdbAdminWorkspace({ mode = 'all' }: { mode?: WorkspaceMode }) {
   const [error, setError] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<string | null>(null);
   const [stageFilter, setStageFilter] = useState<StageFilter>(meta.stage);
+  const [programFilter, setProgramFilter] = useState<string>('all');
+  const [showHistoryInMode, setShowHistoryInMode] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [busyId, setBusyId] = useState<string | null>(null);
+  const [docBusyId, setDocBusyId] = useState<string | null>(null);
+  const [globalSchedule, setGlobalSchedule] = useState<GlobalScheduleHint | null>(null);
 
   const [issuedInfo, setIssuedInfo] = useState<IssuedAccountInfo | null>(null);
   const [selectionWaInfo, setSelectionWaInfo] = useState<SelectionWaBanner | null>(null);
@@ -352,6 +403,7 @@ export function PpdbAdminWorkspace({ mode = 'all' }: { mode?: WorkspaceMode }) {
 
   // Modal Tahap 1: Inspeksi & Verifikasi Pembayaran Formulir
   const [verifyingPayment, setVerifyingPayment] = useState<ApplicantItem | null>(null);
+  const [initialPaymentAmount, setInitialPaymentAmount] = useState('');
   const [rejectMode, setRejectMode] = useState(false);
   const [paymentRejectReason, setPaymentRejectReason] = useState('');
 
@@ -374,8 +426,11 @@ export function PpdbAdminWorkspace({ mode = 'all' }: { mode?: WorkspaceMode }) {
   const [reRegDetailLoading, setReRegDetailLoading] = useState(false);
   const [reRegTab, setReRegTab] = useState<'payment' | 'personal' | 'parents' | 'school' | 'docs'>('payment');
   const [previewDocId, setPreviewDocId] = useState<string | null>(null);
+  const [rejectingDocId, setRejectingDocId] = useState<string | null>(null);
+  const [docRejectReason, setDocRejectReason] = useState('');
   const [reRegDecision, setReRegDecision] = useState<'approve' | 'revision'>('approve');
   const [rejectReRegPayment, setRejectReRegPayment] = useState(false);
+  const [reRegPaymentAmount, setReRegPaymentAmount] = useState('');
   const [reRegNotes, setReRegNotes] = useState('');
 
   const fetchApplicants = useCallback(async () => {
@@ -384,6 +439,8 @@ export function PpdbAdminWorkspace({ mode = 'all' }: { mode?: WorkspaceMode }) {
     try {
       const params = new URLSearchParams({ limit: '200' });
       if (meta.query) params.set('stage', meta.query);
+      if (mode === 'payment' && showHistoryInMode) params.set('include_verified', '1');
+      if (mode === 'selection' && showHistoryInMode) params.set('include_rejected', '1');
       const res = await apiFetch(`/api/v1/ppdb/applications?${params.toString()}`, {
         credentials: 'include',
         headers: { Accept: 'application/json' },
@@ -397,15 +454,36 @@ export function PpdbAdminWorkspace({ mode = 'all' }: { mode?: WorkspaceMode }) {
     } finally {
       setLoading(false);
     }
-  }, [meta.query]);
+  }, [meta.query, mode, showHistoryInMode]);
 
   useEffect(() => {
     fetchApplicants();
   }, [fetchApplicants]);
 
+  useEffect(() => {
+    let active = true;
+    apiFetch('/api/v1/public/ppdb/schedule', { headers: { Accept: 'application/json' } })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((json) => {
+        if (active && json?.data) {
+          setGlobalSchedule(json.data);
+        }
+      })
+      .catch(() => {
+        // Optional hint
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
   const stageCounts = useMemo(() => {
     const stage1 = applicants.filter((i) => i.payment_status !== 'verified' && !i.user_id).length;
-    const stage2 = applicants.filter((i) => i.status === 'verified' || (i.payment_status === 'verified' && !['selected', 're_registration_submitted', 'accepted_final', 'enrolled', 'rejected'].includes(i.status))).length;
+    const stage2 = applicants.filter(
+      (i) =>
+        Boolean(i.user_id) &&
+        !['selected', 're_registration_submitted', 'revision', 'accepted_final', 'enrolled', 'rejected'].includes(i.status)
+    ).length;
     const stage3 = applicants.filter((i) => ['selected', 're_registration_submitted', 'revision'].includes(i.status) && i.user_id).length;
     const stage4 = applicants.filter((i) => ['accepted_final', 'enrolled'].includes(i.status)).length;
     return { stage1, stage2, stage3, stage4 };
@@ -414,13 +492,21 @@ export function PpdbAdminWorkspace({ mode = 'all' }: { mode?: WorkspaceMode }) {
   const filtered = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     return applicants.filter((item) => {
+      if (programFilter !== 'all' && (item.program_choice ?? 'reguler') !== programFilter) {
+        return false;
+      }
       if (q) {
         const hay = `${item.full_name} ${item.registration_no} ${item.nisn ?? ''} ${item.nis ?? ''} ${item.origin_school ?? ''} ${item.whatsapp_number ?? ''} ${item.mother_name ?? ''}`.toLowerCase();
         if (!hay.includes(q)) return false;
       }
       if (focused) return true;
       if (stageFilter === 'stage1') return item.payment_status !== 'verified' && !item.user_id;
-      if (stageFilter === 'stage2') return item.status === 'verified' || (Boolean(item.user_id) && ['pending', 'scheduled'].includes(item.selection_status ?? 'pending') && item.status !== 'enrolled');
+      if (stageFilter === 'stage2') {
+        return (
+          Boolean(item.user_id) &&
+          !['selected', 're_registration_submitted', 'revision', 'accepted_final', 'enrolled', 'rejected'].includes(item.status)
+        );
+      }
       if (stageFilter === 'stage3') {
         return ['selected', 're_registration_submitted', 'revision'].includes(item.status) && Boolean(item.user_id);
       }
@@ -429,7 +515,7 @@ export function PpdbAdminWorkspace({ mode = 'all' }: { mode?: WorkspaceMode }) {
       }
       return true;
     });
-  }, [applicants, stageFilter, searchQuery, focused]);
+  }, [applicants, stageFilter, programFilter, searchQuery, focused]);
 
   // Preview live nilai akhir seleksi saat admin mengisi nilai ujian/wawancara/tes program
   const computedAutoFinalScore = useMemo(() => {
@@ -443,6 +529,7 @@ export function PpdbAdminWorkspace({ mode = 'all' }: { mode?: WorkspaceMode }) {
 
   function openPaymentModal(item: ApplicantItem) {
     setVerifyingPayment(item);
+    setInitialPaymentAmount('');
     setRejectMode(false);
     setPaymentRejectReason(item.payment_reject_reason ?? '');
   }
@@ -458,6 +545,10 @@ export function PpdbAdminWorkspace({ mode = 'all' }: { mode?: WorkspaceMode }) {
     setError(null);
     setFeedback(null);
     try {
+      const parsedAmount =
+        initialPaymentAmount.trim() !== '' && !Number.isNaN(Number(initialPaymentAmount))
+          ? Number(initialPaymentAmount)
+          : undefined;
       const res = await apiFetch(`/api/v1/ppdb/applications/${verifyingPayment.id}/issue-account`, {
         method: 'POST',
         credentials: 'include',
@@ -465,6 +556,7 @@ export function PpdbAdminWorkspace({ mode = 'all' }: { mode?: WorkspaceMode }) {
         body: JSON.stringify({
           action,
           reject_reason: action === 'reject' ? paymentRejectReason.trim() : null,
+          ...(action === 'approve' && parsedAmount !== undefined ? { payment_amount: parsedAmount } : {}),
         }),
       });
       const json = await res.json();
@@ -482,9 +574,9 @@ export function PpdbAdminWorkspace({ mode = 'all' }: { mode?: WorkspaceMode }) {
 
   function openSelectionModal(item: ApplicantItem) {
     setEditing(item);
-    setExamAt(item.exam_schedule_at ? item.exam_schedule_at.slice(0, 16) : '');
+    setExamAt(toLocalDateTimeInput(item.exam_schedule_at));
     setExamLoc(item.exam_location ?? '');
-    setInterviewAt(item.interview_schedule_at ? item.interview_schedule_at.slice(0, 16) : '');
+    setInterviewAt(toLocalDateTimeInput(item.interview_schedule_at));
     setInterviewLoc(item.interview_location ?? '');
     setExamScore(item.exam_score !== null && item.exam_score !== undefined ? String(item.exam_score) : '');
     setInterviewScore(item.interview_score !== null && item.interview_score !== undefined ? String(item.interview_score) : '');
@@ -492,6 +584,24 @@ export function PpdbAdminWorkspace({ mode = 'all' }: { mode?: WorkspaceMode }) {
     setFinalSelectionScore(item.final_selection_score !== null && item.final_selection_score !== undefined ? String(item.final_selection_score) : '');
     setSelectionStatus(item.selection_status ?? 'scheduled');
     setSelectionNotes(item.selection_notes ?? '');
+  }
+
+  function applyGlobalScheduleToSelection() {
+    if (!globalSchedule) return;
+    if (globalSchedule.exam_date) {
+      const time = (globalSchedule.exam_time || '08:00').slice(0, 5);
+      setExamAt(`${globalSchedule.exam_date.slice(0, 10)}T${time}`);
+    }
+    if (globalSchedule.exam_location) {
+      setExamLoc(globalSchedule.exam_location);
+    }
+    if (globalSchedule.interview_date) {
+      const time = (globalSchedule.interview_time || '09:00').slice(0, 5);
+      setInterviewAt(`${globalSchedule.interview_date.slice(0, 10)}T${time}`);
+    }
+    if (globalSchedule.interview_location) {
+      setInterviewLoc(globalSchedule.interview_location);
+    }
   }
 
   async function handleSaveSelection() {
@@ -505,9 +615,9 @@ export function PpdbAdminWorkspace({ mode = 'all' }: { mode?: WorkspaceMode }) {
         credentials: 'include',
         headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
         body: JSON.stringify({
-          exam_schedule_at: examAt || null,
+          exam_schedule_at: fromLocalDateTimeInput(examAt),
           exam_location: examLoc || null,
-          interview_schedule_at: interviewAt || null,
+          interview_schedule_at: fromLocalDateTimeInput(interviewAt),
           interview_location: interviewLoc || null,
           exam_score: examScore.trim() !== '' ? Number(examScore) : null,
           interview_score: interviewScore.trim() !== '' ? Number(interviewScore) : null,
@@ -544,8 +654,15 @@ export function PpdbAdminWorkspace({ mode = 'all' }: { mode?: WorkspaceMode }) {
     setReRegDetail(null);
     setReRegTab('payment');
     setPreviewDocId(null);
+    setRejectingDocId(null);
+    setDocRejectReason('');
     setReRegDecision('approve');
     setRejectReRegPayment(false);
+    setReRegPaymentAmount(
+      item.re_registration?.payment_amount !== null && item.re_registration?.payment_amount !== undefined
+        ? String(item.re_registration.payment_amount)
+        : ''
+    );
     setReRegNotes(item.re_registration?.notes ?? '');
     setReRegDetailLoading(true);
     try {
@@ -564,12 +681,86 @@ export function PpdbAdminWorkspace({ mode = 'all' }: { mode?: WorkspaceMode }) {
     }
   }
 
+  async function handleVerifyIndividualDocument(documentId: string, status: 'valid' | 'ditolak') {
+    if (status === 'ditolak' && !docRejectReason.trim()) {
+      setError('Alasan penolakan berkas wajib diisi.');
+      return;
+    }
+
+    setDocBusyId(documentId);
+    setError(null);
+    setFeedback(null);
+    try {
+      const res = await apiFetch(`/api/v1/ppdb/documents/${documentId}/verify`, {
+        method: 'PATCH',
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+        body: JSON.stringify({
+          status,
+          reject_reason: status === 'ditolak' ? docRejectReason.trim() : null,
+        }),
+      });
+      const json = await res.json();
+      if (!res.ok) {
+        throw new Error(json?.error?.message ?? json?.message ?? 'Gagal memverifikasi berkas.');
+      }
+
+      const updatedDoc = json.data;
+      setReRegDetail((prev) =>
+        prev
+          ? {
+              ...prev,
+              documents: (prev.documents ?? []).map((doc) =>
+                doc.id === documentId
+                  ? {
+                      ...doc,
+                      status: updatedDoc?.status ?? status,
+                      reject_reason: updatedDoc?.reject_reason ?? (status === 'ditolak' ? docRejectReason.trim() : null),
+                    }
+                  : doc
+              ),
+            }
+          : prev
+      );
+      setApplicants((prev) =>
+        prev.map((app) =>
+          app.id === verifyingReReg?.id
+            ? {
+                ...app,
+                documents: (app.documents ?? []).map((doc) =>
+                  doc.id === documentId ? { ...doc, status: updatedDoc?.status ?? status } : doc
+                ),
+              }
+            : app
+        )
+      );
+      if (status === 'ditolak') {
+        setRejectingDocId(null);
+        setDocRejectReason('');
+        setReRegDecision('revision');
+      }
+      setFeedback(
+        status === 'valid'
+          ? 'Berkas dokumen ditandai Valid.'
+          : 'Berkas dokumen ditandai Ditolak. Anda dapat melanjutkan ke status Revisi daftar ulang.'
+      );
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Gagal memverifikasi berkas dokumen.');
+    } finally {
+      setDocBusyId(null);
+    }
+  }
+
   async function handleVerifyReRegistration() {
     if (!verifyingReReg) return;
     setBusyId(verifyingReReg.id);
     setError(null);
     setFeedback(null);
     try {
+      const parsedAmount =
+        reRegPaymentAmount.trim() !== '' && !Number.isNaN(Number(reRegPaymentAmount))
+          ? Number(reRegPaymentAmount)
+          : undefined;
       const res = await apiFetch(`/api/v1/ppdb/applications/${verifyingReReg.id}/re-registration/verify`, {
         method: 'PATCH',
         credentials: 'include',
@@ -577,11 +768,26 @@ export function PpdbAdminWorkspace({ mode = 'all' }: { mode?: WorkspaceMode }) {
         body: JSON.stringify({
           decision: reRegDecision,
           reject_payment: reRegDecision === 'revision' ? rejectReRegPayment : false,
+          ...(reRegDecision === 'approve' && parsedAmount !== undefined ? { payment_amount: parsedAmount } : {}),
           notes: reRegNotes || null,
         }),
       });
       const json = await res.json();
       if (!res.ok) throw new Error(json.message ?? 'Gagal memverifikasi daftar ulang.');
+      const wa = json.data?.whatsapp_notification;
+      if (wa?.whatsapp_url) {
+        setSelectionWaInfo({
+          title:
+            reRegDecision === 'approve'
+              ? `Daftar Ulang ${verifyingReReg.full_name} Disetujui`
+              : `Permintaan Revisi Daftar Ulang ${verifyingReReg.full_name}`,
+          full_name: verifyingReReg.full_name,
+          selection_status: reRegDecision,
+          final_score: null,
+          whatsapp_url: wa.whatsapp_url,
+          wa_status: wa.wa_status,
+        });
+      }
       setVerifyingReReg(null);
       setFeedback(json.message ?? 'Verifikasi daftar ulang berhasil.');
       await fetchApplicants();
@@ -709,13 +915,43 @@ export function PpdbAdminWorkspace({ mode = 'all' }: { mode?: WorkspaceMode }) {
         </div>
         )}
 
-        <input
-          type="search"
-          value={searchQuery}
-          onChange={(e) => setSearchQuery(e.target.value)}
-          placeholder="Cari nama, no. 3599-..., NISN, sekolah..."
-          className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs sm:w-72"
-        />
+        <div className="flex flex-wrap items-center gap-2">
+          <select
+            aria-label="Filter Program SPMB"
+            value={programFilter}
+            onChange={(e) => setProgramFilter(e.target.value)}
+            className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-medium text-slate-700"
+          >
+            <option value="all">Semua Program</option>
+            <option value="reguler">Reguler</option>
+            <option value="icp">ICP</option>
+            <option value="tahfidz">Tahfiz</option>
+            <option value="inklusi">Inklusi</option>
+          </select>
+
+          {(mode === 'payment' || mode === 'selection') && (
+            <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50">
+              <input
+                type="checkbox"
+                checked={showHistoryInMode}
+                onChange={(e) => setShowHistoryInMode(e.target.checked)}
+              />
+              <span>
+                {mode === 'payment'
+                  ? 'Tampilkan yang sudah terverifikasi'
+                  : 'Tampilkan juga yang tidak lulus'}
+              </span>
+            </label>
+          )}
+
+          <input
+            type="search"
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            placeholder="Cari nama, no. 3599-..., NISN, sekolah..."
+            className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs sm:w-72"
+          />
+        </div>
       </div>
 
       {error && (
@@ -756,15 +992,18 @@ export function PpdbAdminWorkspace({ mode = 'all' }: { mode?: WorkspaceMode }) {
         </div>
       )}
 
-      {/* Banner WA Hasil Seleksi Tahap 2 */}
+      {/* Banner WA Hasil Seleksi / Daftar Ulang */}
       {selectionWaInfo && (
         <div className="rounded-xl border border-blue-200 bg-blue-50 p-4 flex flex-wrap items-center justify-between gap-3">
           <div className="text-xs text-blue-900">
             <p className="font-bold">
-              Nilai &amp; Status Seleksi {selectionWaInfo.full_name} Tersimpan (Nilai Akhir: {formatScore(selectionWaInfo.final_score)})
+              {selectionWaInfo.title
+                ? selectionWaInfo.title
+                : `Nilai & Status Seleksi ${selectionWaInfo.full_name} Tersimpan (Nilai Akhir: ${formatScore(selectionWaInfo.final_score)})`}
             </p>
             <p className="mt-0.5 text-blue-800">
-              Status WA Gateway: <strong>{selectionWaInfo.wa_status ?? 'manual'}</strong> (pesan WA tidak menampilkan angka nilai demi privasi).
+              Status WA Gateway: <strong>{selectionWaInfo.wa_status ?? 'manual'}</strong>
+              {!selectionWaInfo.title ? ' (pesan WA tidak menampilkan angka nilai demi privasi).' : '.'}
             </p>
           </div>
           <div className="flex items-center gap-2">
@@ -890,6 +1129,13 @@ export function PpdbAdminWorkspace({ mode = 'all' }: { mode?: WorkspaceMode }) {
                           ? ` • Prog: ${formatScore(item.program_test_score)}`
                           : ''}
                       </div>
+                      {(item.exam_schedule_at || item.interview_schedule_at) && (
+                        <div className="mt-0.5 text-[11px] text-blue-700">
+                          {item.exam_schedule_at ? `Tes: ${formatScheduleDateTime(item.exam_schedule_at)}` : ''}
+                          {item.exam_schedule_at && item.interview_schedule_at ? ' • ' : ''}
+                          {item.interview_schedule_at ? `Wwcr: ${formatScheduleDateTime(item.interview_schedule_at)}` : ''}
+                        </div>
+                      )}
                     </td>
                     <td className="px-4 py-3 text-xs">
                       <span className="inline-flex rounded-full bg-slate-100 px-2.5 py-0.5 font-semibold text-slate-700">
@@ -949,7 +1195,7 @@ export function PpdbAdminWorkspace({ mode = 'all' }: { mode?: WorkspaceMode }) {
                         {item.status === 'enrolled' && (
                           <div className="flex flex-wrap items-center gap-1.5">
                             <span className="rounded-lg bg-emerald-50 px-2.5 py-1.5 text-xs font-semibold text-emerald-700">
-                              Resmi Siswa Aktif
+                              Resmi Murid Aktif
                             </span>
                             <button
                               type="button"
@@ -957,7 +1203,7 @@ export function PpdbAdminWorkspace({ mode = 'all' }: { mode?: WorkspaceMode }) {
                               onClick={() => handleResendPortalAccounts(item.id)}
                               className="rounded-lg border border-blue-300 bg-blue-50 px-2.5 py-1.5 text-xs font-semibold text-blue-800 hover:bg-blue-100 disabled:opacity-50"
                             >
-                              Kirim Akun WA (Siswa &amp; Ortu)
+                              Kirim Akun WA (Murid &amp; Ortu)
                             </button>
                           </div>
                         )}
@@ -1001,6 +1247,23 @@ export function PpdbAdminWorkspace({ mode = 'all' }: { mode?: WorkspaceMode }) {
               <p className="mb-2 text-xs font-semibold text-slate-700">Bukti Pembayaran Formulir</p>
               <ProofPreviewBox applicantId={verifyingPayment.id} type="initial" />
             </div>
+
+            {!rejectMode && (
+              <div>
+                <label className="block text-xs font-medium text-slate-700">
+                  Nominal Pembayaran Formulir (Rp — Opsional untuk Jurnal Keuangan)
+                </label>
+                <input
+                  type="number"
+                  min="0"
+                  step="1000"
+                  value={initialPaymentAmount}
+                  onChange={(e) => setInitialPaymentAmount(e.target.value)}
+                  placeholder="Kosongkan untuk menggunakan tarif default biaya pendaftaran"
+                  className="mt-1 w-full rounded-lg border px-3 py-2 text-xs"
+                />
+              </div>
+            )}
 
             {rejectMode && (
               <div className="rounded-lg border border-rose-200 bg-rose-50 p-3 space-y-2">
@@ -1083,7 +1346,18 @@ export function PpdbAdminWorkspace({ mode = 'all' }: { mode?: WorkspaceMode }) {
 
             {/* Bagian 1: Jadwal */}
             <div className="space-y-2">
-              <h4 className="text-xs font-bold uppercase tracking-wider text-slate-600">1. Jadwal Ujian &amp; Wawancara</h4>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h4 className="text-xs font-bold uppercase tracking-wider text-slate-600">1. Jadwal Ujian &amp; Wawancara</h4>
+                {globalSchedule && (globalSchedule.exam_date || globalSchedule.interview_date) && (
+                  <button
+                    type="button"
+                    onClick={applyGlobalScheduleToSelection}
+                    className="rounded-lg border border-blue-200 bg-blue-50 px-2.5 py-1 text-[11px] font-semibold text-blue-700 hover:bg-blue-100"
+                  >
+                    Salin dari Jadwal Umum SPMB
+                  </button>
+                )}
+              </div>
               <div className="grid gap-3 md:grid-cols-2">
                 <div>
                   <label className="block text-xs font-medium text-slate-700">Jadwal Ujian</label>
@@ -1488,23 +1762,91 @@ export function PpdbAdminWorkspace({ mode = 'all' }: { mode?: WorkspaceMode }) {
                   <div className="space-y-2">
                     {detailDocs.map((doc) => {
                       const isOpen = previewDocId === doc.id;
+                      const isRejecting = rejectingDocId === doc.id;
+                      const docBadge = DOC_STATUS_BADGE[doc.status] ?? DOC_STATUS_BADGE.menunggu;
                       return (
                         <div key={doc.id} className="rounded-lg border border-slate-200 bg-slate-50 p-3 space-y-2">
                           <div className="flex flex-wrap items-center justify-between gap-2">
-                            <div>
-                              <span className="font-bold text-slate-900">{doc.document_type}</span>
-                              <span className="ml-2 text-slate-500">
-                                {doc.file?.original_name || doc.file?.filename || '-'} ({doc.status})
-                              </span>
+                            <div className="space-y-0.5">
+                              <div className="flex flex-wrap items-center gap-2">
+                                <span className="font-bold text-slate-900">{doc.document_type}</span>
+                                <span className={`inline-flex rounded-full px-2 py-0.5 text-[10px] font-semibold ${docBadge.cls}`}>
+                                  {docBadge.label}
+                                </span>
+                              </div>
+                              <div className="text-slate-500">
+                                {doc.file?.original_name || doc.file?.filename || '-'}
+                              </div>
+                              {doc.status === 'ditolak' && doc.reject_reason && (
+                                <div className="text-[11px] font-medium text-rose-700">
+                                  Alasan Ditolak: {doc.reject_reason}
+                                </div>
+                              )}
                             </div>
-                            <button
-                              type="button"
-                              onClick={() => setPreviewDocId(isOpen ? null : doc.id)}
-                              className="rounded-lg border border-blue-200 bg-white px-3 py-1 font-semibold text-blue-700 hover:bg-blue-50"
-                            >
-                              {isOpen ? 'Tutup Pratinjau' : 'Lihat / Pratinjau Berkas'}
-                            </button>
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              <button
+                                type="button"
+                                onClick={() => setPreviewDocId(isOpen ? null : doc.id)}
+                                className="rounded-lg border border-blue-200 bg-white px-2.5 py-1 font-semibold text-blue-700 hover:bg-blue-50"
+                              >
+                                {isOpen ? 'Tutup Pratinjau' : 'Lihat Berkas'}
+                              </button>
+                              <button
+                                type="button"
+                                disabled={docBusyId === doc.id || doc.status === 'valid'}
+                                onClick={() => handleVerifyIndividualDocument(doc.id, 'valid')}
+                                className="rounded-lg bg-emerald-600 px-2.5 py-1 font-semibold text-white hover:bg-emerald-700 disabled:opacity-50"
+                              >
+                                Valid
+                              </button>
+                              <button
+                                type="button"
+                                disabled={docBusyId === doc.id}
+                                onClick={() => {
+                                  if (isRejecting) {
+                                    setRejectingDocId(null);
+                                  } else {
+                                    setRejectingDocId(doc.id);
+                                    setDocRejectReason(doc.reject_reason ?? '');
+                                  }
+                                }}
+                                className="rounded-lg border border-rose-300 bg-rose-50 px-2.5 py-1 font-semibold text-rose-700 hover:bg-rose-100 disabled:opacity-50"
+                              >
+                                Tolak
+                              </button>
+                            </div>
                           </div>
+                          {isRejecting && (
+                            <div className="rounded-lg border border-rose-200 bg-rose-50 p-2.5 space-y-2">
+                              <input
+                                type="text"
+                                value={docRejectReason}
+                                onChange={(e) => setDocRejectReason(e.target.value)}
+                                placeholder="Tuliskan alasan penolakan berkas (mis. foto buram / KK terpotong)..."
+                                className="w-full rounded border border-rose-300 bg-white px-2.5 py-1.5 text-xs"
+                              />
+                              <div className="flex justify-end gap-1.5">
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setRejectingDocId(null);
+                                    setDocRejectReason('');
+                                  }}
+                                  className="rounded border bg-white px-2.5 py-1 text-[11px] font-semibold text-slate-600"
+                                >
+                                  Batal
+                                </button>
+                                <button
+                                  type="button"
+                                  disabled={docBusyId === doc.id}
+                                  onClick={() => handleVerifyIndividualDocument(doc.id, 'ditolak')}
+                                  className="rounded bg-rose-600 px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-rose-700 disabled:opacity-50"
+                                >
+                                  Simpan Penolakan Berkas
+                                </button>
+                              </div>
+                            </div>
+                          )}
                           {isOpen && (
                             <AuthFilePreviewBox
                               apiUrl={`/api/v1/ppdb/applications/${verifyingReReg.id}/documents/${doc.id}/download`}
@@ -1521,6 +1863,12 @@ export function PpdbAdminWorkspace({ mode = 'all' }: { mode?: WorkspaceMode }) {
             )}
 
             <div className="border-t pt-4 space-y-3">
+              {detailDocs.some((d) => d.status === 'ditolak') && (
+                <div className="rounded-lg border border-rose-200 bg-rose-50 p-2.5 text-xs text-rose-800">
+                  Masih ada berkas yang berstatus <strong>Ditolak</strong>. Gunakan keputusan <strong>Revisi</strong> atau verifikasi ulang berkas tersebut menjadi <strong>Valid</strong> sebelum menyetujui daftar ulang.
+                </div>
+              )}
+
               <div>
                 <label className="block text-xs font-medium text-slate-700">Keputusan Admin</label>
                 <select value={reRegDecision} onChange={(e) => setReRegDecision(e.target.value as 'approve' | 'revision')} className="mt-1 w-full rounded-lg border px-3 py-2 text-sm">
@@ -1528,6 +1876,21 @@ export function PpdbAdminWorkspace({ mode = 'all' }: { mode?: WorkspaceMode }) {
                   <option value="revision">Kembalikan untuk Revisi Data / Berkas / Pembayaran</option>
                 </select>
               </div>
+
+              {reRegDecision === 'approve' && (
+                <div>
+                  <label className="block text-xs font-medium text-slate-700">Nominal Pembayaran Daftar Ulang (Rp — Opsional)</label>
+                  <input
+                    type="number"
+                    min="0"
+                    step="1000"
+                    value={reRegPaymentAmount}
+                    onChange={(e) => setReRegPaymentAmount(e.target.value)}
+                    placeholder="Sesuai nominal bukti pembayaran calon murid"
+                    className="mt-1 w-full rounded-lg border px-3 py-2 text-sm"
+                  />
+                </div>
+              )}
 
               {reRegDecision === 'revision' && (
                 <label className="inline-flex items-center gap-2 text-xs font-medium text-rose-700">

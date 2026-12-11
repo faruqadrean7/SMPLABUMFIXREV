@@ -46,7 +46,7 @@ const STAGES = [
     step: '04',
     title: 'Aktivasi & Master Data',
     href: '/admin/ppdb/aktivasi',
-    desc: 'Aktifkan akun siswa & orang tua, kirim WhatsApp, masukkan ke master data.',
+    desc: 'Aktifkan akun murid dan orang tua, kirim WhatsApp, masukkan ke master data.',
     accent: 'border-emerald-300 bg-emerald-50 text-emerald-900',
   },
 ] as const;
@@ -134,8 +134,8 @@ function PpdbOverview() {
           <span>Gelombang 1 (Januari – Februari 2027) • Gelombang 2 (Maret 2027 – kuota terpenuhi)</span>
         </div>
         <div>
-          <span className="font-bold text-slate-900 block">Target Pagu: 256 Siswa (8 Rombel)</span>
-          <span>Reguler 4 kelas (128) • ICP 2 kelas (64) • Tahfiz 2 kelas (64) • Inklusi 4 siswa</span>
+          <span className="font-bold text-slate-900 block">Target Pagu: 256 Murid (8 Rombel)</span>
+          <span>Reguler 4 kelas (128) • ICP 2 kelas (64) • Tahfiz 2 kelas (64) • Inklusi 4 murid</span>
         </div>
       </div>
 

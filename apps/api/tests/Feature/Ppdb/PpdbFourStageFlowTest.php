@@ -517,4 +517,182 @@ class PpdbFourStageFlowTest extends TestCase
         $this->assertEquals('3599-27-01-001', $firstApplicant->registration_no);
         $this->assertEquals('FIKTIF SITI AMINAH', $firstApplicant->parents->firstWhere('parent_type', 'ibu')?->name);
     }
+
+    public function test_tahfiz_alias_program_track_matching_selection_reversion_doc_verify_and_activation_listing(): void
+    {
+        $tahfidzTrack = PPDBTrack::create([
+            'wave_id' => $this->wave->id,
+            'code' => 'tahfidz',
+            'name' => 'Program Tahfiz',
+            'quota' => 64,
+        ]);
+
+        // 1. Kirim 'tahfiz' (ejaan baru) -> harus tetap ternormalisasi ke 'tahfidz' & cocok ke track tahfidz
+        $regRes = $this->post('/api/v1/public/ppdb/initial-register', [
+            'full_name' => 'Fiktif Hafidz Putra',
+            'nisn' => '0099887766',
+            'origin_school' => 'SDIT Fiktif Malang',
+            'program_choice' => 'tahfiz',
+            'whatsapp_number' => '081277788899',
+            'payment_proof' => UploadedFile::fake()->image('bukti-tahfiz.jpg'),
+        ], ['Accept' => 'application/json']);
+
+        $regRes->assertCreated()
+            ->assertJsonPath('data.program_choice', 'tahfidz');
+
+        $applicantId = $regRes->json('data.id');
+        $applicant = Applicant::findOrFail($applicantId);
+        $this->assertEquals($tahfidzTrack->id, $applicant->track_id);
+
+        // Tahap 1: Setujui pembayaran & terbitkan akun
+        $this->actingAs($this->admin, 'sanctum')
+            ->postJson("/api/v1/ppdb/applications/{$applicantId}/issue-account", [
+                'action' => 'approve',
+            ])
+            ->assertOk();
+
+        // Tahap 2: Tandai passed -> lalu kembalikan ke scheduled (harus revert status & decision)
+        $this->actingAs($this->admin, 'sanctum')
+            ->patchJson("/api/v1/ppdb/applications/{$applicantId}/selection-stage", [
+                'selection_status' => 'passed',
+                'exam_score' => 85,
+                'interview_score' => 90,
+            ])
+            ->assertOk()
+            ->assertJsonPath('data.status', 'selected')
+            ->assertJsonPath('data.decision', 'diterima');
+
+        $this->actingAs($this->admin, 'sanctum')
+            ->patchJson("/api/v1/ppdb/applications/{$applicantId}/selection-stage", [
+                'selection_status' => 'scheduled',
+                'exam_schedule_at' => now()->addDays(2)->toIso8601String(),
+                'exam_location' => 'Lab Bahasa',
+            ])
+            ->assertOk()
+            ->assertJsonPath('data.status', 'verified')
+            ->assertJsonPath('data.decision', null);
+
+        // Tandai failed -> tersembunyi di stage=selection default, namun muncul saat include_rejected=1
+        $this->actingAs($this->admin, 'sanctum')
+            ->patchJson("/api/v1/ppdb/applications/{$applicantId}/selection-stage", [
+                'selection_status' => 'failed',
+            ])
+            ->assertOk()
+            ->assertJsonPath('data.status', 'rejected');
+
+        $defaultSelIds = collect($this->actingAs($this->admin, 'sanctum')
+            ->getJson('/api/v1/ppdb/applications?stage=selection')
+            ->assertOk()
+            ->json('data'))->pluck('id')->all();
+        $this->assertNotContains($applicantId, $defaultSelIds);
+
+        $allSelIds = collect($this->actingAs($this->admin, 'sanctum')
+            ->getJson('/api/v1/ppdb/applications?stage=selection&include_rejected=1')
+            ->assertOk()
+            ->json('data'))->pluck('id')->all();
+        $this->assertContains($applicantId, $allSelIds);
+
+        // Luluskan kembali & cek GET detail (presentDetail) memuat seluruh field Tahap 1-3
+        $this->actingAs($this->admin, 'sanctum')
+            ->patchJson("/api/v1/ppdb/applications/{$applicantId}/selection-stage", [
+                'selection_status' => 'passed',
+                'exam_score' => 90,
+                'interview_score' => 94,
+                'program_test_score' => 96,
+            ])
+            ->assertOk();
+
+        $this->actingAs($this->admin, 'sanctum')
+            ->getJson("/api/v1/ppdb/applications/{$applicantId}")
+            ->assertOk()
+            ->assertJsonPath('data.program_label', 'Tahfiz')
+            ->assertJsonPath('data.payment_status', 'verified')
+            ->assertJsonPath('data.exam_location', 'Lab Bahasa')
+            ->assertJsonPath('data.exam_score', 90)
+            ->assertJsonPath('data.interview_score', 94)
+            ->assertJsonPath('data.program_test_score', 96);
+
+        // Tahap 3: Calon murid unggah bukti bayar daftar ulang + dokumen KTP_AYAH
+        $applicant->refresh();
+        $candidateUser = User::findOrFail($applicant->user_id);
+
+        $this->actingAs($candidateUser, 'sanctum')
+            ->post("/api/v1/ppdb/applications/{$applicantId}/re-registration-data", [
+                'is_draft' => 0,
+                'payment_amount' => 2500000,
+                'payment_proof' => UploadedFile::fake()->image('bayar-daftar-ulang.jpg'),
+                'personal' => json_encode([
+                    'full_name' => 'Fiktif Hafidz Putra',
+                    'nik' => '3573011111140009',
+                    'nisn' => '0099887766',
+                    'gender' => 'L',
+                    'birth_place' => 'Malang',
+                    'birth_date' => '2014-01-11',
+                    'whatsapp_number' => '081277788899',
+                ]),
+                'parents' => json_encode([
+                    [
+                        'parent_type' => 'ayah',
+                        'name' => 'Fiktif Hendra',
+                        'whatsapp_number' => '081288899900',
+                        'is_primary_contact' => true,
+                    ],
+                ]),
+            ], ['Accept' => 'application/json'])
+            ->assertOk();
+
+        $docRes = $this->actingAs($candidateUser, 'sanctum')
+            ->post("/api/v1/ppdb/applications/{$applicantId}/documents", [
+                'document_type' => 'KTP_AYAH',
+                'file' => UploadedFile::fake()->image('ktp-ayah-revisi.jpg'),
+            ], ['Accept' => 'application/json'])
+            ->assertCreated();
+        $docId = $docRes->json('data.id');
+
+        // Admin tolak dokumen KTP_AYAH -> persetujuan daftar ulang wajib terblokir (422)
+        $this->actingAs($this->admin, 'sanctum')
+            ->patchJson("/api/v1/ppdb/documents/{$docId}/verify", [
+                'status' => 'ditolak',
+                'reject_reason' => 'Foto KTP terpotong.',
+            ])
+            ->assertOk();
+
+        $this->actingAs($this->admin, 'sanctum')
+            ->patchJson("/api/v1/ppdb/applications/{$applicantId}/re-registration/verify", [
+                'decision' => 'approve',
+            ])
+            ->assertStatus(422);
+
+        // Perbaiki status dokumen jadi valid -> approve daftar ulang berhasil
+        $this->actingAs($this->admin, 'sanctum')
+            ->patchJson("/api/v1/ppdb/documents/{$docId}/verify", [
+                'status' => 'valid',
+            ])
+            ->assertOk();
+
+        $this->actingAs($this->admin, 'sanctum')
+            ->patchJson("/api/v1/ppdb/applications/{$applicantId}/re-registration/verify", [
+                'decision' => 'approve',
+                'notes' => 'Semua berkas valid.',
+            ])
+            ->assertOk();
+
+        // Guard: status accepted_final tidak boleh diturunkan ke scheduled via selection-stage
+        $this->actingAs($this->admin, 'sanctum')
+            ->patchJson("/api/v1/ppdb/applications/{$applicantId}/selection-stage", [
+                'selection_status' => 'scheduled',
+            ])
+            ->assertStatus(422);
+
+        // Tahap 4: Enroll -> harus tetap muncul di stage=activation (agar bisa Kirim Akun WA)
+        $this->actingAs($this->admin, 'sanctum')
+            ->postJson("/api/v1/ppdb/applications/{$applicantId}/enroll")
+            ->assertOk();
+
+        $activationIds = collect($this->actingAs($this->admin, 'sanctum')
+            ->getJson('/api/v1/ppdb/applications?stage=activation')
+            ->assertOk()
+            ->json('data'))->pluck('id')->all();
+        $this->assertContains($applicantId, $activationIds);
+    }
 }

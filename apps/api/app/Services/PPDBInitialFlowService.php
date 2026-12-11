@@ -3,12 +3,14 @@
 namespace App\Services;
 
 use App\Models\Applicant;
+use App\Models\ApplicantDocument;
 use App\Models\ApplicantParent;
 use App\Models\ApplicantStatusHistory;
 use App\Models\AuditLog;
 use App\Models\FeeType;
 use App\Models\File;
 use App\Models\FinanceCashTransaction;
+use App\Models\Notification;
 use App\Models\PPDBReRegistration;
 use App\Models\PPDBTrack;
 use App\Models\PPDBWave;
@@ -122,7 +124,7 @@ class PPDBInitialFlowService
     public static function normalizeProgramChoice(?string $value): string
     {
         $normalized = strtolower(trim((string) $value));
-        if (str_contains($normalized, 'tahfidz')) {
+        if (str_contains($normalized, 'tahfidz') || str_contains($normalized, 'tahfiz')) {
             return 'tahfidz';
         }
         if (str_contains($normalized, 'icp') || str_contains($normalized, 'internasional') || str_contains($normalized, 'international')) {
@@ -208,15 +210,29 @@ class PPDBInitialFlowService
             ? PPDBWave::find($data['wave_id'])
             : PPDBWave::where('status', 'aktif')->first() ?? PPDBWave::first();
 
-        $track = ! empty($data['track_id'])
-            ? PPDBTrack::find($data['track_id'])
-            : ($wave ? PPDBTrack::where('wave_id', $wave->id)->first() : PPDBTrack::first()) ?? PPDBTrack::first();
+        $programChoice = self::normalizeProgramChoice($data['program_choice'] ?? 'reguler');
+
+        $track = null;
+        if (! empty($data['track_id'])) {
+            $track = PPDBTrack::find($data['track_id']);
+        } elseif ($wave) {
+            $candidateCodes = $programChoice === 'tahfidz'
+                ? ['tahfidz', 'tahfiz']
+                : [$programChoice];
+            $track = PPDBTrack::where('wave_id', $wave->id)
+                ->where(function ($q) use ($candidateCodes) {
+                    foreach ($candidateCodes as $code) {
+                        $q->orWhereRaw('LOWER(code) = ?', [strtolower($code)]);
+                    }
+                })
+                ->first()
+                ?? PPDBTrack::where('wave_id', $wave->id)->first();
+        }
+        $track ??= PPDBTrack::first();
 
         if (! $wave || ! $track) {
             throw new HttpException(422, 'Gelombang atau jalur SPMB belum tersedia.');
         }
-
-        $programChoice = self::normalizeProgramChoice($data['program_choice'] ?? 'reguler');
 
         return DB::transaction(function () use ($data, $paymentProof, $wave, $track, $programChoice, $request) {
             $path = $paymentProof->store('ppdb/payment-proofs', 'private');
@@ -304,7 +320,7 @@ class PPDBInitialFlowService
                 'applicant_id' => $applicant->id,
                 'from_status' => 'draft',
                 'to_status' => 'submitted',
-                'note' => 'Pendaftaran awal & bukti pembayaran formulir dikirim oleh calon siswa.',
+                'note' => 'Pendaftaran awal & bukti pembayaran formulir dikirim oleh calon murid.',
             ]);
 
             $this->logAudit(null, 'ppdb.initial_register', 'Applicant', $applicant->id, null, [
@@ -341,6 +357,9 @@ class PPDBInitialFlowService
             $this->assertSchoolScope($actor, $applicant);
 
             if ($action === 'reject') {
+                if (in_array($applicant->status, ['accepted_final', 'enrolled'], true)) {
+                    throw new HttpException(422, 'Pendaftaran murid yang sudah diterima final/aktif tidak dapat ditolak bukti pembayarannya.');
+                }
                 $reason = trim((string) ($data['reject_reason'] ?? 'Bukti pembayaran formulir tidak valid atau belum lengkap.'));
                 $oldStatus = $applicant->status;
                 $applicant->update([
@@ -373,7 +392,7 @@ class PPDBInitialFlowService
                 ], $wa);
             }
 
-            $roleApplicant = Role::ensureSystemRole('applicant', 'Calon Siswa SPMB');
+            $roleApplicant = Role::ensureSystemRole('applicant', 'Calon Murid SPMB');
             $plainPassword = Str::upper(Str::random(2)).Str::lower(Str::random(4)).random_int(10, 99);
 
             $user = $applicant->user_id ? User::find($applicant->user_id) : null;
@@ -422,7 +441,7 @@ class PPDBInitialFlowService
                 'applicant_id' => $applicant->id,
                 'from_status' => $oldStatus,
                 'to_status' => $applicant->status,
-                'note' => 'Pembayaran formulir diverifikasi & akun calon siswa diterbitkan.',
+                'note' => 'Pembayaran formulir diverifikasi & akun calon murid diterbitkan.',
                 'actor_id' => $actor->id,
             ]);
 
@@ -440,7 +459,7 @@ class PPDBInitialFlowService
             $loginUrl = rtrim((string) config('app.frontend_url', config('app.url')), '/').'/ppdb/masuk';
             $waMessage = "Halo {$applicant->full_name},\n"
                 ."Pendaftaran awal SPMB SMP LAB Malang ({$applicant->registration_no}) telah DIVERIFIKASI.\n\n"
-                ."Silakan login ke Dashboard Calon Siswa:\n"
+                ."Silakan login ke Dashboard Calon Murid:\n"
                 ."Link: {$loginUrl}\n"
                 ."Username / Email: {$user->email}\n"
                 ."Password: {$plainPassword}\n\n"
@@ -541,17 +560,28 @@ class PPDBInitialFlowService
             }
 
             if ($selectionStatus === 'passed') {
-                $updates['status'] = 'selected';
+                if (! in_array($applicant->status, ['re_registration_submitted', 'accepted_final', 'enrolled'], true)) {
+                    $updates['status'] = 'selected';
+                }
                 $updates['decision'] = 'diterima';
                 PPDBReRegistration::firstOrCreate(
                     ['applicant_id' => $applicant->id],
                     ['status' => 'menunggu', 'payment_status' => 'pending']
                 );
             } elseif ($selectionStatus === 'failed') {
+                if (in_array($applicant->status, ['accepted_final', 'enrolled'], true)) {
+                    throw new HttpException(422, 'Murid yang sudah diterima final/aktif tidak dapat diubah menjadi tidak lulus.');
+                }
                 $updates['status'] = 'rejected';
                 $updates['decision'] = 'ditolak';
-            } elseif ($selectionStatus === 'scheduled' && $applicant->status === 'submitted') {
-                $updates['status'] = 'verified';
+            } else {
+                if (in_array($applicant->status, ['accepted_final', 'enrolled'], true)) {
+                    throw new HttpException(422, 'Murid yang sudah diterima final/aktif tidak dapat dikembalikan ke tahap jadwal/penilaian.');
+                }
+                if (in_array($applicant->status, ['submitted', 'selected', 'rejected'], true)) {
+                    $updates['status'] = 'verified';
+                }
+                $updates['decision'] = null;
             }
 
             $applicant->update($updates);
@@ -576,11 +606,11 @@ class PPDBInitialFlowService
                 $loginUrl = rtrim((string) config('app.frontend_url', config('app.url')), '/').'/ppdb/masuk';
                 $waMessage = match ($selectionStatus) {
                     'passed' => "Halo {$applicant->full_name}, pembaruan status SPMB SMP LAB Malang ({$applicant->registration_no}): "
-                        ."Selamat, Anda LULUS seleksi. Silakan login ke Dashboard Calon Siswa ({$loginUrl}) untuk melanjutkan tahap Daftar Ulang.",
+                        ."Selamat, Anda LULUS seleksi. Silakan login ke Dashboard Calon Murid ({$loginUrl}) untuk melanjutkan tahap Daftar Ulang.",
                     'failed' => "Halo {$applicant->full_name}, hasil seleksi SPMB SMP LAB Malang ({$applicant->registration_no}) telah tersedia. "
-                        ."Silakan login ke Dashboard Calon Siswa ({$loginUrl}) untuk melihat informasi selengkapnya.",
+                        ."Silakan login ke Dashboard Calon Murid ({$loginUrl}) untuk melihat informasi selengkapnya.",
                     default => "Halo {$applicant->full_name}, jadwal ujian & wawancara SPMB SMP LAB Malang ({$applicant->registration_no}) telah diperbarui. "
-                        ."Silakan login ke Dashboard Calon Siswa ({$loginUrl}) untuk melihat jadwal Anda.",
+                        ."Silakan login ke Dashboard Calon Murid ({$loginUrl}) untuk melihat jadwal Anda.",
                 };
                 $wa = self::dispatchWhatsAppHybrid($applicant->whatsapp_number, $waMessage);
             }
@@ -604,7 +634,7 @@ class PPDBInitialFlowService
             ->first();
 
         if (! $applicant) {
-            throw new HttpException(404, 'Data calon siswa tidak ditemukan.');
+            throw new HttpException(404, 'Data calon murid tidak ditemukan.');
         }
 
         $canReRegister = $applicant->selection_status === 'passed'
@@ -834,6 +864,7 @@ class PPDBInitialFlowService
                 $reRegPayload['payment_proof_file_id'] = $file->id;
                 $reRegPayload['payment_status'] = 'pending';
                 $reRegPayload['payment_reject_reason'] = null;
+                $reRegPayload['payment_reject_reason'] = null;
             }
 
             $isDraft = (bool) ($data['is_draft'] ?? false);
@@ -884,8 +915,23 @@ class PPDBInitialFlowService
         $decision = $data['decision']; // approve | revision
 
         return DB::transaction(function () use ($applicantId, $data, $actor, $decision, $request) {
-            $applicant = Applicant::with(['wave', 'reRegistration'])->lockForUpdate()->findOrFail($applicantId);
+            $applicant = Applicant::with(['wave', 'reRegistration', 'documents'])->lockForUpdate()->findOrFail($applicantId);
             $this->assertSchoolScope($actor, $applicant);
+
+            if ($applicant->status === 'enrolled') {
+                throw new HttpException(422, 'Murid ini sudah resmi aktif terdaftar pada data induk sekolah.');
+            }
+
+            if (in_array($applicant->status, ['draft', 'submitted', 'rejected'], true)) {
+                throw new HttpException(422, 'Hanya calon murid yang telah lulus seleksi yang dapat diverifikasi daftar ulangnya.');
+            }
+
+            $eligibleStage3 = in_array($applicant->status, ['selected', 're_registration_submitted', 'revision', 'accepted_final'], true)
+                || $applicant->selection_status === 'passed'
+                || $applicant->reRegistration !== null;
+            if (! $eligibleStage3) {
+                throw new HttpException(422, 'Hanya calon murid yang telah lulus seleksi yang dapat diverifikasi daftar ulangnya.');
+            }
 
             $reReg = $applicant->reRegistration ?? PPDBReRegistration::create([
                 'applicant_id' => $applicant->id,
@@ -893,6 +939,7 @@ class PPDBInitialFlowService
             ]);
 
             $oldStatus = $applicant->status;
+            $loginUrl = rtrim((string) config('app.frontend_url', config('app.url')), '/').'/ppdb/masuk';
 
             if ($decision === 'revision') {
                 $reason = trim((string) ($data['notes'] ?? 'Mohon lengkapi data/dokumen atau bukti bayar daftar ulang.'));
@@ -912,15 +959,55 @@ class PPDBInitialFlowService
                     'actor_id' => $actor->id,
                 ]);
 
+                if ($applicant->user_id) {
+                    Notification::create([
+                        'user_id' => $applicant->user_id,
+                        'notif_type' => 'ppdb.reregistration_revision',
+                        'title' => 'Revisi Data / Berkas Daftar Ulang SPMB',
+                        'body' => "Daftar ulang nomor {$applicant->registration_no} memerlukan perbaikan. Catatan panitia: {$reason}",
+                        'data' => [
+                            'applicant_id' => $applicant->id,
+                            'registration_no' => $applicant->registration_no,
+                            'status' => 'revision',
+                        ],
+                    ]);
+                }
+
+                $wa = null;
+                if (! empty($applicant->whatsapp_number)) {
+                    $waMsg = "Halo {$applicant->full_name}, daftar ulang SPMB SMP LAB Malang ({$applicant->registration_no}) "
+                        ."memerlukan perbaikan data/berkas.\nCatatan Panitia: {$reason}\n\n"
+                        ."Silakan login ke Dashboard Calon Murid: {$loginUrl}";
+                    $wa = self::dispatchWhatsAppHybrid($applicant->whatsapp_number, $waMsg);
+                }
+
                 $this->logAudit($actor->id, 'ppdb.reregistration_revision', 'Applicant', $applicant->id, ['status' => $oldStatus], [
                     'status' => 'revision',
                     'notes' => $reason,
                 ], $request);
 
                 return [
-                    'applicant' => $applicant->fresh(['reRegistration']),
+                    'applicant' => $applicant->fresh(['reRegistration', 'documents.file']),
                     're_registration' => $reReg->fresh(),
+                    'whatsapp_notification' => $wa,
                 ];
+            }
+
+            // Cek apakah masih ada dokumen individual yang ditolak
+            if ($applicant->documents->contains('status', 'ditolak')) {
+                throw new HttpException(
+                    422,
+                    'Daftar ulang belum dapat disetujui karena masih terdapat berkas yang ditolak. Verifikasi ulang berkas atau pilih status Revisi.'
+                );
+            }
+
+            foreach ($applicant->documents as $doc) {
+                if ($doc->status === 'menunggu') {
+                    $doc->update([
+                        'status' => 'valid',
+                        'verified_by' => $actor->id,
+                    ]);
+                }
             }
 
             // Approve -> Diterima Resmi (siap Tahap 4 Aktivasi Akun & Integrasi Data Sekolah)
@@ -944,9 +1031,23 @@ class PPDBInitialFlowService
                 'applicant_id' => $applicant->id,
                 'from_status' => $oldStatus,
                 'to_status' => 'accepted_final',
-                'note' => 'Daftar ulang disetujui. Calon siswa resmi diterima di SMP LAB Malang.',
+                'note' => 'Daftar ulang disetujui. Calon murid resmi diterima di SMP LAB Malang.',
                 'actor_id' => $actor->id,
             ]);
+
+            if ($applicant->user_id) {
+                Notification::create([
+                    'user_id' => $applicant->user_id,
+                    'notif_type' => 'ppdb.reregistration_approved',
+                    'title' => 'Daftar Ulang SPMB Disetujui',
+                    'body' => "Selamat! Data, berkas, dan pembayaran daftar ulang nomor {$applicant->registration_no} telah diverifikasi panitia.",
+                    'data' => [
+                        'applicant_id' => $applicant->id,
+                        'registration_no' => $applicant->registration_no,
+                        'status' => 'accepted_final',
+                    ],
+                ]);
+            }
 
             $this->recordPpdbFinanceIncome(
                 $applicant,
@@ -961,13 +1062,22 @@ class PPDBInitialFlowService
                 $actor
             );
 
+            $wa = null;
+            if (! empty($applicant->whatsapp_number)) {
+                $waMsg = "Selamat {$applicant->full_name}! Daftar ulang SPMB SMP LAB Malang ({$applicant->registration_no}) telah DIVERIFIKASI.\n"
+                    ."Akun resmi portal sekolah segera diaktifkan oleh panitia.\n"
+                    ."Pantau Dashboard Calon Murid: {$loginUrl}";
+                $wa = self::dispatchWhatsAppHybrid($applicant->whatsapp_number, $waMsg);
+            }
+
             $this->logAudit($actor->id, 'ppdb.accepted_final', 'Applicant', $applicant->id, ['status' => $oldStatus], [
                 'status' => 'accepted_final',
             ], $request);
 
             return [
-                'applicant' => $applicant->fresh(['reRegistration', 'parents', 'documents']),
+                'applicant' => $applicant->fresh(['reRegistration', 'parents', 'documents.file']),
                 're_registration' => $reReg->fresh(),
+                'whatsapp_notification' => $wa,
             ];
         });
     }

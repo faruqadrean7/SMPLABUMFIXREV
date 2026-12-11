@@ -364,4 +364,25 @@ class PPDBVerificationTest extends TestCase
             'notif_type' => 'ppdb.revision_required',
         ]);
     }
+
+    public function test_be_ppdb_05_school_scoped_staff_cannot_verify_other_school_document(): void
+    {
+        $otherSchoolUser = User::create([
+            'school_id' => Str::uuid()->toString(),
+            'username' => 'verifikator_sekolah_lain',
+            'email' => 'verif.lain@labschool.sch.id',
+            'phone' => '081234567899',
+            'password_hash' => Hash::make('Secret123!'),
+            'status' => 'active',
+        ]);
+        $otherSchoolUser->roles()->attach($this->committeeRole->id);
+
+        $this->actingAs($otherSchoolUser)
+            ->patchJson("/api/v1/ppdb/documents/{$this->docKK->id}/verify", ['status' => 'valid'])
+            ->assertForbidden();
+
+        $this->actingAs($otherSchoolUser)
+            ->patchJson("/api/v1/ppdb/applications/{$this->submittedApplicant->id}/verify", ['status' => 'verified'])
+            ->assertForbidden();
+    }
 }
