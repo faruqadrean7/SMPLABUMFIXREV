@@ -2,9 +2,25 @@
 
 import { FormEvent, useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
+import {
+  AlertCircle,
+  Award,
+  Calendar,
+  CheckCircle2,
+  Clock,
+  FileText,
+  MapPin,
+  Sparkles,
+} from 'lucide-react';
 import { apiFetch } from '@/features/ppdb/api-fetch';
 import { CopyableVaBox } from '@/features/ppdb/public/copyable-va-box';
 import { AddressPreviewMap } from './address-preview-map';
+import { getApplicantProgramTheme } from './program-dashboard-theme';
+import {
+  ProgramDashboardHero,
+  ProgramPipelineStepper,
+  ProgramSpecificInfoPanel,
+} from './ProgramAwareDashboardSections';
 
 interface ParentFormRow {
   parent_type: 'ayah' | 'ibu' | 'wali';
@@ -594,9 +610,22 @@ export default function StudentPpdbDashboard() {
 
   if (loading) {
     return (
-      <div className="mx-auto max-w-5xl p-6">
-        <div className="rounded-xl border bg-white p-6 text-sm text-slate-600">
-          Memuat Dashboard Calon Murid SPMB...
+      <div className="min-h-screen bg-slate-50 py-8">
+        <div className="mx-auto max-w-6xl space-y-5 px-4 sm:px-6" aria-busy="true">
+          <div className="rounded-2xl bg-gradient-to-br from-[#062940] to-[#0A3D62] p-7 text-white shadow-lg">
+            <p className="text-sm font-semibold text-white/90">Memuat Dashboard Calon Murid SPMB...</p>
+            <div className="mt-4 space-y-3 animate-pulse">
+              <div className="h-7 w-64 rounded-lg bg-white/20" />
+              <div className="h-4 w-96 max-w-full rounded-lg bg-white/15" />
+              <div className="h-3 w-full rounded-full bg-white/15" />
+            </div>
+          </div>
+          <div className="grid gap-4 sm:grid-cols-4 animate-pulse">
+            {[1, 2, 3, 4].map((n) => (
+              <div key={n} className="h-20 rounded-xl border border-slate-200 bg-white p-4" />
+            ))}
+          </div>
+          <div className="h-48 rounded-2xl border border-slate-200 bg-white p-6 animate-pulse" />
         </div>
       </div>
     );
@@ -605,25 +634,34 @@ export default function StudentPpdbDashboard() {
   if (error && !data) {
     const noApplicant = error.toLowerCase().includes('tidak ditemukan');
     return (
-      <div className="mx-auto max-w-5xl p-6">
-        <div className="rounded-xl border border-rose-200 bg-rose-50 p-6 text-sm text-rose-700">
-          <p className="font-semibold">{noApplicant ? 'Belum ada data pendaftaran pada akun ini' : 'Dashboard gagal dimuat'}</p>
-          <p className="mt-1">{error}</p>
-          {noApplicant && (
-            <div className="mt-3 space-y-2 text-rose-800">
-              <p>
-                Akun Dashboard Calon Murid hanya diterbitkan panitia setelah formulir pendaftaran awal dan bukti
-                pembayaran formulir diverifikasi. Jika Anda belum mendaftar, silakan isi formulir pendaftaran awal
-                terlebih dahulu.
-              </p>
-              <Link
-                href="/ppdb/daftar"
-                className="inline-flex rounded-lg bg-rose-600 px-4 py-2 text-xs font-semibold text-white hover:bg-rose-700"
-              >
-                Isi Formulir Pendaftaran Awal
-              </Link>
+      <div className="min-h-screen bg-slate-50 py-10">
+        <div className="mx-auto max-w-4xl px-4 sm:px-6">
+          <div className="rounded-2xl border border-rose-200 bg-white p-6 sm:p-8 shadow-sm spmb-fade-up">
+            <div className="flex items-start gap-3 text-rose-700">
+              <AlertCircle className="h-5 w-5 shrink-0 mt-0.5" aria-hidden="true" />
+              <div>
+                <p className="text-base font-bold">
+                  {noApplicant ? 'Belum ada data pendaftaran pada akun ini' : 'Dashboard gagal dimuat'}
+                </p>
+                <p className="mt-1 text-sm text-rose-600">{error}</p>
+              </div>
             </div>
-          )}
+            {noApplicant && (
+              <div className="mt-4 rounded-xl border border-rose-100 bg-rose-50/70 p-4 space-y-3 text-xs sm:text-sm text-rose-900">
+                <p>
+                  Akun Dashboard Calon Murid hanya diterbitkan panitia setelah formulir pendaftaran awal dan bukti
+                  pembayaran formulir diverifikasi. Jika Anda belum mendaftar, silakan isi formulir pendaftaran awal
+                  terlebih dahulu.
+                </p>
+                <Link
+                  href="/ppdb/daftar"
+                  className="inline-flex rounded-xl bg-rose-600 px-4 py-2 text-xs font-semibold text-white hover:bg-rose-700 transition-colors"
+                >
+                  Isi Formulir Pendaftaran Awal
+                </Link>
+              </div>
+            )}
+          </div>
         </div>
       </div>
     );
@@ -634,278 +672,340 @@ export default function StudentPpdbDashboard() {
   const badge = SELECTION_BADGE[data.selection_status] ?? SELECTION_BADGE.pending;
   const isEnrolled = data.status === 'enrolled';
   const isAcceptedFinal = data.status === 'accepted_final';
+  const theme = getApplicantProgramTheme(data.program_choice, data.program_label);
+
+  const statusLabel = isEnrolled
+    ? 'Resmi Murid SMP LAB Malang'
+    : isAcceptedFinal
+      ? 'Diterima Resmi — Pengambilan Seragam'
+      : badge.label;
+
+  const pipelineSteps = [
+    {
+      label: '1. Akun & Verifikasi Bayar',
+      done: data.payment_status === 'verified',
+      active: data.payment_status !== 'verified',
+    },
+    {
+      label: '2. Tes Akademik & Wawancara',
+      done: data.selection_status === 'passed' || data.selection_status === 'failed',
+      active: data.payment_status === 'verified' && ['pending', 'scheduled'].includes(data.selection_status),
+    },
+    {
+      label: '3. Pengumuman & Daftar Ulang',
+      done: isAcceptedFinal || isEnrolled,
+      active: data.selection_status === 'passed' && !isAcceptedFinal && !isEnrolled,
+    },
+    {
+      label: '4. Pengambilan Seragam',
+      done: isEnrolled,
+      active: isAcceptedFinal,
+    },
+  ];
+
+  const progressPercent = isEnrolled
+    ? 100
+    : isAcceptedFinal
+      ? 85
+      : data.selection_status === 'passed'
+        ? 65
+        : data.selection_status === 'scheduled'
+          ? 45
+          : data.payment_status === 'verified'
+            ? 30
+            : 15;
+
+  const guidanceText = isEnrolled
+    ? theme.stageGuidance.enrolled
+    : isAcceptedFinal
+      ? theme.stageGuidance.acceptedFinal
+      : data.payment_status === 'rejected'
+        ? theme.stageGuidance.paymentRejected
+        : data.payment_status !== 'verified'
+          ? theme.stageGuidance.paymentPending
+          : data.selection_status === 'passed'
+            ? theme.stageGuidance.selectionPassed
+            : data.selection_status === 'failed'
+              ? theme.stageGuidance.selectionFailed
+              : data.selection_status === 'scheduled'
+                ? theme.stageGuidance.selectionScheduled
+                : theme.stageGuidance.selectionPending;
 
   return (
-    <div className="mx-auto max-w-5xl space-y-6 p-6">
-      {/* Header Status Calon Murid */}
-      <div className="rounded-xl border bg-white p-6 shadow-sm">
-        <div className="flex flex-wrap items-start justify-between gap-4">
-          <div>
-            <p className="text-xs font-medium uppercase tracking-wider text-slate-500">
-              Dashboard Calon Murid SPMB • No. Pendaftaran &amp; Daftar Ulang:{' '}
-              <span className="font-mono font-bold text-slate-800">{data.registration_no}</span>
-            </p>
-            <h1 className="mt-1 text-2xl font-bold text-slate-900">{data.full_name}</h1>
-            <p className="mt-1 text-sm text-slate-600">
-              Program: <span className="font-semibold">{data.program_label ?? data.program_choice ?? '-'}</span> • Asal Sekolah:{' '}
-              <span className="font-semibold">{data.origin_school ?? '-'}</span>
-            </p>
-            <p className="mt-0.5 text-xs text-slate-500">
-              NISN: <span className="font-mono font-semibold text-slate-700">{data.nisn ?? data.nis ?? '-'}</span>
-              {' • '}Jenis Kelamin:{' '}
-              <span className="font-semibold text-slate-700">
-                {data.gender === 'P' ? 'Perempuan' : data.gender === 'L' ? 'Laki-laki' : '-'}
+    <div className={`min-h-screen py-6 sm:py-8 transition-colors duration-300 ${theme.pageBgClass}`}>
+      <div className="mx-auto max-w-6xl space-y-6 px-4 sm:px-6">
+        {/* Hero Header Berbasis Program Pilihan + Animasi */}
+        <ProgramDashboardHero
+          theme={theme}
+          fullName={data.full_name}
+          registrationNo={data.registration_no}
+          originSchool={data.origin_school}
+          nisn={data.nisn ?? data.nis ?? '-'}
+          gender={data.gender}
+          motherName={data.mother_name}
+          statusLabel={statusLabel}
+          statusBadgeClass={badge.color}
+          progressPercent={progressPercent}
+          isPassedOrEnrolled={data.selection_status === 'passed' || isEnrolled || isAcceptedFinal}
+        />
+
+        {/* Alur 4 Tahap + Panduan Kontekstual Program */}
+        <ProgramPipelineStepper
+          theme={theme}
+          steps={pipelineSteps}
+          guidanceText={guidanceText}
+        />
+
+        {/* Panel Informatif Khusus Program (Tahfiz / Inklusi / ICP / Reguler) */}
+        <ProgramSpecificInfoPanel theme={theme} />
+
+        {/* Jadwal resmi SPMB dari panitia */}
+        {data.schedule?.is_published && (
+          <div className={`rounded-2xl border p-5 sm:p-6 shadow-xs spmb-fade-up spmb-delay-2 ${theme.accentCardBorderClass} ${theme.accentSoftBgClass}`}>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <Calendar className={`h-5 w-5 ${theme.accentTextClass}`} aria-hidden="true" />
+                <h2 className="font-pub-heading text-base sm:text-lg font-bold text-[#062940]">
+                  Jadwal Resmi SPMB {data.schedule.academic_year ? `Tahun Ajaran ${data.schedule.academic_year}` : ''}
+                </h2>
+              </div>
+              <span className={`rounded-full px-3 py-0.5 text-[11px] font-semibold ${theme.tabActiveClass}`}>
+                Pemberitahuan Panitia
               </span>
-              {data.mother_name ? (
-                <>
-                  {' • '}Nama Ibu Kandung: <span className="font-semibold text-slate-700">{data.mother_name}</span>
-                </>
-              ) : null}
-            </p>
-          </div>
-          <span className={`inline-flex rounded-full px-3 py-1 text-xs font-semibold ${badge.color}`}>
-            {isEnrolled ? 'Resmi Murid SMP LAB Malang' : isAcceptedFinal ? 'Diterima Resmi — Pengambilan Seragam' : badge.label}
-          </span>
-        </div>
-      </div>
-
-      {/* Alur Pendaftaran Calon Murid */}
-      <div className="rounded-xl border bg-white p-4 shadow-sm">
-        <div className="grid gap-2 sm:grid-cols-4">
-          {(() => {
-            const steps = [
-              { label: '1. Akun & Verifikasi Bayar', done: data.payment_status === 'verified', active: data.payment_status !== 'verified' },
-              {
-                label: '2. Tes Akademik & Wawancara',
-                done: data.selection_status === 'passed' || data.selection_status === 'failed',
-                active: data.payment_status === 'verified' && ['pending', 'scheduled'].includes(data.selection_status),
-              },
-              {
-                label: '3. Pengumuman & Daftar Ulang',
-                done: data.status === 'accepted_final' || data.status === 'enrolled',
-                active: data.selection_status === 'passed' && data.status !== 'accepted_final' && data.status !== 'enrolled',
-              },
-              { label: '4. Pengambilan Seragam', done: data.status === 'enrolled', active: data.status === 'accepted_final' },
-            ];
-            return steps.map((step) => (
-              <div
-                key={step.label}
-                className={`rounded-lg border px-3 py-2 text-xs font-semibold ${
-                  step.done
-                    ? 'border-emerald-200 bg-emerald-50 text-emerald-800'
-                    : step.active
-                      ? 'border-blue-300 bg-blue-50 text-blue-800'
-                      : 'border-slate-200 bg-slate-50 text-slate-500'
-                }`}
-              >
-                {step.label}
-                <span className="ml-1 font-normal">
-                  {step.done ? '✓' : step.active ? '(proses)' : ''}
-                </span>
-              </div>
-            ));
-          })()}
-        </div>
-      </div>
-
-      {/* Jadwal resmi SPMB dari panitia */}
-      {data.schedule?.is_published && (
-        <div className="rounded-xl border border-blue-200 bg-blue-50/70 p-5 shadow-sm">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <h2 className="text-base font-bold text-blue-900">
-              Jadwal Resmi SPMB {data.schedule.academic_year ? `Tahun Ajaran ${data.schedule.academic_year}` : ''}
-            </h2>
-            <span className="rounded-full bg-blue-600 px-2.5 py-0.5 text-[11px] font-semibold text-white">
-              Pemberitahuan Panitia
-            </span>
-          </div>
-          <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-            <div className="rounded-lg bg-white p-3">
-              <p className="text-[11px] font-semibold uppercase text-slate-500">Pendaftaran</p>
-              <p className="mt-1 text-xs font-medium text-slate-800">
-                {formatDateOnly(data.schedule.registration_start)} — {formatDateOnly(data.schedule.registration_end)}
-              </p>
             </div>
-            <div className="rounded-lg bg-white p-3">
-              <p className="text-[11px] font-semibold uppercase text-slate-500">Ujian Seleksi</p>
-              <p className="mt-1 text-xs font-medium text-slate-800">
-                {formatDateOnly(data.schedule.exam_date)}
-                {data.schedule.exam_time ? ` • ${data.schedule.exam_time} WIB` : ''}
-              </p>
-              {data.schedule.exam_location && (
-                <p className="text-[11px] text-slate-500">{data.schedule.exam_location}</p>
-              )}
-            </div>
-            <div className="rounded-lg bg-white p-3">
-              <p className="text-[11px] font-semibold uppercase text-slate-500">Wawancara</p>
-              <p className="mt-1 text-xs font-medium text-slate-800">
-                {formatDateOnly(data.schedule.interview_date)}
-                {data.schedule.interview_time ? ` • ${data.schedule.interview_time} WIB` : ''}
-              </p>
-              {data.schedule.interview_location && (
-                <p className="text-[11px] text-slate-500">{data.schedule.interview_location}</p>
-              )}
-            </div>
-            <div className="rounded-lg bg-white p-3">
-              <p className="text-[11px] font-semibold uppercase text-slate-500">Pengumuman Hasil</p>
-              <p className="mt-1 text-xs font-medium text-slate-800">{formatDateOnly(data.schedule.announcement_date)}</p>
-            </div>
-            <div className="rounded-lg bg-white p-3">
-              <p className="text-[11px] font-semibold uppercase text-slate-500">Daftar Ulang</p>
-              <p className="mt-1 text-xs font-medium text-slate-800">
-                {formatDateOnly(data.schedule.re_registration_start)} — {formatDateOnly(data.schedule.re_registration_end)}
-              </p>
-            </div>
-            {data.schedule.registration_fee_note && (
-              <div className="rounded-lg bg-amber-50 p-3">
-                <p className="text-[11px] font-semibold uppercase text-amber-700">Biaya Formulir</p>
-                <p className="mt-1 text-xs font-medium text-amber-900">{data.schedule.registration_fee_note}</p>
-              </div>
-            )}
-          </div>
-          {data.schedule.notes && (
-            <p className="mt-3 rounded-lg bg-white/70 p-3 text-[11px] text-blue-900">{data.schedule.notes}</p>
-          )}
-        </div>
-      )}
-
-      {error && (
-        <div className="rounded-lg border border-rose-200 bg-rose-50 p-3 text-sm text-rose-700">{error}</div>
-      )}
-      {feedback && (
-        <div className="rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-800">{feedback}</div>
-      )}
-
-      {/* Tahap 4: Resmi Diterima & Aktif */}
-      {isEnrolled && data.student && (
-        <div className="rounded-xl border border-emerald-300 bg-emerald-50 p-6 shadow-sm">
-          <h2 className="text-lg font-bold text-emerald-900">
-            Selamat! Anda Resmi Diterima Sebagai Murid SMP LAB Malang
-          </h2>
-          <p className="mt-1 text-sm text-emerald-800">
-            NIS Resmi: <span className="font-mono font-bold">{data.student.nis}</span> • Program:{' '}
-            <span className="font-semibold uppercase">{data.student.program_type}</span>
-          </p>
-          <p className="mt-2 text-xs text-emerald-700">
-            Informasi akun resmi Murid &amp; akun Portal Orang Tua utama telah dikirimkan melalui WhatsApp.
-          </p>
-          <div className="mt-4">
-            <Link
-              href="/portal/siswa"
-              className="inline-flex rounded-lg bg-emerald-600 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-700"
-            >
-              Masuk ke Portal Murid
-            </Link>
-          </div>
-        </div>
-      )}
-
-      {/* Tahap 2: Jadwal Ujian & Wawancara */}
-      <div className="grid gap-4 md:grid-cols-2">
-        <div className="rounded-xl border bg-white p-5 shadow-sm">
-          <h2 className="text-base font-semibold text-slate-900">Jadwal Ujian Seleksi</h2>
-          <p className="mt-2 text-sm text-slate-700">{formatDateTime(data.exam_schedule_at)}</p>
-          <p className="mt-1 text-xs text-slate-500">
-            Lokasi / Tautan: {data.exam_location ?? 'Menunggu informasi panitia'}
-          </p>
-        </div>
-
-        <div className="rounded-xl border bg-white p-5 shadow-sm">
-          <h2 className="text-base font-semibold text-slate-900">Jadwal Wawancara</h2>
-          <p className="mt-2 text-sm text-slate-700">{formatDateTime(data.interview_schedule_at)}</p>
-          <p className="mt-1 text-xs text-slate-500">
-            Lokasi / Tautan: {data.interview_location ?? 'Menunggu informasi panitia'}
-          </p>
-        </div>
-      </div>
-
-      {data.selection_notes && (
-        <div className="rounded-xl border bg-slate-50 p-4 text-sm text-slate-700">
-          <span className="font-semibold">Catatan Panitia Seleksi:</span> {data.selection_notes}
-        </div>
-      )}
-
-      {/* Hasil Nilai Ujian & Wawancara dari Admin */}
-      {(data.exam_score !== null && data.exam_score !== undefined) ||
-      (data.interview_score !== null && data.interview_score !== undefined) ||
-      (data.final_selection_score !== null && data.final_selection_score !== undefined) ? (
-        <div className="rounded-xl border border-blue-200 bg-white p-5 shadow-sm">
-          <h2 className="text-base font-semibold text-slate-900">Hasil Penilaian Seleksi</h2>
-          <div className="mt-3 grid gap-3 sm:grid-cols-2 md:grid-cols-4">
-            <div className="rounded-lg bg-slate-50 p-3">
-              <p className="text-xs text-slate-500">Nilai Ujian</p>
-              <p className="mt-1 text-xl font-bold text-slate-900">
-                {data.exam_score !== null && data.exam_score !== undefined ? Number(data.exam_score).toFixed(1) : '-'}
-              </p>
-            </div>
-            <div className="rounded-lg bg-slate-50 p-3">
-              <p className="text-xs text-slate-500">Nilai Wawancara</p>
-              <p className="mt-1 text-xl font-bold text-slate-900">
-                {data.interview_score !== null && data.interview_score !== undefined ? Number(data.interview_score).toFixed(1) : '-'}
-              </p>
-            </div>
-            {data.program_test_score !== null && data.program_test_score !== undefined && (
-              <div className="rounded-lg bg-slate-50 p-3">
-                <p className="text-xs text-slate-500">Nilai Tes Program</p>
-                <p className="mt-1 text-xl font-bold text-slate-900">
-                  {Number(data.program_test_score).toFixed(1)}
+            <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+              <div className="rounded-xl bg-white border border-slate-200/70 p-3.5 spmb-card-lift">
+                <p className="text-[11px] font-bold uppercase text-slate-500">Pendaftaran</p>
+                <p className="mt-1 text-xs font-semibold text-slate-800">
+                  {formatDateOnly(data.schedule.registration_start)} — {formatDateOnly(data.schedule.registration_end)}
                 </p>
               </div>
-            )}
-            <div className="rounded-lg bg-blue-50 p-3 border border-blue-200">
-              <p className="text-xs font-semibold text-blue-800">Nilai Akhir Seleksi</p>
-              <p className="mt-1 text-xl font-bold text-blue-950">
-                {data.final_selection_score !== null && data.final_selection_score !== undefined
-                  ? Number(data.final_selection_score).toFixed(1)
-                  : '-'}
+              <div className="rounded-xl bg-white border border-slate-200/70 p-3.5 spmb-card-lift">
+                <p className="text-[11px] font-bold uppercase text-slate-500">Ujian Seleksi</p>
+                <p className="mt-1 text-xs font-semibold text-slate-800">
+                  {formatDateOnly(data.schedule.exam_date)}
+                  {data.schedule.exam_time ? ` • ${data.schedule.exam_time} WIB` : ''}
+                </p>
+                {data.schedule.exam_location && (
+                  <p className="mt-0.5 text-[11px] text-slate-500">{data.schedule.exam_location}</p>
+                )}
+              </div>
+              <div className="rounded-xl bg-white border border-slate-200/70 p-3.5 spmb-card-lift">
+                <p className="text-[11px] font-bold uppercase text-slate-500">Wawancara</p>
+                <p className="mt-1 text-xs font-semibold text-slate-800">
+                  {formatDateOnly(data.schedule.interview_date)}
+                  {data.schedule.interview_time ? ` • ${data.schedule.interview_time} WIB` : ''}
+                </p>
+                {data.schedule.interview_location && (
+                  <p className="mt-0.5 text-[11px] text-slate-500">{data.schedule.interview_location}</p>
+                )}
+              </div>
+              <div className="rounded-xl bg-white border border-slate-200/70 p-3.5 spmb-card-lift">
+                <p className="text-[11px] font-bold uppercase text-slate-500">Pengumuman Hasil</p>
+                <p className="mt-1 text-xs font-semibold text-slate-800">{formatDateOnly(data.schedule.announcement_date)}</p>
+              </div>
+              <div className="rounded-xl bg-white border border-slate-200/70 p-3.5 spmb-card-lift">
+                <p className="text-[11px] font-bold uppercase text-slate-500">Daftar Ulang</p>
+                <p className="mt-1 text-xs font-semibold text-slate-800">
+                  {formatDateOnly(data.schedule.re_registration_start)} — {formatDateOnly(data.schedule.re_registration_end)}
+                </p>
+              </div>
+              {data.schedule.registration_fee_note && (
+                <div className="rounded-xl bg-amber-50 border border-amber-200/80 p-3.5 spmb-card-lift">
+                  <p className="text-[11px] font-bold uppercase text-amber-700">Biaya Formulir</p>
+                  <p className="mt-1 text-xs font-semibold text-amber-900">{data.schedule.registration_fee_note}</p>
+                </div>
+              )}
+            </div>
+            {data.schedule.notes && (
+              <p className="mt-3 rounded-xl bg-white/85 border border-slate-200/70 p-3 text-[11px] text-slate-700 leading-relaxed">
+                {data.schedule.notes}
               </p>
+            )}
+          </div>
+        )}
+
+        {error && (
+          <div className="rounded-xl border border-rose-200 bg-rose-50 p-3.5 text-sm text-rose-700 spmb-fade-up">{error}</div>
+        )}
+        {feedback && (
+          <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-3.5 text-sm text-emerald-800 spmb-fade-up">{feedback}</div>
+        )}
+
+        {/* Tahap 4: Resmi Diterima & Aktif */}
+        {isEnrolled && data.student && (
+          <div className="relative overflow-hidden rounded-2xl border-2 border-emerald-300 bg-gradient-to-r from-emerald-50 via-white to-teal-50 p-6 shadow-sm spmb-fade-up">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+              <div>
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-100 px-3 py-0.5 text-[11px] font-bold text-emerald-800 mb-2">
+                  <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
+                  AKTIVASI PORTAL SELESAI
+                </span>
+                <h2 className="font-pub-heading text-lg sm:text-xl font-bold text-emerald-950">
+                  Selamat! Anda Resmi Diterima Sebagai Murid SMP LAB Malang
+                </h2>
+                <p className="mt-1 text-sm text-emerald-900">
+                  NIS Resmi: <span className="font-mono font-bold">{data.student.nis}</span> • Program:{' '}
+                  <span className="font-semibold">{theme.displayTitle}</span>
+                </p>
+                <p className="mt-2 text-xs text-emerald-700">
+                  Informasi akun resmi Murid &amp; akun Portal Orang Tua utama telah dikirimkan melalui WhatsApp.
+                </p>
+              </div>
+              <Link
+                href="/portal/siswa"
+                className="inline-flex shrink-0 items-center justify-center rounded-xl bg-emerald-600 px-5 py-2.5 text-sm font-bold text-white shadow-sm hover:bg-emerald-700 transition-colors"
+              >
+                Masuk ke Portal Murid
+              </Link>
             </div>
           </div>
-        </div>
-      ) : null}
+        )}
 
-      {/* Tahap 3: Form Daftar Ulang & Pengisian Data Lengkap (hanya terbuka bila lulus seleksi) */}
-      {data.can_re_register && !isEnrolled && (
-        <div className="rounded-xl border bg-white p-6 shadow-sm">
-          <div className="border-b pb-4">
-            <h2 className="text-lg font-bold text-slate-900">
-              Tahap 3: Daftar Ulang &amp; Pengisian Data Lengkap
-            </h2>
-            <p className="mt-1 text-sm text-slate-600">
-              Lengkapi seluruh 5 kategori data di bawah ini dan unggah bukti pembayaran daftar ulang agar data Anda dan orang tua masuk ke database sekolah.
-            </p>
-            {data.status === 'revision' && data.re_registration?.notes && (
-              <div className="mt-3 rounded-lg border border-amber-300 bg-amber-50 p-3 text-xs text-amber-900">
-                <strong>Perlu Revisi dari Admin:</strong> {data.re_registration.notes}
+        {/* Tahap 2: Jadwal Ujian & Wawancara (dengan keterangan khusus program) */}
+        <div className="grid gap-4 md:grid-cols-2 spmb-fade-up spmb-delay-3">
+          <div className="rounded-2xl border border-slate-200/90 bg-white p-5 shadow-xs spmb-card-lift">
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <h2 className="font-pub-heading text-base font-bold text-[#062940]">Jadwal Ujian Seleksi</h2>
+                <p className={`mt-0.5 text-[11px] font-semibold ${theme.accentTextClass}`}>
+                  {theme.examCardSubtitle}
+                </p>
               </div>
-            )}
+              <div className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 ${theme.accentSoftBgClass} ${theme.accentTextClass}`}>
+                <Clock className="h-4 w-4" aria-hidden="true" />
+              </div>
+            </div>
+            <p className="mt-3 text-sm font-semibold text-slate-800">{formatDateTime(data.exam_schedule_at)}</p>
+            <p className="mt-1.5 inline-flex items-center gap-1.5 text-xs text-slate-500">
+              <MapPin className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+              <span>Lokasi / Tautan: {data.exam_location ?? 'Menunggu informasi panitia'}</span>
+            </p>
           </div>
 
-          {/* Navigasi 5 Kategori */}
-          <div className="mt-4 flex flex-wrap gap-2">
-            {[
-              { id: 'personal', label: '1. Data Diri Murid' },
-              { id: 'parents', label: '2. Data Orang Tua' },
-              { id: 'school', label: '3. Asal Sekolah' },
-              { id: 'grades', label: '4. Data Nilai' },
-              { id: 'docs', label: '5. Berkas & Bayar Daftar Ulang' },
-            ].map((tab) => (
-              <button
-                key={tab.id}
-                type="button"
-                onClick={() => setActiveTab(tab.id as typeof activeTab)}
-                className={`rounded-lg px-3 py-1.5 text-xs font-semibold ${
-                  activeTab === tab.id
-                    ? 'bg-blue-600 text-white'
-                    : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
-                }`}
-              >
-                {tab.label}
-              </button>
-            ))}
+          <div className="rounded-2xl border border-slate-200/90 bg-white p-5 shadow-xs spmb-card-lift">
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <h2 className="font-pub-heading text-base font-bold text-[#062940]">Jadwal Wawancara</h2>
+                <p className={`mt-0.5 text-[11px] font-semibold ${theme.accentTextClass}`}>
+                  {theme.interviewCardSubtitle}
+                </p>
+              </div>
+              <div className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 ${theme.accentSoftBgClass} ${theme.accentTextClass}`}>
+                <Calendar className="h-4 w-4" aria-hidden="true" />
+              </div>
+            </div>
+            <p className="mt-3 text-sm font-semibold text-slate-800">{formatDateTime(data.interview_schedule_at)}</p>
+            <p className="mt-1.5 inline-flex items-center gap-1.5 text-xs text-slate-500">
+              <MapPin className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+              <span>Lokasi / Tautan: {data.interview_location ?? 'Menunggu informasi panitia'}</span>
+            </p>
           </div>
+        </div>
 
-          <form onSubmit={(e) => handleSubmitReRegistration(e, false)} className="mt-5 space-y-5">
+        {data.selection_notes && (
+          <div className="rounded-2xl border border-slate-200 bg-white p-4 text-sm text-slate-700 shadow-2xs spmb-fade-up">
+            <span className="font-bold text-[#062940]">Catatan Panitia Seleksi:</span> {data.selection_notes}
+          </div>
+        )}
+
+        {/* Hasil Nilai Ujian & Wawancara dari Admin */}
+        {(data.exam_score !== null && data.exam_score !== undefined) ||
+        (data.interview_score !== null && data.interview_score !== undefined) ||
+        (data.final_selection_score !== null && data.final_selection_score !== undefined) ? (
+          <div className={`rounded-2xl border bg-white p-5 sm:p-6 shadow-xs spmb-fade-up spmb-delay-4 ${theme.accentCardBorderClass}`}>
+            <div className="flex items-center gap-2 mb-4">
+              <Award className={`h-5 w-5 ${theme.accentTextClass}`} aria-hidden="true" />
+              <h2 className="font-pub-heading text-base sm:text-lg font-bold text-[#062940]">
+                Hasil Penilaian Seleksi ({theme.shortTitle})
+              </h2>
+            </div>
+            <div className="grid gap-3 sm:grid-cols-2 md:grid-cols-4">
+              <div className="rounded-xl bg-slate-50 border border-slate-200/70 p-3.5 spmb-card-lift">
+                <p className="text-xs text-slate-500">Nilai Ujian</p>
+                <p className="mt-1 text-2xl font-extrabold text-slate-900 tabular-nums">
+                  {data.exam_score !== null && data.exam_score !== undefined ? Number(data.exam_score).toFixed(1) : '-'}
+                </p>
+              </div>
+              <div className="rounded-xl bg-slate-50 border border-slate-200/70 p-3.5 spmb-card-lift">
+                <p className="text-xs text-slate-500">Nilai Wawancara</p>
+                <p className="mt-1 text-2xl font-extrabold text-slate-900 tabular-nums">
+                  {data.interview_score !== null && data.interview_score !== undefined ? Number(data.interview_score).toFixed(1) : '-'}
+                </p>
+              </div>
+              {data.program_test_score !== null && data.program_test_score !== undefined && (
+                <div className={`rounded-xl border p-3.5 spmb-card-lift ${theme.accentCardBorderClass} ${theme.accentSoftBgClass}`}>
+                  <p className={`text-xs font-semibold ${theme.accentTextClass}`}>{theme.programTestLabel}</p>
+                  <p className="mt-1 text-2xl font-extrabold text-[#062940] tabular-nums">
+                    {Number(data.program_test_score).toFixed(1)}
+                  </p>
+                </div>
+              )}
+              <div className={`rounded-xl border p-3.5 spmb-card-lift ${theme.accentCardBorderClass} ${theme.accentSoftBgClass}`}>
+                <p className={`text-xs font-bold ${theme.accentTextClass}`}>Nilai Akhir Seleksi</p>
+                <p className="mt-1 text-2xl font-extrabold text-[#062940] tabular-nums">
+                  {data.final_selection_score !== null && data.final_selection_score !== undefined
+                    ? Number(data.final_selection_score).toFixed(1)
+                    : '-'}
+                </p>
+              </div>
+            </div>
+          </div>
+        ) : null}
+
+        {/* Tahap 3: Form Daftar Ulang & Pengisian Data Lengkap (hanya terbuka bila lulus seleksi) */}
+        {data.can_re_register && !isEnrolled && (
+          <div className="rounded-2xl border border-slate-200/90 bg-white p-6 shadow-xs spmb-fade-up spmb-delay-5">
+            <div className="border-b border-slate-100 pb-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h2 className="font-pub-heading text-lg sm:text-xl font-bold text-[#062940]">
+                  Tahap 3: Daftar Ulang &amp; Pengisian Data Lengkap
+                </h2>
+                <span className={`inline-flex items-center gap-1 rounded-full px-3 py-0.5 text-[11px] font-bold ${theme.accentSoftBgClass} ${theme.accentTextClass}`}>
+                  <FileText className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>Jalur {theme.shortTitle}</span>
+                </span>
+              </div>
+              <p className="mt-1 text-sm text-slate-600">
+                Lengkapi seluruh 5 kategori data di bawah ini dan unggah bukti pembayaran daftar ulang agar data Anda dan orang tua masuk ke database sekolah.
+              </p>
+              {theme.code === 'inklusi' && (
+                <p className="mt-2 rounded-xl border border-emerald-200 bg-emerald-50/80 px-3.5 py-2 text-xs text-emerald-900">
+                  <strong>Catatan Program Inklusi:</strong> Mohon isi kolom <em>Berkebutuhan Khusus</em> &amp; <em>Riwayat Kesehatan</em> pada tab 1 secara rinci agar Guru Pendamping Khusus (GPK) dapat menyiapkan Program Pembelajaran Individual (PPI) dengan optimal.
+                </p>
+              )}
+              {data.status === 'revision' && data.re_registration?.notes && (
+                <div className="mt-3 rounded-xl border border-amber-300 bg-amber-50 p-3 text-xs text-amber-900">
+                  <strong>Perlu Revisi dari Admin:</strong> {data.re_registration.notes}
+                </div>
+              )}
+            </div>
+
+            {/* Navigasi 5 Kategori */}
+            <div className="mt-4 flex flex-wrap gap-2">
+              {[
+                { id: 'personal', label: '1. Data Diri Murid' },
+                { id: 'parents', label: '2. Data Orang Tua' },
+                { id: 'school', label: '3. Asal Sekolah' },
+                { id: 'grades', label: '4. Data Nilai' },
+                { id: 'docs', label: '5. Berkas & Bayar Daftar Ulang' },
+              ].map((tab) => (
+                <button
+                  key={tab.id}
+                  type="button"
+                  onClick={() => setActiveTab(tab.id as typeof activeTab)}
+                  className={`rounded-xl px-3.5 py-2 text-xs font-semibold transition-all ${
+                    activeTab === tab.id
+                      ? theme.tabActiveClass
+                      : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
+                  }`}
+                >
+                  {tab.label}
+                </button>
+              ))}
+            </div>
+
+            <form onSubmit={(e) => handleSubmitReRegistration(e, false)} className="mt-5 space-y-5 spmb-fade-up">
             {activeTab === 'personal' && (
               <div className="grid gap-4 md:grid-cols-2">
                 <div>
@@ -1964,6 +2064,7 @@ export default function StudentPpdbDashboard() {
           </form>
         </div>
       )}
+      </div>
     </div>
   );
 }

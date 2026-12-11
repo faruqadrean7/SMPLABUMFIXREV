@@ -208,3 +208,86 @@
     box-shadow: none;
   }
 }
+
+/* ============================================================
+   SPMB Applicant Dashboard — program-aware motion & hover polish
+   All motion is disabled under prefers-reduced-motion.
+   ============================================================ */
+@keyframes spmb-fade-up {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes spmb-float-slow {
+  0%, 100% {
+    transform: translateY(0px) rotate(0deg);
+  }
+  50% {
+    transform: translateY(-7px) rotate(1.5deg);
+  }
+}
+
+@keyframes spmb-pulse-ring {
+  0% {
+    transform: scale(0.95);
+    box-shadow: 0 0 0 0 rgba(59, 130, 246, 0.45);
+  }
+  70% {
+    transform: scale(1);
+    box-shadow: 0 0 0 8px rgba(59, 130, 246, 0);
+  }
+  100% {
+    transform: scale(0.95);
+    box-shadow: 0 0 0 0 rgba(59, 130, 246, 0);
+  }
+}
+
+.spmb-fade-up {
+  animation: spmb-fade-up 0.45s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.spmb-delay-1 { animation-delay: 0.06s; }
+.spmb-delay-2 { animation-delay: 0.12s; }
+.spmb-delay-3 { animation-delay: 0.18s; }
+.spmb-delay-4 { animation-delay: 0.24s; }
+.spmb-delay-5 { animation-delay: 0.30s; }
+
+.spmb-float-slow {
+  animation: spmb-float-slow 5s ease-in-out infinite;
+}
+
+.spmb-pulse-ring {
+  animation: spmb-pulse-ring 2.2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+}
+
+.spmb-card-lift {
+  transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 0.22s cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 0.22s ease;
+}
+
+.spmb-card-lift:hover {
+  transform: translateY(-3px);
+  box-shadow: 0 12px 26px -12px rgba(6, 41, 64, 0.18);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .spmb-fade-up,
+  .spmb-float-slow,
+  .spmb-pulse-ring {
+    animation: none !important;
+  }
+  .spmb-card-lift {
+    transition: none;
+  }
+  .spmb-card-lift:hover {
+    transform: none;
+    box-shadow: none;
+  }
+}
