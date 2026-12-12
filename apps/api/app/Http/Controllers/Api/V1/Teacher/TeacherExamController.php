@@ -46,24 +46,55 @@ class TeacherExamController extends Controller
             return $this->errorResponse('Akses ditolak: Profil guru tidak ditemukan.', 'FORBIDDEN', 403);
         }
 
-        $exams = Exam::with(['subject', 'rooms'])
+        $user = $request->user();
+        $taughtSubjectIds = TeachingAssignment::where('teacher_id', $teacher->id)
+            ->pluck('subject_id')
+            ->unique()
+            ->all();
+
+        $exams = Exam::with([
+            'subject',
+            'rooms',
+            'participants.student.activeClasses',
+        ])
             ->withCount('questions')
-            ->where('created_by', $request->user()->id)
+            ->where(function ($q) use ($user, $taughtSubjectIds) {
+                $q->where('created_by', $user->id)
+                    ->orWhereHas('rooms', fn ($rq) => $rq->where('proctor_id', $user->id));
+
+                if (! empty($taughtSubjectIds)) {
+                    $q->orWhereIn('subject_id', $taughtSubjectIds);
+                }
+            })
+            ->when(! $user->hasRole('super_admin'), function ($q) use ($user) {
+                if (! empty($user->school_id)) {
+                    $q->where(fn ($sq) => $sq->where('school_id', $user->school_id)->orWhereNull('school_id'));
+                }
+            })
             ->latest()
             ->get();
 
-        $data = $exams->map(fn (Exam $e) => [
-            'id' => $e->id,
-            'title' => $e->title,
-            'subjectName' => $e->subject?->name ?? 'Mata Pelajaran',
-            'classNames' => [],
-            'durationMinutes' => $e->duration_min ?? 60,
-            'totalQuestions' => (int) ($e->questions_count ?? 0),
-            'startTime' => $e->start_at?->toISOString() ?? now()->toISOString(),
-            'endTime' => $e->end_at?->toISOString() ?? now()->addHours(2)->toISOString(),
-            'isProctor' => $e->rooms->contains(fn ($r) => $r->proctor_id === $request->user()->id),
-            'status' => $e->status ?? 'scheduled',
-        ]);
+        $data = $exams->map(function (Exam $e) use ($user) {
+            $classNames = $e->participants
+                ->flatMap(fn (ExamParticipant $p) => $p->student?->activeClasses?->pluck('name') ?? collect())
+                ->filter()
+                ->unique()
+                ->values()
+                ->all();
+
+            return [
+                'id' => $e->id,
+                'title' => $e->title,
+                'subjectName' => $e->subject?->name ?? 'Mata Pelajaran',
+                'classNames' => $classNames,
+                'durationMinutes' => $e->duration_min ?? 60,
+                'totalQuestions' => (int) ($e->questions_count ?? 0),
+                'startTime' => $e->start_at?->toISOString() ?? now()->toISOString(),
+                'endTime' => $e->end_at?->toISOString() ?? now()->addHours(2)->toISOString(),
+                'isProctor' => $e->rooms->contains(fn ($r) => $r->proctor_id === $user->id),
+                'status' => $e->status ?? 'scheduled',
+            ];
+        });
 
         return $this->successResponse($data);
     }

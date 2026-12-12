@@ -96,6 +96,7 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::get('/assignments', [TeacherLmsController::class, 'assignments']);
         Route::post('/assignments', [TeacherLmsController::class, 'storeAssignment']);
         Route::get('/assignments/{id}', [TeacherLmsController::class, 'showAssignment']);
+        Route::patch('/assignments/{id}/lock', [TeacherLmsController::class, 'toggleAssignmentLock']);
         Route::get('/assignments/{id}/submissions', [TeacherLmsController::class, 'submissions']);
         Route::post('/submissions/{id}/grade', [TeacherLmsController::class, 'gradeSubmission']);
         // Pemilih periode penilaian (dipakai halaman penilaian tugas)

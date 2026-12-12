@@ -18,7 +18,8 @@ import {
   X
 } from 'lucide-react';
 import { StudentTaskItem } from '@/types/student';
-import { useStudentTasks, useSubmitTask, useTeachingMaterials } from '@/lib/use-student-data';
+import { useStudentTasks, useSubmitTask, useTeachingMaterials, TeachingMaterialItem } from '@/lib/use-student-data';
+import { academicApi } from '@/features/academic/academic-api';
 import { TaskListSkeleton } from '@/components/ui/student-skeletons';
 import { EmptyState } from '@/components/ui/empty-state';
 import { StudentError } from '@/features/portal/mascot/student-states';
@@ -54,6 +55,31 @@ export default function StudentTugasPage() {
 
   // Detail feedback modal state
   const [feedbackTask, setFeedbackTask] = useState<StudentTaskItem | null>(null);
+  const [downloadingMaterialId, setDownloadingMaterialId] = useState<string | null>(null);
+
+  const handleDownloadMaterial = async (mat: TeachingMaterialItem) => {
+    if (mat.file?.url) {
+      window.open(mat.file.url, '_blank', 'noopener,noreferrer');
+      return;
+    }
+    if (!mat.file?.id) {
+      toast.info(`Materi "${mat.title}" belum memiliki berkas PDF terlampir.`, 'Informasi Berkas');
+      return;
+    }
+    setDownloadingMaterialId(mat.id);
+    try {
+      const res = await academicApi.getFileUrl(mat.file.id);
+      if (res?.url) {
+        window.open(res.url, '_blank', 'noopener,noreferrer');
+      } else {
+        toast.error('Tautan unduhan modul ajar tidak tersedia.', 'Gagal Mengunduh');
+      }
+    } catch {
+      toast.error('Gagal mengambil tautan unduhan modul ajar.', 'Gagal Mengunduh');
+    } finally {
+      setDownloadingMaterialId(null);
+    }
+  };
 
   const allTasks: StudentTaskItem[] = apiTasks
     ? apiTasks.map((t) => ({
@@ -378,24 +404,22 @@ export default function StudentTugasPage() {
 
                   <div className="pt-3 border-t border-slate-100 flex items-center justify-between text-xs">
                     <span className="text-slate-500 font-medium truncate max-w-35">
-                      {mat.file?.url ? mat.file.url.split('/').pop() : 'Dokumen PDF'}
+                      {mat.file?.object_key
+                        ? mat.file.object_key.split('/').pop()
+                        : mat.file?.url
+                          ? mat.file.url.split('/').pop()
+                          : 'Dokumen PDF'}
                     </span>
 
-                    <a
-                      href={mat.file?.url || '#'}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      onClick={(e) => {
-                        if (!mat.file?.url) {
-                          e.preventDefault();
-                          toast.info(`Materi "${mat.title}" siap diunduh saat sesi tatap muka KBM.`, 'Informasi Berkas');
-                        }
-                      }}
-                      className="px-3 py-1.5 rounded-lg bg-blue-900 hover:bg-blue-950 text-white font-bold text-xs flex items-center gap-1.5 transition-colors cursor-pointer shadow-xs"
+                    <button
+                      type="button"
+                      disabled={downloadingMaterialId === mat.id}
+                      onClick={() => handleDownloadMaterial(mat)}
+                      className="px-3 py-1.5 rounded-lg bg-blue-900 hover:bg-blue-950 text-white font-bold text-xs flex items-center gap-1.5 transition-colors cursor-pointer shadow-xs disabled:opacity-60"
                     >
                       <Download className="w-3.5 h-3.5" />
-                      <span>Unduh PDF</span>
-                    </a>
+                      <span>{downloadingMaterialId === mat.id ? 'Menyiapkan...' : 'Unduh PDF'}</span>
+                    </button>
                   </div>
                 </div>
               ))}

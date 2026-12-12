@@ -118,6 +118,7 @@ Route::middleware('auth:sanctum')->group(function () {
     // Harus di atas /assignments/{id} agar tidak tertangkap sebagai ID.
     Route::get('/assignments/without-grade-component', [AssignmentController::class, 'withoutGradeComponent']);
     Route::post('/assignments/{id}/link-grade-component', [AssignmentController::class, 'linkGradeComponent']);
+    Route::patch('/assignments/{id}/lock', [AssignmentController::class, 'toggleLock']);
     Route::get('/assignments/{id}', [AssignmentController::class, 'show']);
     Route::put('/assignments/{id}', [AssignmentController::class, 'update']);
     Route::delete('/assignments/{id}', [AssignmentController::class, 'destroy']);

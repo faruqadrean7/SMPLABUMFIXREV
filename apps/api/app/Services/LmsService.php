@@ -706,6 +706,10 @@ class LmsService
         $this->assertLearningRecordSchoolScope($currentUser, $assignment->class, $assignment->subject);
         $this->assertSameSchool($currentUser, $student->school_id);
 
+        if ($assignment->is_locked) {
+            throw new HttpException(422, 'Pengumpulan tugas ini telah dikunci oleh guru.');
+        }
+
         // Verifikasi siswa benar-benar terdaftar aktif di kelas tugas ini
         $isEnrolled = ClassStudent::where('class_id', $assignment->class_id)
             ->where('student_id', $student->id)
@@ -939,6 +943,43 @@ class LmsService
             );
 
             return $submission->load(['assignment', 'student', 'file']);
+        });
+    }
+
+    /**
+     * BE-ACD-07: Kunci atau buka kunci pengumpulan tugas kelas oleh guru/admin.
+     */
+    public function toggleAssignmentLock(string $assignmentId, ?bool $isLocked, Request $request): Assignment
+    {
+        /** @var User $currentUser */
+        $currentUser = $request->user();
+        $assignment = Assignment::with(['class:id,school_id', 'subject:id,school_id', 'teacher:id,school_id'])->findOrFail($assignmentId);
+        $this->assertLearningRecordSchoolScope($currentUser, $assignment->class, $assignment->subject, $assignment->teacher);
+
+        $teacher = Teacher::where('user_id', $currentUser->id)->first();
+        $isAdmin = $this->checkIsAdmin($currentUser);
+
+        if (! $isAdmin && (! $teacher || $teacher->id !== $assignment->teacher_id)) {
+            throw new HttpException(403, 'Hanya guru pemilik tugas atau admin yang dapat mengunci atau membuka tugas ini.');
+        }
+
+        return DB::transaction(function () use ($assignment, $isLocked, $currentUser, $request) {
+            $oldLocked = (bool) $assignment->is_locked;
+            $nextLocked = $isLocked ?? ! $oldLocked;
+            $assignment->is_locked = $nextLocked;
+            $assignment->save();
+
+            $this->logAudit(
+                $currentUser->id,
+                $nextLocked ? 'assignment.locked' : 'assignment.unlocked',
+                'Assignment',
+                $assignment->id,
+                ['is_locked' => $oldLocked],
+                ['is_locked' => $nextLocked],
+                $request
+            );
+
+            return $assignment->fresh(['class', 'subject', 'gradeComponent']);
         });
     }
 

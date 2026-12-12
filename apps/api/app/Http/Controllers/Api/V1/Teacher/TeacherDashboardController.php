@@ -3,11 +3,15 @@
 namespace App\Http\Controllers\Api\V1\Teacher;
 
 use App\Http\Controllers\Controller;
+use App\Models\Attendance;
 use App\Models\Schedule;
 use App\Models\SchoolClass;
+use App\Models\Semester;
 use App\Models\Student;
+use App\Models\StudentPoint;
 use App\Models\Subject;
 use App\Models\TeachingAssignment;
+use App\Services\Academic\AttendanceAggregator;
 use App\Traits\ApiResponse;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -124,19 +128,68 @@ class TeacherDashboardController extends Controller
             return $this->errorResponse('Akses ditolak: Anda tidak ditugaskan di kelas ini.', 'FORBIDDEN', 403);
         }
 
-        $schoolClass = SchoolClass::with('students')->find($classId);
+        $schoolClass = SchoolClass::with(['students.photoFile', 'students.guardians', 'academicYear'])->find($classId);
         if (! $schoolClass) {
             return $this->errorResponse('Kelas tidak ditemukan.', 'NOT_FOUND', 404);
         }
 
-        $data = $schoolClass->students->map(function (Student $s) use ($schoolClass) {
+        $studentIds = $schoolClass->students->pluck('id')->all();
+        $attendancesByStudent = collect();
+        $pointsByStudent = collect();
+
+        if (! empty($studentIds)) {
+            $activeSemester = Semester::where('academic_year_id', $schoolClass->academic_year_id)
+                ->where('is_active', true)
+                ->first()
+                ?? Semester::where('is_active', true)->first();
+
+            $attQuery = Attendance::whereIn('student_id', $studentIds);
+            if ($activeSemester?->start_date && $activeSemester?->end_date) {
+                $attQuery->whereBetween('att_date', [$activeSemester->start_date, $activeSemester->end_date]);
+            }
+            $attendancesByStudent = $attQuery->get()->groupBy('student_id');
+
+            $pointsByStudent = StudentPoint::with('pointType')
+                ->whereIn('student_id', $studentIds)
+                ->get()
+                ->groupBy('student_id');
+        }
+
+        $aggregator = app(AttendanceAggregator::class);
+
+        $data = $schoolClass->students->map(function (Student $s) use ($schoolClass, $attendancesByStudent, $pointsByStudent, $aggregator) {
             $program = $this->resolveStudentProgram($s, $schoolClass);
+
+            $primaryGuardian = $s->guardians
+                ->sortByDesc(fn ($g) => (bool) ($g->pivot?->is_primary ?? false))
+                ->first();
+            $parentName = $primaryGuardian?->full_name ?: null;
+            $parentPhone = $primaryGuardian
+                ? ($primaryGuardian->whatsapp_number ?: ($primaryGuardian->phone && $primaryGuardian->phone !== '-' ? $primaryGuardian->phone : null))
+                : null;
+
+            $attSummary = $aggregator->summarizeDaily($attendancesByStudent->get($s->id, collect()), 1);
+            $attendanceRate = $attSummary['total_recorded'] > 0 ? (float) $attSummary['percentage'] : null;
+
+            $studentPoints = $pointsByStudent->get($s->id, collect());
+            $totalPoints = $studentPoints->sum(function (StudentPoint $sp) {
+                $pts = (int) ($sp->pointType?->points ?? 0);
+                $kind = strtolower((string) ($sp->pointType?->kind ?? ''));
+
+                return $kind === 'pelanggaran' ? -abs($pts) : abs($pts);
+            });
 
             return [
                 'studentId' => $s->id,
                 'studentName' => $s->full_name,
                 'nisn' => $s->nisn ?? '',
                 'nis' => $s->nis ?? '',
+                'gender' => $s->gender === 'P' ? 'P' : 'L',
+                'avatar_url' => $s->photoFile?->url,
+                'parentName' => $parentName,
+                'parentPhone' => $parentPhone,
+                'attendanceRate' => $attendanceRate,
+                'totalPoints' => (int) $totalPoints,
                 'programType' => $program['type'],
                 'programLabel' => $program['label'],
                 'status' => 'present',

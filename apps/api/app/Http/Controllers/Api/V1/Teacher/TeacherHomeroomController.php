@@ -156,6 +156,7 @@ class TeacherHomeroomController extends Controller
             'className' => $homeroomClass->name,
             'totalStudents' => $studentCount,
             'academicYear' => $homeroomClass->academicYear?->name ?? '2026/2027',
+            'semester_id' => $activeSemester?->id,
             'semester' => $activeSemester?->name ?? 'Semester Aktif',
             'attendanceRecap' => [
                 'averageRate' => $averageClassAttendance,

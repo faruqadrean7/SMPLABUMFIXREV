@@ -335,7 +335,7 @@ export default function TeacherExamsPage() {
                         {ex.title}
                       </CardTitle>
                       <CardDescription className="text-xs text-slate-500 mt-0.5">
-                        Sasaran: {ex.classNames.join(', ')}
+                        Sasaran: {ex.classNames && ex.classNames.length > 0 ? ex.classNames.join(', ') : ex.subjectName}
                       </CardDescription>
                     </CardHeader>
 
@@ -360,9 +360,12 @@ export default function TeacherExamsPage() {
                       Status: <strong className="text-brand-blue capitalize">{ex.status}</strong>
                     </span>
                     {ex.isProctor && (
-                      <Badge className="bg-brand-blue text-white font-bold text-[11px] py-1 px-3">
-                        Buka Ruang Pengawas di Lab
-                      </Badge>
+                      <Link
+                        href={`/admin/cbt/monitor?exam_id=${ex.id}`}
+                        className="inline-flex items-center rounded-md bg-brand-blue text-white font-bold text-[11px] py-1 px-3 hover:bg-brand-blue/90 transition-colors"
+                      >
+                        Buka Ruang Pengawas
+                      </Link>
                     )}
                   </div>
                 </Card>

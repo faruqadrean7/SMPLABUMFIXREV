@@ -22,6 +22,7 @@ class Assignment extends Model
         'due_at',
         'max_score',
         'grade_component_id',
+        'is_locked',
     ];
 
     protected function casts(): array
@@ -29,6 +30,7 @@ class Assignment extends Model
         return [
             'due_at' => 'datetime',
             'max_score' => 'decimal:2',
+            'is_locked' => 'boolean',
         ];
     }
 

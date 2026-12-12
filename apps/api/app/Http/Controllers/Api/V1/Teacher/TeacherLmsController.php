@@ -8,6 +8,7 @@ use App\Models\AssignmentSubmission;
 use App\Models\File;
 use App\Models\GradeComponent;
 use App\Models\GradePeriod;
+use App\Models\SchoolClass;
 use App\Models\Semester;
 use App\Models\TeachingMaterial;
 use App\Models\User;
@@ -68,7 +69,18 @@ class TeacherLmsController extends Controller
         $subjectId = $input['subject_id'] ?? $input['subjectId'] ?? null;
         $description = (string) ($input['description'] ?? '');
         $fileId = $input['file_id'] ?? $input['fileId'] ?? null;
-        $materialType = (string) ($input['material_type'] ?? $input['category'] ?? $input['materialType'] ?? 'modul_ajar');
+        $rawType = strtolower(trim((string) ($input['material_type'] ?? $input['category'] ?? $input['materialType'] ?? 'modul')));
+        $materialType = match ($rawType) {
+            'atp' => 'ATP',
+            'p5' => 'P5',
+            'silabus', 'slide_tayang' => 'silabus',
+            default => 'modul',
+        };
+        $classId = $input['class_id'] ?? $input['classId'] ?? null;
+        $gradeLevelId = $input['grade_level_id'] ?? $input['gradeLevelId'] ?? null;
+        if (! $gradeLevelId && $classId && Str::isUuid((string) $classId)) {
+            $gradeLevelId = SchoolClass::find($classId)?->grade_level_id;
+        }
         $rawVersion = trim((string) ($input['version'] ?? '1'));
         $numericVersion = preg_match('/\d+/', $rawVersion, $vm) === 1 ? max(1, (int) $vm[0]) : 1;
 
@@ -145,6 +157,7 @@ class TeacherLmsController extends Controller
         $material = TeachingMaterial::create([
             'title' => $title,
             'subject_id' => $subjectId,
+            'grade_level_id' => $gradeLevelId,
             'uploaded_by' => $user->id,
             'file_id' => $fileId,
             'material_type' => $materialType,
@@ -184,6 +197,8 @@ class TeacherLmsController extends Controller
             'className' => $a->class?->name ?? 'Kelas',
             'dueDate' => $a->due_at?->toISOString() ?? now()->addDays(7)->toISOString(),
             'due_at' => $a->due_at?->toISOString() ?? now()->addDays(7)->toISOString(),
+            'max_score' => (float) ($a->max_score ?? 100),
+            'is_locked' => (bool) $a->is_locked,
             'totalStudents' => $a->class?->students_count ?? 0,
             'submittedCount' => $a->submissions_count,
             'gradedCount' => $a->graded_count,
@@ -248,6 +263,8 @@ class TeacherLmsController extends Controller
             }
         }
 
+        $isLocked = (bool) ($input['is_locked'] ?? $input['lockAfterDue'] ?? false);
+
         $assignment = Assignment::create([
             'teacher_id' => $teacher->id,
             'class_id' => $classId,
@@ -257,6 +274,7 @@ class TeacherLmsController extends Controller
             'due_at' => $dueAt,
             'max_score' => $maxScore,
             'grade_component_id' => $gradeComponentId,
+            'is_locked' => $isLocked,
         ]);
 
         $assignment->load(['class', 'subject', 'gradeComponent']);
@@ -273,6 +291,7 @@ class TeacherLmsController extends Controller
             'dueDate' => $assignment->due_at?->toISOString() ?? now()->addDays(7)->toISOString(),
             'due_at' => $assignment->due_at?->toISOString() ?? now()->addDays(7)->toISOString(),
             'max_score' => (float) ($assignment->max_score ?? 100),
+            'is_locked' => (bool) $assignment->is_locked,
             'totalStudents' => $assignment->class?->students()->count() ?? 0,
             'submittedCount' => 0,
             'gradedCount' => 0,
@@ -487,6 +506,7 @@ class TeacherLmsController extends Controller
             'dueDate' => $assignment->due_at?->toISOString() ?? now()->addDays(7)->toISOString(),
             'due_at' => $assignment->due_at?->toISOString() ?? now()->addDays(7)->toISOString(),
             'max_score' => (float) ($assignment->max_score ?? 100),
+            'is_locked' => (bool) $assignment->is_locked,
             'totalStudents' => $assignment->class?->students_count ?? 0,
             'submittedCount' => $assignment->submissions_count,
             'gradedCount' => $assignment->graded_count,
@@ -498,12 +518,65 @@ class TeacherLmsController extends Controller
     }
 
     /**
+     * PATCH /api/v1/me/teacher/assignments/{id}/lock
+     */
+    public function toggleAssignmentLock(Request $request, string $id): JsonResponse
+    {
+        $teacher = $this->getTeacher($request);
+        if (! $teacher) {
+            return $this->errorResponse('Akses ditolak: Profil guru tidak ditemukan.', 'FORBIDDEN', 403);
+        }
+
+        if (! Str::isUuid($id)) {
+            return $this->errorResponse('Format ID tugas tidak valid.', 'VALIDATION_ERROR', 422);
+        }
+
+        $validated = $request->validate([
+            'is_locked' => 'nullable|boolean',
+        ]);
+
+        try {
+            $assignment = app(LmsService::class)->toggleAssignmentLock(
+                $id,
+                array_key_exists('is_locked', $validated) ? (bool) $validated['is_locked'] : null,
+                $request
+            );
+
+            return $this->successResponse([
+                'id' => $assignment->id,
+                'is_locked' => (bool) $assignment->is_locked,
+                'message' => $assignment->is_locked
+                    ? 'Pengumpulan tugas berhasil dikunci.'
+                    : 'Pengumpulan tugas berhasil dibuka kembali.',
+            ]);
+        } catch (HttpException $e) {
+            return $this->errorResponse(
+                $e->getMessage(),
+                $e->getStatusCode() === 403 ? 'FORBIDDEN' : 'BUSINESS_RULE_VIOLATION',
+                $e->getStatusCode()
+            );
+        }
+    }
+
+    /**
      * Format DTO materi ajar yang selaras antara web portal guru dan mobile/admin.
      */
     protected function formatMaterialPayload(TeachingMaterial $m, ?User $user): array
     {
         $downloadUrl = $m->file ? $this->resolveFileDownloadUrl($m->file, $user) : null;
         $createdIso = $m->created_at?->toISOString() ?? now()->toISOString();
+        $canonicalType = match (strtolower((string) ($m->material_type ?? 'modul'))) {
+            'atp' => 'ATP',
+            'p5' => 'P5',
+            'silabus', 'slide_tayang' => 'silabus',
+            default => 'modul',
+        };
+        $legacyCategory = match ($canonicalType) {
+            'ATP' => 'atp',
+            'P5' => 'p5',
+            'silabus' => 'slide_tayang',
+            default => 'modul_ajar',
+        };
 
         return [
             'id' => $m->id,
@@ -516,11 +589,16 @@ class TeacherLmsController extends Controller
                 'name' => $m->subject->name,
                 'code' => $m->subject->code,
             ] : null,
+            'grade_level_id' => $m->grade_level_id,
+            'gradeLevel' => $m->gradeLevel ? [
+                'id' => $m->gradeLevel->id,
+                'name' => $m->gradeLevel->name,
+            ] : null,
             'class_id' => '',
             'classIds' => [],
             'classNames' => [],
-            'category' => $m->material_type ?? 'modul_ajar',
-            'material_type' => $m->material_type ?? 'modul_ajar',
+            'category' => $legacyCategory,
+            'material_type' => $canonicalType,
             'version' => 'v'.($m->version ?? 1).'.0',
             'file_id' => $m->file_id,
             'fileUrl' => $downloadUrl,

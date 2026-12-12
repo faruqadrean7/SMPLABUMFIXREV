@@ -143,14 +143,14 @@ class ReportCardService
 
         $students = collect();
         if (! empty($data['student_id'])) {
-            $student = Student::with('activeClasses')->findOrFail($data['student_id']);
+            $student = Student::with('activeClasses.homeroomTeacher')->findOrFail($data['student_id']);
             $students->push($student);
         } elseif (! empty($data['class_id'])) {
             $studentIds = ClassStudent::where('class_id', $data['class_id'])
                 ->whereNull('left_at')
                 ->pluck('student_id');
 
-            $students = Student::with('activeClasses')
+            $students = Student::with('activeClasses.homeroomTeacher')
                 ->whereIn('id', $studentIds)
                 ->get();
         }
@@ -312,8 +312,10 @@ class ReportCardService
         } elseif ($student->relationLoaded('classes')) {
             $activeClass = $student->classes->first(fn ($c) => $c->pivot?->left_at === null);
         } else {
-            $activeClass = $student->activeClasses()->first();
+            $activeClass = $student->activeClasses()->with('homeroomTeacher')->first();
         }
+        $activeClass?->loadMissing('homeroomTeacher');
+        $homeroomTeacher = $activeClass?->homeroomTeacher;
 
         // 1. Identitas Siswa & Rombel
         $studentData = [
@@ -324,6 +326,8 @@ class ReportCardService
             'gender' => $student->gender,
             'class_id' => $activeClass?->id,
             'class_name' => $activeClass?->name ?? 'Belum ada kelas',
+            'homeroom_teacher_name' => $homeroomTeacher?->full_name,
+            'homeroom_teacher_nip' => $homeroomTeacher?->nip,
         ];
 
         // 2. Metadata Semester & Tahun Ajaran
@@ -517,7 +521,12 @@ class ReportCardService
             'subjects' => $subjectsSummary,
             'attendance' => $attendanceSnapshot,
             'extracurriculars' => $extracurriculars,
+            'character_dimensions' => is_array($latestCharNote?->scale_data) ? $latestCharNote->scale_data : [],
             'homeroom_note' => $homeroomNote,
+            'homeroom_teacher' => [
+                'name' => $homeroomTeacher?->full_name,
+                'nip' => $homeroomTeacher?->nip,
+            ],
             'generated_at' => now()->toIso8601String(),
         ];
 

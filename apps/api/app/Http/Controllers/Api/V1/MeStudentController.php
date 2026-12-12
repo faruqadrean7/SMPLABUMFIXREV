@@ -462,12 +462,11 @@ class MeStudentController extends Controller
                 ->mapWithKeys(fn ($ta) => [$ta->subject_id => $ta->teacher?->full_name])
             : collect();
 
-        $kktp = 75.0;
-
         $result = [];
         foreach ($grades as $subjectId => $items) {
             $first = $items->first();
             $subject = $first?->component?->subject;
+            $kktp = (float) ($subject?->kktp ?? 75.0);
 
             $byCode = [];
             $weighted = 0.0;
@@ -557,7 +556,7 @@ class MeStudentController extends Controller
             $showResultMode = $exam?->show_result_mode ?? 'after_release';
             $canShowScore = false;
             if ($session && $session->status === 'selesai' && $session->score !== null) {
-                if ($showResultMode === 'immediate') {
+                if ($showResultMode === 'after_submit' || $showResultMode === 'immediate') {
                     $canShowScore = true;
                 } elseif ($showResultMode === 'after_release' && in_array($exam?->status, ['selesai', 'arsip'], true)) {
                     $canShowScore = true;
@@ -627,6 +626,7 @@ class MeStudentController extends Controller
                 'description' => $a->description ?? '',
                 'teacherName' => $a->teacher?->full_name ?? 'Guru Pengampu',
                 'maxScore' => (float) ($a->max_score ?? 100),
+                'is_locked' => (bool) $a->is_locked,
                 'score' => $sub?->score !== null ? (float) $sub->score : null,
                 'teacherFeedback' => $sub?->feedback,
                 'submission' => $sub ? [

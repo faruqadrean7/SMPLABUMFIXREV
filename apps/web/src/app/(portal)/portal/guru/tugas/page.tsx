@@ -110,18 +110,33 @@ export default function GuruTugasPage() {
 
   const belumTertaut = assignments.filter((a) => !a.grade_component_id);
 
-  // Toggle lock state
-  const handleToggleLock = (id: string, currentLock: boolean) => {
-    const item = assignments.find(a => a.id === id);
-    if (item) {
-      item.is_locked = !currentLock;
-      queryClient.setQueryData(['assignments'], [...assignments]);
+  // Toggle lock state (persisten di backend)
+  const toggleLockMutation = useMutation({
+    mutationFn: ({ id, isLocked }: { id: string; isLocked: boolean }) =>
+      lmsApi.toggleAssignmentLock(id, isLocked),
+    onSuccess: (res, vars) => {
+      queryClient.invalidateQueries({ queryKey: ['assignments'] });
+      const title = assignments.find((a) => a.id === vars.id)?.title ?? 'Tugas';
       toast.success(
-        item.is_locked 
-          ? `Tugas "${item.title}" berhasil DIKUNCI. Siswa tidak dapat mengumpulkan lagi.`
-          : `Tugas "${item.title}" DIBUKA kembali untuk pengumpulan siswa.`
+        res?.message ||
+          (vars.isLocked
+            ? `Tugas "${title}" berhasil DIKUNCI. Siswa tidak dapat mengumpulkan lagi.`
+            : `Tugas "${title}" DIBUKA kembali untuk pengumpulan siswa.`)
       );
-    }
+    },
+    onError: (err: any) => {
+      const msg =
+        err?.response?.data?.error?.message ||
+        err?.response?.data?.message ||
+        err?.message ||
+        'Gagal mengubah status kunci tugas.';
+      toast.error(msg);
+    },
+  });
+
+  const handleToggleLock = (id: string, currentLock: boolean) => {
+    if (toggleLockMutation.isPending) return;
+    toggleLockMutation.mutate({ id, isLocked: !currentLock });
   };
 
   // Export CSV
@@ -131,11 +146,11 @@ export default function GuruTugasPage() {
       ...assignments.map(a => [
         a.id,
         `"${a.title}"`,
-        a.subject?.name || 'Informatika',
+        a.subject?.name || a.subjectName || '-',
         `"${a.grade_component_name || '-'}"`,
         a.due_at,
         a.submissions_count || 0,
-        a.total_students || 32,
+        a.total_students || 0,
         a.is_locked ? 'Terkunci' : 'Aktif'
       ])
     ];
@@ -226,8 +241,8 @@ export default function GuruTugasPage() {
   // Calculations for stats
   const totalActive = assignments.filter(a => new Date(a.due_at).getTime() >= Date.now() && !a.is_locked).length;
   const totalSubmissions = assignments.reduce((acc, curr) => acc + (curr.submissions_count || 0), 0);
-  const totalExpected = assignments.reduce((acc, curr) => acc + (curr.total_students || 32), 0);
-  const complianceRate = totalExpected > 0 ? Math.round((totalSubmissions / totalExpected) * 100) : 92;
+  const totalExpected = assignments.reduce((acc, curr) => acc + (curr.total_students || 0), 0);
+  const complianceRate = totalExpected > 0 ? Math.round((totalSubmissions / totalExpected) * 100) : 0;
   const needsGrading = assignments.reduce((acc, curr) => acc + Math.max(0, (curr.submissions_count || 0) - (curr.reviewed_count || 0)), 0);
 
   return (

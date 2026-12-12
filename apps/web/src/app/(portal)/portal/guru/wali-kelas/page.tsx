@@ -10,6 +10,7 @@ import {
   useRecordStudentPoint,
   useCreateCounselingReferral,
 } from '@/features/portal/guru';
+import { academicApi } from '@/features/academic/academic-api';
 import { HomeroomRosterTab } from '@/features/portal/guru/homeroom-roster-tab';
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
@@ -118,14 +119,26 @@ export default function TeacherHomeroomPage() {
     );
   }
 
-  const handleRequestApproval = () => {
+  const handleRequestApproval = async () => {
+    if (!homeroom?.classId || !homeroom?.semester_id) {
+      setFeedback('Data rombel atau semester aktif belum tersedia untuk pengajuan e-rapor.');
+      return;
+    }
     setIsSubmittingApproval(true);
-    setTimeout(() => {
-      setIsReportLocked(true);
-      setIsSubmittingApproval(false);
-      setFeedback('E-Rapor kelas binaan berhasil diajukan untuk verifikasi dan persetujuan Kepala Sekolah.');
+    try {
+      await academicApi.generateReportCards({
+        class_id: homeroom.classId,
+        semester_id: homeroom.semester_id,
+        status: 'draft',
+      });
+      setFeedback('Draf E-Rapor kelas binaan berhasil digenerate dan siap diverifikasi/diterbitkan.');
       setTimeout(() => setFeedback(null), 5000);
-    }, 1000);
+    } catch (err: any) {
+      const msg = err?.response?.data?.message || err?.message || 'Gagal menyiapkan E-Rapor kelas binaan.';
+      setFeedback(msg);
+    } finally {
+      setIsSubmittingApproval(false);
+    }
   };
 
   const openDecisionModal = (leaveId: string, decision: 'approved' | 'rejected') => {
@@ -250,7 +263,7 @@ export default function TeacherHomeroomPage() {
           </div>
           <h1 className="text-2xl font-black text-slate-900 tracking-tight flex items-center gap-2">
             <ShieldCheck className="h-6 w-6 text-brand-blue" />
-            <span>Manajemen Wali Kelas ({homeroom?.className || '7-A Unggulan'})</span>
+            <span>Manajemen Wali Kelas ({homeroom?.className || '-'})</span>
           </h1>
           <p className="text-xs sm:text-sm text-slate-500 mt-1">
             Monitoring kehadiran, verifikasi surat izin siswa, pembinaan karakter, dan pengesahan e-rapor.
@@ -354,7 +367,7 @@ export default function TeacherHomeroomPage() {
                   <CardHeader className="pb-1 pt-4">
                     <CardDescription className="text-xs font-medium">Siswa Perwalian</CardDescription>
                     <CardTitle className="text-2xl font-black text-slate-900">
-                      {homeroom?.totalStudents || 32} <span className="text-xs font-normal text-slate-500">anak</span>
+                      {homeroom?.totalStudents ?? 0} <span className="text-xs font-normal text-slate-500">anak</span>
                     </CardTitle>
                   </CardHeader>
                   <CardContent className="pt-0 text-[11px] text-slate-500">
@@ -366,7 +379,7 @@ export default function TeacherHomeroomPage() {
                   <CardHeader className="pb-1 pt-4">
                     <CardDescription className="text-xs font-medium">Presensi Kelas Rata-Rata</CardDescription>
                     <CardTitle className="text-2xl font-black text-status-success">
-                      {homeroom?.attendanceRecap.averageRate || 97.4}%
+                      {homeroom?.attendanceRecap?.averageRate ?? 0}%
                     </CardTitle>
                   </CardHeader>
                   <CardContent className="pt-0 text-[11px] text-slate-500">

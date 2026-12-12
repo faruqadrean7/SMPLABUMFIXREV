@@ -31,8 +31,8 @@ interface StudentDetailedProfile {
   name: string;
   gender: 'L' | 'P';
   parentName: string;
-  parentPhone: string;
-  attendanceRate: number;
+  parentPhone: string | null;
+  attendanceRate: number | null;
   totalPoints: number;
   status: 'aktif' | 'mutasi' | 'alumni';
   avatar_url?: string;
@@ -104,17 +104,17 @@ export default function DirektoriSiswaPage() {
   const [referralNotes, setReferralNotes] = useState<string>('');
   const [referralFieldErrors, setReferralFieldErrors] = useState<Record<string, string[]>>({});
 
-  // Live mapped students
-  const students: StudentDetailedProfile[] = roster.map((std, idx) => ({
+  // Live mapped students (100% data nyata dari backend)
+  const students: StudentDetailedProfile[] = roster.map((std) => ({
     id: std.id,
     nis: std.nis || '-',
-    nisn: `00891234${idx < 10 ? '0' + idx : idx}`,
+    nisn: std.nisn || '-',
     name: std.name,
     gender: (std.gender === 'P' ? 'P' : 'L') as 'L' | 'P',
-    parentName: idx % 2 === 0 ? `Bpk. ${std.name.split(' ')[0]} Senior` : `Ibu ${std.name.split(' ')[0]} W.`,
-    parentPhone: `08123456${7000 + idx}`,
-    attendanceRate: 95.0,
-    totalPoints: 0,
+    parentName: std.parentName || 'Belum tercatat',
+    parentPhone: std.parentPhone || null,
+    attendanceRate: std.attendanceRate ?? null,
+    totalPoints: std.totalPoints ?? 0,
     status: 'aktif',
     avatar_url: std.avatar_url,
   }));
@@ -336,15 +336,15 @@ export default function DirektoriSiswaPage() {
       `"${s.name}"`,
       s.gender,
       `"${s.parentName}"`,
-      s.parentPhone,
-      `"${s.attendanceRate}%"`,
+      s.parentPhone || '-',
+      s.attendanceRate !== null ? `"${s.attendanceRate}%"` : '-',
       s.totalPoints
     ]);
     const csvContent = 'data:text/csv;charset=utf-8,' + [headers.join(','), ...rows.map(r => r.join(','))].join('\n');
     const encodedUri = encodeURI(csvContent);
     const link = document.createElement('a');
     link.setAttribute('href', encodedUri);
-    link.setAttribute('download', `Daftar_Siswa_Kelas_IXA_LabschoolUM.csv`);
+    link.setAttribute('download', `Daftar_Siswa_${(activeClass?.name || 'Kelas').replace(/\s+/g, '_')}.csv`);
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
@@ -566,19 +566,30 @@ export default function DirektoriSiswaPage() {
                       {std.parentName}
                     </td>
                     <td className="py-2.5 px-3">
-                      <a
-                        href={`https://wa.me/62${std.parentPhone.slice(1)}`}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-[11px] font-bold bg-emerald-800 text-white shadow-xs hover:bg-emerald-900 transition-colors"
-                      >
-                        <MessageSquare className="w-3 h-3" />
-                        <span>{std.parentPhone}</span>
-                      </a>
+                      {std.parentPhone ? (
+                        (() => {
+                          const waDigits = std.parentPhone.replace(/[^0-9]/g, '').replace(/^0/, '62');
+                          return waDigits ? (
+                            <a
+                              href={`https://wa.me/${waDigits}`}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-[11px] font-bold bg-emerald-800 text-white shadow-xs hover:bg-emerald-900 transition-colors"
+                            >
+                              <MessageSquare className="w-3 h-3" />
+                              <span>{std.parentPhone}</span>
+                            </a>
+                          ) : (
+                            <span className="text-slate-400">-</span>
+                          );
+                        })()
+                      ) : (
+                        <span className="text-slate-400">-</span>
+                      )}
                     </td>
                     <td className="py-2.5 px-3 text-center">
                       <span className="font-extrabold text-slate-800">
-                        {std.attendanceRate}%
+                        {std.attendanceRate !== null ? `${std.attendanceRate}%` : '-'}
                       </span>
                     </td>
                     <td className="py-2.5 px-3 text-center">

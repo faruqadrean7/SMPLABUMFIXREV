@@ -27,6 +27,8 @@ class ReportPdfRenderer
         $verifyUrl = url('/verifikasi/'.$report->verify_token);
         $qrDataUri = $this->generateQrDataUri($verifyUrl);
 
+        $homeroomTeacher = $this->resolveHomeroomTeacher($report->student, $snapshot);
+
         $pdf = Pdf::loadView('reports.report-card', [
             'report' => $report,
             'snapshot' => $snapshot,
@@ -35,6 +37,8 @@ class ReportPdfRenderer
             'verifyUrl' => $verifyUrl,
             'qrDataUri' => $qrDataUri,
             'issuedAtLabel' => $this->formatIssuedDate($report->updated_at ?? $report->created_at),
+            'homeroomTeacherName' => $homeroomTeacher['name'],
+            'homeroomTeacherNip' => $homeroomTeacher['nip'],
             'approverName' => $report->approver?->full_name
                 ?? $report->approver?->name
                 ?? $report->approver?->username
@@ -77,6 +81,31 @@ class ReportPdfRenderer
         ]);
 
         return $pdf->output(['compress' => 0]);
+    }
+
+    /**
+     * Resolusi nama & NIP wali kelas dari snapshot atau relasi kelas aktif siswa.
+     */
+    protected function resolveHomeroomTeacher(mixed $student, array $snapshot): array
+    {
+        $name = $snapshot['homeroom_teacher']['name']
+            ?? $snapshot['student']['homeroom_teacher_name']
+            ?? null;
+        $nip = $snapshot['homeroom_teacher']['nip']
+            ?? $snapshot['student']['homeroom_teacher_nip']
+            ?? null;
+
+        if (! $name && $student) {
+            $activeClass = $student->activeClasses()->with('homeroomTeacher')->first()
+                ?? $student->classes()->with('homeroomTeacher')->first();
+            $name = $activeClass?->homeroomTeacher?->full_name;
+            $nip = $activeClass?->homeroomTeacher?->nip;
+        }
+
+        return [
+            'name' => $name,
+            'nip' => $nip,
+        ];
     }
 
     protected function resolveSchoolHeader(array $siteProfile, array $snapshot): array

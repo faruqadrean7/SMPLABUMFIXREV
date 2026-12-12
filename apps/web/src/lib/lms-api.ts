@@ -112,6 +112,17 @@ export const lmsApi = {
     return response.data?.data ?? {};
   },
 
+  /** Kunci atau buka kunci pengumpulan tugas siswa di server. */
+  async toggleAssignmentLock(
+    assignmentId: string,
+    isLocked?: boolean
+  ): Promise<{ id: string; is_locked: boolean; message?: string }> {
+    const response = await apiClient.patch(`/me/teacher/assignments/${assignmentId}/lock`, {
+      is_locked: isLocked,
+    });
+    return response.data?.data ?? { id: assignmentId, is_locked: Boolean(isLocked) };
+  },
+
   // ─── 3. Jadwal & Jurnal Mengajar (BE-ACD-01, BE-ACD-02) ───
   async getSchedules(): Promise<TeachingSchedule[]> {
     const response = await apiClient.get('/me/teacher/schedules');
@@ -173,11 +184,16 @@ export const lmsApi = {
       return response.data.data.map((s: any) => ({
         id: s.studentId || s.id,
         nis: s.nis || '',
+        nisn: s.nisn || '',
         name: s.studentName || s.name || s.full_name,
-        gender: s.gender || 'L',
+        gender: s.gender === 'P' ? 'P' : 'L',
         status: (s.status === 'present' ? 'hadir' : s.status) || 'hadir',
         note: s.notes || s.note || '',
         avatar_url: s.avatar_url || null,
+        parentName: s.parentName ?? s.parent_name ?? null,
+        parentPhone: s.parentPhone ?? s.parent_phone ?? null,
+        attendanceRate: s.attendanceRate ?? s.attendance_rate ?? null,
+        totalPoints: typeof s.totalPoints === 'number' ? s.totalPoints : (typeof s.total_points === 'number' ? s.total_points : 0),
       }));
     }
     return [];

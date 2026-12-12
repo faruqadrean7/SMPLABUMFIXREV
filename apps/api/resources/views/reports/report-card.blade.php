@@ -46,6 +46,13 @@
     $att = $snapshot['attendance'] ?? [];
     $ekskul = $snapshot['extracurriculars'] ?? [];
     $homeroomNote = $snapshot['homeroom_note'] ?? '-';
+    $characterDimensions = is_array($snapshot['character_dimensions'] ?? null) ? $snapshot['character_dimensions'] : [];
+    $characterScaleLabels = [
+        'MB' => 'Mulai Berkembang',
+        'SB' => 'Sedang Berkembang',
+        'BSH' => 'Berkembang Sesuai Harapan',
+        'SAB' => 'Sangat Berkembang',
+    ];
 @endphp
 
 <table class="kop-table">
@@ -158,7 +165,37 @@
     </tbody>
 </table>
 
-<div class="section-title">C. Ketidakhadiran &amp; Catatan Wali Kelas</div>
+<div class="section-title">C. Capaian Kokurikuler &amp; Dimensi Profil Pelajar Pancasila (P5)</div>
+<table class="data-table">
+    <thead>
+        <tr>
+            <th style="width: 5%;" class="text-center">No</th>
+            <th style="width: 45%;">Dimensi Karakter</th>
+            <th style="width: 15%;" class="text-center">Kode</th>
+            <th style="width: 35%;">Capaian Kompetensi Karakter</th>
+        </tr>
+    </thead>
+    <tbody>
+        @forelse($characterDimensions as $dimKey => $dimVal)
+            @php
+                $dimCode = is_string($dimVal) ? strtoupper(trim($dimVal)) : (string) $dimVal;
+                $dimDesc = $characterScaleLabels[$dimCode] ?? ucwords(str_replace('_', ' ', (string) $dimVal));
+            @endphp
+            <tr>
+                <td class="text-center">{{ $loop->iteration }}</td>
+                <td>{{ ucwords(str_replace('_', ' ', (string) $dimKey)) }}</td>
+                <td class="text-center"><strong>{{ $dimCode ?: '-' }}</strong></td>
+                <td>{{ $dimDesc }}</td>
+            </tr>
+        @empty
+            <tr>
+                <td colspan="4" class="text-center">Belum ada penilaian dimensi Profil Pelajar Pancasila pada semester ini.</td>
+            </tr>
+        @endforelse
+    </tbody>
+</table>
+
+<div class="section-title">D. Ketidakhadiran &amp; Catatan Wali Kelas</div>
 <table class="data-table" style="width: 60%;">
     <thead>
         <tr>
@@ -189,7 +226,7 @@
 @endphp
 
 @if(!empty($tahfidz))
-    <div class="section-title">D. Capaian Tahfidz Al-Qur'an (Program Khusus)</div>
+    <div class="section-title">E. Capaian Tahfidz Al-Qur'an (Program Khusus)</div>
     <table class="data-table" style="margin-bottom: 6px;">
         <tbody>
             <tr>
@@ -257,17 +294,28 @@
             <div class="ttd-name">( ...................................... )</div>
         </td>
         <td>
-            <div class="qr-box">
-                <img class="qr-img" src="{{ $qrDataUri }}" alt="QR Verifikasi E-Rapor">
-                <div class="token-text">Token: {{ $report->verify_token }}</div>
-            </div>
-            <div style="font-size:7pt;color:#64748b;margin-top:3px;">Verifikasi: {{ $verifyUrl }}</div>
+            Wali Kelas,<br>
+            {{ $student['class_name'] ?? '-' }}
+            <div class="ttd-space"></div>
+            <div class="ttd-name">{{ $homeroomTeacherName ?: '( ...................................... )' }}</div>
+            @if(!empty($homeroomTeacherNip))
+                <div style="font-size:7.5pt;color:#475569;">NIP. {{ $homeroomTeacherNip }}</div>
+            @endif
         </td>
         <td>
             {{ $schoolHeader['city'] }}, {{ $issuedAtLabel }}<br>
             Kepala Sekolah {{ $schoolHeader['name'] }}
             <div class="ttd-space"></div>
             <div class="ttd-name">{{ $approverName ?: '( Menunggu Pengesahan )' }}</div>
+        </td>
+    </tr>
+    <tr>
+        <td colspan="3" style="padding-top: 12px;">
+            <div class="qr-box">
+                <img class="qr-img" src="{{ $qrDataUri }}" alt="QR Verifikasi E-Rapor">
+                <div class="token-text">Token: {{ $report->verify_token }}</div>
+            </div>
+            <div style="font-size:7pt;color:#64748b;margin-top:3px;">Verifikasi Keaslian Dokumen: {{ $verifyUrl }}</div>
         </td>
     </tr>
 </table>

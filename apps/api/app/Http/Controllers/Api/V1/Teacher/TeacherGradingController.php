@@ -10,6 +10,7 @@ use App\Models\GradePeriod;
 use App\Models\SchoolClass;
 use App\Models\Semester;
 use App\Models\Student;
+use App\Models\Subject;
 use App\Models\TeachingAssignment;
 use App\Services\GradeRecorder;
 use App\Traits\ApiResponse;
@@ -169,7 +170,8 @@ class TeacherGradingController extends Controller
             $scoresByStudent[$grade->student_id][$grade->component_id] = (float) $grade->value;
         }
 
-        $kktp = 75.0;
+        $subjectModel = $subjectId ? Subject::find($subjectId) : null;
+        $kktp = (float) ($subjectModel?->kktp ?? 75.0);
 
         $rows = $schoolClass->students->map(function (Student $s) use ($components, $scoresByStudent, $kktp) {
             $scores = [];
@@ -220,6 +222,7 @@ class TeacherGradingController extends Controller
                 'name' => $period ? ('Periode Bulan '.$period->month) : 'Belum ada periode',
                 'academic_year' => $semester?->academicYear?->name,
                 'semester' => $semester?->name,
+                'kktp' => $kktp,
                 'is_locked' => $period ? $period->status === 'locked' : false,
                 'locked_at' => $period?->locked_at,
             ],

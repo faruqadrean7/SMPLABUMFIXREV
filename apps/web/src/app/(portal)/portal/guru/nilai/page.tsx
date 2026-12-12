@@ -22,11 +22,84 @@ import {
   Send,
   Calendar,
   TrendingUp,
+  AlertCircle,
+  Loader2,
+  Clock,
   X
 } from 'lucide-react';
 import { lmsApi } from '@/lib/api-client';
-import { GradeComponent, StudentGradeRow } from '@/types/lms';
+import { academicApi } from '@/features/academic/academic-api';
+import { StudentGradeRow } from '@/types/lms';
+import {
+  CHARACTER_ASPECTS,
+  CHARACTER_RATING_LABELS,
+  CharacterRating,
+  ProgressReportSnapshot,
+  PROGRESS_REPORT_STATUS_LABELS,
+} from '@/types/academic';
 import { useTeacherClasses, useTeacherSubjects } from '@/lib/use-teacher-data';
+
+type CharacterDraft = {
+  scale_data: Record<string, CharacterRating>;
+  homeroom_note: string;
+};
+
+const buildDefaultCharacterScale = (): Record<string, CharacterRating> => {
+  const initial: Record<string, CharacterRating> = {};
+  CHARACTER_ASPECTS.forEach((aspect) => {
+    initial[aspect.key] = 'baik';
+  });
+  return initial;
+};
+
+const normalizeRatingValue = (raw?: string | null): CharacterRating => {
+  if (raw === 'sangat_baik' || raw === 'SAB') return 'sangat_baik';
+  if (raw === 'baik' || raw === 'BSH') return 'baik';
+  if (raw === 'cukup' || raw === 'SB') return 'cukup';
+  if (raw === 'perlu_bimbingan' || raw === 'MB') return 'perlu_bimbingan';
+  return 'baik';
+};
+
+const DEFAULT_CHARACTER_DRAFT: CharacterDraft = {
+  scale_data: buildDefaultCharacterScale(),
+  homeroom_note: '',
+};
+
+const MONTH_NAMES_ID = [
+  'Januari',
+  'Februari',
+  'Maret',
+  'April',
+  'Mei',
+  'Juni',
+  'Juli',
+  'Agustus',
+  'September',
+  'Oktober',
+  'November',
+  'Desember',
+];
+
+const formatPeriodMonthLabel = (month?: number | null): string => {
+  if (!month || month < 1 || month > 12) return 'Periode Aktif';
+  return MONTH_NAMES_ID[month - 1];
+};
+
+const extractApiErrorMessage = (err: unknown, fallback: string): string => {
+  if (typeof err === 'object' && err !== null) {
+    const maybeAxios = err as {
+      response?: { data?: { error?: { message?: string }; message?: string } };
+      message?: string;
+    };
+    return (
+      maybeAxios.response?.data?.error?.message ||
+      maybeAxios.response?.data?.message ||
+      maybeAxios.message ||
+      fallback
+    );
+  }
+  return fallback;
+};
 
 export default function BukuNilaiPage() {
   const queryClient = useQueryClient();
@@ -35,22 +108,22 @@ export default function BukuNilaiPage() {
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [successToast, setSuccessToast] = useState<string | null>(null);
   const [errorToast, setErrorToast] = useState<string | null>(null);
-  const [reportPeriodMonth, setReportPeriodMonth] = useState<string>('Oktober 2026');
-  const [approvalStatus, setApprovalStatus] = useState<'draft' | 'menunggu_acc' | 'disetujui'>('menunggu_acc');
-  const [previewStudent, setPreviewStudent] = useState<StudentGradeRow | null>(null);
+  const [previewStudent, setPreviewStudent] = useState<{
+    name: string;
+    nis: string;
+    reportId?: string | null;
+    verifyToken?: string | null;
+    statusLabel?: string;
+    snapshot: ProgressReportSnapshot;
+  } | null>(null);
+  const [previewLoadingId, setPreviewLoadingId] = useState<string | null>(null);
+  const [downloadingPdfId, setDownloadingPdfId] = useState<string | null>(null);
 
   const { data: teacherClasses = [] } = useTeacherClasses();
   const { data: teacherSubjects = [] } = useTeacherSubjects();
 
-  // Character evaluation state
-  const [characterScores, setCharacterScores] = useState<Record<string, {
-    beriman: string;
-    gotongRoyong: string;
-    mandiri: string;
-    bernalarKritis: string;
-    kreatif: string;
-    catatan: string;
-  }>>({});
+  // Character evaluation state (dikontrol dari backend)
+  const [characterScores, setCharacterScores] = useState<Record<string, CharacterDraft>>({});
 
   const [selectedClassId, setSelectedClassId] = useState<string>('');
   const [selectedSubjectId, setSelectedSubjectId] = useState<string>('');
@@ -83,6 +156,10 @@ export default function BukuNilaiPage() {
   const periodOptions = data?.periods || [];
   const components = data?.components || [];
   const initialGrades = data?.grades || [];
+  const kktp = components[0]?.kktp ?? period?.kktp ?? 75;
+  const activePeriodId = selectedPeriodId || period?.id || '';
+  const activePeriodName =
+    periodOptions.find((p) => p.id === activePeriodId)?.name || period?.name || 'Periode Aktif';
 
   // Ikuti periode yang dipilih server pada pemuatan pertama / saat periode tak valid.
   React.useEffect(() => {
@@ -93,6 +170,188 @@ export default function BukuNilaiPage() {
       setSelectedPeriodId(terpilih.id);
     }
   }, [periodOptions, selectedPeriodId]);
+
+  // Query Catatan Karakter P5 kelas perwalian (Tab 2)
+  const {
+    data: characterMatrix,
+    isLoading: isLoadingCharacter,
+    error: characterError,
+  } = useQuery({
+    queryKey: ['teacher-character-notes', selectedClassId, activePeriodId],
+    queryFn: () =>
+      academicApi.getClassCharacterNotes({
+        class_id: selectedClassId,
+        period_id: activePeriodId,
+      }),
+    enabled: mainTab === 'karakter' && Boolean(selectedClassId) && Boolean(activePeriodId),
+    retry: false,
+  });
+
+  React.useEffect(() => {
+    if (!characterMatrix?.students) return;
+    const hydrated: Record<string, CharacterDraft> = {};
+    characterMatrix.students.forEach((row) => {
+      const sd = (row.scale_data || {}) as Record<string, string | undefined>;
+      const mappedScale: Record<string, CharacterRating> = {};
+      CHARACTER_ASPECTS.forEach((aspect) => {
+        const legacyAlias =
+          aspect.key === 'beriman_bertakwa'
+            ? sd.beriman
+            : aspect.key === 'gotong_royong'
+              ? sd.gotongRoyong
+              : aspect.key === 'bernalar_kritis'
+                ? sd.bernalarKritis
+                : undefined;
+        mappedScale[aspect.key] = normalizeRatingValue(sd[aspect.key] ?? legacyAlias);
+      });
+      hydrated[row.student.id] = {
+        scale_data: mappedScale,
+        homeroom_note: row.homeroom_note || '',
+      };
+    });
+    setCharacterScores(hydrated);
+  }, [characterMatrix]);
+
+  const saveCharacterMutation = useMutation({
+    mutationFn: async () => {
+      if (!activePeriodId || !characterMatrix?.students?.length) {
+        throw new Error('Data siswa dan periode belum siap.');
+      }
+      const notes = characterMatrix.students.map((row) => {
+        const draft = characterScores[row.student.id] ?? DEFAULT_CHARACTER_DRAFT;
+        return {
+          student_id: row.student.id,
+          scale_data: draft.scale_data,
+          homeroom_note: draft.homeroom_note.trim() || null,
+        };
+      });
+      return academicApi.bulkStoreCharacterNotes({
+        period_id: activePeriodId,
+        notes,
+      });
+    },
+    onSuccess: (res) => {
+      setErrorToast(null);
+      queryClient.invalidateQueries({ queryKey: ['teacher-character-notes'] });
+      queryClient.invalidateQueries({ queryKey: ['teacher-progress-status'] });
+      setSuccessToast(`Berhasil menyimpan ${res.count} catatan karakter Profil Pelajar Pancasila!`);
+      setTimeout(() => setSuccessToast(null), 3500);
+    },
+    onError: (err: unknown) => {
+      setErrorToast(extractApiErrorMessage(err, 'Gagal menyimpan catatan karakter.'));
+      setTimeout(() => setErrorToast(null), 5000);
+    },
+  });
+
+  // Query Status E-Progress Report Bulanan (Tab 3)
+  const {
+    data: progressStatus,
+    isLoading: isLoadingProgress,
+    error: progressError,
+  } = useQuery({
+    queryKey: ['teacher-progress-status', selectedClassId, activePeriodId],
+    queryFn: () => academicApi.getClassProgressReportsStatus(selectedClassId, activePeriodId),
+    enabled: mainTab === 'progress_report' && Boolean(selectedClassId) && Boolean(activePeriodId),
+    retry: false,
+  });
+
+  const generateProgressMutation = useMutation({
+    mutationFn: async (targetStatus: 'draft' | 'menunggu_acc') => {
+      if (!selectedClassId || !activePeriodId) {
+        throw new Error('Kelas dan periode penilaian wajib dipilih.');
+      }
+      return academicApi.generateProgressReports({
+        class_id: selectedClassId,
+        period_id: activePeriodId,
+        status: targetStatus,
+      });
+    },
+    onSuccess: (_, targetStatus) => {
+      setErrorToast(null);
+      queryClient.invalidateQueries({ queryKey: ['teacher-progress-status'] });
+      setSuccessToast(
+        targetStatus === 'menunggu_acc'
+          ? 'E-Progress Report kelas berhasil digenerate & diajukan ke Kepala Sekolah!'
+          : 'Draf E-Progress Report kelas berhasil diperbarui.'
+      );
+      setTimeout(() => setSuccessToast(null), 4000);
+    },
+    onError: (err: any) => {
+      const msg =
+        err?.response?.data?.error?.message ||
+        err?.response?.data?.message ||
+        err?.message ||
+        'Gagal memproses E-Progress Report.';
+      setErrorToast(msg);
+      setTimeout(() => setErrorToast(null), 5000);
+    },
+  });
+
+  const approvalStatus: 'draft' | 'menunggu_acc' | 'disetujui' =
+    generateProgressMutation.isPending || !progressStatus
+      ? 'menunggu_acc'
+      : progressStatus.summary.total_students > 0 &&
+          progressStatus.summary.disetujui_count + progressStatus.summary.terbit_count >=
+            progressStatus.summary.total_students
+        ? 'disetujui'
+        : progressStatus.summary.total_students > 0 &&
+            progressStatus.summary.menunggu_acc_count +
+              progressStatus.summary.disetujui_count +
+              progressStatus.summary.terbit_count >=
+              progressStatus.summary.total_students
+          ? 'menunggu_acc'
+          : 'draft';
+
+  const handleOpenProgressPreview = async (row: NonNullable<typeof progressStatus>['students'][number]) => {
+    if (!activePeriodId) return;
+    setPreviewLoadingId(row.student.id);
+    setErrorToast(null);
+    try {
+      const snapshot = await academicApi.previewProgressReport(row.student.id, activePeriodId);
+      setPreviewStudent({
+        name: row.student.full_name,
+        nis: row.student.nis,
+        reportId: row.report?.id ?? null,
+        verifyToken: row.report?.verify_token ?? null,
+        statusLabel: row.report ? (PROGRESS_REPORT_STATUS_LABELS[row.report.status] || row.report.status) : 'Pratinjau Draf',
+        snapshot,
+      });
+    } catch (err: any) {
+      const msg =
+        err?.response?.data?.error?.message ||
+        err?.response?.data?.message ||
+        err?.message ||
+        'Gagal memuat pratinjau E-Progress Report.';
+      setErrorToast(msg);
+    } finally {
+      setPreviewLoadingId(null);
+    }
+  };
+
+  const handleDownloadProgressPdf = async (reportId: string, token?: string | null) => {
+    setDownloadingPdfId(reportId);
+    setErrorToast(null);
+    try {
+      const blob = await academicApi.downloadProgressReportPdf(reportId);
+      const url = window.URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `e-progress-report-${(token || reportId).slice(0, 8)}.pdf`;
+      document.body.appendChild(a);
+      a.click();
+      window.URL.revokeObjectURL(url);
+      document.body.removeChild(a);
+    } catch (err: any) {
+      const msg =
+        err?.response?.data?.error?.message ||
+        err?.response?.data?.message ||
+        err?.message ||
+        'Gagal mengunduh PDF E-Progress Report.';
+      setErrorToast(msg);
+    } finally {
+      setDownloadingPdfId(null);
+    }
+  };
 
   // Local state for editable grades
   const [localGrades, setLocalGrades] = useState<StudentGradeRow[]>([]);
@@ -124,7 +383,7 @@ export default function BukuNilaiPage() {
       });
 
       const finalScore = totalWeight > 0 ? Math.round((weightedTotal / totalWeight) * 10) / 10 : 0;
-      const isTuntas = finalScore >= 75; // KKTP threshold 75
+      const isTuntas = finalScore >= kktp;
 
       return {
         ...student,
@@ -220,7 +479,7 @@ export default function BukuNilaiPage() {
     const encodedUri = encodeURI(csvContent);
     const link = document.createElement('a');
     link.setAttribute('href', encodedUri);
-    link.setAttribute('download', `Ledger_Nilai_Informatika_Kelas_IXA.csv`);
+    link.setAttribute('download', `Ledger_Nilai_${selectedSubjectName.replace(/\s+/g, '_')}_${selectedClassName.replace(/\s+/g, '_')}.csv`);
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
@@ -241,7 +500,7 @@ export default function BukuNilaiPage() {
             Ledger Buku Nilai Guru & Ketercapaian KKTP
           </h1>
           <p className="text-xs text-slate-600 mt-0.5 line-clamp-1 max-w-2xl">
-            Input akumulasi nilai formatif & sumatif, kalkulasi otomatis berbobot, dan pantau status KKTP (75).
+            Input akumulasi nilai formatif & sumatif, kalkulasi otomatis berbobot, dan pantau status KKTP ({kktp}).
           </p>
         </div>
 
@@ -332,14 +591,12 @@ export default function BukuNilaiPage() {
             {mainTab === 'karakter' && (
               <button
                 type="button"
-                onClick={() => {
-                  setSuccessToast('Seluruh catatan karakter Profil Pelajar Pancasila berhasil disimpan!');
-                  setTimeout(() => setSuccessToast(null), 3000);
-                }}
-                className="px-3.5 py-1.5 rounded-lg text-xs font-black bg-blue-900 hover:bg-blue-950 text-white flex items-center gap-1.5 shadow-xs cursor-pointer"
+                disabled={saveCharacterMutation.isPending || characterMatrix?.is_locked || !characterMatrix?.students?.length}
+                onClick={() => saveCharacterMutation.mutate()}
+                className="px-3.5 py-1.5 rounded-lg text-xs font-black bg-blue-900 hover:bg-blue-950 text-white flex items-center gap-1.5 shadow-xs cursor-pointer disabled:opacity-50"
               >
                 <Save className="w-3.5 h-3.5" />
-                <span>Simpan Catatan</span>
+                <span>{saveCharacterMutation.isPending ? 'Menyimpan...' : 'Simpan Catatan'}</span>
               </button>
             )}
 
@@ -347,28 +604,22 @@ export default function BukuNilaiPage() {
               <>
                 <button
                   type="button"
-                  onClick={() => {
-                    setSuccessToast('Dokumen E-Progress Report kelas IX-A dikirim ke antrean cetak massal PDF.');
-                    setTimeout(() => setSuccessToast(null), 3000);
-                  }}
-                  className="px-2.5 py-1.5 rounded-lg text-xs font-bold border border-slate-300 hover:bg-slate-100 text-slate-700 flex items-center gap-1.5 shadow-xs cursor-pointer"
+                  disabled={generateProgressMutation.isPending || !progressStatus}
+                  onClick={() => generateProgressMutation.mutate('draft')}
+                  className="px-2.5 py-1.5 rounded-lg text-xs font-bold border border-slate-300 hover:bg-slate-100 text-slate-700 flex items-center gap-1.5 shadow-xs cursor-pointer disabled:opacity-50"
                 >
-                  <Printer className="w-3.5 h-3.5" />
-                  <span className="hidden sm:inline">Cetak PDF</span>
+                  <FileCheck className="w-3.5 h-3.5" />
+                  <span className="hidden sm:inline">Perbarui Draf</span>
                 </button>
                 
                 <button
                   type="button"
                   disabled={approvalStatus === 'menunggu_acc' || approvalStatus === 'disetujui'}
-                  onClick={() => {
-                    setApprovalStatus('menunggu_acc');
-                    setSuccessToast('Permohonan ACC E-Progress Report berhasil diajukan ke Kepala Sekolah!');
-                    setTimeout(() => setSuccessToast(null), 3000);
-                  }}
+                  onClick={() => generateProgressMutation.mutate('menunggu_acc')}
                   className="px-3.5 py-1.5 rounded-lg text-xs font-black bg-emerald-800 hover:bg-emerald-900 text-white flex items-center gap-1.5 shadow-xs cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
                 >
                   <Send className="w-3.5 h-3.5" />
-                  <span>{approvalStatus === 'menunggu_acc' ? 'Menunggu ACC' : approvalStatus === 'disetujui' ? 'Telah Di-ACC' : 'Ajukan ACC'}</span>
+                  <span>{generateProgressMutation.isPending ? 'Memproses...' : 'Generate & Ajukan ACC'}</span>
                 </button>
               </>
             )}
@@ -426,7 +677,7 @@ export default function BukuNilaiPage() {
             {/* Tuntas KKTP */}
             <div className="bg-white border border-slate-200/90 rounded-xl p-3 shadow-xs border-l-4 border-l-emerald-700">
               <div className="flex items-center justify-between mb-0.5">
-                <span className="text-[10px] font-bold text-emerald-800 uppercase tracking-wider">Tuntas KKTP (≥ 75)</span>
+                <span className="text-[10px] font-bold text-emerald-800 uppercase tracking-wider">Tuntas KKTP (≥ {kktp})</span>
                 <CheckCircle2 className="w-3.5 h-3.5 text-emerald-800" />
               </div>
               <div className="text-xl sm:text-2xl font-black text-slate-900 mt-0.5">
@@ -440,7 +691,7 @@ export default function BukuNilaiPage() {
             {/* Perlu Remedial */}
             <div className="bg-white border border-slate-200/90 rounded-xl p-3 shadow-xs border-l-4 border-l-rose-700">
               <div className="flex items-center justify-between mb-0.5">
-                <span className="text-[10px] font-bold text-rose-700 uppercase tracking-wider">Perlu Remedial (&lt; 75)</span>
+                <span className="text-[10px] font-bold text-rose-700 uppercase tracking-wider">Perlu Remedial (&lt; {kktp})</span>
                 <AlertTriangle className="w-3.5 h-3.5 text-rose-700" />
               </div>
               <div className="text-xl sm:text-2xl font-black text-slate-900 mt-0.5">
@@ -455,8 +706,8 @@ export default function BukuNilaiPage() {
                 <span className="text-[10px] font-bold text-slate-500 uppercase tracking-wider">Kriteria KKTP</span>
                 <Award className="w-3.5 h-3.5 text-amber-600" />
               </div>
-              <div className="text-xl sm:text-2xl font-black text-slate-900 mt-0.5">75.0</div>
-              <p className="text-[10px] text-slate-600 mt-0.5 font-medium">SK Kepala Sekolah Labschool UM</p>
+              <div className="text-xl sm:text-2xl font-black text-slate-900 mt-0.5">{Number(kktp).toFixed(1)}</div>
+              <p className="text-[10px] text-slate-600 mt-0.5 font-medium">KKTP Mapel {selectedSubjectName}</p>
             </div>
           </div>
 
@@ -647,7 +898,7 @@ export default function BukuNilaiPage() {
                         {/* Interactive Input Cells */}
                         {components.map((comp) => {
                           const scoreVal = student.scores[comp.id];
-                          const isLow = scoreVal !== null && scoreVal !== undefined && scoreVal < 75;
+                          const isLow = scoreVal !== null && scoreVal !== undefined && scoreVal < kktp;
 
                           return (
                             <td key={comp.id} className="py-1 px-1.5 text-center border-l border-slate-200">
@@ -670,7 +921,7 @@ export default function BukuNilaiPage() {
 
                         {/* Nilai Akhir (Calculated) */}
                         <td className="py-2.5 px-3 text-center border-l border-slate-300 bg-slate-50 font-black text-sm">
-                          <span className={(student.final_score ?? 0) >= 75 ? 'text-emerald-800' : 'text-rose-700'}>
+                          <span className={(student.final_score ?? 0) >= kktp ? 'text-emerald-800' : 'text-rose-700'}>
                             {(student.final_score ?? 0).toFixed(1)}
                           </span>
                         </td>
@@ -732,277 +983,531 @@ export default function BukuNilaiPage() {
       {/* ─── TAB 2: CATATAN KARAKTER PROFIL PELAJAR PANCASILA (BE-GRD-02) ─── */}
       {mainTab === 'karakter' && (
         <div className="bg-white border border-slate-200/90 rounded-2xl p-3.5 shadow-xs flex-1 min-h-0 flex flex-col overflow-hidden space-y-3">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-200 pb-2.5 shrink-0">
+          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 border-b border-slate-200 pb-2.5 shrink-0">
             <div>
               <h2 className="text-xs sm:text-sm font-black text-slate-900 uppercase tracking-wider">
-                Catatan Karakter Profil Pelajar Pancasila (P5) Bulanan
+                Catatan Karakter Profil Pelajar Pancasila (8 Dimensi)
               </h2>
               <p className="text-[11px] text-slate-500 font-medium">
-                Skala capaian: MB (Mulai Berkembang), SB (Sedang Berkembang), BSH (Berkembang Sesuai Harapan), SAB (Sangat Berkembang).
+                Skala capaian: SB (Sangat Baik), B (Baik), C (Cukup), PB (Perlu Bimbingan). Khusus Wali Kelas untuk periode terpilih.
               </p>
             </div>
 
-            <div className="flex items-center gap-2 shrink-0">
-              <span className="text-[11px] font-bold px-2.5 py-1 rounded bg-slate-100 border border-slate-200/90 text-slate-700">
-                Kelas IX-A • Oktober 2026
-              </span>
-            </div>
-          </div>
-
-          {/* Character Table */}
-          <div className="border border-slate-200/90 rounded-xl overflow-hidden bg-white shadow-xs flex-1 min-h-0 overflow-y-auto">
-            <table className="w-full text-left text-xs border-collapse">
-              <thead className="sticky top-0 bg-slate-100 z-10 border-b border-slate-300 shadow-xs">
-                <tr className="text-slate-800 font-extrabold uppercase text-[10px] tracking-wider">
-                  <th className="py-3 px-3 w-12 text-center bg-slate-100">No</th>
-                  <th className="py-3 px-3 w-24 bg-slate-100">NIS</th>
-                  <th className="py-3 px-3 min-w-48 bg-slate-100">Nama Siswa</th>
-                  <th className="py-3 px-2 w-28 text-center bg-slate-100">Beriman &amp; Bertakwa</th>
-                  <th className="py-3 px-2 w-28 text-center bg-slate-100">Gotong Royong</th>
-                  <th className="py-3 px-2 w-28 text-center bg-slate-100">Mandiri</th>
-                  <th className="py-3 px-2 w-28 text-center bg-slate-100">Bernalar Kritis</th>
-                  <th className="py-3 px-2 w-28 text-center bg-slate-100">Kreatif</th>
-                  <th className="py-3 px-3 min-w-64 bg-slate-100">Catatan Observasi Wali Kelas</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-200">
-                {localGrades.map((s, idx) => (
-                  <tr key={s.student_id} className="hover:bg-slate-50 transition-colors">
-                    <td className="py-2.5 px-3 text-center font-bold text-slate-500">
-                      {idx + 1}
-                    </td>
-                    <td className="py-2.5 px-3 font-mono font-semibold text-slate-700">
-                      {s.nis}
-                    </td>
-                    <td className="py-2.5 px-3 font-bold text-slate-900 truncate">
-                      <div className="flex items-center gap-2.5">
-                        {s.avatar_url ? (
-                          <img
-                            src={s.avatar_url}
-                            alt={s.name}
-                            className="w-7 h-7 rounded-full object-cover border border-slate-200 shrink-0 shadow-2xs"
-                          />
-                        ) : (
-                          <div className="w-7 h-7 rounded-full bg-slate-200 text-slate-700 text-[10px] font-bold flex items-center justify-center shrink-0">
-                            {s.name.slice(0, 2).toUpperCase()}
-                          </div>
-                        )}
-                        <span className="truncate">{s.name}</span>
-                      </div>
-                    </td>
-                    {['beriman', 'gotongRoyong', 'mandiri', 'bernalarKritis', 'kreatif'].map((dim) => (
-                      <td key={dim} className="py-1 px-1.5 text-center">
-                        <select 
-                          defaultValue="BSH"
-                          className="w-full px-1.5 py-1 rounded text-xs font-bold bg-white border border-slate-300 text-slate-800 focus:outline-none focus:border-blue-900"
-                        >
-                          <option value="MB">MB</option>
-                          <option value="SB">SB</option>
-                          <option value="BSH">BSH</option>
-                          <option value="SAB">SAB</option>
-                        </select>
-                      </td>
-                    ))}
-                    <td className="py-1.5 px-3">
-                      <input
-                        type="text"
-                        placeholder="Observasi pembiasaan dan akhlak..."
-                        defaultValue={idx === 0 ? "Menunjukkan kepemimpinan positif dalam kerja tim lab." : ""}
-                        className="w-full px-2 py-1 text-xs bg-white border border-slate-200 rounded focus:border-blue-900 focus:outline-none"
-                      />
-                    </td>
-                  </tr>
+            <div className="flex flex-wrap items-center gap-2 shrink-0">
+              <select
+                aria-label="Pilih kelas perwalian"
+                value={selectedClassId}
+                onChange={(e) => setSelectedClassId(e.target.value)}
+                className="px-2.5 py-1.5 rounded-lg text-xs font-bold bg-slate-50 border border-slate-300 text-slate-800 focus:outline-none focus:border-blue-900"
+              >
+                {teacherClasses.map((cls) => (
+                  <option key={cls.id} value={cls.id}>
+                    {cls.name}
+                  </option>
                 ))}
-              </tbody>
-            </table>
-          </div>
-        </div>
-      )}
+              </select>
 
-      {/* ─── TAB 3: E-PROGRESS REPORT & E-RAPOR BULANAN (BE-GRD-03 & BE-GRD-04) ─── */}
-      {mainTab === 'progress_report' && (
-        <div className="flex-1 min-h-0 overflow-y-auto space-y-3.5 pr-1">
-          {/* Status & Lifecycle Banner */}
-          <div className="bg-white border border-slate-200/90 rounded-2xl p-4 shadow-xs space-y-3.5">
-            <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 border-b border-slate-200 pb-4">
-              <div>
-                <div className="flex items-center gap-2 mb-1.5">
-                  <span className="px-2 py-0.5 rounded text-[10px] font-black uppercase tracking-wider bg-emerald-800 text-white shadow-xs">
-                    SIAP DITERBITKAN
-                  </span>
-                  <span className="text-xs font-bold text-slate-500">
-                    Kelas IX-A • Wali Kelas: Budi Santoso, S.Kom.
-                  </span>
-                </div>
-                <h2 className="text-lg font-black text-slate-900">
-                  E-Progress Report Bulanan (Bulan {reportPeriodMonth})
-                </h2>
-                <p className="text-xs text-slate-600 mt-0.5">
-                  Laporan rekapitulasi 1 halaman memuat nilai kognitif, % presensi, akumulasi poin sikap, dan catatan walas ber-tanda tangan QR terverifikasi.
-                </p>
-              </div>
+              <select
+                aria-label="Pilih periode karakter"
+                value={activePeriodId}
+                onChange={(e) => setSelectedPeriodId(e.target.value)}
+                className="px-2.5 py-1.5 rounded-lg text-xs font-bold bg-slate-50 border border-slate-300 text-slate-800 focus:outline-none focus:border-blue-900"
+              >
+                {periodOptions.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.name}
+                  </option>
+                ))}
+              </select>
 
-              {/* Month selector and Lifecycle Pill */}
-              <div className="flex flex-wrap items-center gap-3">
-                <div className="flex items-center gap-2 bg-slate-50 border border-slate-300 rounded-lg px-3 py-1.5">
-                  <Calendar className="w-4 h-4 text-slate-500" />
-                  <select
-                    value={reportPeriodMonth}
-                    onChange={(e) => setReportPeriodMonth(e.target.value)}
-                    className="bg-transparent text-xs font-bold text-slate-900 focus:outline-none cursor-pointer"
-                  >
-                    <option value="September 2026">September 2026</option>
-                    <option value="Oktober 2026">Oktober 2026 (Aktif)</option>
-                    <option value="November 2026">November 2026</option>
-                    <option value="Desember 2026 (Semester Ganjil)">Desember 2026 (Rapor Semester)</option>
-                  </select>
-                </div>
-
-                <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-blue-900 text-white text-xs font-bold shadow-xs">
-                  <FileCheck className="w-3.5 h-3.5 text-emerald-300" />
-                  <span>Status: Menunggu ACC Kepala Sekolah</span>
-                </div>
-              </div>
-            </div>
-
-            {/* Lifecycle Steps Bar */}
-            <div className="grid grid-cols-1 sm:grid-cols-4 gap-3 text-xs">
-              <div className="p-3 bg-emerald-800 text-white rounded-lg shadow-xs">
-                <span className="font-extrabold block text-emerald-200 text-[10px] uppercase">Langkah 1</span>
-                <span className="font-bold text-white text-xs mt-0.5 block">1. Rekap Nilai & Sikap</span>
-                <span className="text-[10px] text-emerald-100 mt-1 block">Tuntas 32/32 Siswa</span>
-              </div>
-              <div className="p-3 bg-blue-900 text-white rounded-lg shadow-xs">
-                <span className="font-extrabold block text-blue-200 text-[10px] uppercase">Langkah 2 (Aktif)</span>
-                <span className="font-bold text-white text-xs mt-0.5 block">2. Ajukan ACC Kepsek</span>
-                <span className="text-[10px] text-blue-100 mt-1 block">Dalam Antrean Verifikasi</span>
-              </div>
-              <div className="p-3 bg-slate-100 text-slate-600 rounded-lg border border-slate-200/90">
-                <span className="font-extrabold block text-slate-400 text-[10px] uppercase">Langkah 3</span>
-                <span className="font-bold text-slate-800 text-xs mt-0.5 block">3. Pengesahan Digital</span>
-                <span className="text-[10px] text-slate-500 mt-1 block">Tanda Tangan QR Resmi</span>
-              </div>
-              <div className="p-3 bg-slate-100 text-slate-600 rounded-lg border border-slate-200/90">
-                <span className="font-extrabold block text-slate-400 text-[10px] uppercase">Langkah 4</span>
-                <span className="font-bold text-slate-800 text-xs mt-0.5 block">4. Terbit ke Ortu/Siswa</span>
-                <span className="text-[10px] text-slate-500 mt-1 block">Tampil di Portal & Unduh PDF</span>
-              </div>
+              <span className="text-[11px] font-bold px-2.5 py-1 rounded bg-slate-100 border border-slate-200/90 text-slate-700">
+                {selectedClassName} • {activePeriodName}
+              </span>
             </div>
           </div>
 
-          {/* KPI Metrics */}
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3.5">
-            <div className="bg-white border border-slate-200/90 rounded-xl p-4 shadow-xs border-l-4 border-l-blue-900">
-              <span className="text-[10px] font-bold text-slate-500 uppercase">Siswa Terdaftar</span>
-              <span className="text-2xl font-black text-slate-900 block mt-1">32 Siswa</span>
-              <span className="text-[10px] font-bold text-emerald-700 mt-0.5 block">100% Data Lengkap</span>
+          {isLoadingCharacter ? (
+            <div className="flex-1 flex flex-col items-center justify-center py-16 text-slate-500">
+              <Loader2 className="w-8 h-8 animate-spin text-blue-900 mb-2" />
+              <p className="text-xs font-bold">Memuat matriks karakter siswa...</p>
             </div>
-
-            <div className="bg-white border border-slate-200/90 rounded-xl p-4 shadow-xs border-l-4 border-l-emerald-800">
-              <span className="text-[10px] font-bold text-slate-500 uppercase">Rata-rata Kelas</span>
-              <span className="text-2xl font-black text-emerald-800 block mt-1">{classAverage}</span>
-              <span className="text-[10px] font-bold text-slate-600 mt-0.5 block">Target KKTP: 75.0</span>
+          ) : characterError ? (
+            <div className="flex-1 flex flex-col items-center justify-center p-8 text-center bg-amber-50/70 border border-amber-200 rounded-xl">
+              <AlertCircle className="w-9 h-9 text-amber-700 mb-2" />
+              <h3 className="text-sm font-black text-slate-900">Catatan Karakter Tidak Dapat Dimuat</h3>
+              <p className="text-xs text-slate-600 max-w-md mt-1">
+                {extractApiErrorMessage(
+                  characterError,
+                  'Fitur catatan karakter P5 hanya dapat diakses oleh Wali Kelas pada rombel terkait.'
+                )}
+              </p>
             </div>
-
-            <div className="bg-white border border-slate-200/90 rounded-xl p-4 shadow-xs border-l-4 border-l-teal-800">
-              <span className="text-[10px] font-bold text-slate-500 uppercase">Ketuntasan Belajar</span>
-              <span className="text-2xl font-black text-teal-800 block mt-1">
-                {totalStudents > 0 ? Math.round((tuntasCount / totalStudents) * 100) : 0}%
-              </span>
-              <span className="text-[10px] font-bold text-slate-600 mt-0.5 block">
-                {tuntasCount} Tuntas • {remedialCount} Remedial
-              </span>
-            </div>
-
-            <div className="bg-white border border-slate-200/90 rounded-xl p-4 shadow-xs border-l-4 border-l-purple-900">
-              <span className="text-[10px] font-bold text-slate-500 uppercase">Kehadiran Rata-rata</span>
-              <span className="text-2xl font-black text-purple-900 block mt-1">96.8%</span>
-              <span className="text-[10px] font-bold text-emerald-700 mt-0.5 block">Sangat Baik</span>
-            </div>
-          </div>
-
-          {/* Student Progress Report Table */}
-          <div className="bg-white border border-slate-200/90 rounded-xl overflow-hidden shadow-xs">
-            <div className="p-4 border-b border-slate-200 flex items-center justify-between">
-              <div>
-                <h3 className="font-extrabold text-sm text-slate-900">Daftar E-Progress Report Siswa Kelas IX-A</h3>
-                <p className="text-xs text-slate-500">Klik &quot;Pratinjau PDF&quot; untuk memeriksa dokumen sebelum diajukan ke kepala sekolah</p>
-              </div>
-              <span className="text-xs font-bold bg-blue-900 text-white px-3 py-1 rounded-md shadow-xs">
-                32 Berkas Siap
-              </span>
-            </div>
-
-            <div className="overflow-x-auto">
+          ) : (
+            <div className="border border-slate-200/90 rounded-xl overflow-hidden bg-white shadow-xs flex-1 min-h-0 overflow-auto">
               <table className="w-full text-left text-xs border-collapse">
-                <thead>
-                  <tr className="bg-slate-100 border-b border-slate-300 text-slate-800 font-extrabold uppercase text-[10px] tracking-wider">
-                    <th className="py-3 px-3 w-12 text-center">No</th>
-                    <th className="py-3 px-3 w-28">NIS</th>
-                    <th className="py-3 px-3 min-w-56">Nama Lengkap Siswa</th>
-                    <th className="py-3 px-2 w-16 text-center">L/P</th>
-                    <th className="py-3 px-3 w-28 text-center">Nilai Rerata</th>
-                    <th className="py-3 px-3 w-28 text-center">Presensi</th>
-                    <th className="py-3 px-3 w-32 text-center">Status KKTP</th>
-                    <th className="py-3 px-3 min-w-64">Catatan Wali Kelas</th>
-                    <th className="py-3 px-3 w-32 text-center">Aksi Dokumen</th>
+                <thead className="sticky top-0 bg-slate-100 z-10 border-b border-slate-300 shadow-xs">
+                  <tr className="text-slate-800 font-extrabold uppercase text-[10px] tracking-wider">
+                    <th className="py-3 px-3 w-12 text-center bg-slate-100">No</th>
+                    <th className="py-3 px-3 w-24 bg-slate-100">NIS</th>
+                    <th className="py-3 px-3 min-w-44 bg-slate-100">Nama Siswa</th>
+                    {CHARACTER_ASPECTS.map((aspect) => (
+                      <th key={aspect.key} className="py-3 px-2 w-28 text-center bg-slate-100" title={aspect.description}>
+                        {aspect.name.split(' ')[0]}
+                      </th>
+                    ))}
+                    <th className="py-3 px-3 min-w-56 bg-slate-100">Catatan Observasi Wali Kelas</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-200">
-                  {localGrades.map((s, idx) => (
-                    <tr key={s.student_id} className="hover:bg-slate-50 transition-colors">
-                      <td className="py-2.5 px-3 text-center font-bold text-slate-500">{idx + 1}</td>
-                      <td className="py-2.5 px-3 font-mono font-semibold text-slate-700">{s.nis}</td>
-                      <td className="py-2.5 px-3 font-bold text-slate-900">{s.name}</td>
-                      <td className="py-2.5 px-2 text-center">
-                        <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-slate-200 text-slate-800">
-                          {s.gender}
-                        </span>
-                      </td>
-                      <td className="py-2.5 px-3 text-center font-black text-slate-900">
-                        {s.final_score}
-                      </td>
-                      <td className="py-2.5 px-3 text-center font-bold text-emerald-800">
-                        {idx === 2 ? '88.5%' : '97.2%'}
-                      </td>
-                      <td className="py-2.5 px-3 text-center">
-                        {s.is_tuntas ? (
-                          <span className="px-2 py-0.5 rounded text-[10px] font-black bg-emerald-800 text-white shadow-xs">
-                            TUNTAS
-                          </span>
-                        ) : (
-                          <span className="px-2 py-0.5 rounded text-[10px] font-black bg-rose-800 text-white shadow-xs">
-                            REMEDIAL
-                          </span>
-                        )}
-                      </td>
-                      <td className="py-2.5 px-3 text-slate-700 font-medium truncate max-w-xs">
-                        {s.notes || (s.is_tuntas ? 'Pertahankan prestasi belajar dan keaktifan di kelas.' : 'Perlu bimbingan intensif pada materi pemrograman.')}
-                      </td>
-                      <td className="py-2.5 px-3 text-center">
-                        <button
-                          type="button"
-                          onClick={() => setPreviewStudent(s)}
-                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-xs font-bold bg-blue-900 text-white hover:bg-blue-950 shadow-xs cursor-pointer"
-                        >
-                          <Eye className="w-3 h-3" />
-                          <span>Pratinjau PDF</span>
-                        </button>
+                  {(characterMatrix?.students || []).map((row, idx) => {
+                    const studentName = row.student.full_name || row.student.name || 'Siswa';
+                    const draft = characterScores[row.student.id] ?? DEFAULT_CHARACTER_DRAFT;
+                    const isPeriodLocked = Boolean(characterMatrix?.is_locked);
+
+                    return (
+                      <tr key={row.student.id} className="hover:bg-slate-50 transition-colors">
+                        <td className="py-2.5 px-3 text-center font-bold text-slate-500">{idx + 1}</td>
+                        <td className="py-2.5 px-3 font-mono font-semibold text-slate-700">{row.student.nis}</td>
+                        <td className="py-2.5 px-3 font-bold text-slate-900 truncate">
+                          <div className="flex items-center gap-2">
+                            <div className="w-7 h-7 rounded-full bg-slate-200 text-slate-700 text-[10px] font-bold flex items-center justify-center shrink-0">
+                              {studentName.slice(0, 2).toUpperCase()}
+                            </div>
+                            <div className="min-w-0">
+                              <span className="block truncate">{studentName}</span>
+                              <span className="text-[10px] font-semibold text-slate-400">
+                                {row.completeness_status === 'lengkap'
+                                  ? 'Lengkap'
+                                  : row.completeness_status === 'belum_lengkap'
+                                    ? 'Belum Lengkap'
+                                    : 'Belum Diisi'}
+                              </span>
+                            </div>
+                          </div>
+                        </td>
+                        {CHARACTER_ASPECTS.map((aspect) => (
+                          <td key={aspect.key} className="py-1 px-1.5 text-center">
+                            <select
+                              disabled={isPeriodLocked}
+                              value={draft.scale_data[aspect.key] ?? 'baik'}
+                              onChange={(e) => {
+                                const val = e.target.value as CharacterRating;
+                                setCharacterScores((prev) => ({
+                                  ...prev,
+                                  [row.student.id]: {
+                                    ...draft,
+                                    scale_data: {
+                                      ...draft.scale_data,
+                                      [aspect.key]: val,
+                                    },
+                                  },
+                                }));
+                              }}
+                              className="w-full px-1.5 py-1 rounded text-[11px] font-bold bg-white border border-slate-300 text-slate-800 focus:outline-none focus:border-blue-900 disabled:bg-slate-100 disabled:text-slate-400"
+                            >
+                              {(Object.keys(CHARACTER_RATING_LABELS) as CharacterRating[]).map((ratingKey) => (
+                                <option key={ratingKey} value={ratingKey}>
+                                  {CHARACTER_RATING_LABELS[ratingKey]}
+                                </option>
+                              ))}
+                            </select>
+                          </td>
+                        ))}
+                        <td className="py-1.5 px-3">
+                          <input
+                            type="text"
+                            disabled={isPeriodLocked}
+                            placeholder="Observasi pembiasaan dan akhlak..."
+                            value={draft.homeroom_note}
+                            onChange={(e) => {
+                              const noteVal = e.target.value;
+                              setCharacterScores((prev) => ({
+                                ...prev,
+                                [row.student.id]: {
+                                  ...draft,
+                                  homeroom_note: noteVal,
+                                },
+                              }));
+                            }}
+                            className="w-full px-2 py-1 text-xs bg-white border border-slate-200 rounded focus:border-blue-900 focus:outline-none disabled:bg-slate-100"
+                          />
+                        </td>
+                      </tr>
+                    );
+                  })}
+
+                  {(characterMatrix?.students || []).length === 0 && (
+                    <tr>
+                      <td colSpan={4 + CHARACTER_ASPECTS.length} className="py-14 text-center text-slate-500">
+                        <Award className="w-10 h-10 text-slate-300 mx-auto mb-2" />
+                        <p className="text-xs font-bold text-slate-700">Belum ada siswa aktif pada rombel ini.</p>
                       </td>
                     </tr>
-                  ))}
+                  )}
                 </tbody>
               </table>
             </div>
-          </div>
+          )}
         </div>
       )}
 
-      {/* ─── MODAL PRATINJAU DOKUMEN E-PROGRESS REPORT BER-QR CODE ─── */}
+      {/* ─── TAB 3: E-PROGRESS REPORT BULANAN (BE-GRD-03) ─── */}
+      {mainTab === 'progress_report' && (
+        <div className="flex-1 min-h-0 overflow-y-auto space-y-3.5 pr-1">
+          {isLoadingProgress ? (
+            <div className="bg-white border border-slate-200/90 rounded-2xl p-12 flex flex-col items-center justify-center text-slate-500">
+              <Loader2 className="w-8 h-8 animate-spin text-blue-900 mb-2" />
+              <p className="text-xs font-bold">Memuat status E-Progress Report kelas...</p>
+            </div>
+          ) : progressError ? (
+            <div className="bg-amber-50/70 border border-amber-200 rounded-2xl p-8 flex flex-col items-center justify-center text-center">
+              <AlertCircle className="w-9 h-9 text-amber-700 mb-2" />
+              <h3 className="text-sm font-black text-slate-900">E-Progress Report Tidak Dapat Dimuat</h3>
+              <p className="text-xs text-slate-600 max-w-md mt-1">
+                {extractApiErrorMessage(
+                  progressError,
+                  'Rekap E-Progress Report bulanan hanya dapat dikelola oleh Wali Kelas pada rombel terkait.'
+                )}
+              </p>
+              <div className="mt-4 flex items-center gap-2">
+                <select
+                  aria-label="Pilih kelas E-Progress Report"
+                  value={selectedClassId}
+                  onChange={(e) => setSelectedClassId(e.target.value)}
+                  className="px-3 py-1.5 rounded-lg text-xs font-bold bg-white border border-slate-300 text-slate-800"
+                >
+                  {teacherClasses.map((cls) => (
+                    <option key={cls.id} value={cls.id}>
+                      {cls.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </div>
+          ) : (
+            (() => {
+              const summary = progressStatus?.summary;
+              const rows = progressStatus?.students || [];
+              const classNameLabel = progressStatus?.class.name || selectedClassName;
+              const homeroomTeacherLabel = progressStatus?.class.homeroom_teacher || 'Wali Kelas';
+              const monthLabel = formatPeriodMonthLabel(progressStatus?.period.month);
+              const totalCount = summary?.total_students ?? 0;
+              const readyCount = summary?.ready_to_generate_count ?? 0;
+              const generatedCount = summary?.generated_count ?? 0;
+              const submittedCount = summary?.menunggu_acc_count ?? 0;
+              const approvedCount = (summary?.disetujui_count ?? 0) + (summary?.terbit_count ?? 0);
+              const publishedCount = summary?.terbit_count ?? 0;
+
+              return (
+                <>
+                  {/* Status & Lifecycle Banner */}
+                  <div className="bg-white border border-slate-200/90 rounded-2xl p-4 shadow-xs space-y-3.5">
+                    <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 border-b border-slate-200 pb-4">
+                      <div>
+                        <div className="flex flex-wrap items-center gap-2 mb-1.5">
+                          <span
+                            className={`px-2 py-0.5 rounded text-[10px] font-black uppercase tracking-wider text-white shadow-xs ${
+                              publishedCount > 0 && publishedCount === totalCount
+                                ? 'bg-emerald-800'
+                                : submittedCount > 0
+                                  ? 'bg-blue-900'
+                                  : 'bg-slate-700'
+                            }`}
+                          >
+                            {publishedCount > 0 && publishedCount === totalCount
+                              ? 'TERBIT RESMI'
+                              : approvedCount > 0
+                                ? 'DISETUJUI KEPSEK'
+                                : submittedCount > 0
+                                  ? 'MENUNGGU ACC KEPSEK'
+                                  : generatedCount > 0
+                                    ? 'DRAF TERSIMPAN'
+                                    : 'BELUM DIGENERATE'}
+                          </span>
+                          <span className="text-xs font-bold text-slate-500">
+                            {classNameLabel} • Wali Kelas: {homeroomTeacherLabel}
+                          </span>
+                        </div>
+                        <h2 className="text-lg font-black text-slate-900">
+                          E-Progress Report Bulanan ({monthLabel} • {activePeriodName})
+                        </h2>
+                        <p className="text-xs text-slate-600 mt-0.5">
+                          Rekapitulasi nilai kognitif, presensi bulanan, dimensi karakter P5, dan pengesahan QR Kepala Sekolah.
+                        </p>
+                      </div>
+
+                      <div className="flex flex-wrap items-center gap-2">
+                        <select
+                          aria-label="Pilih kelas E-Progress Report"
+                          value={selectedClassId}
+                          onChange={(e) => setSelectedClassId(e.target.value)}
+                          className="bg-slate-50 border border-slate-300 rounded-lg px-3 py-1.5 text-xs font-bold text-slate-900 focus:outline-none"
+                        >
+                          {teacherClasses.map((cls) => (
+                            <option key={cls.id} value={cls.id}>
+                              {cls.name}
+                            </option>
+                          ))}
+                        </select>
+
+                        <div className="flex items-center gap-2 bg-slate-50 border border-slate-300 rounded-lg px-3 py-1.5">
+                          <Calendar className="w-4 h-4 text-slate-500" />
+                          <select
+                            aria-label="Pilih periode E-Progress Report"
+                            value={activePeriodId}
+                            onChange={(e) => setSelectedPeriodId(e.target.value)}
+                            className="bg-transparent text-xs font-bold text-slate-900 focus:outline-none cursor-pointer"
+                          >
+                            {periodOptions.map((p) => (
+                              <option key={p.id} value={p.id}>
+                                {p.name}
+                              </option>
+                            ))}
+                          </select>
+                        </div>
+
+                        <button
+                          type="button"
+                          onClick={() => generateProgressMutation.mutate('draft')}
+                          disabled={generateProgressMutation.isPending || totalCount === 0}
+                          className="px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 border border-slate-300 text-xs font-bold text-slate-800 cursor-pointer disabled:opacity-50"
+                        >
+                          Simpan / Perbarui Draf
+                        </button>
+                      </div>
+                    </div>
+
+                    {/* Lifecycle Steps Bar */}
+                    <div className="grid grid-cols-1 sm:grid-cols-4 gap-3 text-xs">
+                      <div className="p-3 bg-emerald-800 text-white rounded-lg shadow-xs">
+                        <span className="font-extrabold block text-emerald-200 text-[10px] uppercase">Langkah 1</span>
+                        <span className="font-bold text-white text-xs mt-0.5 block">1. Rekap Nilai &amp; Sikap</span>
+                        <span className="text-[10px] text-emerald-100 mt-1 block">
+                          Siap: {readyCount}/{totalCount} Siswa
+                        </span>
+                      </div>
+                      <div
+                        className={`p-3 rounded-lg shadow-xs ${
+                          submittedCount > 0 || approvedCount > 0
+                            ? 'bg-blue-900 text-white'
+                            : 'bg-slate-100 text-slate-600 border border-slate-200/90'
+                        }`}
+                      >
+                        <span className="font-extrabold block text-[10px] uppercase opacity-80">Langkah 2</span>
+                        <span className="font-bold text-xs mt-0.5 block">2. Ajukan ACC Kepsek</span>
+                        <span className="text-[10px] mt-1 block opacity-90">
+                          {submittedCount} Menunggu • {generatedCount} Berkas
+                        </span>
+                      </div>
+                      <div
+                        className={`p-3 rounded-lg shadow-xs ${
+                          approvedCount > 0
+                            ? 'bg-teal-800 text-white'
+                            : 'bg-slate-100 text-slate-600 border border-slate-200/90'
+                        }`}
+                      >
+                        <span className="font-extrabold block text-[10px] uppercase opacity-80">Langkah 3</span>
+                        <span className="font-bold text-xs mt-0.5 block">3. Pengesahan Digital</span>
+                        <span className="text-[10px] mt-1 block opacity-90">
+                          Disahkan: {approvedCount}/{totalCount}
+                        </span>
+                      </div>
+                      <div
+                        className={`p-3 rounded-lg shadow-xs ${
+                          publishedCount > 0
+                            ? 'bg-purple-900 text-white'
+                            : 'bg-slate-100 text-slate-600 border border-slate-200/90'
+                        }`}
+                      >
+                        <span className="font-extrabold block text-[10px] uppercase opacity-80">Langkah 4</span>
+                        <span className="font-bold text-xs mt-0.5 block">4. Terbit ke Ortu/Siswa</span>
+                        <span className="text-[10px] mt-1 block opacity-90">
+                          Terbit: {publishedCount}/{totalCount} Berkas
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* KPI Metrics */}
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-3.5">
+                    <div className="bg-white border border-slate-200/90 rounded-xl p-4 shadow-xs border-l-4 border-l-blue-900">
+                      <span className="text-[10px] font-bold text-slate-500 uppercase">Siswa Rombel</span>
+                      <span className="text-2xl font-black text-slate-900 block mt-1">{totalCount} Siswa</span>
+                      <span className="text-[10px] font-bold text-emerald-700 mt-0.5 block">
+                        {readyCount} Data Siap Generate
+                      </span>
+                    </div>
+
+                    <div className="bg-white border border-slate-200/90 rounded-xl p-4 shadow-xs border-l-4 border-l-emerald-800">
+                      <span className="text-[10px] font-bold text-slate-500 uppercase">Dokumen Dibuat</span>
+                      <span className="text-2xl font-black text-emerald-800 block mt-1">{generatedCount} Berkas</span>
+                      <span className="text-[10px] font-bold text-slate-600 mt-0.5 block">
+                        Draf: {summary?.draft_count ?? 0} • Belum: {summary?.belum_dibuat_count ?? 0}
+                      </span>
+                    </div>
+
+                    <div className="bg-white border border-slate-200/90 rounded-xl p-4 shadow-xs border-l-4 border-l-teal-800">
+                      <span className="text-[10px] font-bold text-slate-500 uppercase">Menunggu ACC</span>
+                      <span className="text-2xl font-black text-teal-800 block mt-1">{submittedCount} Berkas</span>
+                      <span className="text-[10px] font-bold text-slate-600 mt-0.5 block">
+                        Antrean Kepala Sekolah
+                      </span>
+                    </div>
+
+                    <div className="bg-white border border-slate-200/90 rounded-xl p-4 shadow-xs border-l-4 border-l-purple-900">
+                      <span className="text-[10px] font-bold text-slate-500 uppercase">Disetujui / Terbit</span>
+                      <span className="text-2xl font-black text-purple-900 block mt-1">{approvedCount} Berkas</span>
+                      <span className="text-[10px] font-bold text-emerald-700 mt-0.5 block">
+                        Terbit Resmi: {publishedCount}
+                      </span>
+                    </div>
+                  </div>
+
+                  {/* Student Progress Report Table */}
+                  <div className="bg-white border border-slate-200/90 rounded-xl overflow-hidden shadow-xs">
+                    <div className="p-4 border-b border-slate-200 flex items-center justify-between">
+                      <div>
+                        <h3 className="font-extrabold text-sm text-slate-900">
+                          Daftar E-Progress Report Siswa {classNameLabel}
+                        </h3>
+                        <p className="text-xs text-slate-500">
+                          Klik &quot;Pratinjau&quot; untuk memeriksa rekapitulasi siswa atau &quot;Unduh PDF&quot; jika dokumen sudah digenerate.
+                        </p>
+                      </div>
+                      <span className="text-xs font-bold bg-blue-900 text-white px-3 py-1 rounded-md shadow-xs">
+                        {generatedCount} / {totalCount} Berkas
+                      </span>
+                    </div>
+
+                    <div className="overflow-x-auto">
+                      <table className="w-full text-left text-xs border-collapse">
+                        <thead>
+                          <tr className="bg-slate-100 border-b border-slate-300 text-slate-800 font-extrabold uppercase text-[10px] tracking-wider">
+                            <th className="py-3 px-3 w-12 text-center">No</th>
+                            <th className="py-3 px-3 w-28">NIS</th>
+                            <th className="py-3 px-3 min-w-52">Nama Lengkap Siswa</th>
+                            <th className="py-3 px-2 w-16 text-center">L/P</th>
+                            <th className="py-3 px-3 text-center">Nilai Mapel</th>
+                            <th className="py-3 px-3 text-center">Karakter P5</th>
+                            <th className="py-3 px-3 text-center">Presensi</th>
+                            <th className="py-3 px-3 text-center">Status Dokumen</th>
+                            <th className="py-3 px-3 w-48 text-center">Aksi Dokumen</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-slate-200">
+                          {rows.map((row, idx) => {
+                            const readiness = row.data_readiness;
+                            const report = row.report;
+                            const statusLabel = report
+                              ? PROGRESS_REPORT_STATUS_LABELS[report.status] || report.status
+                              : 'Belum Dibuat';
+
+                            return (
+                              <tr key={row.student.id} className="hover:bg-slate-50 transition-colors">
+                                <td className="py-2.5 px-3 text-center font-bold text-slate-500">{idx + 1}</td>
+                                <td className="py-2.5 px-3 font-mono font-semibold text-slate-700">{row.student.nis}</td>
+                                <td className="py-2.5 px-3 font-bold text-slate-900">{row.student.full_name}</td>
+                                <td className="py-2.5 px-2 text-center">
+                                  <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-slate-200 text-slate-800">
+                                    {row.student.gender}
+                                  </span>
+                                </td>
+                                <td className="py-2.5 px-3 text-center font-bold text-slate-700">
+                                  {readiness.graded_subjects_count} Mapel
+                                </td>
+                                <td className="py-2.5 px-3 text-center">
+                                  {readiness.character_note_complete ? (
+                                    <span className="px-2 py-0.5 rounded text-[10px] font-black bg-emerald-100 text-emerald-800">
+                                      Lengkap
+                                    </span>
+                                  ) : readiness.has_character_note ? (
+                                    <span className="px-2 py-0.5 rounded text-[10px] font-black bg-amber-100 text-amber-800">
+                                      Sebagian
+                                    </span>
+                                  ) : (
+                                    <span className="px-2 py-0.5 rounded text-[10px] font-black bg-slate-100 text-slate-600">
+                                      Kosong
+                                    </span>
+                                  )}
+                                </td>
+                                <td className="py-2.5 px-3 text-center font-bold text-slate-700">
+                                  {readiness.attendance_days_count} Hari
+                                </td>
+                                <td className="py-2.5 px-3 text-center">
+                                  <span
+                                    className={`inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-black ${
+                                      report?.status === 'terbit' || report?.status === 'disetujui'
+                                        ? 'bg-emerald-800 text-white'
+                                        : report?.status === 'menunggu_acc'
+                                          ? 'bg-blue-900 text-white'
+                                          : report?.status === 'draft'
+                                            ? 'bg-amber-700 text-white'
+                                            : 'bg-slate-200 text-slate-700'
+                                    }`}
+                                  >
+                                    {!report && <Clock className="w-3 h-3" />}
+                                    {statusLabel}
+                                  </span>
+                                </td>
+                                <td className="py-2.5 px-3 text-center">
+                                  <div className="inline-flex items-center gap-1.5">
+                                    <button
+                                      type="button"
+                                      disabled={previewLoadingId === row.student.id}
+                                      onClick={() => handleOpenProgressPreview(row)}
+                                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-xs font-bold bg-blue-900 text-white hover:bg-blue-950 shadow-xs cursor-pointer disabled:opacity-50"
+                                    >
+                                      {previewLoadingId === row.student.id ? (
+                                        <Loader2 className="w-3 h-3 animate-spin" />
+                                      ) : (
+                                        <Eye className="w-3 h-3" />
+                                      )}
+                                      <span>Pratinjau</span>
+                                    </button>
+
+                                    {report && (
+                                      <button
+                                        type="button"
+                                        disabled={downloadingPdfId === report.id}
+                                        onClick={() => handleDownloadProgressPdf(report.id, report.verify_token)}
+                                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-xs font-bold bg-emerald-800 text-white hover:bg-emerald-900 shadow-xs cursor-pointer disabled:opacity-50"
+                                      >
+                                        {downloadingPdfId === report.id ? (
+                                          <Loader2 className="w-3 h-3 animate-spin" />
+                                        ) : (
+                                          <Download className="w-3 h-3" />
+                                        )}
+                                        <span>PDF</span>
+                                      </button>
+                                    )}
+                                  </div>
+                                </td>
+                              </tr>
+                            );
+                          })}
+
+                          {rows.length === 0 && (
+                            <tr>
+                              <td colSpan={9} className="py-12 text-center text-slate-500">
+                                Belum ada siswa aktif pada rombel ini.
+                              </td>
+                            </tr>
+                          )}
+                        </tbody>
+                      </table>
+                    </div>
+                  </div>
+                </>
+              );
+            })()
+          )}
+        </div>
+      )}
+
+      {/* ─── MODAL PRATINJAU DOKUMEN E-PROGRESS REPORT NYATA ─── */}
       {previewStudent && (
         <div className="fixed inset-0 z-50 bg-slate-950/70 flex items-center justify-center p-4 overflow-y-auto">
-          <div className="bg-white rounded-2xl max-w-3xl w-full p-8 shadow-2xl space-y-6 relative border-2 border-slate-300">
-            {/* Close Button */}
+          <div className="bg-white rounded-2xl max-w-3xl w-full p-6 sm:p-8 shadow-2xl space-y-5 relative border-2 border-slate-300 my-6">
             <button
               type="button"
               onClick={() => setPreviewStudent(null)}
@@ -1011,141 +1516,178 @@ export default function BukuNilaiPage() {
               <X className="w-5 h-5" />
             </button>
 
-            {/* Official Header Kop Surat */}
             <div className="border-b-2 border-slate-900 pb-4 text-center space-y-1">
               <span className="text-[11px] font-black tracking-widest uppercase text-slate-500">
-                KEMENTERIAN PENDIDIKAN, KEBUDAYAAN, RISET, DAN TEKNOLOGI
+                PRATINJAU RESMI E-PROGRESS REPORT BULANAN
               </span>
               <h2 className="text-xl font-black text-slate-900 tracking-tight">
-                SMP LABORATORIUM UNIVERSITAS NEGERI MALANG
+                {previewStudent.snapshot.school_name || 'SMP LABORATORIUM'}
               </h2>
-              <p className="text-xs text-slate-600 font-medium">
-                Jl. Simpang Bogor No. T-7 Malang, Jawa Timur • Website: labschool.um.ac.id
-              </p>
-              <div className="pt-2">
+              <div className="pt-2 flex items-center justify-center gap-2">
                 <span className="inline-block px-3 py-1 bg-blue-900 text-white text-xs font-black tracking-wider uppercase rounded">
-                  LEMBAR E-PROGRESS REPORT AKADEMIK & KARAKTER (BULAN {reportPeriodMonth.toUpperCase()})
+                  BULAN {formatPeriodMonthLabel(previewStudent.snapshot.period?.month).toUpperCase()} •{' '}
+                  {previewStudent.snapshot.period?.academic_year || 'TAHUN AJARAN AKTIF'}
                 </span>
+                {previewStudent.statusLabel && (
+                  <span className="inline-block px-2.5 py-1 bg-slate-100 text-slate-800 text-xs font-bold rounded border border-slate-300">
+                    {previewStudent.statusLabel}
+                  </span>
+                )}
               </div>
             </div>
 
-            {/* Student Bio Grid */}
-            <div className="grid grid-cols-2 gap-4 text-xs bg-slate-50 p-4 rounded-xl border border-slate-200">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs bg-slate-50 p-4 rounded-xl border border-slate-200">
               <div className="space-y-1.5">
-                <p><span className="text-slate-500 font-bold w-28 inline-block">Nama Siswa:</span> <strong className="text-slate-900 text-sm">{previewStudent.name}</strong></p>
-                <p><span className="text-slate-500 font-bold w-28 inline-block">Nomor Induk (NIS):</span> <span className="font-mono font-bold text-slate-800">{previewStudent.nis}</span></p>
-                <p><span className="text-slate-500 font-bold w-28 inline-block">Kelas / Rombel:</span> <strong className="text-slate-900">Kelas IX-A</strong></p>
+                <p>
+                  <span className="text-slate-500 font-bold w-28 inline-block">Nama Siswa:</span>{' '}
+                  <strong className="text-slate-900 text-sm">
+                    {previewStudent.snapshot.student.full_name || previewStudent.name}
+                  </strong>
+                </p>
+                <p>
+                  <span className="text-slate-500 font-bold w-28 inline-block">NIS / NISN:</span>{' '}
+                  <span className="font-mono font-bold text-slate-800">
+                    {previewStudent.snapshot.student.nis || previewStudent.nis}
+                    {previewStudent.snapshot.student.nisn ? ` / ${previewStudent.snapshot.student.nisn}` : ''}
+                  </span>
+                </p>
               </div>
               <div className="space-y-1.5">
-                <p><span className="text-slate-500 font-bold w-28 inline-block">Tahun Ajaran:</span> <strong className="text-slate-900">2026/2027 (Ganjil)</strong></p>
-                <p><span className="text-slate-500 font-bold w-28 inline-block">Wali Kelas:</span> <strong className="text-slate-900">Budi Santoso, S.Kom.</strong></p>
-                <p><span className="text-slate-500 font-bold w-28 inline-block">Kurikulum:</span> <strong className="text-blue-900">Kurikulum Merdeka (KKTP: 75)</strong></p>
+                <p>
+                  <span className="text-slate-500 font-bold w-28 inline-block">Kelas / Rombel:</span>{' '}
+                  <strong className="text-slate-900">
+                    {previewStudent.snapshot.student.class_name || selectedClassName}
+                  </strong>
+                </p>
+                <p>
+                  <span className="text-slate-500 font-bold w-28 inline-block">Semester:</span>{' '}
+                  <strong className="text-slate-900">
+                    {previewStudent.snapshot.period?.semester_name || activePeriodName}
+                  </strong>
+                </p>
               </div>
             </div>
 
-            {/* Academic Score Summary Table */}
             <div className="space-y-2">
-              <h4 className="text-xs font-black uppercase tracking-wider text-slate-800">I. Capaian Nilai Akademik</h4>
-              <table className="w-full text-left text-xs border border-slate-300">
-                <thead className="bg-slate-100 text-slate-800 font-extrabold uppercase text-[10px]">
-                  <tr>
-                    <th className="py-2 px-3 border border-slate-300">Mata Pelajaran</th>
-                    <th className="py-2 px-2 text-center border border-slate-300 w-20">KKTP</th>
-                    <th className="py-2 px-2 text-center border border-slate-300 w-24">Nilai Akhir</th>
-                    <th className="py-2 px-3 text-center border border-slate-300 w-28">Status</th>
-                    <th className="py-2 px-3 border border-slate-300">Deskripsi Capaian Kompetensi</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  <tr>
-                    <td className="py-2 px-3 border border-slate-300 font-bold">Informatika &amp; Pemrograman</td>
-                    <td className="py-2 px-2 text-center border border-slate-300 font-bold">75</td>
-                    <td className="py-2 px-2 text-center border border-slate-300 font-black text-sm text-blue-900">
-                      {previewStudent.final_score}
-                    </td>
-                    <td className="py-2 px-3 text-center border border-slate-300">
-                      <span className={`px-2 py-0.5 rounded text-[10px] font-black text-white ${previewStudent.is_tuntas ? 'bg-emerald-800' : 'bg-rose-800'}`}>
-                        {previewStudent.is_tuntas ? 'TUNTAS' : 'REMEDIAL'}
-                      </span>
-                    </td>
-                    <td className="py-2 px-3 border border-slate-300 text-slate-700">
-                      Menunjukkan penguasaan istimewa dalam struktur logika pemrograman dan desain web responsif.
-                    </td>
-                  </tr>
-                </tbody>
-              </table>
-            </div>
-
-            {/* Presensi & Karakter Box */}
-            <div className="grid grid-cols-2 gap-4 text-xs">
-              <div className="p-3 border border-slate-200 rounded-lg space-y-1 bg-slate-50">
-                <h5 className="font-black text-slate-900 uppercase text-[11px]">II. Kehadiran Sesi Belajar</h5>
-                <p className="text-slate-700">Persentase Kehadiran: <strong className="text-emerald-800">97.2% (Sangat Baik)</strong></p>
-                <p className="text-slate-600">Sakit: 1 hari • Izin: 0 hari • Alpa: 0 hari</p>
-              </div>
-
-              <div className="p-3 border border-slate-200 rounded-lg space-y-1 bg-slate-50">
-                <h5 className="font-black text-slate-900 uppercase text-[11px]">III. Karakter Pelajar Pancasila</h5>
-                <p className="text-slate-700">Dimensi Unggul: <strong>Gotong Royong &amp; Bernalar Kritis</strong></p>
-                <p className="text-slate-600">Akumulasi Poin Disiplin: <strong className="text-blue-900">+15 Poin (Prestasi KBM)</strong></p>
+              <h4 className="text-xs font-black uppercase tracking-wider text-slate-800">
+                I. Capaian Nilai Akademik
+              </h4>
+              <div className="overflow-x-auto">
+                <table className="w-full text-left text-xs border border-slate-300">
+                  <thead className="bg-slate-100 text-slate-800 font-extrabold uppercase text-[10px]">
+                    <tr>
+                      <th className="py-2 px-3 border border-slate-300">Mata Pelajaran</th>
+                      <th className="py-2 px-2 text-center border border-slate-300 w-24">Kode</th>
+                      <th className="py-2 px-2 text-center border border-slate-300 w-28">Nilai Akhir</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {previewStudent.snapshot.grades.length > 0 ? (
+                      previewStudent.snapshot.grades.map((g, idx) => (
+                        <tr key={`${g.subject_code}-${idx}`}>
+                          <td className="py-2 px-3 border border-slate-300 font-bold">{g.subject_name}</td>
+                          <td className="py-2 px-2 text-center border border-slate-300 font-mono text-slate-600">
+                            {g.subject_code}
+                          </td>
+                          <td className="py-2 px-2 text-center border border-slate-300 font-black text-blue-900">
+                            {g.final_score}
+                          </td>
+                        </tr>
+                      ))
+                    ) : (
+                      <tr>
+                        <td colSpan={3} className="py-4 text-center text-slate-500 border border-slate-300">
+                          Belum ada nilai akademik tercatat pada periode ini.
+                        </td>
+                      </tr>
+                    )}
+                  </tbody>
+                </table>
               </div>
             </div>
 
-            {/* Catatan Walas Box */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
+              <div className="p-3 border border-slate-200 rounded-lg space-y-1 bg-slate-50">
+                <h5 className="font-black text-slate-900 uppercase text-[11px]">II. Rekap Presensi Bulanan</h5>
+                <p className="text-slate-700">
+                  Persentase Kehadiran:{' '}
+                  <strong className="text-emerald-800">{previewStudent.snapshot.attendance?.percentage ?? 0}%</strong>
+                </p>
+                <p className="text-slate-600">
+                  Hadir: {previewStudent.snapshot.attendance?.hadir ?? 0} • Sakit:{' '}
+                  {previewStudent.snapshot.attendance?.sakit ?? 0} • Izin:{' '}
+                  {previewStudent.snapshot.attendance?.izin ?? 0} • Alpa:{' '}
+                  {previewStudent.snapshot.attendance?.alpa ?? 0}
+                </p>
+              </div>
+
+              <div className="p-3 border border-slate-200 rounded-lg space-y-1 bg-slate-50">
+                <h5 className="font-black text-slate-900 uppercase text-[11px]">
+                  III. Dimensi Karakter Pancasila
+                </h5>
+                {Object.keys(previewStudent.snapshot.character?.scale_data || {}).length > 0 ? (
+                  <div className="grid grid-cols-2 gap-1 text-[11px] text-slate-700">
+                    {Object.entries(previewStudent.snapshot.character.scale_data).map(([dim, val]) => (
+                      <div key={dim} className="truncate">
+                        <span className="capitalize">{dim.replaceAll('_', ' ')}:</span>{' '}
+                        <strong className="text-slate-900">
+                          {CHARACTER_RATING_LABELS[val as CharacterRating] || val}
+                        </strong>
+                      </div>
+                    ))}
+                  </div>
+                ) : (
+                  <p className="text-slate-500">Belum ada penilaian karakter periode ini.</p>
+                )}
+              </div>
+            </div>
+
             <div className="p-3 bg-blue-50 border border-blue-200 rounded-lg text-xs space-y-1">
-              <span className="font-bold text-blue-950 uppercase text-[10px] block">Catatan Pembinaan Wali Kelas:</span>
+              <span className="font-bold text-blue-950 uppercase text-[10px] block">Catatan Wali Kelas:</span>
               <p className="text-blue-900 font-medium italic">
-                &quot;{previewStudent.notes || 'Ananda menunjukkan kemajuan belajar yang sangat membanggakan dan aktif membantu rekan tim lab. Pertahankan fokus belajar.'}&quot;
+                &quot;{previewStudent.snapshot.character?.homeroom_note || 'Belum ada catatan wali kelas.'}&quot;
               </p>
             </div>
 
-            {/* Validation QR Code & Signatures */}
-            <div className="pt-4 border-t border-slate-300 flex items-center justify-between">
-              {/* QR Code Verification Link */}
+            <div className="pt-4 border-t border-slate-300 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div className="flex items-center gap-3">
-                <div className="w-16 h-16 bg-slate-900 text-white rounded-lg flex items-center justify-center p-1.5 shrink-0 shadow-xs">
-                  <QrCode className="w-12 h-12 text-white" />
+                <div className="w-12 h-12 bg-slate-900 text-white rounded-lg flex items-center justify-center p-1.5 shrink-0 shadow-xs">
+                  <QrCode className="w-8 h-8 text-white" />
                 </div>
                 <div className="text-xs">
-                  <span className="text-[10px] font-black uppercase text-slate-500 block">Verifikasi Keaslian Dokumen</span>
-                  <span className="font-mono text-[11px] font-bold text-slate-800 block">TOKEN: PR-IXA-{previewStudent.nis}-2026</span>
-                  <span className="text-[10px] text-blue-900 font-semibold block">sistlabum.ac.id/verifikasi/{previewStudent.nis}</span>
-                </div>
-              </div>
-
-              {/* Signatures */}
-              <div className="text-right text-xs">
-                <p className="text-slate-500">Malang, 14 Oktober 2026</p>
-                <p className="font-bold text-slate-900 mt-1">Kepala Sekolah SMP Labschool UM</p>
-                <div className="h-10 flex items-center justify-end">
-                  <span className="text-[10px] font-black uppercase px-2 py-0.5 rounded bg-emerald-800 text-white shadow-xs">
-                    ✓ DITANDATANGANI SECARA ELEKTRONIK
+                  <span className="text-[10px] font-black uppercase text-slate-500 block">
+                    Verifikasi Keaslian Dokumen
+                  </span>
+                  <span className="font-mono text-[11px] font-bold text-slate-800 block">
+                    {previewStudent.verifyToken
+                      ? `TOKEN: ${previewStudent.verifyToken}`
+                      : 'TOKEN akan dibuat otomatis saat dokumen digenerate'}
                   </span>
                 </div>
-                <p className="font-black text-slate-900">Prof. Dr. Sujarwo, M.Pd.</p>
-                <p className="text-[10px] text-slate-500 font-mono">NIP. 197405121999031002</p>
               </div>
-            </div>
 
-            {/* Modal Actions */}
-            <div className="flex items-center justify-end gap-3 pt-4 border-t border-slate-200">
-              <button
-                type="button"
-                onClick={() => setPreviewStudent(null)}
-                className="px-4 py-2 text-xs font-bold border border-slate-300 rounded-lg hover:bg-slate-100 text-slate-700 cursor-pointer"
-              >
-                Tutup
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  window.print();
-                }}
-                className="px-4 py-2 text-xs font-black bg-blue-900 text-white rounded-lg hover:bg-blue-950 flex items-center gap-2 shadow-xs cursor-pointer"
-              >
-                <Printer className="w-3.5 h-3.5" />
-                <span>Cetak / Simpan PDF</span>
-              </button>
+              <div className="flex items-center justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => setPreviewStudent(null)}
+                  className="px-4 py-2 text-xs font-bold border border-slate-300 rounded-lg hover:bg-slate-100 text-slate-700 cursor-pointer"
+                >
+                  Tutup
+                </button>
+                {previewStudent.reportId && (
+                  <button
+                    type="button"
+                    disabled={downloadingPdfId === previewStudent.reportId}
+                    onClick={() =>
+                      handleDownloadProgressPdf(previewStudent.reportId!, previewStudent.verifyToken)
+                    }
+                    className="px-4 py-2 text-xs font-black bg-blue-900 text-white rounded-lg hover:bg-blue-950 flex items-center gap-2 shadow-xs cursor-pointer disabled:opacity-50"
+                  >
+                    <Download className="w-3.5 h-3.5" />
+                    <span>Unduh PDF Resmi</span>
+                  </button>
+                )}
+              </div>
             </div>
           </div>
         </div>

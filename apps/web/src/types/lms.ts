@@ -31,24 +31,28 @@ export interface FileAttachment {
   download_url?: string;
 }
 
-export type MaterialCategory = 'modul_ajar' | 'atp' | 'p5' | 'slide_tayang';
+export type MaterialCategory = 'modul_ajar' | 'atp' | 'p5' | 'slide_tayang' | 'modul' | 'ATP' | 'silabus' | 'P5';
 
 export interface LearningMaterial {
   id: string;
   class_id: string;
   subject_id: string;
   teacher_id: string;
+  grade_level_id?: string | null;
   title: string;
   description?: string;
   file_id?: string;
   external_url?: string;
   category: MaterialCategory;
+  material_type?: string;
   version: string;
   created_at: string;
   updated_at: string;
   class?: AcademicClass;
   className?: string;
   class_name?: string;
+  classNames?: string[];
+  gradeLevel?: { id: string; name: string } | null;
   subject?: AcademicSubject;
   subjectName?: string;
   teacher?: TeacherProfile;
@@ -113,11 +117,16 @@ export type AttendanceStatus = 'hadir' | 'sakit' | 'izin' | 'alpa' | 'terlambat'
 export interface StudentRosterItem {
   id: string;
   nis: string;
+  nisn?: string;
   name: string;
   gender: 'L' | 'P';
   status: AttendanceStatus;
   note?: string;
   avatar_url?: string;
+  parentName?: string | null;
+  parentPhone?: string | null;
+  attendanceRate?: number | null;
+  totalPoints?: number;
 }
 
 export interface TeachingJournal {
@@ -216,6 +225,7 @@ export interface GradebookPeriod {
   name?: string;
   academic_year?: string;
   semester?: 'Ganjil' | 'Genap' | string;
+  kktp?: number;
   is_locked: boolean;
   locked_at?: string | null;
   locked_by?: string | null;

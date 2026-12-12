@@ -31,7 +31,7 @@ export default function GuruMateriPage() {
   // Form state
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
-  const [category, setCategory] = useState<MaterialCategory>('modul_ajar');
+  const [category, setCategory] = useState<MaterialCategory>('modul');
   const [version, setVersion] = useState('v1.0');
   const [classId, setClassId] = useState('');
   const [subjectId, setSubjectId] = useState('');
@@ -98,24 +98,38 @@ export default function GuruMateriPage() {
     createMutation.mutate(fd);
   };
 
+  const normalizeMaterialKind = (raw?: string): 'modul' | 'ATP' | 'silabus' | 'P5' => {
+    const val = (raw || 'modul').toLowerCase();
+    if (val === 'atp') return 'ATP';
+    if (val === 'p5') return 'P5';
+    if (val === 'silabus' || val === 'slide_tayang') return 'silabus';
+    return 'modul';
+  };
+
   const filteredMaterials = materials.filter((m) => {
     const matchesSearch = m.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
       (m.description && m.description.toLowerCase().includes(searchQuery.toLowerCase()));
-    const matchesClass = selectedClassFilter === 'all' || m.class_id === selectedClassFilter || m.class?.id === selectedClassFilter;
-    const matchesCategory = selectedCategoryFilter === 'all' || m.category === selectedCategoryFilter;
+    const matKind = normalizeMaterialKind(m.material_type || m.category);
+    const selectedClassObj = teacherClasses.find((c) => c.id === selectedClassFilter);
+    const matchesClass =
+      selectedClassFilter === 'all' ||
+      m.class_id === selectedClassFilter ||
+      m.class?.id === selectedClassFilter ||
+      (selectedClassObj && m.gradeLevel?.name && String(m.gradeLevel.name).includes(String(selectedClassObj.gradeLevel)));
+    const matchesCategory = selectedCategoryFilter === 'all' || matKind === selectedCategoryFilter;
     return matchesSearch && matchesClass && matchesCategory;
   });
 
   const getCategoryBadge = (cat?: MaterialCategory) => {
-    switch (cat) {
-      case 'atp':
+    switch (normalizeMaterialKind(cat)) {
+      case 'ATP':
         return <span className="px-2 py-0.5 rounded text-[10px] font-black uppercase tracking-wider bg-blue-900 text-white shadow-xs">ATP (Alur Tujuan)</span>;
-      case 'p5':
+      case 'P5':
         return <span className="px-2 py-0.5 rounded text-[10px] font-black uppercase tracking-wider bg-purple-900 text-white shadow-xs">Modul Proyek P5</span>;
-      case 'slide_tayang':
-        return <span className="px-2 py-0.5 rounded text-[10px] font-black uppercase tracking-wider bg-slate-800 text-white shadow-xs">Slide Bahan Tayang</span>;
+      case 'silabus':
+        return <span className="px-2 py-0.5 rounded text-[10px] font-black uppercase tracking-wider bg-slate-800 text-white shadow-xs">Silabus / Bahan Tayang</span>;
       default:
-        return <span className="px-2 py-0.5 rounded text-[10px] font-black uppercase tracking-wider bg-teal-800 text-white shadow-xs">Modul Ajar RPP</span>;
+        return <span className="px-2 py-0.5 rounded text-[10px] font-black uppercase tracking-wider bg-teal-800 text-white shadow-xs">Modul Ajar</span>;
     }
   };
 
@@ -172,10 +186,10 @@ export default function GuruMateriPage() {
               className="px-2.5 py-1 text-xs font-bold bg-white border border-slate-200 rounded-lg focus:outline-none focus:border-teal-800 cursor-pointer"
             >
               <option value="all">Semua Kategori</option>
-              <option value="modul_ajar">Modul Ajar RPP</option>
-              <option value="atp">Alur Tujuan Pembelajaran (ATP)</option>
-              <option value="p5">Proyek Penguatan Profil (P5)</option>
-              <option value="slide_tayang">Slide Bahan Tayang</option>
+              <option value="modul">Modul Ajar</option>
+              <option value="ATP">Alur Tujuan Pembelajaran (ATP)</option>
+              <option value="P5">Modul Proyek P5</option>
+              <option value="silabus">Silabus / Bahan Tayang</option>
             </select>
           </div>
 
@@ -241,9 +255,10 @@ export default function GuruMateriPage() {
                   })
                 : '-';
 
-            const borderAccent = mat.category === 'atp' 
+            const kind = normalizeMaterialKind(mat.material_type || mat.category);
+            const borderAccent = kind === 'ATP' 
               ? 'border-l-blue-900' 
-              : mat.category === 'p5' 
+              : kind === 'P5' 
               ? 'border-l-purple-900' 
               : 'border-l-teal-800';
 
@@ -258,7 +273,7 @@ export default function GuruMateriPage() {
                 <div>
                   {/* Top Category & Version Badge */}
                   <div className="flex items-center justify-between gap-2 mb-3">
-                    {getCategoryBadge(mat.category)}
+                    {getCategoryBadge((mat.material_type || mat.category) as MaterialCategory)}
                     <span className="text-[10px] font-mono font-bold px-2 py-0.5 rounded bg-slate-100 text-slate-900 border border-slate-200">
                       {mat.version || 'v1.0'}
                     </span>
@@ -278,7 +293,7 @@ export default function GuruMateriPage() {
                     </span>
                     <span>•</span>
                     <span className="text-slate-600">
-                      {mat.class?.name || (mat as any).classNames?.[0] || dateStr}
+                      {mat.gradeLevel?.name || mat.class?.name || mat.classNames?.[0] || dateStr}
                     </span>
                   </div>
                 </div>
@@ -359,10 +374,10 @@ export default function GuruMateriPage() {
                     onChange={(e) => setCategory(e.target.value as MaterialCategory)}
                     className="w-full px-3 py-2 text-sm bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-800 font-bold"
                   >
-                    <option value="modul_ajar">Modul Ajar RPP</option>
-                    <option value="atp">Alur Tujuan (ATP)</option>
-                    <option value="p5">Modul Proyek P5</option>
-                    <option value="slide_tayang">Slide Bahan Tayang</option>
+                    <option value="modul">Modul Ajar</option>
+                    <option value="ATP">Alur Tujuan (ATP)</option>
+                    <option value="P5">Modul Proyek P5</option>
+                    <option value="silabus">Silabus / Bahan Tayang</option>
                   </select>
                 </div>
 

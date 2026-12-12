@@ -443,7 +443,7 @@ export interface TeachingMaterialItem {
   material_type: string;
   version: number;
   subject?: { name: string; code?: string };
-  file?: { url?: string; object_key?: string };
+  file?: { id?: string; url?: string; object_key?: string };
 }
 
 export function useTeachingMaterials() {

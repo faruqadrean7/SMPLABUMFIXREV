@@ -180,6 +180,7 @@ export interface TeacherHomeroomData {
   className: string;
   totalStudents: number;
   academicYear: string;
+  semester_id?: string | null;
   semester: string;
   attendanceRecap: {
     averageRate: number;

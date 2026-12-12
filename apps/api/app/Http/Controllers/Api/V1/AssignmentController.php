@@ -330,4 +330,35 @@ class AssignmentController extends Controller
             return $this->errorResponse('Terjadi kesalahan saat memberikan nilai tugas', 'INTERNAL_ERROR', 500);
         }
     }
+
+    /**
+     * BE-ACD-07: Kunci atau buka kunci pengumpulan tugas kelas.
+     * PATCH /api/v1/assignments/{id}/lock
+     */
+    public function toggleLock(string $id, Request $request): JsonResponse
+    {
+        try {
+            $validated = $request->validate([
+                'is_locked' => ['nullable', 'boolean'],
+            ]);
+
+            $assignment = $this->service->toggleAssignmentLock(
+                $id,
+                array_key_exists('is_locked', $validated) ? (bool) $validated['is_locked'] : null,
+                $request
+            );
+
+            return $this->successResponse($assignment);
+        } catch (ModelNotFoundException) {
+            return $this->errorResponse('Tugas tidak ditemukan', 'NOT_FOUND', 404);
+        } catch (HttpException $e) {
+            $code = $e->getStatusCode() === 403 ? 'FORBIDDEN' : 'BUSINESS_RULE_VIOLATION';
+
+            return $this->errorResponse($e->getMessage(), $code, $e->getStatusCode());
+        } catch (Throwable $e) {
+            report($e);
+
+            return $this->errorResponse('Terjadi kesalahan saat mengubah status kunci tugas', 'INTERNAL_ERROR', 500);
+        }
+    }
 }
