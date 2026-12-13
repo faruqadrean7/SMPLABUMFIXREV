@@ -303,6 +303,28 @@ export default function StaffPortalDashboardPage() {
                 </div>
               </Card>
             </Link>
+
+            <Link href="/portal/staf/layanan-surat" className="group">
+              <Card className="border-slate-200 p-4 hover:border-brand-blue hover:shadow-sm transition-all h-full flex flex-col justify-between">
+                <div className="flex items-start gap-3">
+                  <div className="p-2.5 rounded-xl bg-indigo-50 text-indigo-600 group-hover:scale-105 transition-transform">
+                    <FileText className="h-5 w-5" />
+                  </div>
+                  <div>
+                    <h3 className="font-bold text-sm text-slate-900 group-hover:text-brand-blue transition-colors">
+                      Surat Keterangan &amp; Legalisir TU
+                    </h3>
+                    <p className="text-xs text-slate-500 mt-1 leading-relaxed">
+                      Ajukan surat keterangan tugas/aktif dan unduh PDF resmi Tata Usaha.
+                    </p>
+                  </div>
+                </div>
+                <div className="mt-3 flex items-center text-xs font-bold text-brand-blue gap-1">
+                  <span>Ajukan Layanan TU</span>
+                  <ArrowRight className="h-3 w-3" />
+                </div>
+              </Card>
+            </Link>
           </div>
         </div>
 

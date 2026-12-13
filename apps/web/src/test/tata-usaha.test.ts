@@ -40,4 +40,27 @@ describe('Modul 01 Tata Usaha API Client', () => {
     });
     expect(res.letter_number).toBe('001/UND/SMP-LAB/XII/2026');
   });
+
+  it('calls self-service /me/tu-requests and disposition PDF download endpoints', async () => {
+    vi.spyOn(apiClient, 'post').mockResolvedValueOnce({
+      data: { data: { id: 'req-99', request_no: 'TU-REQ-2026-ABCDE', status: 'diajukan' } },
+    });
+    const created = await tuApi.createMyServiceRequest({
+      service_type: 'surat_keterangan',
+      purpose: 'Pendaftaran OSN',
+    });
+    expect(apiClient.post).toHaveBeenCalledWith('/me/tu-requests', {
+      service_type: 'surat_keterangan',
+      purpose: 'Pendaftaran OSN',
+    });
+    expect(created.request_no).toBe('TU-REQ-2026-ABCDE');
+
+    const mockBlob = new Blob(['%PDF-1.7'], { type: 'application/pdf' });
+    vi.spyOn(apiClient, 'get').mockResolvedValueOnce({ data: mockBlob });
+    const pdf = await tuApi.downloadDispositionPdf('l-1');
+    expect(apiClient.get).toHaveBeenCalledWith('/tata-usaha/letters/l-1/disposition-pdf', {
+      responseType: 'blob',
+    });
+    expect(pdf).toBe(mockBlob);
+  });
 });

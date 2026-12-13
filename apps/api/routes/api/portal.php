@@ -7,6 +7,7 @@ use App\Http\Controllers\Api\V1\MeStaffController;
 use App\Http\Controllers\Api\V1\MeStudentController;
 use App\Http\Controllers\Api\V1\MeStudentProgramController;
 use App\Http\Controllers\Api\V1\MeTeacherController;
+use App\Http\Controllers\Api\V1\TataUsahaController;
 use App\Http\Controllers\Api\V1\Teacher\TeacherAttendanceController;
 use App\Http\Controllers\Api\V1\Teacher\TeacherDashboardController;
 use App\Http\Controllers\Api\V1\Teacher\TeacherExamController;
@@ -146,6 +147,12 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::get('/leave-requests', [MeStaffController::class, 'leaveRequests']);
         Route::post('/leave-requests', [MeStaffController::class, 'storeLeaveRequest']);
         Route::get('/tickets', [MeStaffController::class, 'tickets']);
+    });
+
+    // Self-Service Layanan Tata Usaha (Siswa / Guru / Staf)
+    Route::prefix('me/tu-requests')->group(function () {
+        Route::get('/', [TataUsahaController::class, 'myServiceRequests']);
+        Route::post('/', [TataUsahaController::class, 'storeMyServiceRequest']);
     });
 
     // =========================================================================

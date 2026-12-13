@@ -39,10 +39,13 @@ class MeStaffController extends Controller
             ->where('att_date', $today)
             ->first();
 
-        $workHours = StaffAttendance::where('user_id', $user->id)
+        $monthlyRecords = StaffAttendance::where('user_id', $user->id)
             ->whereMonth('att_date', now()->month)
             ->whereYear('att_date', now()->year)
-            ->count() * 8;
+            ->get(['status']);
+        $workHours = $monthlyRecords->count() * 8;
+        $presentCount = $monthlyRecords->whereIn('status', ['hadir', 'terlambat'])->count();
+        $attendancePct = $monthlyRecords->count() > 0 ? round(($presentCount / $monthlyRecords->count()) * 100, 1) : 0.0;
 
         $pendingLeaves = LeaveRequest::where('requested_by', $user->id)
             ->where('status', 'menunggu')
@@ -66,7 +69,7 @@ class MeStaffController extends Controller
                 'status' => $record ? ($record->status ?? 'present') : 'not_checked_in',
                 'workHoursThisMonth' => $workHours,
                 'targetWorkHours' => 160,
-                'attendancePercentage' => 96.0,
+                'attendancePercentage' => $attendancePct,
             ],
             'pendingLeavesCount' => $pendingLeaves,
             'openTicketsCount' => $openTickets,
@@ -87,10 +90,13 @@ class MeStaffController extends Controller
             ->where('att_date', $today)
             ->first();
 
-        $workHours = StaffAttendance::where('user_id', $user->id)
+        $monthlyRecords = StaffAttendance::where('user_id', $user->id)
             ->whereMonth('att_date', now()->month)
             ->whereYear('att_date', now()->year)
-            ->count() * 8;
+            ->get(['status']);
+        $workHours = $monthlyRecords->count() * 8;
+        $presentCount = $monthlyRecords->whereIn('status', ['hadir', 'terlambat'])->count();
+        $attendancePct = $monthlyRecords->count() > 0 ? round(($presentCount / $monthlyRecords->count()) * 100, 1) : 0.0;
 
         return $this->successResponse([
             'todayDate' => $today,
@@ -99,7 +105,7 @@ class MeStaffController extends Controller
             'status' => $record ? ($record->status ?? 'present') : 'not_checked_in',
             'workHoursThisMonth' => $workHours,
             'targetWorkHours' => 160,
-            'attendancePercentage' => 96.0,
+            'attendancePercentage' => $attendancePct,
         ]);
     }
 

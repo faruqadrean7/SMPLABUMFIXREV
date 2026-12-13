@@ -106,7 +106,7 @@ Route::middleware(['auth:sanctum', 'permission:master.teacher.manage'])->group(f
     Route::delete('/staff/{id}', [StaffController::class, 'destroy']);
 });
 
-Route::middleware(['auth:sanctum', 'permission:master.teacher.manage,principal,admin_tu,executive.dashboard.view,reports.view'])->group(function () {
+Route::middleware(['auth:sanctum', 'permission:master.teacher.manage,kepegawaian.manage,principal,admin_tu,executive.dashboard.view,reports.view'])->group(function () {
     Route::get('/employees', [EmployeeController::class, 'index']);
     Route::get('/employees/statistics', [EmployeeController::class, 'statistics']);
     Route::get('/employees/rekap-sk', [EmployeeController::class, 'rekapSk']);

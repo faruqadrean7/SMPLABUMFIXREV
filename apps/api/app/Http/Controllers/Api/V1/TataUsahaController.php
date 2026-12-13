@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Services\TataUsaha\TataUsahaService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response;
 
 class TataUsahaController extends Controller
 {
@@ -25,8 +26,9 @@ class TataUsahaController extends Controller
             'reset_yearly' => ['nullable', 'boolean'],
         ]);
 
+        $schoolId = $this->service->resolveSchoolScope($request->user()) ?? $request->user()->school_id;
         $config = $this->service->updateNumberingConfig(
-            $request->user()->school_id,
+            $schoolId,
             $validated,
             $request->user(),
             $request
@@ -41,7 +43,7 @@ class TataUsahaController extends Controller
     public function indexLetters(Request $request): JsonResponse
     {
         return response()->json(
-            $this->service->listLetters($request->user(), $request->only(['direction', 'status', 'search', 'limit']))
+            $this->service->listLetters($request->user(), $request->only(['direction', 'status', 'priority', 'needs_disposition', 'search', 'limit']))
         );
     }
 
@@ -57,6 +59,7 @@ class TataUsahaController extends Controller
             'priority' => ['nullable', 'in:biasa,penting,segera,rahasia'],
             'status' => ['nullable', 'in:draft,terdaftar,disposisi,selesai,arsip'],
             'summary' => ['nullable', 'string', 'max:2000'],
+            'attachments_count' => ['nullable', 'integer', 'min:0', 'max:100'],
             'attachment' => ['nullable', 'file', 'mimes:pdf,jpg,jpeg,png,doc,docx', 'max:5120'],
         ]);
 
@@ -68,11 +71,36 @@ class TataUsahaController extends Controller
         ], 201);
     }
 
+    public function updateLetter(Request $request, string $id): JsonResponse
+    {
+        $validated = $request->validate([
+            'direction' => ['sometimes', 'in:masuk,keluar'],
+            'letter_number' => ['sometimes', 'string', 'max:120'],
+            'classification_code' => ['sometimes', 'string', 'max:30'],
+            'subject' => ['sometimes', 'string', 'max:255'],
+            'sender_or_recipient' => ['sometimes', 'string', 'max:255'],
+            'letter_date' => ['sometimes', 'date'],
+            'priority' => ['sometimes', 'in:biasa,penting,segera,rahasia'],
+            'status' => ['sometimes', 'in:draft,terdaftar,disposisi,selesai,arsip'],
+            'summary' => ['nullable', 'string', 'max:2000'],
+            'attachments_count' => ['nullable', 'integer', 'min:0', 'max:100'],
+            'attachment' => ['nullable', 'file', 'mimes:pdf,jpg,jpeg,png,doc,docx', 'max:5120'],
+        ]);
+
+        $letter = $this->service->updateLetter($request->user(), $id, $validated, $request->file('attachment'), $request);
+
+        return response()->json([
+            'message' => 'Data surat berhasil diperbarui.',
+            'data' => $letter,
+        ]);
+    }
+
     public function disposeLetter(Request $request, string $id): JsonResponse
     {
         $validated = $request->validate([
             'disposition_to' => ['required', 'string', 'max:255'],
             'disposition_note' => ['nullable', 'string', 'max:1000'],
+            'due_date' => ['nullable', 'date'],
             'status' => ['nullable', 'in:disposisi,selesai,arsip'],
         ]);
 
@@ -81,6 +109,16 @@ class TataUsahaController extends Controller
         return response()->json([
             'message' => 'Disposisi surat berhasil dicatat.',
             'data' => $letter,
+        ]);
+    }
+
+    public function dispositionPdf(Request $request, string $id): Response
+    {
+        $pdfBinary = $this->service->renderDispositionPdf($request->user(), $id, $request);
+
+        return response($pdfBinary, 200, [
+            'Content-Type' => 'application/pdf',
+            'Content-Disposition' => 'attachment; filename="lembar-disposisi-'.$id.'.pdf"',
         ]);
     }
 
@@ -94,7 +132,7 @@ class TataUsahaController extends Controller
     public function indexDocuments(Request $request): JsonResponse
     {
         return response()->json(
-            $this->service->listDocuments($request->user(), $request->only(['category', 'search', 'limit']))
+            $this->service->listDocuments($request->user(), $request->only(['category', 'status', 'search', 'limit']))
         );
     }
 
@@ -118,6 +156,28 @@ class TataUsahaController extends Controller
             'message' => 'Dokumen Tata Usaha berhasil disimpan.',
             'data' => $doc,
         ], 201);
+    }
+
+    public function updateDocument(Request $request, string $id): JsonResponse
+    {
+        $validated = $request->validate([
+            'code' => ['sometimes', 'string', 'max:60'],
+            'title' => ['sometimes', 'string', 'max:255'],
+            'category' => ['sometimes', 'in:arsip_digital,dokumen_sekolah,template,inventaris'],
+            'rack_location' => ['nullable', 'string', 'max:150'],
+            'document_year' => ['nullable', 'integer', 'min:1990', 'max:2100'],
+            'valid_until' => ['nullable', 'date'],
+            'status' => ['sometimes', 'in:aktif,kadaluarsa,arsip'],
+            'description' => ['nullable', 'string', 'max:2000'],
+            'attachment' => ['nullable', 'file', 'mimes:pdf,jpg,jpeg,png,doc,docx,xls,xlsx', 'max:10240'],
+        ]);
+
+        $doc = $this->service->updateDocument($request->user(), $id, $validated, $request->file('attachment'), $request);
+
+        return response()->json([
+            'message' => 'Dokumen Tata Usaha berhasil diperbarui.',
+            'data' => $doc,
+        ]);
     }
 
     public function destroyDocument(Request $request, string $id): JsonResponse
@@ -160,9 +220,10 @@ class TataUsahaController extends Controller
             'status' => ['required', 'in:diajukan,diproses,selesai,ditolak'],
             'issued_letter_number' => ['nullable', 'string', 'max:120'],
             'notes' => ['nullable', 'string', 'max:1000'],
+            'attachment' => ['nullable', 'file', 'mimes:pdf,jpg,jpeg,png', 'max:5120'],
         ]);
 
-        $item = $this->service->processServiceRequest($request->user(), $id, $validated, $request);
+        $item = $this->service->processServiceRequest($request->user(), $id, $validated, $request, $request->file('attachment'));
 
         return response()->json([
             'message' => 'Status pengajuan berhasil diperbarui.',
@@ -170,10 +231,44 @@ class TataUsahaController extends Controller
         ]);
     }
 
+    public function serviceRequestPdf(Request $request, string $id): Response
+    {
+        $pdfBinary = $this->service->renderServiceRequestPdf($request->user(), $id, $request);
+
+        return response($pdfBinary, 200, [
+            'Content-Type' => 'application/pdf',
+            'Content-Disposition' => 'attachment; filename="dokumen-tu-'.$id.'.pdf"',
+        ]);
+    }
+
+    public function myServiceRequests(Request $request): JsonResponse
+    {
+        return response()->json([
+            'data' => $this->service->listMyServiceRequests($request->user()),
+        ]);
+    }
+
+    public function storeMyServiceRequest(Request $request): JsonResponse
+    {
+        $validated = $request->validate([
+            'service_type' => ['required', 'in:surat_keterangan,legalisir,pengajuan_lain'],
+            'purpose' => ['required', 'string', 'max:255'],
+            'copies_count' => ['nullable', 'integer', 'min:1', 'max:100'],
+            'notes' => ['nullable', 'string', 'max:1000'],
+        ]);
+
+        $item = $this->service->createMyServiceRequest($request->user(), $validated, $request);
+
+        return response()->json([
+            'message' => 'Pengajuan layanan Tata Usaha berhasil dikirim.',
+            'data' => $item,
+        ], 201);
+    }
+
     public function indexAgendas(Request $request): JsonResponse
     {
         return response()->json(
-            $this->service->listAgendas($request->user(), $request->only(['status', 'search', 'limit']))
+            $this->service->listAgendas($request->user(), $request->only(['status', 'category', 'search', 'limit']))
         );
     }
 

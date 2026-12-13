@@ -40,6 +40,8 @@ class SmpModuleAdminSeeder extends Seeder
                     'master.student.read',
                     'master.student.write',
                     'master.teacher.manage',
+                    'guest.book.read',
+                    'guest.book.manage',
                 ],
             ],
             [
@@ -51,6 +53,7 @@ class SmpModuleAdminSeeder extends Seeder
                 'permissions' => [
                     'kepegawaian.manage',
                     'master.teacher.manage',
+                    'academic.schedule.read',
                 ],
             ],
             [
@@ -62,6 +65,7 @@ class SmpModuleAdminSeeder extends Seeder
                 'permissions' => [
                     'master.student.read',
                     'master.student.write',
+                    'master.promotion.manage',
                     'student.point.read',
                     'student.point.write',
                 ],
@@ -76,6 +80,7 @@ class SmpModuleAdminSeeder extends Seeder
                     'master.academic_year.manage',
                     'master.class.manage',
                     'master.subject.manage',
+                    'master.promotion.manage',
                     'academic.schedule.manage',
                     'academic.schedule.read',
                     'academic.journal.write',

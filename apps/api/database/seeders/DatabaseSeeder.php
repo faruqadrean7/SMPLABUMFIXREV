@@ -45,6 +45,7 @@ class DatabaseSeeder extends Seeder
         $rolesData = [
             ['code' => 'super_admin', 'name' => 'Super Administrator'],
             ['code' => 'admin_tu', 'name' => 'Admin Tata Usaha'],
+            ['code' => 'admin_kurikulum', 'name' => 'Admin Akademik & Kurikulum'],
             ['code' => 'principal', 'name' => 'Kepala Sekolah'],
             ['code' => 'teacher', 'name' => 'Guru Mata Pelajaran'],
             ['code' => 'tahfidz_teacher', 'name' => 'Guru Khusus Tahfidz Al-Qur\'an'],
@@ -56,6 +57,9 @@ class DatabaseSeeder extends Seeder
             ['code' => 'student_affairs', 'name' => 'Staf Kesiswaan'],
             ['code' => 'public_relations', 'name' => 'Staf Humas'],
             ['code' => 'bendahara', 'name' => 'Bendahara / Keuangan'],
+            ['code' => 'kepegawaian', 'name' => 'Staf Kepegawaian (HRM)'],
+            ['code' => 'uks_staff', 'name' => 'Admin UKS'],
+            ['code' => 'ekstrakurikuler_staff', 'name' => 'Admin Ekstrakurikuler'],
             ['code' => 'student', 'name' => 'Siswa'],
             ['code' => 'guardian', 'name' => 'Orang Tua / Wali Murid'],
             ['code' => 'staff', 'name' => 'Staf / Tenaga Kependidikan'],
@@ -158,6 +162,18 @@ class DatabaseSeeder extends Seeder
             ['code' => 'finance.invoice.manage', 'description' => 'Mengelola dan menerbitkan tagihan siswa'],
             ['code' => 'finance.payment.verify', 'description' => 'Memverifikasi, menolak, atau membatalkan pembayaran tagihan'],
             ['code' => 'finance.report.view', 'description' => 'Melihat rekap dan laporan keuangan'],
+
+            // Tata Usaha (MODUL 01)
+            ['code' => 'tata_usaha.manage', 'description' => 'Mengelola Tata Usaha, persuratan, disposisi, arsip, layanan surat, dan agenda'],
+
+            // Kepegawaian / HRM (MODUL 02)
+            ['code' => 'kepegawaian.manage', 'description' => 'Mengelola data kepegawaian, jabatan, SK, beban kerja, kinerja, penggajian, sertifikasi, dan pemberhentian'],
+
+            // UKS & Kesehatan (MODUL 12)
+            ['code' => 'uks.manage', 'description' => 'Mengelola data kesehatan siswa, kunjungan UKS, obat, dan rujukan'],
+
+            // Ekstrakurikuler (MODUL 13)
+            ['code' => 'ekstrakurikuler.manage', 'description' => 'Mengelola ekstrakurikuler, pembina, anggota, presensi latihan, prestasi, dan sertifikat'],
         ];
 
         $allPermissionIds = [];
@@ -221,6 +237,7 @@ class DatabaseSeeder extends Seeder
 
         // 2. Admin Tata Usaha (admin_tu)
         $assignRolePermissions('admin_tu', [
+            'tata_usaha.manage',
             'master.academic_year.manage',
             'master.student.read',
             'master.student.write',
@@ -240,6 +257,28 @@ class DatabaseSeeder extends Seeder
             'facility.booking.manage',
             'facility.asset.manage',
             'audit.read',
+        ]);
+
+        // 2b. Staf Kepegawaian (kepegawaian)
+        $assignRolePermissions('kepegawaian', [
+            'kepegawaian.manage',
+            'master.teacher.manage',
+            'academic.schedule.read',
+        ]);
+
+        // 2c. Admin Akademik & Kurikulum (admin_kurikulum)
+        $assignRolePermissions('admin_kurikulum', [
+            'master.academic_year.manage',
+            'master.class.manage',
+            'master.subject.manage',
+            'master.promotion.manage',
+            'academic.schedule.manage',
+            'academic.schedule.read',
+            'academic.journal.read',
+            'academic.journal.write',
+            'academic.grade.read',
+            'academic.grade.write',
+            'academic.report.generate',
         ]);
 
         // 3. Guru Mata Pelajaran (teacher)
@@ -328,7 +367,10 @@ class DatabaseSeeder extends Seeder
         $assignRolePermissions('student_affairs', [
             'student.point.read',
             'student.point.write',
+            'ekstrakurikuler.manage',
             'master.student.read',
+            'master.student.write',
+            'master.promotion.manage',
             'reports.view',
         ]);
 
@@ -355,6 +397,27 @@ class DatabaseSeeder extends Seeder
             'audit.read',
             'master.student.read',
             'reports.view',
+        ]);
+
+        // 12. Admin Absensi (absensi_staff)
+        $assignRolePermissions('absensi_staff', [
+            'academic.attendance.read',
+            'academic.attendance.write',
+            'master.student.read',
+            'reports.view',
+        ]);
+
+        // 13. Petugas / Admin UKS (uks_staff)
+        $assignRolePermissions('uks_staff', [
+            'uks.manage',
+            'master.student.read',
+        ]);
+
+        // 14. Admin Ekstrakurikuler (ekstrakurikuler_staff)
+        $assignRolePermissions('ekstrakurikuler_staff', [
+            'ekstrakurikuler.manage',
+            'student.point.write',
+            'master.student.read',
         ]);
 
         // 12. Siswa (student)

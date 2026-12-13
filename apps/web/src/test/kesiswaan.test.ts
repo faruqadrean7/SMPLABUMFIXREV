@@ -36,4 +36,26 @@ describe('Modul 03 Kesiswaan API Client', () => {
     });
     expect(res.mutation_type).toBe('keluar');
   });
+
+  it('calls GET /kesiswaan/summary, PATCH /kesiswaan/students/{id}/profile, and GET card-pdf', async () => {
+    vi.spyOn(apiClient, 'get').mockResolvedValueOnce({
+      data: { data: { total_students: 120, active_students: 118 } },
+    });
+    const summary = await kesiswaanApi.getSummary();
+    expect(summary.active_students).toBe(118);
+
+    vi.spyOn(apiClient, 'patch').mockResolvedValueOnce({
+      data: { data: { id: 's-1', origin_school_name: 'SDN 1 Malang' } },
+    });
+    const updated = await kesiswaanApi.updateStudentProfile('s-1', {
+      origin_school_name: 'SDN 1 Malang',
+    });
+    expect(updated.origin_school_name).toBe('SDN 1 Malang');
+
+    const pdfBlob = new Blob(['%PDF-1.4'], { type: 'application/pdf' });
+    vi.spyOn(apiClient, 'get').mockResolvedValueOnce({ data: pdfBlob });
+    const card = await kesiswaanApi.downloadStudentCardPdf('s-1');
+    expect(apiClient.get).toHaveBeenCalledWith('/kesiswaan/students/s-1/card-pdf', { responseType: 'blob' });
+    expect(card).toBe(pdfBlob);
+  });
 });

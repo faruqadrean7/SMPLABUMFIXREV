@@ -42,4 +42,24 @@ describe('Modul 02 Kepegawaian (HRM) API Client', () => {
     });
     expect(res.net_salary).toBe('5000000.00');
   });
+
+  it('calls GET /hrm/summary, /hrm/workload-recap, PATCH status, and GET payroll PDF', async () => {
+    vi.spyOn(apiClient, 'get').mockResolvedValueOnce({
+      data: { data: { total_employees: 12, jtm_compliant_teachers: 8 } },
+    });
+    const summary = await hrmApi.getSummary();
+    expect(summary.jtm_compliant_teachers).toBe(8);
+
+    vi.spyOn(apiClient, 'patch').mockResolvedValueOnce({
+      data: { data: { id: 'emp-1', job_title: 'Waka Kurikulum' } },
+    });
+    const updated = await hrmApi.updateEmployeeStatus('emp-1', { job_title: 'Waka Kurikulum' });
+    expect(updated.job_title).toBe('Waka Kurikulum');
+
+    const pdfBlob = new Blob(['%PDF-1.4'], { type: 'application/pdf' });
+    vi.spyOn(apiClient, 'get').mockResolvedValueOnce({ data: pdfBlob });
+    const downloaded = await hrmApi.downloadPayrollPdf('pay-1');
+    expect(apiClient.get).toHaveBeenCalledWith('/hrm/payrolls/pay-1/pdf', { responseType: 'blob' });
+    expect(downloaded).toBe(pdfBlob);
+  });
 });

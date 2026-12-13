@@ -17,6 +17,7 @@ class TuLetter extends Model
         'school_id',
         'direction',
         'letter_number',
+        'agenda_no',
         'classification_code',
         'subject',
         'sender_or_recipient',
@@ -26,9 +27,12 @@ class TuLetter extends Model
         'disposition_to',
         'disposition_note',
         'disposition_at',
+        'due_date',
         'disposition_by',
         'file_id',
+        'verify_token',
         'summary',
+        'attachments_count',
         'created_by',
         'updated_by',
     ];
@@ -37,12 +41,19 @@ class TuLetter extends Model
     {
         return [
             'letter_date' => 'date:Y-m-d',
+            'due_date' => 'date:Y-m-d',
             'disposition_at' => 'datetime',
+            'attachments_count' => 'integer',
         ];
     }
 
     public function file(): BelongsTo
     {
         return $this->belongsTo(File::class, 'file_id');
+    }
+
+    public function dispositionByUser(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'disposition_by');
     }
 }

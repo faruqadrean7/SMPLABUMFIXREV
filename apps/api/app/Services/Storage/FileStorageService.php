@@ -37,6 +37,9 @@ use App\Models\TeachingMaterial;
 use App\Models\Ticket;
 use App\Models\TicketEvent;
 use App\Models\Trip;
+use App\Models\TuDocument;
+use App\Models\TuLetter;
+use App\Models\TuServiceRequest;
 use App\Models\User;
 use App\Services\ProgramKhususService;
 use Carbon\Carbon;
@@ -623,6 +626,48 @@ class FileStorageService
                 }
             }
             throw new HttpException(403, 'Akses ditolak: Anda tidak memiliki wewenang untuk mengakses dokumen unduhan ini.');
+        }
+
+        // 9d. Berkas Modul Tata Usaha (Surat Masuk/Keluar, Arsip Digital/Dokumen Sekolah, & Layanan TU)
+        $tuLetters = TuLetter::where('file_id', $file->id)->get();
+        if ($tuLetters->isNotEmpty()) {
+            $canReadLetter = $user->hasRole('admin_tu')
+                || $user->hasPermission('tata_usaha.manage')
+                || $user->hasPermission('executive.approval.manage');
+            if ($canReadLetter) {
+                foreach ($tuLetters as $letter) {
+                    if ($this->matchesUserSchool($user, $letter->school_id)) {
+                        return;
+                    }
+                }
+            }
+            throw new HttpException(403, 'Akses ditolak: Anda tidak memiliki wewenang untuk mengakses lampiran surat ini.');
+        }
+
+        $tuDocs = TuDocument::where('file_id', $file->id)->get();
+        if ($tuDocs->isNotEmpty()) {
+            $canReadDoc = $user->hasRole('admin_tu') || $user->hasPermission('tata_usaha.manage');
+            if ($canReadDoc) {
+                foreach ($tuDocs as $tuDoc) {
+                    if ($this->matchesUserSchool($user, $tuDoc->school_id)) {
+                        return;
+                    }
+                }
+            }
+            throw new HttpException(403, 'Akses ditolak: Anda tidak memiliki wewenang untuk mengakses arsip/dokumen Tata Usaha ini.');
+        }
+
+        $tuReqs = TuServiceRequest::where('file_id', $file->id)->get();
+        if ($tuReqs->isNotEmpty()) {
+            foreach ($tuReqs as $tuReq) {
+                if (! $this->matchesUserSchool($user, $tuReq->school_id)) {
+                    continue;
+                }
+                if ($user->hasRole('admin_tu') || $user->hasPermission('tata_usaha.manage') || ($tuReq->requested_by && (string) $tuReq->requested_by === (string) $user->id)) {
+                    return;
+                }
+            }
+            throw new HttpException(403, 'Akses ditolak: Anda tidak memiliki wewenang untuk mengakses berkas layanan Tata Usaha ini.');
         }
 
         // 10. Orang tua / Wali Murid: periksa apakah berkas milik anaknya

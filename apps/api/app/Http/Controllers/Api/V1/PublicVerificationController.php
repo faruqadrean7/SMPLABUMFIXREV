@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api\V1;
 use App\Http\Controllers\Controller;
 use App\Services\PPDBReceiptAndStatsService;
 use App\Services\ProgressReportService;
+use App\Services\TataUsaha\TataUsahaService;
 use App\Traits\ApiResponse;
 use Illuminate\Http\JsonResponse;
 use Symfony\Component\HttpKernel\Exception\HttpException;
@@ -16,7 +17,8 @@ class PublicVerificationController extends Controller
 
     public function __construct(
         protected ProgressReportService $service,
-        protected PPDBReceiptAndStatsService $ppdbReceiptService
+        protected PPDBReceiptAndStatsService $ppdbReceiptService,
+        protected TataUsahaService $tuService
     ) {}
 
     /**
@@ -35,6 +37,11 @@ class PublicVerificationController extends Controller
                     $ppdbData = $this->ppdbReceiptService->verifyReceiptToken($token);
                     if ($ppdbData !== null) {
                         return $this->successResponse($ppdbData);
+                    }
+
+                    $tuData = $this->tuService->verifyPublicToken($token);
+                    if ($tuData !== null) {
+                        return $this->successResponse($tuData);
                     }
                 }
 

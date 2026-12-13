@@ -15,6 +15,7 @@ class TuServiceRequest extends Model
 
     protected $fillable = [
         'school_id',
+        'requested_by',
         'request_no',
         'service_type',
         'applicant_name',
@@ -23,6 +24,7 @@ class TuServiceRequest extends Model
         'purpose',
         'copies_count',
         'issued_letter_number',
+        'verify_token',
         'status',
         'notes',
         'file_id',
@@ -41,5 +43,15 @@ class TuServiceRequest extends Model
     public function file(): BelongsTo
     {
         return $this->belongsTo(File::class, 'file_id');
+    }
+
+    public function requester(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'requested_by');
+    }
+
+    public function processor(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'processed_by');
     }
 }

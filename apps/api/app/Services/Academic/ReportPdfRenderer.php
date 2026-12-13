@@ -2,8 +2,13 @@
 
 namespace App\Services\Academic;
 
+use App\Models\EmployeeProfile;
+use App\Models\HrmPayroll;
 use App\Models\ProgressReport;
 use App\Models\ReportCard;
+use App\Models\Student;
+use App\Models\TuLetter;
+use App\Models\TuServiceRequest;
 use App\Services\SiteSettingService;
 use Barryvdh\DomPDF\Facade\Pdf;
 use chillerlan\QRCode\Output\QRGdImagePNG;
@@ -74,6 +79,127 @@ class ReportPdfRenderer
                 ?? $report->approver?->name
                 ?? $report->approver?->username
                 ?? null,
+        ])->setPaper('a4', 'portrait')->setOption([
+            'isHtml5ParserEnabled' => true,
+            'isRemoteEnabled' => false,
+            'defaultFont' => 'Helvetica',
+        ]);
+
+        return $pdf->output(['compress' => 0]);
+    }
+
+    /**
+     * Render PDF resmi A4 Surat Keterangan / Legalisir Tata Usaha ber-Kop & QR Code.
+     */
+    public function renderTuServiceCertificate(TuServiceRequest $serviceRequest, ?string $schoolName = null, ?string $principalName = null, ?string $principalNip = null): string
+    {
+        $siteProfile = $this->siteSettingService->getSiteProfile();
+        $verifyUrl = $serviceRequest->verify_token ? url('/verifikasi/'.$serviceRequest->verify_token) : null;
+        $qrDataUri = $verifyUrl ? $this->generateQrDataUri($verifyUrl) : null;
+
+        $pdf = Pdf::loadView('reports.tu-certificate', [
+            'req' => $serviceRequest,
+            'schoolHeader' => $this->resolveSchoolHeader($siteProfile, ['school_name' => $schoolName ?? 'SMP Laboratorium UM']),
+            'verifyUrl' => $verifyUrl,
+            'qrDataUri' => $qrDataUri,
+            'issuedAtLabel' => $this->formatIssuedDate($serviceRequest->processed_at ?? $serviceRequest->updated_at ?? now()),
+            'principalName' => $principalName ?: 'Kepala Sekolah',
+            'principalNip' => $principalNip,
+            'processorName' => $serviceRequest->processor?->name ?? $serviceRequest->processor?->username ?? 'Admin Tata Usaha',
+        ])->setPaper('a4', 'portrait')->setOption([
+            'isHtml5ParserEnabled' => true,
+            'isRemoteEnabled' => false,
+            'defaultFont' => 'Helvetica',
+        ]);
+
+        return $pdf->output(['compress' => 0]);
+    }
+
+    /**
+     * Render PDF resmi A4 Slip Gaji Pegawai ber-Kop Sekolah & QR Code.
+     */
+    public function renderHrmPayrollSlip(
+        HrmPayroll $payroll,
+        ?EmployeeProfile $profile = null,
+        ?string $schoolName = null,
+        ?string $issuerName = null
+    ): string {
+        $siteProfile = $this->siteSettingService->getSiteProfile();
+        $qrPayload = implode('|', [
+            'SLIP-GAJI',
+            $payroll->id,
+            $payroll->period_month,
+            (string) $payroll->net_salary,
+        ]);
+        $qrDataUri = $this->generateQrDataUri($qrPayload);
+
+        $pdf = Pdf::loadView('reports.hrm-payroll-slip', [
+            'payroll' => $payroll,
+            'profile' => $profile ?? $payroll->employee,
+            'schoolHeader' => $this->resolveSchoolHeader($siteProfile, ['school_name' => $schoolName ?? 'SMP Laboratorium UM']),
+            'qrDataUri' => $qrDataUri,
+            'issuedAtLabel' => $this->formatIssuedDate($payroll->updated_at ?? $payroll->created_at ?? now()),
+            'issuerName' => $issuerName ?: 'Bagian Kepegawaian / Bendahara',
+        ])->setPaper('a4', 'portrait')->setOption([
+            'isHtml5ParserEnabled' => true,
+            'isRemoteEnabled' => false,
+            'defaultFont' => 'Helvetica',
+        ]);
+
+        return $pdf->output(['compress' => 0]);
+    }
+
+    /**
+     * Render PDF Kartu Pelajar Digital & Cetak (Sisi Depan & Belakang + QR Code).
+     */
+    public function renderStudentCard(
+        Student $student,
+        ?string $schoolName = null,
+        ?string $principalName = null
+    ): string {
+        $siteProfile = $this->siteSettingService->getSiteProfile();
+        $qrPayload = implode('|', [
+            'KARTU-PELAJAR',
+            $student->id,
+            $student->nis,
+            $student->nisn,
+        ]);
+        $qrDataUri = $this->generateQrDataUri($qrPayload);
+
+        $pdf = Pdf::loadView('reports.kesiswaan-student-card', [
+            'student' => $student->loadMissing('activeClasses'),
+            'schoolHeader' => $this->resolveSchoolHeader($siteProfile, ['school_name' => $schoolName ?? 'SMP Laboratorium UM']),
+            'qrDataUri' => $qrDataUri,
+            'birthDateLabel' => $student->birth_date ? $this->formatIssuedDate($student->birth_date) : '-',
+            'issuedAtLabel' => $this->formatIssuedDate(now()),
+            'principalName' => $principalName ?: 'Kepala Sekolah / Bagian Kesiswaan',
+        ])->setPaper('a4', 'landscape')->setOption([
+            'isHtml5ParserEnabled' => true,
+            'isRemoteEnabled' => false,
+            'defaultFont' => 'Helvetica',
+        ]);
+
+        return $pdf->output(['compress' => 0]);
+    }
+
+    /**
+     * Render PDF resmi A4 Lembar Disposisi Surat Masuk ber-Kop & QR Code.
+     */
+    public function renderTuDispositionSheet(TuLetter $letter, ?string $schoolName = null): string
+    {
+        $siteProfile = $this->siteSettingService->getSiteProfile();
+        $verifyUrl = $letter->verify_token ? url('/verifikasi/'.$letter->verify_token) : null;
+        $qrDataUri = $verifyUrl ? $this->generateQrDataUri($verifyUrl) : null;
+
+        $pdf = Pdf::loadView('reports.tu-disposition', [
+            'letter' => $letter,
+            'schoolHeader' => $this->resolveSchoolHeader($siteProfile, ['school_name' => $schoolName ?? 'SMP Laboratorium UM']),
+            'verifyUrl' => $verifyUrl,
+            'qrDataUri' => $qrDataUri,
+            'letterDateLabel' => $this->formatIssuedDate($letter->letter_date),
+            'dispositionDateLabel' => $letter->disposition_at ? $this->formatIssuedDate($letter->disposition_at) : '-',
+            'dueDateLabel' => $letter->due_date ? $this->formatIssuedDate($letter->due_date) : '-',
+            'dispositionByName' => $letter->dispositionByUser?->name ?? $letter->dispositionByUser?->username ?? 'Kepala Sekolah / Pimpinan',
         ])->setPaper('a4', 'portrait')->setOption([
             'isHtml5ParserEnabled' => true,
             'isRemoteEnabled' => false,
