@@ -340,14 +340,22 @@ class AcademicAttendanceService
         $isAdmin = $currentUser->hasRole('super_admin')
             || $currentUser->hasPermission('academic.schedule.manage')
             || $currentUser->roles()->where('code', 'like', 'admin%')->exists();
+        $isHrmManager = $currentUser->hasRole('kepegawaian')
+            || $currentUser->hasPermission('kepegawaian.manage');
 
-        return DB::transaction(function () use ($id, $data, $currentUser, $teacher, $isAdmin, $request) {
-            $leave = LeaveRequest::with(['student.classes'])
+        return DB::transaction(function () use ($id, $data, $currentUser, $teacher, $isAdmin, $isHrmManager, $request) {
+            $leave = LeaveRequest::with(['student.classes', 'requester'])
                 ->lockForUpdate()
                 ->findOrFail($id);
 
-            // Otorisasi walas: pastikan guru adalah wali kelas dari kelas aktif siswa tersebut
-            if (! $isAdmin) {
+            if ($leave->student_id === null) {
+                if (! $isAdmin && ! $isHrmManager) {
+                    throw new HttpException(403, 'Hanya bagian kepegawaian atau admin yang berhak memutuskan cuti/izin pegawai.');
+                }
+                if ($currentUser->school_id && $leave->requester?->school_id && $leave->requester->school_id !== $currentUser->school_id && ! $currentUser->hasRole('super_admin')) {
+                    throw new HttpException(403, 'Tidak diizinkan memutuskan izin pegawai lintas sekolah.');
+                }
+            } elseif (! $isAdmin) {
                 if (! $teacher) {
                     throw new HttpException(403, 'Hanya wali kelas atau admin yang berhak memutuskan izin siswa.');
                 }
@@ -361,8 +369,8 @@ class AcademicAttendanceService
                 }
             }
 
-            // Cegah perubahan status berulang tanpa hak admin
-            if ($leave->status !== 'menunggu' && ! $isAdmin) {
+            // Cegah perubahan status berulang tanpa hak admin / kepegawaian (khusus pegawai)
+            if ($leave->status !== 'menunggu' && ! $isAdmin && ! ($leave->student_id === null && $isHrmManager)) {
                 throw new HttpException(422, 'Permohonan izin ini sudah diputuskan sebelumnya dan tidak dapat diubah kembali.');
             }
 
@@ -375,8 +383,8 @@ class AcademicAttendanceService
                 'decision_notes' => $decisionNotes,
             ]);
 
-            // Jika disetujui, sinkronisasikan entri presensi harian pada rentang tanggal izin
-            if ($data['status'] === 'disetujui') {
+            // Jika disetujui untuk siswa, sinkronisasikan entri presensi harian pada rentang tanggal izin
+            if ($leave->student_id !== null && $data['status'] === 'disetujui') {
                 $startDate = Carbon::parse($leave->start_date);
                 $endDate = Carbon::parse($leave->end_date);
                 $attStatus = match ($leave->leave_type) {
@@ -403,7 +411,7 @@ class AcademicAttendanceService
                         ]
                     );
                 }
-            } elseif ($oldData['status'] === 'disetujui' && $data['status'] === 'ditolak') {
+            } elseif ($leave->student_id !== null && $oldData['status'] === 'disetujui' && $data['status'] === 'ditolak') {
                 // Pembalikan / Revokasi: jika sebelumnya disetujui lalu dibatalkan menjadi ditolak
                 $startDate = Carbon::parse($leave->start_date);
                 $endDate = Carbon::parse($leave->end_date);
@@ -419,11 +427,13 @@ class AcademicAttendanceService
             if (! empty($leave->requested_by)) {
                 $statusText = $data['status'] === 'disetujui' ? 'disetujui' : 'ditolak';
                 $notesText = $decisionNotes ? " Catatan: {$decisionNotes}" : '';
+                $subjectName = $leave->student?->full_name ?? ($leave->requester?->username ?? 'Pegawai');
+                $actorLabel = $leave->student_id === null ? 'bagian kepegawaian/admin' : 'wali kelas';
                 Notification::create([
                     'user_id' => $leave->requested_by,
                     'notif_type' => 'leave_request.decision',
-                    'title' => "Permohonan Izin {$leave->student?->full_name} Telah {$statusText}",
-                    'body' => "Permohonan izin ({$leave->leave_type}) untuk tanggal {$leave->start_date->format('d/m/Y')} s.d. {$leave->end_date->format('d/m/Y')} telah {$statusText} oleh wali kelas.{$notesText}",
+                    'title' => "Permohonan Izin {$subjectName} Telah {$statusText}",
+                    'body' => "Permohonan izin ({$leave->leave_type}) untuk tanggal {$leave->start_date->format('d/m/Y')} s.d. {$leave->end_date->format('d/m/Y')} telah {$statusText} oleh {$actorLabel}.{$notesText}",
                     'data' => [
                         'leave_request_id' => $leave->id,
                         'student_id' => $leave->student_id,
@@ -469,12 +479,19 @@ class AcademicAttendanceService
             || $currentUser->hasPermission('academic.schedule.manage')
             || $currentUser->hasPermission('academic.attendance.read')
             || $currentUser->roles()->where('code', 'like', 'admin%')->exists();
+        $isHrmManager = $currentUser->hasRole('kepegawaian')
+            || $currentUser->hasPermission('kepegawaian.manage');
 
         $query = LeaveRequest::with(['student.classes', 'attachmentFile', 'decisionMaker', 'requester']);
 
         // Scoping
         if (! $isAdmin) {
-            if ($student) {
+            if ($isHrmManager) {
+                $query->whereNull('student_id')
+                    ->when($currentUser->school_id, function ($q) use ($currentUser) {
+                        $q->whereHas('requester', fn ($rq) => $rq->where('school_id', $currentUser->school_id));
+                    });
+            } elseif ($student) {
                 $query->where('student_id', $student->id);
             } elseif ($guardian) {
                 $childIds = $guardian->students()->pluck('students.id');
@@ -490,10 +507,15 @@ class AcademicAttendanceService
 
         if (! empty($filters['q'])) {
             $keyword = trim($filters['q']);
-            $query->whereHas('student', function ($sub) use ($keyword) {
-                $sub->where('full_name', 'like', "%{$keyword}%")
-                    ->orWhere('nis', 'like', "%{$keyword}%")
-                    ->orWhere('nisn', 'like', "%{$keyword}%");
+            $query->where(function ($outer) use ($keyword) {
+                $outer->whereHas('student', function ($sub) use ($keyword) {
+                    $sub->where('full_name', 'like', "%{$keyword}%")
+                        ->orWhere('nis', 'like', "%{$keyword}%")
+                        ->orWhere('nisn', 'like', "%{$keyword}%");
+                })->orWhereHas('requester', function ($sub) use ($keyword) {
+                    $sub->where('username', 'like', "%{$keyword}%")
+                        ->orWhere('email', 'like', "%{$keyword}%");
+                });
             });
         }
         if (! empty($filters['student_id'])) {

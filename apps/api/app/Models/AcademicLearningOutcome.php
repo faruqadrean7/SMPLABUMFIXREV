@@ -15,6 +15,11 @@ class AcademicLearningOutcome extends Model
 
     protected $fillable = ['school_id', 'curriculum_id', 'subject_id', 'code', 'phase', 'description', 'status', 'created_by'];
 
+    public function curriculum(): BelongsTo
+    {
+        return $this->belongsTo(AcademicCurriculum::class, 'curriculum_id');
+    }
+
     public function subject(): BelongsTo
     {
         return $this->belongsTo(Subject::class, 'subject_id');

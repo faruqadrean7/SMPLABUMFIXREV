@@ -33,4 +33,24 @@ describe('Modul 05 Keuangan API Client', () => {
     });
     expect(res.status).toBe('cocok');
   });
+
+  it('calls GET /keuangan/summary, PATCH /keuangan/budgets/{id}, and PATCH /keuangan/payrolls/{id}/status', async () => {
+    vi.spyOn(apiClient, 'get').mockResolvedValueOnce({
+      data: { data: { cash_balance: 38500000 } },
+    });
+    const sum = await keuanganApi.getSummary();
+    expect(sum.cash_balance).toBe(38500000);
+
+    vi.spyOn(apiClient, 'patch').mockResolvedValueOnce({
+      data: { data: { id: 'b-1', remaining_amount: 10000000 } },
+    });
+    const b = await keuanganApi.updateBudget('b-1', { realized_amount: 5000000 });
+    expect(b.remaining_amount).toBe(10000000);
+
+    vi.spyOn(apiClient, 'patch').mockResolvedValueOnce({
+      data: { data: { id: 'p-1', status: 'dibayar' } },
+    });
+    const pay = await keuanganApi.updatePayrollStatus('p-1', { status: 'dibayar', record_cash_out: true });
+    expect(pay.status).toBe('dibayar');
+  });
 });
