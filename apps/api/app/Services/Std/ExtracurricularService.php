@@ -855,6 +855,8 @@ class ExtracurricularService
             $user->hasRole('super_admin') ||
             $user->hasRole('kesiswaan') ||
             $user->hasRole('student_affairs') ||
+            $user->hasRole('ekstrakurikuler_staff') ||
+            $user->hasPermission('ekstrakurikuler.manage') ||
             $user->hasPermission('extracurricular.manage');
     }
 

@@ -55,43 +55,43 @@ Route::middleware('auth:sanctum')->group(function () {
     // =====================================================================
     // Ekstrakurikuler
     Route::get('/extracurriculars', [ExtracurricularController::class, 'index'])
-        ->middleware('permission:super_admin,admin,teacher,kesiswaan,student_affairs,student,siswa,guardian,parent');
+        ->middleware('permission:super_admin,admin,teacher,kesiswaan,student_affairs,ekstrakurikuler_staff,ekstrakurikuler.manage,student,siswa,guardian,parent');
     Route::post('/extracurriculars', [ExtracurricularController::class, 'store'])
-        ->middleware('permission:super_admin,admin,kesiswaan,student_affairs');
+        ->middleware('permission:super_admin,admin,kesiswaan,student_affairs,ekstrakurikuler_staff,ekstrakurikuler.manage');
     Route::get('/extracurriculars/{id}', [ExtracurricularController::class, 'show'])
-        ->middleware('permission:super_admin,admin,teacher,kesiswaan,student_affairs,student,siswa,guardian,parent');
+        ->middleware('permission:super_admin,admin,teacher,kesiswaan,student_affairs,ekstrakurikuler_staff,ekstrakurikuler.manage,student,siswa,guardian,parent');
     Route::put('/extracurriculars/{id}', [ExtracurricularController::class, 'update'])
-        ->middleware('permission:super_admin,admin,kesiswaan,student_affairs,teacher');
+        ->middleware('permission:super_admin,admin,kesiswaan,student_affairs,ekstrakurikuler_staff,ekstrakurikuler.manage,teacher');
     Route::delete('/extracurriculars/{id}', [ExtracurricularController::class, 'destroy'])
-        ->middleware('permission:super_admin,admin,kesiswaan,student_affairs');
+        ->middleware('permission:super_admin,admin,kesiswaan,student_affairs,ekstrakurikuler_staff,ekstrakurikuler.manage');
 
     // Anggota Ekstrakurikuler (Pendaftaran & Penilaian)
     Route::get('/extracurricular-members', [ExtracurricularController::class, 'indexMembers'])
-        ->middleware('permission:super_admin,admin,teacher,kesiswaan,student_affairs,student,siswa');
+        ->middleware('permission:super_admin,admin,teacher,kesiswaan,student_affairs,ekstrakurikuler_staff,ekstrakurikuler.manage,student,siswa');
     Route::post('/extracurricular-members', [ExtracurricularController::class, 'registerMember'])
-        ->middleware('permission:super_admin,admin,teacher,kesiswaan,student_affairs,student,siswa');
+        ->middleware('permission:super_admin,admin,teacher,kesiswaan,student_affairs,ekstrakurikuler_staff,ekstrakurikuler.manage,student,siswa');
     Route::put('/extracurricular-members/{id}', [ExtracurricularController::class, 'updateMember'])
-        ->middleware('permission:super_admin,admin,teacher,kesiswaan,student_affairs');
+        ->middleware('permission:super_admin,admin,teacher,kesiswaan,student_affairs,ekstrakurikuler_staff,ekstrakurikuler.manage');
     Route::delete('/extracurricular-members/{id}', [ExtracurricularController::class, 'removeMember'])
-        ->middleware('permission:super_admin,admin,teacher,kesiswaan,student_affairs,student,siswa');
+        ->middleware('permission:super_admin,admin,teacher,kesiswaan,student_affairs,ekstrakurikuler_staff,ekstrakurikuler.manage,student,siswa');
 
     // Jurnal Kegiatan & Presensi
     Route::get('/extracurricular-journals', [ExtracurricularController::class, 'indexJournals'])
-        ->middleware('permission:super_admin,admin,teacher,kesiswaan,student_affairs,student,siswa');
+        ->middleware('permission:super_admin,admin,teacher,kesiswaan,student_affairs,ekstrakurikuler_staff,ekstrakurikuler.manage,student,siswa');
     Route::post('/extracurricular-journals', [ExtracurricularController::class, 'storeJournal'])
-        ->middleware('permission:super_admin,admin,teacher,kesiswaan,student_affairs');
+        ->middleware('permission:super_admin,admin,teacher,kesiswaan,student_affairs,ekstrakurikuler_staff,ekstrakurikuler.manage');
     Route::get('/extracurricular-journals/{id}', [ExtracurricularController::class, 'showJournal'])
-        ->middleware('permission:super_admin,admin,teacher,kesiswaan,student_affairs,student,siswa');
+        ->middleware('permission:super_admin,admin,teacher,kesiswaan,student_affairs,ekstrakurikuler_staff,ekstrakurikuler.manage,student,siswa');
     Route::delete('/extracurricular-journals/{id}', [ExtracurricularController::class, 'destroyJournal'])
-        ->middleware('permission:super_admin,admin,teacher,kesiswaan,student_affairs');
+        ->middleware('permission:super_admin,admin,teacher,kesiswaan,student_affairs,ekstrakurikuler_staff,ekstrakurikuler.manage');
 
     // Dokumen Kegiatan / Proposal / Laporan (OSIS & Ekskul)
     Route::get('/activity-documents', [ExtracurricularController::class, 'indexDocuments'])
-        ->middleware('permission:super_admin,admin,teacher,kesiswaan,student_affairs,student,siswa');
+        ->middleware('permission:super_admin,admin,teacher,kesiswaan,student_affairs,ekstrakurikuler_staff,ekstrakurikuler.manage,student,siswa');
     Route::post('/activity-documents', [ExtracurricularController::class, 'storeDocument'])
-        ->middleware('permission:super_admin,admin,teacher,kesiswaan,student_affairs');
+        ->middleware('permission:super_admin,admin,teacher,kesiswaan,student_affairs,ekstrakurikuler_staff,ekstrakurikuler.manage');
     Route::get('/activity-documents/{id}', [ExtracurricularController::class, 'showDocument'])
-        ->middleware('permission:super_admin,admin,teacher,kesiswaan,student_affairs,student,siswa');
+        ->middleware('permission:super_admin,admin,teacher,kesiswaan,student_affairs,ekstrakurikuler_staff,ekstrakurikuler.manage,student,siswa');
     Route::delete('/activity-documents/{id}', [ExtracurricularController::class, 'destroyDocument'])
         ->middleware('permission:super_admin,admin,teacher,kesiswaan,student_affairs');
 

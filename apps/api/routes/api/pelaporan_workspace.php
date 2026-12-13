@@ -10,4 +10,6 @@ Route::middleware(['auth:sanctum', 'permission:reports.view,executive.dashboard.
     Route::get('/pelaporan/summary', [PelaporanWorkspaceController::class, 'summary']);
     Route::get('/pelaporan/exports', [PelaporanWorkspaceController::class, 'indexExports']);
     Route::post('/pelaporan/exports', [PelaporanWorkspaceController::class, 'storeExport']);
+    Route::get('/pelaporan/exports/{id}/pdf', [PelaporanWorkspaceController::class, 'downloadExportPdf']);
+    Route::delete('/pelaporan/exports/{id}', [PelaporanWorkspaceController::class, 'destroyExport']);
 });

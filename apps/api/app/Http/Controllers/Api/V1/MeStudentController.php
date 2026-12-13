@@ -14,6 +14,7 @@ use App\Models\Exam;
 use App\Models\ExamParticipant;
 use App\Models\ExamSession;
 use App\Models\Extracurricular;
+use App\Models\ExtracurricularJournal;
 use App\Models\ExtracurricularMember;
 use App\Models\Grade;
 use App\Models\Schedule;
@@ -1033,10 +1034,36 @@ class MeStudentController extends Controller
             ->get();
 
         $joinedIds = $memberships->pluck('extracurricular_id')->all();
+        $journalsByEkskul = empty($joinedIds)
+            ? collect()
+            : ExtracurricularJournal::whereIn('extracurricular_id', $joinedIds)
+                ->get(['id', 'extracurricular_id', 'attendance'])
+                ->groupBy('extracurricular_id');
 
-        $myExtracurriculars = $memberships->map(function (ExtracurricularMember $m) {
+        $myExtracurriculars = $memberships->map(function (ExtracurricularMember $m) use ($student, $journalsByEkskul) {
             $ekskul = $m->extracurricular;
             $sched = trim(($ekskul?->schedule_day ?? '').($ekskul?->schedule_time ? ', '.$ekskul->schedule_time : ''));
+
+            $totalSessionsRecorded = 0;
+            $hadirSessions = 0;
+            foreach ($journalsByEkskul->get($m->extracurricular_id, collect()) as $journal) {
+                $att = $journal->attendance;
+                if (! is_array($att)) {
+                    continue;
+                }
+                $records = is_array($att['records'] ?? null) ? $att['records'] : $att;
+                foreach ($records as $rec) {
+                    if (is_array($rec) && (string) ($rec['student_id'] ?? '') === (string) $student->id) {
+                        $totalSessionsRecorded++;
+                        if (($rec['status'] ?? '') === 'hadir') {
+                            $hadirSessions++;
+                        }
+                    }
+                }
+            }
+            $attendanceRate = $totalSessionsRecorded > 0
+                ? round(($hadirSessions / $totalSessionsRecorded) * 100).'%'
+                : '100%';
 
             return [
                 'id' => $m->extracurricular_id,
@@ -1046,21 +1073,24 @@ class MeStudentController extends Controller
                 'schedule' => $sched ?: 'Jadwal diumumkan pembina',
                 'room' => 'Ruang Kegiatan / Lapangan',
                 'role' => ucfirst($m->role ?: 'Anggota Reguler'),
-                'attendance_rate' => '100%',
+                'attendance_rate' => $attendanceRate,
                 'badgeColor' => 'bg-blue-50 text-blue-900 border-blue-200',
                 'finalGrade' => $m->final_grade,
             ];
         })->values()->all();
 
         $availableQuery = Extracurricular::with('coach')
-            ->where('is_active', true);
+            ->where('is_active', true)
+            ->when($student->school_id, fn ($q) => $q->where(function ($sub) use ($student) {
+                $sub->where('school_id', $student->school_id)->orWhereNull('school_id');
+            }));
         if (! empty($joinedIds)) {
             $availableQuery->whereNotIn('id', $joinedIds);
         }
         $available = $availableQuery->get();
 
         $availableExtracurriculars = $available->map(function (Extracurricular $e) {
-            $memberCount = $e->members()->count();
+            $memberCount = $e->members()->where('status', 'aktif')->count();
             $remainingQuota = max(0, ($e->quota ?? 30) - $memberCount);
             $sched = trim(($e->schedule_day ?? '').($e->schedule_time ? ', '.$e->schedule_time : ''));
 
@@ -1096,32 +1126,57 @@ class MeStudentController extends Controller
             'extracurricular_id' => 'required|uuid|exists:extracurriculars,id',
         ]);
 
-        $ekskul = Extracurricular::findOrFail($validated['extracurricular_id']);
+        return DB::transaction(function () use ($validated, $student) {
+            $ekskul = Extracurricular::where('id', $validated['extracurricular_id'])
+                ->lockForUpdate()
+                ->firstOrFail();
 
-        $existing = ExtracurricularMember::where('extracurricular_id', $ekskul->id)
-            ->where('student_id', $student->id)
-            ->first();
+            if ($ekskul->school_id && $student->school_id && (string) $ekskul->school_id !== (string) $student->school_id) {
+                return $this->errorResponse('Ekstrakurikuler tidak tersedia untuk sekolah Anda.', 'FORBIDDEN', 403);
+            }
 
-        if ($existing) {
-            return $this->errorResponse('Anda sudah terdaftar pada ekstrakurikuler ini.', 'ALREADY_REGISTERED', 422);
-        }
+            if (! $ekskul->is_active) {
+                return $this->errorResponse('Pendaftaran ekstrakurikuler ini sedang ditutup.', 'EXTRACURRICULAR_INACTIVE', 422);
+            }
 
-        $currentCount = $ekskul->members()->count();
-        if ($currentCount >= ($ekskul->quota ?? 30)) {
-            return $this->errorResponse('Mohon maaf, kuota peserta untuk ekstrakurikuler ini telah penuh.', 'QUOTA_FULL', 422);
-        }
+            $existing = ExtracurricularMember::where('extracurricular_id', $ekskul->id)
+                ->where('student_id', $student->id)
+                ->lockForUpdate()
+                ->first();
 
-        $member = ExtracurricularMember::create([
-            'extracurricular_id' => $ekskul->id,
-            'student_id' => $student->id,
-            'role' => 'anggota',
-            'status' => 'aktif',
-            'joined_at' => now()->toDateString(),
-        ]);
+            if ($existing && $existing->status === 'aktif') {
+                return $this->errorResponse('Anda sudah terdaftar pada ekstrakurikuler ini.', 'ALREADY_REGISTERED', 422);
+            }
 
-        return $this->successResponse([
-            'message' => 'Berhasil mendaftar ekstrakurikuler '.$ekskul->name,
-            'member' => $member,
-        ], 201);
+            $currentCount = $ekskul->members()->where('status', 'aktif')->count();
+            if ($currentCount >= ($ekskul->quota ?? 30)) {
+                return $this->errorResponse('Mohon maaf, kuota peserta untuk ekstrakurikuler ini telah penuh.', 'QUOTA_FULL', 422);
+            }
+
+            if ($existing) {
+                $existing->update([
+                    'status' => 'aktif',
+                    'joined_at' => now()->toDateString(),
+                ]);
+
+                return $this->successResponse([
+                    'message' => 'Berhasil mendaftar ulang ekstrakurikuler '.$ekskul->name,
+                    'member' => $existing->fresh(),
+                ], 201);
+            }
+
+            $member = ExtracurricularMember::create([
+                'extracurricular_id' => $ekskul->id,
+                'student_id' => $student->id,
+                'role' => 'anggota',
+                'status' => 'aktif',
+                'joined_at' => now()->toDateString(),
+            ]);
+
+            return $this->successResponse([
+                'message' => 'Berhasil mendaftar ekstrakurikuler '.$ekskul->name,
+                'member' => $member,
+            ], 201);
+        });
     }
 }
