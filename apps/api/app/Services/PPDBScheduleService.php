@@ -45,10 +45,16 @@ class PPDBScheduleService
         're_registration_end' => '',
         'total_quota' => null,
         'offline_filled_quota' => 0,
-        'payment_bank_name' => '',
-        'payment_va_number' => '',
-        'payment_account_name' => '',
+        'payment_bank_name' => 'Bank BNI',
+        'payment_va_number' => '9888855521030001',
+        'payment_account_name' => 'SMP LAB UM MALANG',
         'registration_fee_note' => '',
+        'dpp_va_portal_url' => '',
+        'dpp_fee_note' => '',
+        'uniform_bank_name' => '',
+        'uniform_account_number' => '',
+        'uniform_account_name' => '',
+        'uniform_fee_note' => '',
         'notes' => '',
         'is_published' => false,
         'flow_title' => '',
@@ -88,6 +94,12 @@ class PPDBScheduleService
         $payload['payment_bank_name'] = trim((string) ($payload['payment_bank_name'] ?? ''));
         $payload['payment_va_number'] = trim((string) ($payload['payment_va_number'] ?? ''));
         $payload['payment_account_name'] = trim((string) ($payload['payment_account_name'] ?? ''));
+        $payload['dpp_va_portal_url'] = trim((string) ($payload['dpp_va_portal_url'] ?? ''));
+        $payload['dpp_fee_note'] = trim((string) ($payload['dpp_fee_note'] ?? ''));
+        $payload['uniform_bank_name'] = trim((string) ($payload['uniform_bank_name'] ?? ''));
+        $payload['uniform_account_number'] = trim((string) ($payload['uniform_account_number'] ?? ''));
+        $payload['uniform_account_name'] = trim((string) ($payload['uniform_account_name'] ?? ''));
+        $payload['uniform_fee_note'] = trim((string) ($payload['uniform_fee_note'] ?? ''));
         $payload['flow_title'] = trim((string) ($payload['flow_title'] ?? ''));
         $payload['flow_subtitle'] = trim((string) ($payload['flow_subtitle'] ?? ''));
 

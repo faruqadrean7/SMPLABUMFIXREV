@@ -11,6 +11,18 @@ interface ReRegistrationSummary {
   has_payment_proof?: boolean;
   payment_proof_file_id?: string | null;
   payment_reject_reason?: string | null;
+  dpp_amount?: number | string | null;
+  has_dpp_proof?: boolean;
+  dpp_paid_verified?: boolean;
+  dpp_receipt_no?: string | null;
+  dpp_reject_reason?: string | null;
+  dpp_rejection_reason?: string | null;
+  uniform_amount?: number | string | null;
+  has_uniform_proof?: boolean;
+  uniform_paid_verified?: boolean;
+  uniform_receipt_no?: string | null;
+  uniform_reject_reason?: string | null;
+  uniform_rejection_reason?: string | null;
   notes?: string | null;
 }
 
@@ -372,7 +384,13 @@ function AuthFilePreviewBox({
   );
 }
 
-function ProofPreviewBox({ applicantId, type }: { applicantId: string; type: 'initial' | 're-registration' }) {
+function ProofPreviewBox({
+  applicantId,
+  type,
+}: {
+  applicantId: string;
+  type: 'initial' | 're-registration' | 'dpp' | 'uniform';
+}) {
   return (
     <AuthFilePreviewBox
       apiUrl={`/api/v1/ppdb/applications/${applicantId}/payment-proof/${type}`}
@@ -432,6 +450,11 @@ export function PpdbAdminWorkspace({ mode = 'all' }: { mode?: WorkspaceMode }) {
   const [rejectReRegPayment, setRejectReRegPayment] = useState(false);
   const [reRegPaymentAmount, setReRegPaymentAmount] = useState('');
   const [reRegNotes, setReRegNotes] = useState('');
+  const [dppPaidVerified, setDppPaidVerified] = useState(false);
+  const [dppAmountInput, setDppAmountInput] = useState('');
+  const [uniformPaidVerified, setUniformPaidVerified] = useState(false);
+  const [uniformAmountInput, setUniformAmountInput] = useState('');
+  const [savingSplitPayments, setSavingSplitPayments] = useState(false);
 
   const fetchApplicants = useCallback(async () => {
     setLoading(true);
@@ -664,6 +687,18 @@ export function PpdbAdminWorkspace({ mode = 'all' }: { mode?: WorkspaceMode }) {
         : ''
     );
     setReRegNotes(item.re_registration?.notes ?? '');
+    setDppPaidVerified(Boolean(item.re_registration?.dpp_paid_verified));
+    setDppAmountInput(
+      item.re_registration?.dpp_amount !== null && item.re_registration?.dpp_amount !== undefined
+        ? String(item.re_registration.dpp_amount)
+        : ''
+    );
+    setUniformPaidVerified(Boolean(item.re_registration?.uniform_paid_verified));
+    setUniformAmountInput(
+      item.re_registration?.uniform_amount !== null && item.re_registration?.uniform_amount !== undefined
+        ? String(item.re_registration.uniform_amount)
+        : ''
+    );
     setReRegDetailLoading(true);
     try {
       const res = await apiFetch(`/api/v1/ppdb/applications/${item.id}`, {
@@ -672,7 +707,18 @@ export function PpdbAdminWorkspace({ mode = 'all' }: { mode?: WorkspaceMode }) {
       });
       if (res.ok) {
         const json = await res.json();
-        setReRegDetail(json.data ?? null);
+        const detail: ApplicantDetailData | null = json.data ?? null;
+        setReRegDetail(detail);
+        if (detail?.re_registration) {
+          setDppPaidVerified(Boolean(detail.re_registration.dpp_paid_verified));
+          if (detail.re_registration.dpp_amount != null) {
+            setDppAmountInput(String(detail.re_registration.dpp_amount));
+          }
+          setUniformPaidVerified(Boolean(detail.re_registration.uniform_paid_verified));
+          if (detail.re_registration.uniform_amount != null) {
+            setUniformAmountInput(String(detail.re_registration.uniform_amount));
+          }
+        }
       }
     } catch {
       // Fallback memakai ringkasan item jika gagal fetch detail
@@ -769,6 +815,8 @@ export function PpdbAdminWorkspace({ mode = 'all' }: { mode?: WorkspaceMode }) {
           decision: reRegDecision,
           reject_payment: reRegDecision === 'revision' ? rejectReRegPayment : false,
           ...(reRegDecision === 'approve' && parsedAmount !== undefined ? { payment_amount: parsedAmount } : {}),
+          dpp_paid_verified: dppPaidVerified,
+          uniform_paid_verified: uniformPaidVerified,
           notes: reRegNotes || null,
         }),
       });
@@ -795,6 +843,44 @@ export function PpdbAdminWorkspace({ mode = 'all' }: { mode?: WorkspaceMode }) {
       setError(err instanceof Error ? err.message : 'Gagal memverifikasi daftar ulang.');
     } finally {
       setBusyId(null);
+    }
+  }
+
+  async function handleSaveSplitPayments() {
+    if (!verifyingReReg) return;
+    setSavingSplitPayments(true);
+    setError(null);
+    setFeedback(null);
+    try {
+      const parsedDpp =
+        dppAmountInput.trim() !== '' && !Number.isNaN(Number(dppAmountInput)) ? Number(dppAmountInput) : undefined;
+      const parsedUniform =
+        uniformAmountInput.trim() !== '' && !Number.isNaN(Number(uniformAmountInput)) ? Number(uniformAmountInput) : undefined;
+
+      const res = await apiFetch(`/api/v1/ppdb/applications/${verifyingReReg.id}/re-registration-payments`, {
+        method: 'PATCH',
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+        body: JSON.stringify({
+          dpp_paid_verified: dppPaidVerified,
+          ...(parsedDpp !== undefined ? { dpp_amount: parsedDpp } : {}),
+          uniform_paid_verified: uniformPaidVerified,
+          ...(parsedUniform !== undefined ? { uniform_amount: parsedUniform } : {}),
+        }),
+      });
+      const json = await res.json();
+      if (!res.ok) throw new Error(json.message ?? 'Gagal menyimpan verifikasi pembayaran DPP & Seragam.');
+      const updatedReReg = json.data?.re_registration;
+      if (updatedReReg) {
+        setReRegDetail((prev) => (prev ? { ...prev, re_registration: updatedReReg } : prev));
+        setVerifyingReReg((prev) => (prev ? { ...prev, re_registration: updatedReReg } : prev));
+      }
+      setFeedback('Status pembayaran DPP & Seragam diperbarui. Kwitansi digital otomatis tersedia di akun orang tua.');
+      await fetchApplicants();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Gagal menyimpan verifikasi pembayaran.');
+    } finally {
+      setSavingSplitPayments(false);
     }
   }
 
@@ -1171,7 +1257,11 @@ export function PpdbAdminWorkspace({ mode = 'all' }: { mode?: WorkspaceMode }) {
                           </button>
                         )}
 
-                        {(mode === 'all' || mode === 're_registration') && ['re_registration_submitted', 'selected', 'revision'].includes(item.status) && isPaymentVerified && (
+                        {(mode === 'all' || mode === 're_registration') &&
+                          (['re_registration_submitted', 'selected', 'revision'].includes(item.status) ||
+                            (item.status === 'accepted_final' &&
+                              (!item.re_registration?.dpp_paid_verified || !item.re_registration?.uniform_paid_verified))) &&
+                          isPaymentVerified && (
                           <button
                             type="button"
                             onClick={() => openReRegModal(item)}
@@ -1556,9 +1646,99 @@ export function PpdbAdminWorkspace({ mode = 'all' }: { mode?: WorkspaceMode }) {
             )}
 
             {reRegTab === 'payment' && (
-              <div>
-                <p className="mb-2 text-xs font-semibold text-slate-700">Bukti Pembayaran Daftar Ulang</p>
-                <ProofPreviewBox applicantId={verifyingReReg.id} type="re-registration" />
+              <div className="space-y-4">
+                <div className="grid gap-4 md:grid-cols-2">
+                  {/* A. Verifikasi Pembayaran DPP */}
+                  <div className="rounded-xl border border-blue-200 bg-blue-50/60 p-4 space-y-3">
+                    <div className="flex items-start justify-between gap-2">
+                      <div>
+                        <p className="text-xs font-bold text-blue-950">A. Verifikasi Pembayaran DPP (VA Sistem UM)</p>
+                        {reRegDetail?.re_registration?.dpp_receipt_no && (
+                          <p className="mt-0.5 text-[11px] font-mono text-emerald-700">
+                            Kwitansi Digital: {reRegDetail.re_registration.dpp_receipt_no}
+                          </p>
+                        )}
+                      </div>
+                      <label className="inline-flex items-center gap-1.5 rounded-lg bg-white border border-blue-200 px-2.5 py-1 text-xs font-bold text-slate-800 cursor-pointer">
+                        <input
+                          type="checkbox"
+                          checked={dppPaidVerified}
+                          onChange={(e) => setDppPaidVerified(e.target.checked)}
+                          className="h-4 w-4 rounded text-emerald-600"
+                        />
+                        <span>DPP Sudah Bayar</span>
+                      </label>
+                    </div>
+                    <div>
+                      <label className="block text-[11px] font-medium text-slate-700">Nominal DPP (Rp)</label>
+                      <input
+                        type="number"
+                        min="0"
+                        value={dppAmountInput}
+                        onChange={(e) => setDppAmountInput(e.target.value)}
+                        placeholder="Nominal DPP"
+                        className="mt-1 w-full rounded-lg border bg-white px-2.5 py-1.5 text-xs"
+                      />
+                    </div>
+                    <ProofPreviewBox applicantId={verifyingReReg.id} type="dpp" />
+                  </div>
+
+                  {/* B. Verifikasi Pembayaran Seragam */}
+                  <div className="rounded-xl border border-teal-200 bg-teal-50/60 p-4 space-y-3">
+                    <div className="flex items-start justify-between gap-2">
+                      <div>
+                        <p className="text-xs font-bold text-teal-950">B. Verifikasi Pembayaran Seragam (Rekening Sekolah)</p>
+                        {reRegDetail?.re_registration?.uniform_receipt_no && (
+                          <p className="mt-0.5 text-[11px] font-mono text-emerald-700">
+                            Kwitansi Digital: {reRegDetail.re_registration.uniform_receipt_no}
+                          </p>
+                        )}
+                      </div>
+                      <label className="inline-flex items-center gap-1.5 rounded-lg bg-white border border-teal-200 px-2.5 py-1 text-xs font-bold text-slate-800 cursor-pointer">
+                        <input
+                          type="checkbox"
+                          checked={uniformPaidVerified}
+                          onChange={(e) => setUniformPaidVerified(e.target.checked)}
+                          className="h-4 w-4 rounded text-emerald-600"
+                        />
+                        <span>Seragam Sudah Bayar</span>
+                      </label>
+                    </div>
+                    <div>
+                      <label className="block text-[11px] font-medium text-slate-700">Nominal Seragam (Rp)</label>
+                      <input
+                        type="number"
+                        min="0"
+                        value={uniformAmountInput}
+                        onChange={(e) => setUniformAmountInput(e.target.value)}
+                        placeholder="Nominal Seragam"
+                        className="mt-1 w-full rounded-lg border bg-white px-2.5 py-1.5 text-xs"
+                      />
+                    </div>
+                    <ProofPreviewBox applicantId={verifyingReReg.id} type="uniform" />
+                  </div>
+                </div>
+
+                <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-emerald-200 bg-emerald-50/60 p-3">
+                  <p className="text-xs text-emerald-950">
+                    Centang kotak <strong>DPP Sudah Bayar</strong> / <strong>Seragam Sudah Bayar</strong> lalu klik simpan agar kwitansi digital langsung muncul di akun orang tua.
+                  </p>
+                  <button
+                    type="button"
+                    disabled={savingSplitPayments}
+                    onClick={handleSaveSplitPayments}
+                    className="rounded-lg bg-emerald-700 px-3.5 py-1.5 text-xs font-bold text-white hover:bg-emerald-800 disabled:opacity-50"
+                  >
+                    {savingSplitPayments ? 'Menyimpan...' : 'Simpan Verifikasi DPP & Seragam'}
+                  </button>
+                </div>
+
+                {reRegDetail?.re_registration?.has_payment_proof && (
+                  <div>
+                    <p className="mb-2 text-xs font-semibold text-slate-700">Lampiran Bukti Daftar Ulang Gabungan (Bila Ada)</p>
+                    <ProofPreviewBox applicantId={verifyingReReg.id} type="re-registration" />
+                  </div>
+                )}
               </div>
             )}
 
@@ -1631,9 +1811,26 @@ export function PpdbAdminWorkspace({ mode = 'all' }: { mode?: WorkspaceMode }) {
 
             {reRegTab === 'parents' && !reRegDetailLoading && (
               <div className="space-y-3 text-xs">
+                <div className="flex flex-wrap gap-2">
+                  {(['ayah', 'ibu', 'wali'] as const).map((role) => {
+                    const filled = detailParents.some((p) => p.parent_type === role && (p.name || p.full_name));
+                    return (
+                      <span
+                        key={role}
+                        className={`rounded-full border px-2.5 py-0.5 text-[11px] font-bold uppercase ${
+                          filled
+                            ? 'border-emerald-200 bg-emerald-50 text-emerald-800'
+                            : 'border-slate-200 bg-slate-50 text-slate-500'
+                        }`}
+                      >
+                        {role}: {filled ? 'Terisi' : 'Belum diisi'}
+                      </span>
+                    );
+                  })}
+                </div>
                 {detailParents.length === 0 ? (
                   <div className="rounded-lg border bg-slate-50 p-4 text-slate-500">
-                    Calon murid belum mengisi data orang tua / wali.
+                    Calon murid belum mengisi data Ayah, Ibu, maupun Wali.
                   </div>
                 ) : (
                   detailParents.map((p) => (
@@ -1711,22 +1908,24 @@ export function PpdbAdminWorkspace({ mode = 'all' }: { mode?: WorkspaceMode }) {
             {reRegTab === 'school' && !reRegDetailLoading && (
               <div className="rounded-xl border border-slate-200 bg-slate-50 p-4 space-y-4 text-xs">
                 <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
-                  <div><span className="text-slate-400 block">Jenis Pendaftaran</span><strong className="text-slate-900">{String(originSchool.admission_type || 'Baru')}</strong></div>
-                  <div><span className="text-slate-400 block">Pernah PAUD Formal / Nonformal</span><strong className="text-slate-900">{originSchool.paud_formal ? 'Ya' : 'Tidak'} / {originSchool.paud_nonformal ? 'Ya' : 'Tidak'}</strong></div>
-                  <div><span className="text-slate-400 block">Lama Belajar SD/MI</span><strong className="text-slate-900">{String(originSchool.sd_study_duration_years ?? '-')} tahun</strong></div>
-                  <div><span className="text-slate-400 block">Nama Sekolah Asal</span><strong className="text-slate-900">{String(originSchool.school_name || reRegDetail?.origin_school || '-')}</strong></div>
-                  <div><span className="text-slate-400 block">NPSN</span><strong className="font-mono text-slate-900">{String(originSchool.npsn || '-')}</strong></div>
-                  <div><span className="text-slate-400 block">Tahun Lulus</span><strong className="text-slate-900">{String(originSchool.graduation_year || '-')}</strong></div>
-                  <div><span className="text-slate-400 block">Nomor / Tgl Ijazah</span><strong className="font-mono text-slate-900">{String(originSchool.ijazah_number || '-')} ({String(originSchool.ijazah_date || '-')})</strong></div>
-                  <div><span className="text-slate-400 block">Nomor SKHUN</span><strong className="font-mono text-slate-900">{String(originSchool.skhun_number || '-')}</strong></div>
-                  <div><span className="text-slate-400 block">Kec / Kota / Prov SD</span><strong className="text-slate-900">{[originSchool.sd_district, originSchool.sd_city, originSchool.sd_province].filter(Boolean).join(', ') || '-'}</strong></div>
-                  <div className="col-span-2 sm:col-span-3"><span className="text-slate-400 block">Alamat Sekolah Asal</span><strong className="text-slate-900">{String(originSchool.school_address || '-')}</strong></div>
+                  <div><span className="text-slate-400 block">D.5 Jenis Pendaftaran (Semua)</span><strong className="text-slate-900">{String(originSchool.admission_type || 'Baru')}</strong></div>
+                  <div><span className="text-slate-400 block">D.5 Diterima Tingkat / SK</span><strong className="text-slate-900">Kelas {String(originSchool.admission_grade_level || 'VII')} {originSchool.acceptance_decree_no ? `• SK: ${String(originSchool.acceptance_decree_no)}` : ''}</strong></div>
+                  <div><span className="text-slate-400 block">D.1 PAUD Formal / Nonformal</span><strong className="text-slate-900">{originSchool.paud_formal ? 'Ya' : 'Tidak'} / {originSchool.paud_nonformal ? 'Ya' : 'Tidak'}{originSchool.paud_school_name ? ` (${String(originSchool.paud_school_name)})` : ''}</strong></div>
+                  <div><span className="text-slate-400 block">D.2 Lama Belajar SD/MI</span><strong className="text-slate-900">{String(originSchool.sd_study_duration_years ?? '-')} tahun</strong></div>
+                  <div><span className="text-slate-400 block">D.2 Nama Sekolah Asal SD/MI</span><strong className="text-slate-900">{String(originSchool.school_name || reRegDetail?.origin_school || '-')}</strong></div>
+                  <div><span className="text-slate-400 block">D.2 NPSN SD/MI</span><strong className="font-mono text-slate-900">{String(originSchool.npsn || '-')}</strong></div>
+                  <div><span className="text-slate-400 block">D.3 Tahun Lulus</span><strong className="text-slate-900">{String(originSchool.graduation_year || '-')}</strong></div>
+                  <div><span className="text-slate-400 block">D.3 Nomor / Tgl Ijazah</span><strong className="font-mono text-slate-900">{String(originSchool.ijazah_number || '-')} ({String(originSchool.ijazah_date || '-')})</strong></div>
+                  <div><span className="text-slate-400 block">D.3 Nomor SKHUN</span><strong className="font-mono text-slate-900">{String(originSchool.skhun_number || '-')}</strong></div>
+                  <div className="col-span-2 sm:col-span-3"><span className="text-slate-400 block">D.2 Kec / Kota / Prov &amp; Alamat SD</span><strong className="text-slate-900">{[originSchool.sd_district, originSchool.sd_city, originSchool.sd_province].filter(Boolean).join(', ') || '-'} — {String(originSchool.school_address || '-')}</strong></div>
                   {originSchool.admission_type === 'Pindahan' && (
                     <div className="col-span-2 sm:col-span-3 rounded-lg border border-amber-200 bg-amber-50 p-2.5">
-                      <span className="text-amber-900 font-semibold block">Data Pindahan:</span>
+                      <span className="text-amber-900 font-semibold block">D.4 Khusus Murid Pindahan / Mutasi:</span>
                       <span className="text-amber-900">
-                        {String(originSchool.transfer_from_school || '-')} (NPSN: {String(originSchool.transfer_from_npsn || '-')}) —{' '}
+                        {String(originSchool.transfer_from_school || '-')} (NPSN: {String(originSchool.transfer_from_npsn || '-')}, Dari Kelas: {String(originSchool.transfer_from_grade || '-')}) —{' '}
                         {[originSchool.transfer_from_district, originSchool.transfer_from_city, originSchool.transfer_from_province].filter(Boolean).join(', ') || '-'}
+                        {originSchool.transfer_letter_number ? ` | No. Surat: ${String(originSchool.transfer_letter_number)} (${String(originSchool.transfer_letter_date || '-')})` : ''}
+                        {originSchool.transfer_date ? ` | Tgl Masuk: ${String(originSchool.transfer_date)}` : ''}
                         {originSchool.transfer_reason ? ` | Alasan: ${String(originSchool.transfer_reason)}` : ''}
                       </span>
                     </div>

@@ -11,6 +11,7 @@ use App\Http\Controllers\Api\V1\PPDBResultController;
 use App\Http\Controllers\Api\V1\PPDBScheduleController;
 use App\Http\Controllers\Api\V1\PPDBSelectionController;
 use App\Http\Controllers\Api\V1\PPDBTrackController;
+use App\Http\Controllers\Api\V1\PPDBUniformController;
 use App\Http\Controllers\Api\V1\PPDBVerificationController;
 use App\Http\Controllers\Api\V1\PPDBWaveController;
 use Illuminate\Support\Facades\Route;
@@ -132,7 +133,9 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::get('/ppdb/student/selection-dashboard', [PPDBInitialFlowController::class, 'studentSelectionDashboard']);
     Route::post('/ppdb/applications/{id}/re-registration-data', [PPDBInitialFlowController::class, 'submitReRegistrationData']);
     Route::get('/ppdb/applications/{id}/payment-proof/{type}', [PPDBInitialFlowController::class, 'downloadPaymentProof'])
-        ->whereIn('type', ['initial', 're-registration']);
+        ->whereIn('type', ['initial', 're-registration', 'dpp', 'uniform']);
+    Route::get('/ppdb/applications/{id}/digital-receipt/{kind}', [PPDBInitialFlowController::class, 'downloadDigitalReceipt'])
+        ->whereIn('kind', ['dpp', 'uniform']);
 
     Route::post('/ppdb/applications/{id}/issue-account', [PPDBInitialFlowController::class, 'adminIssueAccount'])
         ->middleware('permission:ppdb.applicant.verify');
@@ -140,6 +143,23 @@ Route::middleware('auth:sanctum')->group(function () {
         ->middleware('permission:ppdb.selection.run');
     Route::patch('/ppdb/applications/{id}/re-registration/verify', [PPDBInitialFlowController::class, 'adminVerifyReRegistration'])
         ->middleware('permission:ppdb.applicant.verify');
+    Route::patch('/ppdb/applications/{id}/re-registration-payments', [PPDBInitialFlowController::class, 'adminVerifyPayments'])
+        ->middleware('permission:ppdb.applicant.verify');
+
+    // =====================================================================
+    // SPMB Sub-Menu Seragam: Master Item, Checklist Penyerahan & Rekap
+    // =====================================================================
+    Route::get('/ppdb/uniform-items', [PPDBUniformController::class, 'itemsIndex']);
+    Route::post('/ppdb/uniform-items', [PPDBUniformController::class, 'storeItem'])
+        ->middleware('permission:ppdb.applicant.verify,ppdb.wave.manage');
+    Route::patch('/ppdb/uniform-items/{id}', [PPDBUniformController::class, 'updateItem'])
+        ->middleware('permission:ppdb.applicant.verify,ppdb.wave.manage');
+    Route::delete('/ppdb/uniform-items/{id}', [PPDBUniformController::class, 'destroyItem'])
+        ->middleware('permission:ppdb.applicant.verify,ppdb.wave.manage');
+    Route::get('/ppdb/uniform-distributions', [PPDBUniformController::class, 'distributions'])
+        ->middleware('permission:ppdb.applicant.read,ppdb.applicant.verify,ppdb.wave.manage');
+    Route::patch('/ppdb/applications/{id}/uniforms', [PPDBUniformController::class, 'updateApplicantUniforms'])
+        ->middleware('permission:ppdb.applicant.verify,ppdb.wave.manage');
 });
 
 // Pendaftaran Awal Publik (tanpa login) & Daftar Program Tetap

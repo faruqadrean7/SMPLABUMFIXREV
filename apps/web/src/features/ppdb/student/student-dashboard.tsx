@@ -8,8 +8,11 @@ import {
   Calendar,
   CheckCircle2,
   Clock,
+  Download,
+  ExternalLink,
   FileText,
   MapPin,
+  PackageCheck,
   Sparkles,
 } from 'lucide-react';
 import { apiFetch } from '@/features/ppdb/api-fetch';
@@ -66,6 +69,26 @@ interface DocumentRow {
   original_name?: string | null;
 }
 
+interface UniformMasterItem {
+  id: string;
+  name: string;
+  code?: string | null;
+  category?: string | null;
+  available_sizes?: string[];
+  target_gender?: string;
+}
+
+interface UniformApplicantEntry {
+  uniform_item_id: string;
+  item_name?: string | null;
+  size?: string | null;
+  quantity?: number;
+  is_delivered?: boolean;
+  delivered_at?: string | null;
+  received_by_name?: string | null;
+  uniform_item?: UniformMasterItem | null;
+}
+
 interface SelectionDashboardData {
   id: string;
   registration_no: string;
@@ -76,6 +99,7 @@ interface SelectionDashboardData {
   origin_school: string | null;
   program_choice: string | null;
   program_label?: string | null;
+  admission_type?: string | null;
   whatsapp_number?: string | null;
   mother_name?: string | null;
   status: string;
@@ -110,6 +134,12 @@ interface SelectionDashboardData {
     payment_va_number?: string;
     payment_account_name?: string;
     registration_fee_note?: string;
+    dpp_va_portal_url?: string | null;
+    dpp_fee_note?: string | null;
+    uniform_bank_name?: string | null;
+    uniform_account_number?: string | null;
+    uniform_account_name?: string | null;
+    uniform_fee_note?: string | null;
     notes?: string;
     is_published?: boolean;
   } | null;
@@ -128,8 +158,24 @@ interface SelectionDashboardData {
     payment_amount?: number | string | null;
     has_payment_proof?: boolean;
     payment_reject_reason?: string | null;
+    dpp_amount?: number | string | null;
+    has_dpp_proof?: boolean;
+    dpp_paid_verified?: boolean;
+    dpp_receipt_no?: string | null;
+    dpp_verified_at?: string | null;
+    dpp_reject_reason?: string | null;
+    dpp_rejection_reason?: string | null;
+    uniform_amount?: number | string | null;
+    has_uniform_proof?: boolean;
+    uniform_paid_verified?: boolean;
+    uniform_receipt_no?: string | null;
+    uniform_verified_at?: string | null;
+    uniform_reject_reason?: string | null;
+    uniform_rejection_reason?: string | null;
     notes?: string | null;
   } | null;
+  uniform_items?: UniformMasterItem[];
+  uniforms?: UniformApplicantEntry[];
   student?: {
     id: string;
     nis: string;
@@ -281,6 +327,7 @@ export default function StudentPpdbDashboard() {
   const [originSchool, setOriginSchool] = useState<Record<string, string>>({
     paud_formal: 'false',
     paud_nonformal: 'false',
+    paud_school_name: '',
     school_name: '',
     npsn: '',
     school_address: '',
@@ -293,11 +340,17 @@ export default function StudentPpdbDashboard() {
     skhun_number: '',
     sd_study_duration_years: '6',
     admission_type: 'Baru',
+    admission_grade_level: 'VII',
+    acceptance_decree_no: '',
     transfer_from_school: '',
     transfer_from_npsn: '',
     transfer_from_district: '',
     transfer_from_city: '',
     transfer_from_province: '',
+    transfer_from_grade: '',
+    transfer_letter_number: '',
+    transfer_letter_date: '',
+    transfer_date: '',
     transfer_reason: '',
   });
   const [grades, setGrades] = useState<Record<string, string>>({
@@ -309,6 +362,12 @@ export default function StudentPpdbDashboard() {
   });
   const [paymentAmount, setPaymentAmount] = useState('');
   const [paymentProof, setPaymentProof] = useState<File | null>(null);
+  const [dppAmount, setDppAmount] = useState('');
+  const [dppProof, setDppProof] = useState<File | null>(null);
+  const [uniformAmount, setUniformAmount] = useState('');
+  const [uniformProof, setUniformProof] = useState<File | null>(null);
+  const [uniformSelections, setUniformSelections] = useState<Record<string, { size: string; quantity: number }>>({});
+  const [downloadingReceipt, setDownloadingReceipt] = useState<'dpp' | 'uniform' | null>(null);
   const [uploadingDoc, setUploadingDoc] = useState<string | null>(null);
 
   const loadDashboard = useCallback(async () => {
@@ -436,10 +495,16 @@ export default function StudentPpdbDashboard() {
       }
 
       const ss = d.step_data?.origin_school ?? {};
+      const normalizedAdmissionType =
+        String(ss.admission_type ?? d.admission_type ?? 'Baru').toLowerCase() === 'mutasi' ||
+        String(ss.admission_type ?? d.admission_type ?? 'Baru').toLowerCase() === 'pindahan'
+          ? 'Pindahan'
+          : 'Baru';
       setOriginSchool((prev) => ({
         ...prev,
         paud_formal: ss.paud_formal === true || ss.paud_formal === 'true' ? 'true' : 'false',
         paud_nonformal: ss.paud_nonformal === true || ss.paud_nonformal === 'true' ? 'true' : 'false',
+        paud_school_name: String(ss.paud_school_name ?? ''),
         school_name: String(ss.school_name ?? d.origin_school ?? ''),
         npsn: String(ss.npsn ?? ''),
         school_address: String(ss.school_address ?? ''),
@@ -451,12 +516,18 @@ export default function StudentPpdbDashboard() {
         ijazah_date: String(ss.ijazah_date ?? ''),
         skhun_number: String(ss.skhun_number ?? ''),
         sd_study_duration_years: String(ss.sd_study_duration_years ?? '6'),
-        admission_type: String(ss.admission_type ?? 'Baru'),
+        admission_type: normalizedAdmissionType,
+        admission_grade_level: String(ss.admission_grade_level ?? 'VII'),
+        acceptance_decree_no: String(ss.acceptance_decree_no ?? ''),
         transfer_from_school: String(ss.transfer_from_school ?? ''),
         transfer_from_npsn: String(ss.transfer_from_npsn ?? ''),
         transfer_from_district: String(ss.transfer_from_district ?? ''),
         transfer_from_city: String(ss.transfer_from_city ?? ''),
         transfer_from_province: String(ss.transfer_from_province ?? ''),
+        transfer_from_grade: String(ss.transfer_from_grade ?? ''),
+        transfer_letter_number: String(ss.transfer_letter_number ?? ''),
+        transfer_letter_date: String(ss.transfer_letter_date ?? ''),
+        transfer_date: String(ss.transfer_date ?? ''),
         transfer_reason: String(ss.transfer_reason ?? ''),
       }));
 
@@ -473,6 +544,20 @@ export default function StudentPpdbDashboard() {
       if (d.re_registration?.payment_amount) {
         setPaymentAmount(String(d.re_registration.payment_amount));
       }
+      if (d.re_registration?.dpp_amount) {
+        setDppAmount(String(d.re_registration.dpp_amount));
+      }
+      if (d.re_registration?.uniform_amount) {
+        setUniformAmount(String(d.re_registration.uniform_amount));
+      }
+      const nextUniforms: Record<string, { size: string; quantity: number }> = {};
+      (d.uniforms ?? []).forEach((u) => {
+        nextUniforms[u.uniform_item_id] = {
+          size: u.size ?? '',
+          quantity: u.quantity ?? 1,
+        };
+      });
+      setUniformSelections(nextUniforms);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Terjadi kesalahan saat memuat data.');
     } finally {
@@ -505,6 +590,13 @@ export default function StudentPpdbDashboard() {
                 ...row,
                 domicile_same_as_ktp: false,
                 address: fatherAddr,
+                rt_rw: father.rt_rw,
+                dusun: father.dusun,
+                village: father.village,
+                district: father.district,
+                city: father.city,
+                province: father.province,
+                postal_code: father.postal_code,
                 latitude: fatherLat,
                 longitude: fatherLng,
               }
@@ -554,6 +646,21 @@ export default function StudentPpdbDashboard() {
       fd.append('is_draft', isDraft ? '1' : '0');
       if (paymentAmount) fd.append('payment_amount', paymentAmount);
       if (paymentProof) fd.append('payment_proof', paymentProof);
+      if (dppAmount) fd.append('dpp_amount', dppAmount);
+      if (dppProof) fd.append('dpp_payment_proof', dppProof);
+      if (uniformAmount) fd.append('uniform_amount', uniformAmount);
+      if (uniformProof) fd.append('uniform_payment_proof', uniformProof);
+
+      const uniformPayload = Object.entries(uniformSelections)
+        .filter(([, v]) => v.size.trim() !== '')
+        .map(([uniform_item_id, v]) => ({
+          uniform_item_id,
+          size: v.size,
+          quantity: v.quantity || 1,
+        }));
+      if (uniformPayload.length > 0) {
+        fd.append('uniform_selections', JSON.stringify(uniformPayload));
+      }
 
       fd.append(
         'personal',
@@ -586,6 +693,8 @@ export default function StudentPpdbDashboard() {
             ? Number(originSchool.sd_study_duration_years)
             : null,
           ijazah_date: originSchool.ijazah_date || null,
+          transfer_letter_date: originSchool.transfer_letter_date || null,
+          transfer_date: originSchool.transfer_date || null,
         })
       );
       fd.append('grades', JSON.stringify(grades));
@@ -600,11 +709,41 @@ export default function StudentPpdbDashboard() {
       if (!res.ok) throw new Error(json.message ?? 'Gagal menyimpan data daftar ulang.');
       setFeedback(json.message ?? 'Data daftar ulang berhasil disimpan.');
       setPaymentProof(null);
+      setDppProof(null);
+      setUniformProof(null);
       await loadDashboard();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Terjadi kesalahan saat menyimpan data.');
     } finally {
       setSaving(false);
+    }
+  }
+
+  async function handleDownloadDigitalReceipt(kind: 'dpp' | 'uniform') {
+    if (!data) return;
+    setDownloadingReceipt(kind);
+    setError(null);
+    try {
+      const res = await apiFetch(`/api/v1/ppdb/applications/${data.id}/digital-receipt/${kind}`, {
+        headers: { Accept: 'application/pdf' },
+      });
+      if (!res.ok) {
+        const j = await res.json().catch(() => null);
+        throw new Error(j?.message ?? 'Gagal mengunduh kwitansi digital.');
+      }
+      const blob = await res.blob();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `kwitansi-${kind}-${data.registration_no}.pdf`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 10_000);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Gagal mengunduh kwitansi digital.');
+    } finally {
+      setDownloadingReceipt(null);
     }
   }
 
@@ -953,6 +1092,140 @@ export default function StudentPpdbDashboard() {
           </div>
         ) : null}
 
+        {/* Banner Pengumuman Kelulusan Seleksi + Link Generate VA UM */}
+        {data.selection_status === 'passed' && !isEnrolled && (
+          <div className="rounded-2xl border-2 border-emerald-300 bg-gradient-to-r from-emerald-50 via-white to-sky-50 p-5 sm:p-6 shadow-sm spmb-fade-up">
+            <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+              <div className="space-y-1.5">
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-100 px-3 py-0.5 text-[11px] font-bold text-emerald-800">
+                  <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
+                  PENGUMUMAN KELULUSAN SELEKSI
+                </span>
+                <h2 className="font-pub-heading text-base sm:text-lg font-bold text-slate-900">
+                  Selamat! Ananda Dinyatakan Lulus Seleksi SPMB — Silakan Lanjutkan Daftar Ulang
+                </h2>
+                <p className="text-xs sm:text-sm text-slate-600">
+                  Pembayaran <strong>DPP Daftar Ulang</strong> dilakukan dengan mengakses tautan sistem Virtual Account UM untuk melihat &amp; membuat tagihan (generate VA), sedangkan <strong>Pembayaran Seragam</strong> ditransfer ke rekening sekolah terpisah.
+                </p>
+                {data.schedule?.dpp_fee_note && (
+                  <p className="text-xs font-medium text-emerald-900">
+                    Catatan Biaya DPP: {data.schedule.dpp_fee_note}
+                  </p>
+                )}
+              </div>
+              {data.schedule?.dpp_va_portal_url ? (
+                <a
+                  href={data.schedule.dpp_va_portal_url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex shrink-0 items-center justify-center gap-2 rounded-xl bg-[#0A3D62] px-4 py-2.5 text-xs sm:text-sm font-bold text-white shadow-sm hover:bg-[#062940] transition-colors"
+                >
+                  <span>Buka Portal Generate VA DPP (UM)</span>
+                  <ExternalLink className="h-4 w-4" aria-hidden="true" />
+                </a>
+              ) : (
+                <span className="inline-flex shrink-0 items-center rounded-xl border border-amber-300 bg-amber-50 px-3.5 py-2 text-xs font-semibold text-amber-900">
+                  Link Portal Generate VA UM segera diinformasikan panitia
+                </span>
+              )}
+            </div>
+          </div>
+        )}
+
+        {/* Ringkasan Bukti Pembayaran Digital & Status Seragam ketika sudah diterima / enrolled */}
+        {(isEnrolled || isAcceptedFinal) && data.re_registration && (
+          <div className="rounded-2xl border border-emerald-200 bg-white p-5 sm:p-6 shadow-xs space-y-4 spmb-fade-up">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
+              <div>
+                <h2 className="font-pub-heading text-base sm:text-lg font-bold text-slate-900">
+                  Bukti Pembayaran Digital &amp; Status Penyerahan Seragam
+                </h2>
+                <p className="text-xs text-slate-500">
+                  Unduh kwitansi resmi pembayaran daftar ulang (DPP &amp; Seragam) yang telah diverifikasi panitia.
+                </p>
+              </div>
+            </div>
+
+            <div className="grid gap-3 md:grid-cols-2">
+              <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-4 flex flex-col justify-between gap-3">
+                <div>
+                  <div className="flex items-center justify-between gap-2">
+                    <p className="text-xs font-bold text-slate-900">1. Pembayaran DPP</p>
+                    <span className={`rounded-full px-2.5 py-0.5 text-[10px] font-bold ${data.re_registration.dpp_paid_verified ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'}`}>
+                      {data.re_registration.dpp_paid_verified ? 'Lunas Terverifikasi' : 'Menunggu Verifikasi'}
+                    </span>
+                  </div>
+                  {data.re_registration.dpp_receipt_no && (
+                    <p className="mt-1 text-xs text-slate-600">
+                      No. Kwitansi: <span className="font-mono font-bold text-slate-900">{data.re_registration.dpp_receipt_no}</span>
+                    </p>
+                  )}
+                </div>
+                {data.re_registration.dpp_paid_verified && (
+                  <button
+                    type="button"
+                    disabled={downloadingReceipt === 'dpp'}
+                    onClick={() => handleDownloadDigitalReceipt('dpp')}
+                    className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-emerald-700 px-3 py-2 text-xs font-semibold text-white hover:bg-emerald-800 disabled:opacity-50"
+                  >
+                    <Download className="h-3.5 w-3.5" />
+                    {downloadingReceipt === 'dpp' ? 'Mengunduh...' : 'Unduh Bukti Pembayaran DPP (PDF)'}
+                  </button>
+                )}
+              </div>
+
+              <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-4 flex flex-col justify-between gap-3">
+                <div>
+                  <div className="flex items-center justify-between gap-2">
+                    <p className="text-xs font-bold text-slate-900">2. Pembayaran Seragam</p>
+                    <span className={`rounded-full px-2.5 py-0.5 text-[10px] font-bold ${data.re_registration.uniform_paid_verified ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'}`}>
+                      {data.re_registration.uniform_paid_verified ? 'Lunas Terverifikasi' : 'Menunggu Verifikasi'}
+                    </span>
+                  </div>
+                  {data.re_registration.uniform_receipt_no && (
+                    <p className="mt-1 text-xs text-slate-600">
+                      No. Kwitansi: <span className="font-mono font-bold text-slate-900">{data.re_registration.uniform_receipt_no}</span>
+                    </p>
+                  )}
+                </div>
+                {data.re_registration.uniform_paid_verified && (
+                  <button
+                    type="button"
+                    disabled={downloadingReceipt === 'uniform'}
+                    onClick={() => handleDownloadDigitalReceipt('uniform')}
+                    className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-emerald-700 px-3 py-2 text-xs font-semibold text-white hover:bg-emerald-800 disabled:opacity-50"
+                  >
+                    <Download className="h-3.5 w-3.5" />
+                    {downloadingReceipt === 'uniform' ? 'Mengunduh...' : 'Unduh Bukti Pembayaran Seragam (PDF)'}
+                  </button>
+                )}
+              </div>
+            </div>
+
+            {(data.uniforms?.length ?? 0) > 0 && (
+              <div className="rounded-xl border border-slate-200 bg-slate-50 p-4 space-y-2">
+                <div className="flex items-center gap-2 text-xs font-bold text-slate-800">
+                  <PackageCheck className="h-4 w-4 text-emerald-700" />
+                  <span>Checklist Penerimaan Item Seragam</span>
+                </div>
+                <div className="grid gap-2 sm:grid-cols-2">
+                  {data.uniforms?.map((u) => (
+                    <div key={u.uniform_item_id} className="flex items-center justify-between gap-2 rounded-lg border bg-white px-3 py-2 text-xs">
+                      <div>
+                        <p className="font-semibold text-slate-800">{u.item_name ?? u.uniform_item?.name ?? 'Seragam'}</p>
+                        <p className="text-[11px] text-slate-500">Ukuran: {u.size ?? '-'}</p>
+                      </div>
+                      <span className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${u.is_delivered ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-100 text-slate-600'}`}>
+                        {u.is_delivered ? 'Sudah Diterima' : 'Belum Diterima'}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+          </div>
+        )}
+
         {/* Tahap 3: Form Daftar Ulang & Pengisian Data Lengkap (hanya terbuka bila lulus seleksi) */}
         {data.can_re_register && !isEnrolled && (
           <div className="rounded-2xl border border-slate-200/90 bg-white p-6 shadow-xs spmb-fade-up spmb-delay-5">
@@ -1060,8 +1333,19 @@ export default function StudentPpdbDashboard() {
                   <input value={personal.whatsapp_number} onChange={(e) => setPersonal({ ...personal, whatsapp_number: e.target.value })} className="mt-1 w-full rounded-lg border px-3 py-2 text-sm" />
                 </div>
                 <div>
-                  <label className="block text-xs font-medium text-slate-700">Email Murid</label>
-                  <input type="email" value={personal.email} onChange={(e) => setPersonal({ ...personal, email: e.target.value })} className="mt-1 w-full rounded-lg border px-3 py-2 text-sm" />
+                  <label className="block text-xs font-medium text-slate-700">
+                    Email Murid <span className="text-slate-500 font-normal">(Opsional)</span>
+                  </label>
+                  <input
+                    type="email"
+                    placeholder="Kosongkan bila murid belum punya email, atau isi email orang tua sementara"
+                    value={personal.email}
+                    onChange={(e) => setPersonal({ ...personal, email: e.target.value })}
+                    className="mt-1 w-full rounded-lg border px-3 py-2 text-sm"
+                  />
+                  <p className="mt-1 text-[11px] text-slate-500">
+                    Tidak wajib membuat email baru untuk murid; dapat diisi email Orang Tua sementara atau dikosongkan.
+                  </p>
                 </div>
                 <div>
                   <label className="block text-xs font-medium text-slate-700">Berkebutuhan Khusus</label>
@@ -1454,9 +1738,32 @@ export default function StudentPpdbDashboard() {
 
             {activeTab === 'parents' && (
               <div className="space-y-4">
-                <p className="text-xs text-slate-600">
-                  Seluruh data Ayah, Ibu, dan Wali akan disimpan lengkap ke database sekolah. Lengkapi biodata, alamat KTP &amp; domisili (dengan cross-check peta), serta unggah scan/foto KTP masing-masing. Pilih satu sebagai <strong>Kontak Utama</strong> untuk menerima <strong>1 akun Portal Orang Tua</strong>.
-                </p>
+                <div className="rounded-xl border border-sky-200 bg-sky-50/70 p-3.5 flex flex-wrap items-center justify-between gap-3">
+                  <p className="text-xs text-slate-700 leading-relaxed max-w-3xl">
+                    Lengkapi data <strong>Ayah</strong>, <strong>Ibu</strong>, dan <strong>Wali (jika ada)</strong> agar tercatat di Buku Induk &amp; Database Sekolah. Pilih satu sebagai <strong>Kontak Utama</strong> untuk menerima akun Portal Orang Tua.
+                  </p>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="rounded-full bg-white border border-sky-200 px-2.5 py-1 text-[11px] font-bold text-slate-700">
+                      Ayah {parents.some((p) => p.parent_type === 'ayah' && p.name.trim()) ? '✓' : ''}
+                    </span>
+                    <span className="rounded-full bg-white border border-sky-200 px-2.5 py-1 text-[11px] font-bold text-slate-700">
+                      Ibu {parents.some((p) => p.parent_type === 'ibu' && p.name.trim()) ? '✓' : ''}
+                    </span>
+                    {!parents.some((p) => p.parent_type === 'wali') ? (
+                      <button
+                        type="button"
+                        onClick={() => setParents([...parents, emptyParent('wali', false)])}
+                        className="rounded-full bg-[#0A3D62] px-3 py-1 text-[11px] font-bold text-white hover:bg-[#062940]"
+                      >
+                        + Isi Data Wali
+                      </button>
+                    ) : (
+                      <span className="rounded-full bg-emerald-100 border border-emerald-200 px-2.5 py-1 text-[11px] font-bold text-emerald-800">
+                        Wali Ditampilkan ✓
+                      </span>
+                    )}
+                  </div>
+                </div>
                 {parents.map((p, idx) => {
                   const ktpDocCode = `KTP_${p.parent_type.toUpperCase()}`;
                   const existingKtp = data.documents?.find((d) => d.document_type.toUpperCase() === ktpDocCode);
@@ -1842,10 +2149,11 @@ export default function StudentPpdbDashboard() {
               )}
 
               {activeTab === 'school' && (
-                <div className="space-y-4">
-                  <div className="rounded-xl border border-slate-200 bg-slate-50/60 p-4 space-y-3">
+                <div className="space-y-5">
+                  {/* D.1 Riwayat PAUD / Pra-Sekolah */}
+                  <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-4 space-y-3">
                     <h4 className="text-xs font-bold uppercase tracking-wide text-slate-800">
-                      Riwayat PAUD / TK &amp; Status Pendaftaran (Buku Induk Bagian D)
+                      D.1 — Keterangan Pendidikan Sebelumnya (PAUD / TK / RA)
                     </h4>
                     <div className="flex flex-wrap gap-6">
                       <label className="inline-flex items-center gap-2 text-xs font-medium text-slate-700 cursor-pointer">
@@ -1869,67 +2177,127 @@ export default function StudentPpdbDashboard() {
                         Pernah PAUD Nonformal (KB / TPA / SPS)
                       </label>
                     </div>
-                  </div>
-
-                  <div className="grid gap-4 md:grid-cols-2">
                     <div>
-                      <label className="block text-xs font-medium text-slate-700">Nama Sekolah Asal (SD/MI)</label>
-                      <input value={originSchool.school_name} onChange={(e) => setOriginSchool({ ...originSchool, school_name: e.target.value })} className="mt-1 w-full rounded-lg border px-3 py-2 text-sm" />
-                    </div>
-                    <div>
-                      <label className="block text-xs font-medium text-slate-700">NPSN Sekolah Asal</label>
-                      <input value={originSchool.npsn} onChange={(e) => setOriginSchool({ ...originSchool, npsn: e.target.value })} className="mt-1 w-full rounded-lg border px-3 py-2 text-sm" />
-                    </div>
-                    <div>
-                      <label className="block text-xs font-medium text-slate-700">Kecamatan SD / MI</label>
-                      <input value={originSchool.sd_district} onChange={(e) => setOriginSchool({ ...originSchool, sd_district: e.target.value })} className="mt-1 w-full rounded-lg border px-3 py-2 text-sm" />
-                    </div>
-                    <div>
-                      <label className="block text-xs font-medium text-slate-700">Kota / Kabupaten SD / MI</label>
-                      <input value={originSchool.sd_city} onChange={(e) => setOriginSchool({ ...originSchool, sd_city: e.target.value })} className="mt-1 w-full rounded-lg border px-3 py-2 text-sm" />
-                    </div>
-                    <div>
-                      <label className="block text-xs font-medium text-slate-700">Provinsi SD / MI</label>
-                      <input value={originSchool.sd_province} onChange={(e) => setOriginSchool({ ...originSchool, sd_province: e.target.value })} className="mt-1 w-full rounded-lg border px-3 py-2 text-sm" />
-                    </div>
-                    <div>
-                      <label className="block text-xs font-medium text-slate-700">Lama Belajar di SD / MI (Tahun)</label>
-                      <input type="number" min="1" max="10" value={originSchool.sd_study_duration_years} onChange={(e) => setOriginSchool({ ...originSchool, sd_study_duration_years: e.target.value })} className="mt-1 w-full rounded-lg border px-3 py-2 text-sm" />
-                    </div>
-                    <div>
-                      <label className="block text-xs font-medium text-slate-700">Tahun Lulus</label>
-                      <input type="number" value={originSchool.graduation_year} onChange={(e) => setOriginSchool({ ...originSchool, graduation_year: e.target.value })} className="mt-1 w-full rounded-lg border px-3 py-2 text-sm" />
-                    </div>
-                    <div>
-                      <label className="block text-xs font-medium text-slate-700">Tanggal Ijazah SD / MI</label>
-                      <input type="date" value={originSchool.ijazah_date} onChange={(e) => setOriginSchool({ ...originSchool, ijazah_date: e.target.value })} className="mt-1 w-full rounded-lg border px-3 py-2 text-sm" />
-                    </div>
-                    <div>
-                      <label className="block text-xs font-medium text-slate-700">Nomor Ijazah</label>
-                      <input value={originSchool.ijazah_number} onChange={(e) => setOriginSchool({ ...originSchool, ijazah_number: e.target.value })} className="mt-1 w-full rounded-lg border px-3 py-2 text-sm" />
-                    </div>
-                    <div>
-                      <label className="block text-xs font-medium text-slate-700">Nomor SKHUN (Bila Ada)</label>
-                      <input value={originSchool.skhun_number} onChange={(e) => setOriginSchool({ ...originSchool, skhun_number: e.target.value })} className="mt-1 w-full rounded-lg border px-3 py-2 text-sm" />
-                    </div>
-                    <div className="md:col-span-2">
-                      <label className="block text-xs font-medium text-slate-700">Alamat Sekolah Asal</label>
-                      <textarea rows={2} value={originSchool.school_address} onChange={(e) => setOriginSchool({ ...originSchool, school_address: e.target.value })} className="mt-1 w-full rounded-lg border px-3 py-2 text-sm" />
-                    </div>
-                    <div>
-                      <label className="block text-xs font-medium text-slate-700">Jenis Pendaftaran</label>
-                      <select value={originSchool.admission_type} onChange={(e) => setOriginSchool({ ...originSchool, admission_type: e.target.value })} className="mt-1 w-full rounded-lg border px-3 py-2 text-sm">
-                        <option value="Baru">Murid Baru (Lulusan SD/MI)</option>
-                        <option value="Pindahan">Murid Pindahan (Mutasi Masuk)</option>
-                      </select>
+                      <label className="block text-xs font-medium text-slate-700">Nama Lembaga TK / RA / PAUD Asal (Bila Ada)</label>
+                      <input
+                        placeholder="Contoh: TK Laboratorium UM Kota Malang"
+                        value={originSchool.paud_school_name}
+                        onChange={(e) => setOriginSchool({ ...originSchool, paud_school_name: e.target.value })}
+                        className="mt-1 w-full rounded-lg border bg-white px-3 py-2 text-sm"
+                      />
                     </div>
                   </div>
 
-                  {originSchool.admission_type === 'Pindahan' && (
-                    <div className="rounded-xl border border-amber-200 bg-amber-50/50 p-4 space-y-3">
-                      <h4 className="text-xs font-bold uppercase tracking-wide text-amber-900">
-                        Keterangan Asal Sekolah Pindahan
+                  {/* D.2 & D.3 Asal Sekolah SD/MI & Ijazah */}
+                  <div className="rounded-xl border border-slate-200 bg-white p-4 space-y-3">
+                    <h4 className="text-xs font-bold uppercase tracking-wide text-slate-800">
+                      D.2 &amp; D.3 — Pendidikan Sekolah Dasar (SD/MI) &amp; Ijazah / SKHUN
+                    </h4>
+                    <div className="grid gap-4 md:grid-cols-2">
+                      <div>
+                        <label className="block text-xs font-medium text-slate-700">Nama Sekolah Asal (SD/MI)</label>
+                        <input value={originSchool.school_name} onChange={(e) => setOriginSchool({ ...originSchool, school_name: e.target.value })} className="mt-1 w-full rounded-lg border px-3 py-2 text-sm" />
+                      </div>
+                      <div>
+                        <label className="block text-xs font-medium text-slate-700">NPSN Sekolah Asal</label>
+                        <input value={originSchool.npsn} onChange={(e) => setOriginSchool({ ...originSchool, npsn: e.target.value })} className="mt-1 w-full rounded-lg border px-3 py-2 text-sm" />
+                      </div>
+                      <div>
+                        <label className="block text-xs font-medium text-slate-700">Kecamatan SD / MI</label>
+                        <input value={originSchool.sd_district} onChange={(e) => setOriginSchool({ ...originSchool, sd_district: e.target.value })} className="mt-1 w-full rounded-lg border px-3 py-2 text-sm" />
+                      </div>
+                      <div>
+                        <label className="block text-xs font-medium text-slate-700">Kota / Kabupaten SD / MI</label>
+                        <input value={originSchool.sd_city} onChange={(e) => setOriginSchool({ ...originSchool, sd_city: e.target.value })} className="mt-1 w-full rounded-lg border px-3 py-2 text-sm" />
+                      </div>
+                      <div>
+                        <label className="block text-xs font-medium text-slate-700">Provinsi SD / MI</label>
+                        <input value={originSchool.sd_province} onChange={(e) => setOriginSchool({ ...originSchool, sd_province: e.target.value })} className="mt-1 w-full rounded-lg border px-3 py-2 text-sm" />
+                      </div>
+                      <div>
+                        <label className="block text-xs font-medium text-slate-700">Lama Belajar di SD / MI (Tahun)</label>
+                        <input type="number" min="1" max="10" value={originSchool.sd_study_duration_years} onChange={(e) => setOriginSchool({ ...originSchool, sd_study_duration_years: e.target.value })} className="mt-1 w-full rounded-lg border px-3 py-2 text-sm" />
+                      </div>
+                      <div>
+                        <label className="block text-xs font-medium text-slate-700">Tahun Lulus</label>
+                        <input type="number" value={originSchool.graduation_year} onChange={(e) => setOriginSchool({ ...originSchool, graduation_year: e.target.value })} className="mt-1 w-full rounded-lg border px-3 py-2 text-sm" />
+                      </div>
+                      <div>
+                        <label className="block text-xs font-medium text-slate-700">Tanggal Ijazah SD / MI</label>
+                        <input type="date" value={originSchool.ijazah_date} onChange={(e) => setOriginSchool({ ...originSchool, ijazah_date: e.target.value })} className="mt-1 w-full rounded-lg border px-3 py-2 text-sm" />
+                      </div>
+                      <div>
+                        <label className="block text-xs font-medium text-slate-700">Nomor Ijazah</label>
+                        <input value={originSchool.ijazah_number} onChange={(e) => setOriginSchool({ ...originSchool, ijazah_number: e.target.value })} className="mt-1 w-full rounded-lg border px-3 py-2 text-sm" />
+                      </div>
+                      <div>
+                        <label className="block text-xs font-medium text-slate-700">Nomor SKHUN (Bila Ada)</label>
+                        <input value={originSchool.skhun_number} onChange={(e) => setOriginSchool({ ...originSchool, skhun_number: e.target.value })} className="mt-1 w-full rounded-lg border px-3 py-2 text-sm" />
+                      </div>
+                      <div className="md:col-span-2">
+                        <label className="block text-xs font-medium text-slate-700">Alamat Sekolah Asal</label>
+                        <textarea rows={2} value={originSchool.school_address} onChange={(e) => setOriginSchool({ ...originSchool, school_address: e.target.value })} className="mt-1 w-full rounded-lg border px-3 py-2 text-sm" />
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* D.5 Diterima di Sekolah Ini — DIGUNAKAN SEMUA PENDAFTAR (BARU & MUTASI) */}
+                  <div className="rounded-xl border border-sky-200 bg-sky-50/50 p-4 space-y-3">
+                    <div>
+                      <h4 className="text-xs font-bold uppercase tracking-wide text-[#062940]">
+                        D.5 — Diterima di Sekolah Ini (Semua Pendaftar: Murid Baru &amp; Mutasi)
                       </h4>
+                      <p className="mt-0.5 text-[11px] text-slate-600">
+                        Wajib diisi oleh seluruh calon murid baik jalur Murid Baru maupun Murid Mutasi/Pindahan.
+                      </p>
+                    </div>
+                    <div className="grid gap-4 md:grid-cols-2">
+                      <div>
+                        <label className="block text-xs font-medium text-slate-700">Jenis Pendaftaran (Huruf D.5)</label>
+                        <select value={originSchool.admission_type} onChange={(e) => setOriginSchool({ ...originSchool, admission_type: e.target.value })} className="mt-1 w-full rounded-lg border bg-white px-3 py-2 text-sm">
+                          <option value="Baru">Murid Baru (Lulusan SD/MI)</option>
+                          <option value="Pindahan">Murid Pindahan / Mutasi Masuk</option>
+                        </select>
+                      </div>
+                      <div>
+                        <label className="block text-xs font-medium text-slate-700">Diterima di Tingkat / Kelas</label>
+                        <select value={originSchool.admission_grade_level} onChange={(e) => setOriginSchool({ ...originSchool, admission_grade_level: e.target.value })} className="mt-1 w-full rounded-lg border bg-white px-3 py-2 text-sm">
+                          <option value="VII">Kelas VII (Tujuh)</option>
+                          <option value="VIII">Kelas VIII (Delapan)</option>
+                          <option value="IX">Kelas IX (Sembilan)</option>
+                        </select>
+                      </div>
+                      <div>
+                        <label className="block text-xs font-medium text-slate-700">Nomor Surat Penerimaan / SK (Bila Ada)</label>
+                        <input
+                          placeholder="Diisi bila sudah diterbitkan panitia"
+                          value={originSchool.acceptance_decree_no}
+                          onChange={(e) => setOriginSchool({ ...originSchool, acceptance_decree_no: e.target.value })}
+                          className="mt-1 w-full rounded-lg border bg-white px-3 py-2 text-sm"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-xs font-medium text-slate-700">Program Pilihan Diterima</label>
+                        <input
+                          readOnly
+                          value={theme.displayTitle}
+                          className="mt-1 w-full rounded-lg border bg-slate-100 px-3 py-2 text-sm text-slate-700"
+                        />
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* D.4 Khusus Penerimaan Siswa Mutasi / Pindahan */}
+                  {originSchool.admission_type === 'Pindahan' && (
+                    <div className="rounded-xl border border-amber-300 bg-amber-50/60 p-4 space-y-3">
+                      <div>
+                        <h4 className="text-xs font-bold uppercase tracking-wide text-amber-950">
+                          D.4 — Khusus Pindahan / Mutasi Masuk (Dari Sekolah Asal)
+                        </h4>
+                        <p className="mt-0.5 text-[11px] text-amber-800">
+                          Huruf D poin 4 khusus digunakan untuk penerimaan murid pindahan/mutasi dari SMP/MTs sebelumnya.
+                        </p>
+                      </div>
                       <div className="grid gap-4 md:grid-cols-2">
                         <div>
                           <label className="block text-xs font-medium text-slate-700">Nama SMP / MTs Asal</label>
@@ -1938,6 +2306,22 @@ export default function StudentPpdbDashboard() {
                         <div>
                           <label className="block text-xs font-medium text-slate-700">NPSN SMP / MTs Asal</label>
                           <input value={originSchool.transfer_from_npsn} onChange={(e) => setOriginSchool({ ...originSchool, transfer_from_npsn: e.target.value })} className="mt-1 w-full rounded-lg border bg-white px-3 py-2 text-sm" />
+                        </div>
+                        <div>
+                          <label className="block text-xs font-medium text-slate-700">Dari Tingkat / Kelas</label>
+                          <input placeholder="Contoh: Kelas VII / VIII" value={originSchool.transfer_from_grade} onChange={(e) => setOriginSchool({ ...originSchool, transfer_from_grade: e.target.value })} className="mt-1 w-full rounded-lg border bg-white px-3 py-2 text-sm" />
+                        </div>
+                        <div>
+                          <label className="block text-xs font-medium text-slate-700">Tanggal Masuk Mutasi</label>
+                          <input type="date" value={originSchool.transfer_date} onChange={(e) => setOriginSchool({ ...originSchool, transfer_date: e.target.value })} className="mt-1 w-full rounded-lg border bg-white px-3 py-2 text-sm" />
+                        </div>
+                        <div>
+                          <label className="block text-xs font-medium text-slate-700">Nomor Surat Keterangan Pindah</label>
+                          <input value={originSchool.transfer_letter_number} onChange={(e) => setOriginSchool({ ...originSchool, transfer_letter_number: e.target.value })} className="mt-1 w-full rounded-lg border bg-white px-3 py-2 text-sm" />
+                        </div>
+                        <div>
+                          <label className="block text-xs font-medium text-slate-700">Tanggal Surat Keterangan Pindah</label>
+                          <input type="date" value={originSchool.transfer_letter_date} onChange={(e) => setOriginSchool({ ...originSchool, transfer_letter_date: e.target.value })} className="mt-1 w-full rounded-lg border bg-white px-3 py-2 text-sm" />
                         </div>
                         <div>
                           <label className="block text-xs font-medium text-slate-700">Kecamatan SMP Asal</label>
@@ -1987,33 +2371,244 @@ export default function StudentPpdbDashboard() {
             )}
 
             {activeTab === 'docs' && (
-              <div className="space-y-4">
-                <div className="rounded-lg border border-blue-200 bg-blue-50 p-4 space-y-3">
-                  <h3 className="text-sm font-bold text-blue-900">Bukti Pembayaran Daftar Ulang</h3>
-                  {data.schedule?.payment_va_number && (
-                    <CopyableVaBox
-                      bankName={data.schedule.payment_bank_name}
-                      vaNumber={data.schedule.payment_va_number}
-                      accountName={data.schedule.payment_account_name}
-                      title="Nomor Virtual Account / Rekening Tujuan"
-                    />
-                  )}
-                  <div className="grid gap-3 md:grid-cols-2">
-                    <div>
-                      <label className="block text-xs font-medium text-blue-900">Nominal Pembayaran (Rp)</label>
-                      <input type="number" value={paymentAmount} onChange={(e) => setPaymentAmount(e.target.value)} placeholder="Contoh: 2500000" className="mt-1 w-full rounded-lg border bg-white px-3 py-2 text-sm" />
-                    </div>
-                    <div>
-                      <label className="block text-xs font-medium text-blue-900">Upload Bukti Transfer (JPG/PNG/PDF)</label>
-                      <input type="file" accept=".jpg,.jpeg,.png,.pdf" onChange={(e) => setPaymentProof(e.target.files?.[0] ?? null)} className="mt-1 block w-full text-xs text-slate-700" />
-                    </div>
+              <div className="space-y-5">
+                {/* 1. Pembayaran DPP (VA Sistem UM) */}
+                <div className="rounded-xl border border-blue-200 bg-blue-50/70 p-4 space-y-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <h3 className="text-sm font-bold text-blue-950">
+                      1. Pembayaran DPP Daftar Ulang (Generate VA Sistem UM)
+                    </h3>
+                    {data.re_registration?.dpp_paid_verified ? (
+                      <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 px-2.5 py-0.5 text-[11px] font-bold text-emerald-800">
+                        <CheckCircle2 className="h-3 w-3" /> Lunas Terverifikasi
+                      </span>
+                    ) : (
+                      <span className="rounded-full bg-amber-100 px-2.5 py-0.5 text-[11px] font-semibold text-amber-800">
+                        {data.re_registration?.has_dpp_proof ? 'Menunggu Verifikasi DPP' : 'Belum Unggah Bukti DPP'}
+                      </span>
+                    )}
                   </div>
-                  {data.re_registration?.has_payment_proof && (
-                    <p className="text-xs text-emerald-700 font-medium">
-                      Bukti pembayaran daftar ulang sudah terunggah (Status: {data.re_registration.payment_status}).
+
+                  {data.schedule?.dpp_va_portal_url ? (
+                    <div className="rounded-lg border border-blue-200 bg-white p-3 flex flex-wrap items-center justify-between gap-3">
+                      <div>
+                        <p className="text-xs font-bold text-slate-800">Portal Generate VA &amp; Cek Tagihan DPP (Sistem UM)</p>
+                        <p className="text-[11px] text-slate-500">
+                          Klik tombol untuk membuka sistem UM, cek tagihan DPP, lalu unggah bukti bayar di bawah ini.
+                        </p>
+                      </div>
+                      <a
+                        href={data.schedule.dpp_va_portal_url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1.5 rounded-lg bg-[#0A3D62] px-3.5 py-2 text-xs font-bold text-white hover:bg-[#062940]"
+                      >
+                        <span>Buka Link Generate VA UM</span>
+                        <ExternalLink className="h-3.5 w-3.5" />
+                      </a>
+                    </div>
+                  ) : (
+                    <p className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900">
+                      Tautan Portal Generate VA Sistem UM akan tampil setelah diperbarui panitia pada menu jadwal.
                     </p>
                   )}
+
+                  {data.schedule?.dpp_fee_note && (
+                    <p className="text-xs text-blue-900 font-medium">{data.schedule.dpp_fee_note}</p>
+                  )}
+
+                  <div className="grid gap-3 md:grid-cols-2">
+                    <div>
+                      <label className="block text-xs font-medium text-blue-950">Nominal Pembayaran DPP (Rp)</label>
+                      <input
+                        type="number"
+                        value={dppAmount}
+                        onChange={(e) => setDppAmount(e.target.value)}
+                        placeholder="Contoh: 3500000"
+                        className="mt-1 w-full rounded-lg border bg-white px-3 py-2 text-sm"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-medium text-blue-950">Upload Bukti Transfer DPP (JPG/PNG/PDF)</label>
+                      <input
+                        type="file"
+                        accept=".jpg,.jpeg,.png,.pdf"
+                        onChange={(e) => setDppProof(e.target.files?.[0] ?? null)}
+                        className="mt-1 block w-full text-xs text-slate-700"
+                      />
+                    </div>
+                  </div>
+
+                  {(data.re_registration?.dpp_reject_reason || data.re_registration?.dpp_rejection_reason) && !data.re_registration.dpp_paid_verified && (
+                    <p className="text-xs font-medium text-rose-700">
+                      Catatan Revisi DPP: {data.re_registration.dpp_reject_reason || data.re_registration.dpp_rejection_reason}
+                    </p>
+                  )}
+
+                  {data.re_registration?.dpp_paid_verified && (
+                    <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-emerald-200 bg-emerald-50 p-3">
+                      <p className="text-xs font-semibold text-emerald-900">
+                        Bukti Pembayaran Digital DPP ({data.re_registration.dpp_receipt_no ?? 'Terverifikasi'}) siap diunduh.
+                      </p>
+                      <button
+                        type="button"
+                        disabled={downloadingReceipt === 'dpp'}
+                        onClick={() => handleDownloadDigitalReceipt('dpp')}
+                        className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-700 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-800 disabled:opacity-50"
+                      >
+                        <Download className="h-3.5 w-3.5" />
+                        {downloadingReceipt === 'dpp' ? 'Mengunduh...' : 'Unduh Kwitansi DPP (PDF)'}
+                      </button>
+                    </div>
+                  )}
                 </div>
+
+                {/* 2. Pembayaran Seragam (Rekening Sekolah Seragam) */}
+                <div className="rounded-xl border border-teal-200 bg-teal-50/60 p-4 space-y-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <h3 className="text-sm font-bold text-teal-950">
+                      2. Pembayaran Seragam &amp; Perlengkapan (Rekening Sekolah Khusus Seragam)
+                    </h3>
+                    {data.re_registration?.uniform_paid_verified ? (
+                      <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 px-2.5 py-0.5 text-[11px] font-bold text-emerald-800">
+                        <CheckCircle2 className="h-3 w-3" /> Lunas Terverifikasi
+                      </span>
+                    ) : (
+                      <span className="rounded-full bg-amber-100 px-2.5 py-0.5 text-[11px] font-semibold text-amber-800">
+                        {data.re_registration?.has_uniform_proof ? 'Menunggu Verifikasi Seragam' : 'Belum Unggah Bukti Seragam'}
+                      </span>
+                    )}
+                  </div>
+
+                  {data.schedule?.uniform_account_number ? (
+                    <CopyableVaBox
+                      bankName={data.schedule.uniform_bank_name ?? undefined}
+                      vaNumber={data.schedule.uniform_account_number}
+                      accountName={data.schedule.uniform_account_name ?? undefined}
+                      feeNote={data.schedule.uniform_fee_note ?? undefined}
+                      title="Rekening Sekolah Khusus Pembayaran Seragam"
+                    />
+                  ) : (
+                    <p className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900">
+                      Nomor rekening sekolah khusus pembayaran seragam sedang menunggu konfirmasi resmi Bendahara Sekolah (Bu Ayun). Anda tetap dapat memilih ukuran seragam terlebih dahulu dan mengunggah bukti transfer saat nomor rekening aktif.
+                    </p>
+                  )}
+
+                  <div className="grid gap-3 md:grid-cols-2">
+                    <div>
+                      <label className="block text-xs font-medium text-teal-950">Nominal Pembayaran Seragam (Rp)</label>
+                      <input
+                        type="number"
+                        value={uniformAmount}
+                        onChange={(e) => setUniformAmount(e.target.value)}
+                        placeholder="Contoh: 1250000"
+                        className="mt-1 w-full rounded-lg border bg-white px-3 py-2 text-sm"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-medium text-teal-950">Upload Bukti Transfer Seragam (JPG/PNG/PDF)</label>
+                      <input
+                        type="file"
+                        accept=".jpg,.jpeg,.png,.pdf"
+                        onChange={(e) => setUniformProof(e.target.files?.[0] ?? null)}
+                        className="mt-1 block w-full text-xs text-slate-700"
+                      />
+                    </div>
+                  </div>
+
+                  {(data.re_registration?.uniform_reject_reason || data.re_registration?.uniform_rejection_reason) && !data.re_registration.uniform_paid_verified && (
+                    <p className="text-xs font-medium text-rose-700">
+                      Catatan Revisi Seragam: {data.re_registration.uniform_reject_reason || data.re_registration.uniform_rejection_reason}
+                    </p>
+                  )}
+
+                  {data.re_registration?.uniform_paid_verified && (
+                    <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-emerald-200 bg-emerald-50 p-3">
+                      <p className="text-xs font-semibold text-emerald-900">
+                        Bukti Pembayaran Digital Seragam ({data.re_registration.uniform_receipt_no ?? 'Terverifikasi'}) siap diunduh.
+                      </p>
+                      <button
+                        type="button"
+                        disabled={downloadingReceipt === 'uniform'}
+                        onClick={() => handleDownloadDigitalReceipt('uniform')}
+                        className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-700 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-800 disabled:opacity-50"
+                      >
+                        <Download className="h-3.5 w-3.5" />
+                        {downloadingReceipt === 'uniform' ? 'Mengunduh...' : 'Unduh Kwitansi Seragam (PDF)'}
+                      </button>
+                    </div>
+                  )}
+                </div>
+
+                {/* 3. Pilihan Ukuran & Status Penyerahan Seragam */}
+                {(data.uniform_items?.length ?? 0) > 0 && (
+                  <div className="rounded-xl border border-slate-200 bg-white p-4 space-y-3">
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="flex items-center gap-2">
+                        <PackageCheck className="h-4 w-4 text-slate-700" aria-hidden="true" />
+                        <h3 className="text-sm font-bold text-slate-900">
+                          3. Pilihan Ukuran &amp; Checklist Penerimaan Seragam
+                        </h3>
+                      </div>
+                      <span className="text-[11px] text-slate-500">
+                        Checklist penerimaan diperbarui otomatis oleh Tim Seragam panitia
+                      </span>
+                    </div>
+
+                    <div className="grid gap-3 md:grid-cols-2">
+                      {data.uniform_items?.map((item) => {
+                        const existingEntry = data.uniforms?.find((u) => u.uniform_item_id === item.id);
+                        const currentSel = uniformSelections[item.id] ?? {
+                          size: existingEntry?.size ?? '',
+                          quantity: existingEntry?.quantity ?? 1,
+                        };
+                        const sizes =
+                          Array.isArray(item.available_sizes) && item.available_sizes.length > 0
+                            ? item.available_sizes
+                            : ['S', 'M', 'L', 'XL', 'XXL', '3XL', 'All Size'];
+
+                        return (
+                          <div key={item.id} className="rounded-lg border border-slate-200 bg-slate-50/70 p-3 space-y-2">
+                            <div className="flex items-start justify-between gap-2">
+                              <div>
+                                <p className="text-xs font-bold text-slate-900">{item.name}</p>
+                                <p className="text-[11px] text-slate-500">{item.category ?? 'Seragam Sekolah'}</p>
+                              </div>
+                              <span
+                                className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                                  existingEntry?.is_delivered
+                                    ? 'bg-emerald-100 text-emerald-800'
+                                    : 'bg-slate-200 text-slate-700'
+                                }`}
+                              >
+                                {existingEntry?.is_delivered ? 'Sudah Diterima' : 'Belum Diterima'}
+                              </span>
+                            </div>
+                            <div className="flex items-center gap-2">
+                              <select
+                                value={currentSel.size}
+                                onChange={(e) =>
+                                  setUniformSelections((prev) => ({
+                                    ...prev,
+                                    [item.id]: { ...currentSel, size: e.target.value },
+                                  }))
+                                }
+                                className="w-full rounded-lg border bg-white px-2.5 py-1.5 text-xs"
+                              >
+                                <option value="">-- Pilih Ukuran --</option>
+                                {sizes.map((s) => (
+                                  <option key={s} value={s}>
+                                    Ukuran {s}
+                                  </option>
+                                ))}
+                              </select>
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
 
                 <div className="space-y-2">
                   <h3 className="text-sm font-bold text-slate-900">Berkas Persyaratan Pendaftaran</h3>

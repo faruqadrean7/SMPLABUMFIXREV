@@ -24,6 +24,7 @@ import { LoadingSpinner } from '@/components/shared/loading-spinner';
 import { ErrorState } from '@/components/shared/error-state';
 import { EmptyState } from '@/components/shared/empty-state';
 import { SafetyCounselingCard } from './safety-counseling-card';
+import { ParentSpmbSummaryCard } from './ortu/parent-spmb-summary-card';
 
 function formatDate(value?: string): string {
   if (!value) return '';
@@ -325,6 +326,9 @@ export function GuardianDashboardView() {
 
       {/* Ruang aman & lapor perundungan (FE-REPORT-02) */}
       <SafetyCounselingCard role="guardian" />
+
+      {/* Ringkasan Pembayaran Digital & Status Seragam SPMB Anak */}
+      {activeChildId && <ParentSpmbSummaryCard childId={activeChildId} />}
 
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
         {/* Kolom utama */}

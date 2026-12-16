@@ -36,6 +36,7 @@ import {
   OfficialReceipt,
   Payment,
 } from '@/types/finance';
+import { ParentSpmbSummaryCard } from '@/features/portal/ortu/parent-spmb-summary-card';
 
 export function ParentFinanceTab({ childId }: { childId: string }) {
   const [invoices, setInvoices] = useState<Invoice[]>([]);
@@ -201,6 +202,8 @@ export function ParentFinanceTab({ childId }: { childId: string }) {
 
   return (
     <div className="space-y-6">
+      <ParentSpmbSummaryCard childId={childId} />
+
       {/* Panel Panduan & Cara Pembayaran Pihak Ketiga */}
       {paymentProviders.length > 0 && (
         <Card className="border-emerald-100 bg-emerald-50/40">

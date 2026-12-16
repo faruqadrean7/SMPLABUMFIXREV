@@ -127,4 +127,9 @@ class Applicant extends Model
     {
         return $this->belongsTo(File::class, 'payment_proof_file_id');
     }
+
+    public function uniforms(): HasMany
+    {
+        return $this->hasMany(PPDBApplicantUniform::class, 'applicant_id');
+    }
 }

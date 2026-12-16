@@ -314,6 +314,7 @@ export const ADMIN_NAV_SECTIONS: NavSection[] = [
           { title: '2. Seleksi Ujian & Wawancara', href: '/admin/ppdb/seleksi', icon: 'TrendingUp', permission: 'ppdb.selection.run' },
           { title: '3. Verifikasi Daftar Ulang', href: '/admin/ppdb/daftar-ulang', icon: 'FileText', permission: ['ppdb.applicant.read', 'ppdb.applicant.verify'] },
           { title: '4. Aktivasi & Master Data', href: '/admin/ppdb/aktivasi', icon: 'UserCheck', permission: ['ppdb.applicant.read', 'ppdb.applicant.verify'] },
+          { title: '5. Seragam & Perlengkapan', href: '/admin/ppdb/seragam', icon: 'CheckSquare', permission: ['ppdb.applicant.read', 'ppdb.applicant.verify', 'ppdb.wave.manage'] },
           { title: 'Timeline, Kuota & Program', href: '/admin/ppdb/jadwal', icon: 'CalendarDays', permission: 'ppdb.wave.manage' },
         ],
       },

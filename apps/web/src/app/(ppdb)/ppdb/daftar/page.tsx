@@ -70,6 +70,8 @@ function PpdbInitialRegisterContent() {
   const [programChoice, setProgramChoice] = useState(lockedProgram ?? 'reguler');
   const [whatsappNumber, setWhatsappNumber] = useState('');
   const [motherName, setMotherName] = useState('');
+  const [fatherName, setFatherName] = useState('');
+  const [guardianName, setGuardianName] = useState('');
   const [paymentProof, setPaymentProof] = useState<File | null>(null);
 
   const [programs, setPrograms] = useState<ProgramOption[]>(FALLBACK_PROGRAMS);
@@ -130,6 +132,12 @@ function PpdbInitialRegisterContent() {
       formData.append('program_choice', programChoice);
       formData.append('whatsapp_number', whatsappNumber.trim());
       formData.append('mother_name', motherName.trim().toUpperCase());
+      if (fatherName.trim()) {
+        formData.append('father_name', fatherName.trim().toUpperCase());
+      }
+      if (guardianName.trim()) {
+        formData.append('guardian_name', guardianName.trim().toUpperCase());
+      }
       formData.append('payment_proof', paymentProof);
 
       const res = await fetch('/api/v1/public/ppdb/initial-register', {
@@ -420,12 +428,34 @@ function PpdbInitialRegisterContent() {
                   placeholder="CONTOH: SITI AMINAH"
                 />
               </label>
+
+              <label className="text-sm font-medium text-slate-700">
+                Nama Ayah Kandung <span className="text-xs font-normal text-slate-500">(Opsional)</span>
+                <input
+                  type="text"
+                  value={fatherName}
+                  onChange={(e) => setFatherName(e.target.value.toUpperCase())}
+                  className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm uppercase focus:border-[#0A3D62] focus:outline-none"
+                  placeholder="CONTOH: BUDI SANTOSO"
+                />
+              </label>
+
+              <label className="text-sm font-medium text-slate-700 sm:col-span-2">
+                Nama Wali <span className="text-xs font-normal text-slate-500">(Opsional — isi bila calon murid tinggal bersama wali)</span>
+                <input
+                  type="text"
+                  value={guardianName}
+                  onChange={(e) => setGuardianName(e.target.value.toUpperCase())}
+                  className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm uppercase focus:border-[#0A3D62] focus:outline-none"
+                  placeholder="Kosongkan bila bersama Ayah & Ibu"
+                />
+              </label>
             </div>
 
             <CopyableVaBox
-              bankName={schedule?.payment_bank_name}
-              vaNumber={schedule?.payment_va_number}
-              accountName={schedule?.payment_account_name}
+              bankName={schedule?.payment_bank_name ?? 'Bank BNI'}
+              vaNumber={schedule?.payment_va_number ?? '9888855521030001'}
+              accountName={schedule?.payment_account_name ?? 'SMP LAB UM MALANG'}
               feeNote={schedule?.registration_fee_note}
             />
 

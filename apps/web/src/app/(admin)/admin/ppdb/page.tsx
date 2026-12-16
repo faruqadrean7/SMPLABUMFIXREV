@@ -49,6 +49,14 @@ const STAGES = [
     desc: 'Aktifkan akun murid dan orang tua, kirim WhatsApp, masukkan ke master data.',
     accent: 'border-emerald-300 bg-emerald-50 text-emerald-900',
   },
+  {
+    key: 'uniform',
+    step: '05',
+    title: 'Seragam & Perlengkapan',
+    href: '/admin/ppdb/seragam',
+    desc: 'Kelola item seragam, checklist seragam diterimakan ke orang tua, & rekap kekurangan.',
+    accent: 'border-teal-300 bg-teal-50 text-teal-900',
+  },
 ] as const;
 
 export default function PpdbOverviewPage() {
@@ -96,7 +104,8 @@ function PpdbOverview() {
     ).length;
     const activation = rows.filter((r) => r.status === 'accepted_final').length;
     const enrolled = rows.filter((r) => r.status === 'enrolled').length;
-    return { payment, selection, re_registration: reReg, activation, enrolled, total: rows.length };
+    const uniform = rows.filter((r) => ['accepted', 'accepted_final', 're_registered', 'enrolled', 're_registration_submitted'].includes(r.status)).length;
+    return { payment, selection, re_registration: reReg, activation, uniform, enrolled, total: rows.length };
   }, [rows]);
 
   return (

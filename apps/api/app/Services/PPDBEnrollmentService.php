@@ -8,6 +8,7 @@ use App\Models\ApplicantStatusHistory;
 use App\Models\AuditLog;
 use App\Models\ClassStudent;
 use App\Models\Guardian;
+use App\Models\PPDBApplicantUniform;
 use App\Models\PPDBReRegistration;
 use App\Models\Role;
 use App\Models\SchoolClass;
@@ -15,6 +16,7 @@ use App\Models\Student;
 use App\Models\StudentDocument;
 use App\Models\StudentStatusHistory;
 use App\Models\User;
+use App\Services\Integration\StudentLifecycleSyncService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Cache;
@@ -356,6 +358,7 @@ class PPDBEnrollmentService
                 'head_circumference_cm' => isset($personal['head_circumference_cm']) && $personal['head_circumference_cm'] !== '' ? (int) $personal['head_circumference_cm'] : null,
                 'paud_formal' => array_key_exists('paud_formal', $originSchool) ? (bool) $originSchool['paud_formal'] : null,
                 'paud_nonformal' => array_key_exists('paud_nonformal', $originSchool) ? (bool) $originSchool['paud_nonformal'] : null,
+                'paud_school_name' => $originSchool['paud_school_name'] ?? null,
                 'rt_rw' => $personal['rt_rw'] ?? null,
                 'dusun' => $personal['dusun'] ?? null,
                 'village' => $personal['village'] ?? null,
@@ -388,9 +391,14 @@ class PPDBEnrollmentService
                 'transfer_from_district' => $originSchool['transfer_from_district'] ?? null,
                 'transfer_from_city' => $originSchool['transfer_from_city'] ?? null,
                 'transfer_from_province' => $originSchool['transfer_from_province'] ?? null,
+                'transfer_from_grade' => $originSchool['transfer_from_grade'] ?? null,
+                'transfer_letter_number' => $originSchool['transfer_letter_number'] ?? null,
+                'transfer_letter_date' => ! empty($originSchool['transfer_letter_date']) ? $originSchool['transfer_letter_date'] : null,
+                'transfer_date' => ! empty($originSchool['transfer_date']) ? $originSchool['transfer_date'] : null,
                 'transfer_reason' => $originSchool['transfer_reason'] ?? null,
                 'admission_type' => $originSchool['admission_type'] ?? 'Baru',
                 'admission_grade_level' => $originSchool['admission_grade_level'] ?? 'Kelas VII',
+                'acceptance_decree_no' => $originSchool['acceptance_decree_no'] ?? null,
                 'hobby' => $personal['hobby'] ?? null,
                 'aspiration' => $personal['aspiration'] ?? null,
                 'arts_interest' => $personal['arts_interest'] ?? null,
@@ -437,6 +445,24 @@ class PPDBEnrollmentService
                     'notes' => 'Bukti pembayaran daftar ulang SPMB',
                 ]);
             }
+            if ($applicant->reRegistration?->dpp_proof_file_id) {
+                StudentDocument::create([
+                    'student_id' => $student->id,
+                    'file_id' => $applicant->reRegistration->dpp_proof_file_id,
+                    'document_type' => 'BUKTI_BAYAR_DPP',
+                    'uploaded_by' => $currentUser->id,
+                    'notes' => 'Bukti pembayaran DPP daftar ulang SPMB',
+                ]);
+            }
+            if ($applicant->reRegistration?->uniform_proof_file_id) {
+                StudentDocument::create([
+                    'student_id' => $student->id,
+                    'file_id' => $applicant->reRegistration->uniform_proof_file_id,
+                    'document_type' => 'BUKTI_BAYAR_SERAGAM',
+                    'uploaded_by' => $currentUser->id,
+                    'notes' => 'Bukti pembayaran seragam SPMB',
+                ]);
+            }
 
             // F. Initial Student Status History
             StudentStatusHistory::create([
@@ -478,12 +504,16 @@ class PPDBEnrollmentService
                         // milik user tersebut memang orang yang sama (nama wali identik) — kalau tidak,
                         // pemakaian ulang menabrak indeks unik parsial uq_guardians_user_id_active dan
                         // melanggar isolasi data antar keluarga (P1-25).
+                        $targetSchoolId = $applicant->wave?->school_id;
                         $existingGuardianUser = User::where('username', $baseWaUsername)
                             ->whereHas('roles', fn ($q) => $q->where('code', 'guardian'))
+                            ->when($targetSchoolId, fn ($q) => $q->where('school_id', $targetSchoolId))
                             ->first();
 
                         if ($existingGuardianUser) {
-                            $candidateGuardian = Guardian::where('user_id', $existingGuardianUser->id)->first();
+                            $candidateGuardian = Guardian::where('user_id', $existingGuardianUser->id)
+                                ->when($targetSchoolId, fn ($q) => $q->where('school_id', $targetSchoolId))
+                                ->first();
 
                             if ($candidateGuardian && $this->isSameGuardianPerson($candidateGuardian, $parent)) {
                                 $reusableGuardian = $candidateGuardian;
@@ -598,7 +628,14 @@ class PPDBEnrollmentService
 
             // H. Class Placement if requested
             if (! empty($data['class_id'])) {
-                $class = SchoolClass::findOrFail($data['class_id']);
+                $classQuery = SchoolClass::query();
+                if (! empty($applicant->wave?->school_id)) {
+                    $classQuery->where('school_id', $applicant->wave->school_id);
+                }
+                $class = $classQuery->find($data['class_id']);
+                if (! $class) {
+                    throw new HttpException(422, 'Kelas tujuan penempatan siswa tidak ditemukan pada sekolah ini.');
+                }
                 ClassStudent::firstOrCreate(
                     [
                         'class_id' => $class->id,
@@ -616,6 +653,9 @@ class PPDBEnrollmentService
             $applicant->status = 'enrolled';
             $applicant->save();
 
+            PPDBApplicantUniform::where('applicant_id', $applicant->id)
+                ->update(['student_id' => $student->id]);
+
             if ($applicant->reRegistration) {
                 $applicant->reRegistration->status = 'diverifikasi';
                 $applicant->reRegistration->save();
@@ -631,7 +671,7 @@ class PPDBEnrollmentService
 
             // I2. Non-blocking cross-module lifecycle sync (UKS & Perpustakaan) tanpa mengubah kolom students
             try {
-                app(\App\Services\Integration\StudentLifecycleSyncService::class)
+                app(StudentLifecycleSyncService::class)
                     ->syncAfterStudentEnrolled($student, $currentUser);
             } catch (\Throwable $e) {
                 report($e);

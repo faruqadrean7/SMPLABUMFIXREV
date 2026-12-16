@@ -80,15 +80,19 @@
     <tr><td class="no">4.</td><td class="lbl">Tinggal Bersama / Transportasi</td><td class="sep">:</td><td class="val">{{ $b['living_with'] ?? '-' }} / {{ $b['transportation_mode'] ?? '-' }} ({{ $b['distance_km'] ?? '-' }} km)</td></tr>
 </table>
 
-<div class="sec-title">C. Keterangan Kesehatan &amp; D. Pendidikan</div>
+<div class="sec-title">C. Keterangan Kesehatan</div>
 <table class="kv">
     <tr><td class="no">1.</td><td class="lbl">Gol. Darah / TB / BB / Lingkar Kepala</td><td class="sep">:</td><td class="val">{{ $c['blood_type'] ?? '-' }} / {{ $c['height_cm'] ?? '-' }} cm / {{ $c['weight_kg'] ?? '-' }} kg / {{ $c['head_circumference_cm'] ?? '-' }} cm</td></tr>
-    <tr><td class="no">2.</td><td class="lbl">Riwayat Penyakit / Kelainan</td><td class="sep">:</td><td class="val">{{ $c['medical_history'] ?? '-' }} / {{ $c['physical_disability'] ?? '-' }}</td></tr>
-    <tr><td class="no">3.</td><td class="lbl">Asal SD/MI (NPSN)</td><td class="sep">:</td><td class="val">{{ $d['origin_school_name'] ?? '-' }} ({{ $d['origin_school_npsn'] ?? '-' }})</td></tr>
-    <tr><td class="no">4.</td><td class="lbl">No. Ijazah SD / Tgl Diterima</td><td class="sep">:</td><td class="val">{{ $d['ijazah_number'] ?? '-' }} / {{ $d['entry_date'] ?? '-' }} ({{ strtoupper((string) ($d['program_type'] ?? 'reguler')) }})</td></tr>
-    @if(!empty($d['transfer_from_school']))
-    <tr><td class="no">5.</td><td class="lbl">Pindahan Dari (Alasan)</td><td class="sep">:</td><td class="val">{{ $d['transfer_from_school'] }} ({{ $d['transfer_reason'] ?? '-' }})</td></tr>
-    @endif
+    <tr><td class="no">2.</td><td class="lbl">Riwayat Penyakit / Kelainan Jasmani</td><td class="sep">:</td><td class="val">{{ $c['medical_history'] ?? '-' }} / {{ $c['physical_disability'] ?? '-' }}</td></tr>
+</table>
+
+<div class="sec-title">D. Keterangan Pendidikan</div>
+<table class="kv">
+    <tr><td class="no">1.</td><td class="lbl">Riwayat PAUD (Formal / Nonformal)</td><td class="sep">:</td><td class="val">{{ !empty($d['paud_formal']) ? 'Ya' : 'Tidak' }} / {{ !empty($d['paud_nonformal']) ? 'Ya' : 'Tidak' }} @if(!empty($d['paud_school_name'])) ({{ $d['paud_school_name'] }}) @endif</td></tr>
+    <tr><td class="no">2.</td><td class="lbl">Asal Sekolah SD/MI (NPSN &amp; Lama Belajar)</td><td class="sep">:</td><td class="val">{{ $d['origin_school_name'] ?? '-' }} ({{ $d['origin_school_npsn'] ?? '-' }}) • {{ $d['sd_study_duration_years'] ?? '-' }} thn • {{ collect([$d['sd_district'] ?? null, $d['sd_city'] ?? null, $d['sd_province'] ?? null])->filter()->implode(', ') ?: '-' }}</td></tr>
+    <tr><td class="no">3.</td><td class="lbl">Tahun Lulus / No. &amp; Tgl Ijazah / SKHUN</td><td class="sep">:</td><td class="val">{{ $d['graduation_year'] ?? '-' }} • {{ $d['ijazah_number'] ?? '-' }} ({{ $d['ijazah_date'] ?? '-' }}) • SKHUN: {{ $d['skhun_number'] ?? '-' }}</td></tr>
+    <tr><td class="no">4.</td><td class="lbl">Pindahan / Mutasi Masuk (Khusus Siswa Mutasi)</td><td class="sep">:</td><td class="val">@if(($d['admission_type'] ?? 'Baru') === 'Pindahan' || !empty($d['transfer_from_school'])) Dari {{ $d['transfer_from_school'] ?? '-' }} (NPSN: {{ $d['transfer_from_npsn'] ?? '-' }}) • Kelas Ditinggalkan: {{ $d['transfer_from_grade'] ?? '-' }} • Surat Pindah: {{ $d['transfer_letter_number'] ?? '-' }} ({{ $d['transfer_letter_date'] ?? '-' }}) • Tgl Pindah: {{ $d['transfer_date'] ?? '-' }} • Alasan: {{ $d['transfer_reason'] ?? '-' }} @else - (Pendaftaran Siswa Baru) @endif</td></tr>
+    <tr><td class="no">5.</td><td class="lbl">Diterima di Sekolah Ini (Baru &amp; Mutasi)</td><td class="sep">:</td><td class="val">Jenis: {{ $d['admission_type'] ?? 'Baru' }} • Di Kelas: {{ $d['admission_grade_level'] ?? 'Kelas VII' }} • Program: {{ strtoupper((string) ($d['program_type'] ?? 'reguler')) }} • Tgl Diterima: {{ $d['entry_date'] ?? '-' }} @if(!empty($d['acceptance_decree_no'])) • No. Ket: {{ $d['acceptance_decree_no'] }} @endif</td></tr>
 </table>
 
 <div class="sec-title">E. Ayah Kandung, F. Ibu Kandung, &amp; G. Wali</div>

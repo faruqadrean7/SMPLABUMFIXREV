@@ -3,7 +3,6 @@
 namespace App\Services;
 
 use App\Models\Applicant;
-use App\Models\ApplicantDocument;
 use App\Models\ApplicantParent;
 use App\Models\ApplicantStatusHistory;
 use App\Models\AuditLog;
@@ -11,8 +10,10 @@ use App\Models\FeeType;
 use App\Models\File;
 use App\Models\FinanceCashTransaction;
 use App\Models\Notification;
+use App\Models\PPDBApplicantUniform;
 use App\Models\PPDBReRegistration;
 use App\Models\PPDBTrack;
+use App\Models\PPDBUniformItem;
 use App\Models\PPDBWave;
 use App\Models\Role;
 use App\Models\SiteSetting;
@@ -210,12 +211,23 @@ class PPDBInitialFlowService
             ? PPDBWave::find($data['wave_id'])
             : PPDBWave::where('status', 'aktif')->first() ?? PPDBWave::first();
 
+        if (! $wave) {
+            throw new HttpException(422, 'Gelombang SPMB belum tersedia.');
+        }
+
+        if (in_array($wave->status, ['ditutup', 'selesai', 'closed'], true)) {
+            throw new HttpException(422, 'Gelombang SPMB yang dipilih sudah ditutup.');
+        }
+
         $programChoice = self::normalizeProgramChoice($data['program_choice'] ?? 'reguler');
 
         $track = null;
         if (! empty($data['track_id'])) {
-            $track = PPDBTrack::find($data['track_id']);
-        } elseif ($wave) {
+            $track = PPDBTrack::where('wave_id', $wave->id)->find($data['track_id']);
+            if (! $track) {
+                throw new HttpException(422, 'Jalur pendaftaran tidak valid untuk gelombang yang dipilih.');
+            }
+        } else {
             $candidateCodes = $programChoice === 'tahfidz'
                 ? ['tahfidz', 'tahfiz']
                 : [$programChoice];
@@ -226,12 +238,16 @@ class PPDBInitialFlowService
                     }
                 })
                 ->first()
-                ?? PPDBTrack::where('wave_id', $wave->id)->first();
+                ?? PPDBTrack::where('wave_id', $wave->id)->first()
+                ?? PPDBTrack::whereHas('wave', function ($q) use ($wave) {
+                    if ($wave->school_id) {
+                        $q->where('school_id', $wave->school_id);
+                    }
+                })->first();
         }
-        $track ??= PPDBTrack::first();
 
-        if (! $wave || ! $track) {
-            throw new HttpException(422, 'Gelombang atau jalur SPMB belum tersedia.');
+        if (! $track) {
+            throw new HttpException(422, 'Jalur SPMB pada gelombang ini belum tersedia.');
         }
 
         return DB::transaction(function () use ($data, $paymentProof, $wave, $track, $programChoice, $request) {
@@ -243,7 +259,7 @@ class PPDBInitialFlowService
                 'owner_type' => 'ppdb_initial_payment',
                 'bucket' => 'private',
                 'object_key' => $path,
-                'mime_type' => $paymentProof->getClientMimeType() ?: $paymentProof->getMimeType(),
+                'mime_type' => $paymentProof->getMimeType() ?: 'application/octet-stream',
                 'size_bytes' => $paymentProof->getSize(),
                 'visibility' => 'private',
                 'checksum' => @hash_file('sha256', $paymentProof->getRealPath()) ?: null,
@@ -256,8 +272,14 @@ class PPDBInitialFlowService
             $gender = ! empty($data['gender']) ? self::normalizeGender((string) $data['gender']) : 'L';
             $whatsappNumber = trim((string) $data['whatsapp_number']);
             $originSchool = trim((string) $data['origin_school']);
+            $fatherName = ! empty($data['father_name'])
+                ? mb_strtoupper(trim((string) $data['father_name']), 'UTF-8')
+                : null;
             $motherName = ! empty($data['mother_name'])
                 ? mb_strtoupper(trim((string) $data['mother_name']), 'UTF-8')
+                : null;
+            $guardianName = ! empty($data['guardian_name'])
+                ? mb_strtoupper(trim((string) $data['guardian_name']), 'UTF-8')
                 : null;
 
             $stepData = [
@@ -272,17 +294,39 @@ class PPDBInitialFlowService
                 ],
             ];
 
-            if ($motherName !== null) {
-                $stepData['parents'] = [
-                    [
-                        'parent_type' => 'ibu',
-                        'name' => $motherName,
-                        'gender' => 'P',
-                        'whatsapp_number' => $whatsappNumber,
-                        'is_alive' => true,
-                        'is_primary_contact' => true,
-                    ],
+            $initialParents = [];
+            if ($fatherName !== null) {
+                $initialParents[] = [
+                    'parent_type' => 'ayah',
+                    'name' => $fatherName,
+                    'gender' => 'L',
+                    'whatsapp_number' => $whatsappNumber,
+                    'is_alive' => true,
+                    'is_primary_contact' => true,
                 ];
+            }
+            if ($motherName !== null) {
+                $initialParents[] = [
+                    'parent_type' => 'ibu',
+                    'name' => $motherName,
+                    'gender' => 'P',
+                    'whatsapp_number' => $whatsappNumber,
+                    'is_alive' => true,
+                    'is_primary_contact' => $fatherName === null,
+                ];
+            }
+            if ($guardianName !== null) {
+                $initialParents[] = [
+                    'parent_type' => 'wali',
+                    'name' => $guardianName,
+                    'gender' => 'L',
+                    'whatsapp_number' => $whatsappNumber,
+                    'is_alive' => true,
+                    'is_primary_contact' => $fatherName === null && $motherName === null,
+                ];
+            }
+            if ($initialParents !== []) {
+                $stepData['parents'] = $initialParents;
             }
 
             $applicant = Applicant::create([
@@ -304,15 +348,15 @@ class PPDBInitialFlowService
                 'step_data' => $stepData,
             ]);
 
-            if ($motherName !== null) {
+            foreach ($initialParents as $ip) {
                 ApplicantParent::create([
                     'applicant_id' => $applicant->id,
-                    'parent_type' => 'ibu',
-                    'name' => $motherName,
-                    'gender' => 'P',
-                    'whatsapp_number' => $whatsappNumber,
+                    'parent_type' => $ip['parent_type'],
+                    'name' => $ip['name'],
+                    'gender' => $ip['gender'],
+                    'whatsapp_number' => $ip['whatsapp_number'],
                     'is_alive' => true,
-                    'is_primary_contact' => true,
+                    'is_primary_contact' => $ip['is_primary_contact'],
                 ]);
             }
 
@@ -628,7 +672,7 @@ class PPDBInitialFlowService
     public function studentSelectionDashboard(Request $request): array
     {
         $user = $request->user();
-        $applicant = Applicant::with(['wave', 'track', 'parents', 'documents.file', 'reRegistration', 'convertedStudent.guardians'])
+        $applicant = Applicant::with(['wave', 'track', 'parents', 'documents.file', 'reRegistration', 'uniforms.uniformItem', 'convertedStudent.guardians'])
             ->where('user_id', $user->id)
             ->latest('created_at')
             ->first();
@@ -636,6 +680,23 @@ class PPDBInitialFlowService
         if (! $applicant) {
             throw new HttpException(404, 'Data calon murid tidak ditemukan.');
         }
+
+        $schoolId = $applicant->wave?->school_id ?? $user->school_id;
+        $uniformItems = PPDBUniformItem::query()
+            ->when($schoolId, fn ($q) => $q->where(fn ($sub) => $sub->where('school_id', $schoolId)->orWhereNull('school_id')))
+            ->where('is_active', true)
+            ->orderBy('sort_order')
+            ->orderBy('name')
+            ->get()
+            ->map(fn (PPDBUniformItem $item) => [
+                'id' => $item->id,
+                'name' => $item->name,
+                'code' => $item->code,
+                'category' => $item->category,
+                'available_sizes' => $item->available_sizes ?: ['S', 'M', 'L', 'XL', 'XXL'],
+                'target_gender' => $item->target_gender,
+            ])
+            ->values();
 
         $canReRegister = $applicant->selection_status === 'passed'
             || in_array($applicant->status, ['selected', 'revision', 're_registration_submitted', 'accepted_final', 'enrolled'], true);
@@ -726,8 +787,34 @@ class PPDBInitialFlowService
                 'payment_amount' => $applicant->reRegistration->payment_amount,
                 'has_payment_proof' => (bool) $applicant->reRegistration->payment_proof_file_id,
                 'payment_reject_reason' => $applicant->reRegistration->payment_reject_reason,
+                'dpp_amount' => $applicant->reRegistration->dpp_amount,
+                'dpp_paid_verified' => (bool) $applicant->reRegistration->dpp_paid_verified,
+                'dpp_status' => $applicant->reRegistration->dpp_status ?? 'belum_bayar',
+                'dpp_receipt_no' => $applicant->reRegistration->dpp_receipt_no,
+                'dpp_verified_at' => $applicant->reRegistration->dpp_verified_at,
+                'dpp_reject_reason' => $applicant->reRegistration->dpp_reject_reason,
+                'has_dpp_proof' => (bool) $applicant->reRegistration->dpp_proof_file_id,
+                'uniform_amount' => $applicant->reRegistration->uniform_amount,
+                'uniform_paid_verified' => (bool) $applicant->reRegistration->uniform_paid_verified,
+                'uniform_status' => $applicant->reRegistration->uniform_status ?? 'belum_bayar',
+                'uniform_receipt_no' => $applicant->reRegistration->uniform_receipt_no,
+                'uniform_verified_at' => $applicant->reRegistration->uniform_verified_at,
+                'uniform_reject_reason' => $applicant->reRegistration->uniform_reject_reason,
+                'has_uniform_proof' => (bool) $applicant->reRegistration->uniform_proof_file_id,
                 'notes' => $applicant->reRegistration->notes,
             ] : null,
+            'uniform_items' => $uniformItems,
+            'uniforms' => $applicant->uniforms->map(fn (PPDBApplicantUniform $u) => [
+                'id' => $u->id,
+                'uniform_item_id' => $u->uniform_item_id,
+                'item_name' => $u->uniformItem?->name ?? 'Item Seragam',
+                'size' => $u->size,
+                'quantity' => (int) $u->quantity,
+                'is_delivered' => (bool) $u->is_delivered,
+                'delivered_at' => $u->delivered_at?->toIso8601String(),
+                'received_by_name' => $u->received_by_name,
+                'notes' => $u->notes,
+            ])->values(),
             'student' => $applicant->convertedStudent ? [
                 'id' => $applicant->convertedStudent->id,
                 'nis' => $applicant->convertedStudent->nis,
@@ -747,12 +834,14 @@ class PPDBInitialFlowService
         string $applicantId,
         array $data,
         ?UploadedFile $paymentProof,
-        Request $request
+        Request $request,
+        ?UploadedFile $dppProof = null,
+        ?UploadedFile $uniformProof = null
     ): array {
         /** @var User $actor */
         $actor = $request->user();
 
-        return DB::transaction(function () use ($applicantId, $data, $paymentProof, $actor, $request) {
+        return DB::transaction(function () use ($applicantId, $data, $paymentProof, $dppProof, $uniformProof, $actor, $request) {
             $applicant = Applicant::with(['wave', 'reRegistration'])->lockForUpdate()->findOrFail($applicantId);
 
             if ($applicant->user_id !== $actor->id && ! $actor->hasPermission('ppdb.applicant.verify')) {
@@ -762,22 +851,36 @@ class PPDBInitialFlowService
                 $this->assertSchoolScope($actor, $applicant);
             }
 
+            if (in_array($applicant->status, ['accepted_final', 'enrolled'], true)) {
+                throw new HttpException(422, 'Data daftar ulang sudah disetujui final / pendaftar sudah terdaftar sebagai peserta didik.');
+            }
+
             $eligible = $applicant->selection_status === 'passed'
-                || in_array($applicant->status, ['selected', 'revision', 're_registration_submitted'], true);
+                || in_array($applicant->status, ['selected', 're_registration_submitted'], true);
             if (! $eligible) {
                 throw new HttpException(422, 'Hanya calon siswa yang lulus seleksi yang dapat mengisi data daftar ulang.');
             }
 
-            if ($applicant->status === 'enrolled') {
-                throw new HttpException(422, 'Pendaftar sudah resmi terdaftar sebagai peserta didik.');
-            }
-
             $stepData = $applicant->step_data ?? [];
-            $personal = $data['personal'] ?? ($stepData['personal'] ?? []);
-            $originSchool = $data['origin_school'] ?? ($stepData['origin_school'] ?? []);
-            $grades = $data['grades'] ?? ($stepData['grades'] ?? []);
+            $existingPersonal = is_array($stepData['personal'] ?? null) ? $stepData['personal'] : [];
+            $existingOrigin = is_array($stepData['origin_school'] ?? null) ? $stepData['origin_school'] : [];
+            $existingGrades = is_array($stepData['grades'] ?? null) ? $stepData['grades'] : [];
 
-            $stepData['personal'] = $personal;
+            $personal = isset($data['personal']) && is_array($data['personal'])
+                ? array_replace($existingPersonal, $data['personal'])
+                : $existingPersonal;
+            $originSchool = isset($data['origin_school']) && is_array($data['origin_school'])
+                ? array_replace($existingOrigin, $data['origin_school'])
+                : $existingOrigin;
+            $grades = isset($data['grades']) && is_array($data['grades'])
+                ? array_replace($existingGrades, $data['grades'])
+                : $existingGrades;
+
+            // P0-22: Jangan simpan NIK plaintext ke JSONB step_data (NIK tersimpan di nik_enc).
+            $sanitizedPersonal = $personal;
+            unset($sanitizedPersonal['nik']);
+
+            $stepData['personal'] = $sanitizedPersonal;
             $stepData['origin_school'] = $originSchool;
             $stepData['grades'] = $grades;
 
@@ -806,7 +909,13 @@ class PPDBInitialFlowService
 
             // Simpan data orang tua lengkap (Ayah, Ibu, Wali) ke applicant_parents
             if (! empty($data['parents']) && is_array($data['parents'])) {
-                $stepData['parents'] = $data['parents'];
+                $stepData['parents'] = array_map(function ($row) {
+                    if (is_array($row)) {
+                        unset($row['nik']);
+                    }
+
+                    return $row;
+                }, $data['parents']);
                 $applicantUpdates['step_data'] = $stepData;
 
                 ApplicantParent::where('applicant_id', $applicant->id)->delete();
@@ -844,27 +953,101 @@ class PPDBInitialFlowService
                 'notes' => $data['notes'] ?? $applicant->reRegistration?->notes,
             ];
 
-            if (isset($data['payment_amount'])) {
+            $storeProofFile = function (UploadedFile $uploaded, string $folder, string $ownerType) use ($applicant, $actor): File {
+                $path = $uploaded->store($folder, 'private');
+
+                return File::create([
+                    'school_id' => $applicant->wave?->school_id,
+                    'owner_id' => $actor->id,
+                    'owner_type' => $ownerType,
+                    'bucket' => 'private',
+                    'object_key' => $path,
+                    'mime_type' => $uploaded->getMimeType() ?: 'application/octet-stream',
+                    'size_bytes' => $uploaded->getSize(),
+                    'visibility' => 'private',
+                    'checksum' => @hash_file('sha256', $uploaded->getRealPath()) ?: null,
+                ]);
+            };
+
+            $existingReReg = $applicant->reRegistration;
+            $isDppLocked = (bool) ($existingReReg?->dpp_paid_verified ?? false);
+            $isUniformLocked = (bool) ($existingReReg?->uniform_paid_verified ?? false);
+
+            if ($isDppLocked && $dppProof) {
+                throw new HttpException(422, 'Bukti pembayaran DPP sudah diverifikasi lunas dan tidak dapat diubah.');
+            }
+            if ($isUniformLocked && $uniformProof) {
+                throw new HttpException(422, 'Bukti pembayaran seragam sudah diverifikasi lunas dan tidak dapat diubah.');
+            }
+
+            if (isset($data['payment_amount']) && ! ($isDppLocked && $isUniformLocked)) {
                 $reRegPayload['payment_amount'] = $data['payment_amount'];
+            }
+            if (isset($data['dpp_amount']) && ! $isDppLocked) {
+                $reRegPayload['dpp_amount'] = $data['dpp_amount'];
+            }
+            if (isset($data['uniform_amount']) && ! $isUniformLocked) {
+                $reRegPayload['uniform_amount'] = $data['uniform_amount'];
+            }
+
+            if ((isset($data['dpp_amount']) || isset($data['uniform_amount'])) && ! ($isDppLocked && $isUniformLocked)) {
+                $dppVal = (float) ($isDppLocked ? ($existingReReg?->dpp_amount ?? 0) : ($data['dpp_amount'] ?? $existingReReg?->dpp_amount ?? 0));
+                $uniVal = (float) ($isUniformLocked ? ($existingReReg?->uniform_amount ?? 0) : ($data['uniform_amount'] ?? $existingReReg?->uniform_amount ?? 0));
+                if (! isset($data['payment_amount']) && ($dppVal + $uniVal) > 0) {
+                    $reRegPayload['payment_amount'] = $dppVal + $uniVal;
+                }
             }
 
             if ($paymentProof) {
-                $path = $paymentProof->store('ppdb/reregistration-payments', 'private');
-                $file = File::create([
-                    'school_id' => $applicant->wave?->school_id,
-                    'owner_id' => $actor->id,
-                    'owner_type' => 'ppdb_reregistration_payment',
-                    'bucket' => 'private',
-                    'object_key' => $path,
-                    'mime_type' => $paymentProof->getClientMimeType() ?: $paymentProof->getMimeType(),
-                    'size_bytes' => $paymentProof->getSize(),
-                    'visibility' => 'private',
-                    'checksum' => @hash_file('sha256', $paymentProof->getRealPath()) ?: null,
-                ]);
+                $file = $storeProofFile($paymentProof, 'ppdb/reregistration-payments', 'ppdb_reregistration_payment');
                 $reRegPayload['payment_proof_file_id'] = $file->id;
                 $reRegPayload['payment_status'] = 'pending';
                 $reRegPayload['payment_reject_reason'] = null;
-                $reRegPayload['payment_reject_reason'] = null;
+            }
+
+            if ($dppProof) {
+                $file = $storeProofFile($dppProof, 'ppdb/reregistration-dpp', 'ppdb_reregistration_dpp');
+                $reRegPayload['dpp_proof_file_id'] = $file->id;
+                $reRegPayload['dpp_status'] = 'menunggu';
+                $reRegPayload['dpp_reject_reason'] = null;
+            }
+
+            if ($uniformProof) {
+                $file = $storeProofFile($uniformProof, 'ppdb/reregistration-uniforms', 'ppdb_reregistration_uniform');
+                $reRegPayload['uniform_proof_file_id'] = $file->id;
+                $reRegPayload['uniform_status'] = 'menunggu';
+                $reRegPayload['uniform_reject_reason'] = null;
+            }
+
+            if (! empty($data['uniform_selections']) && is_array($data['uniform_selections'])) {
+                $schoolId = (string) ($applicant->wave?->school_id ?? $actor->school_id ?? '');
+                foreach ($data['uniform_selections'] as $sel) {
+                    if (empty($sel['uniform_item_id'])) {
+                        continue;
+                    }
+                    $masterItem = PPDBUniformItem::where('school_id', $schoolId)
+                        ->where('is_active', true)
+                        ->find($sel['uniform_item_id']);
+                    if (! $masterItem) {
+                        throw new HttpException(422, 'Item seragam tidak valid, tidak aktif, atau bukan milik sekolah Anda.');
+                    }
+                    $rawSize = isset($sel['size']) ? trim((string) $sel['size']) : null;
+                    if ($rawSize !== null && $rawSize !== '') {
+                        $rawSize = ltrim($rawSize, "=+\-@\t\r");
+                    }
+                    PPDBApplicantUniform::updateOrCreate(
+                        [
+                            'applicant_id' => $applicant->id,
+                            'uniform_item_id' => $masterItem->id,
+                        ],
+                        [
+                            'school_id' => $schoolId,
+                            'student_id' => $applicant->student_id,
+                            'size' => $rawSize ?: null,
+                            'quantity' => max(1, min(5, (int) ($sel['quantity'] ?? 1))),
+                        ]
+                    );
+                }
             }
 
             $isDraft = (bool) ($data['is_draft'] ?? false);
@@ -1016,7 +1199,7 @@ class PPDBInitialFlowService
                 'decision' => 'diterima',
             ]);
 
-            $reReg->update([
+            $reRegPayload = [
                 'status' => 'diverifikasi',
                 'payment_status' => 'verified',
                 'payment_verified_at' => now(),
@@ -1025,7 +1208,26 @@ class PPDBInitialFlowService
                 'data_verified_at' => now(),
                 'data_verified_by' => $actor->id,
                 'notes' => $data['notes'] ?? 'Seluruh data, berkas, dan pembayaran daftar ulang telah diverifikasi.',
-            ]);
+            ];
+
+            if (! empty($data['dpp_paid_verified'])) {
+                $reRegPayload['dpp_paid_verified'] = true;
+                $reRegPayload['dpp_status'] = 'lunas';
+                $reRegPayload['dpp_verified_at'] = $reReg->dpp_verified_at ?? now();
+                $reRegPayload['dpp_verified_by'] = $reReg->dpp_verified_by ?? $actor->id;
+                $reRegPayload['dpp_receipt_no'] = $reReg->dpp_receipt_no ?: $this->buildReceiptNo('DPP', $applicant->id);
+                $reRegPayload['dpp_reject_reason'] = null;
+            }
+            if (! empty($data['uniform_paid_verified'])) {
+                $reRegPayload['uniform_paid_verified'] = true;
+                $reRegPayload['uniform_status'] = 'lunas';
+                $reRegPayload['uniform_verified_at'] = $reReg->uniform_verified_at ?? now();
+                $reRegPayload['uniform_verified_by'] = $reReg->uniform_verified_by ?? $actor->id;
+                $reRegPayload['uniform_receipt_no'] = $reReg->uniform_receipt_no ?: $this->buildReceiptNo('SRG', $applicant->id);
+                $reRegPayload['uniform_reject_reason'] = null;
+            }
+
+            $reReg->update($reRegPayload);
 
             ApplicantStatusHistory::create([
                 'applicant_id' => $applicant->id,
@@ -1082,6 +1284,140 @@ class PPDBInitialFlowService
         });
     }
 
+    /**
+     * Tahap 3 (Admin): Verifikasi independen Pembayaran DPP & Pembayaran Seragam via checkbox + terbitkan kwitansi digital.
+     */
+    public function adminVerifyReRegistrationPayments(string $applicantId, array $data, Request $request): array
+    {
+        /** @var User $actor */
+        $actor = $request->user();
+
+        return DB::transaction(function () use ($applicantId, $data, $actor, $request) {
+            $applicant = Applicant::with(['wave', 'reRegistration', 'convertedStudent.guardians'])
+                ->lockForUpdate()
+                ->findOrFail($applicantId);
+            $this->assertSchoolScope($actor, $applicant);
+
+            $reReg = $applicant->reRegistration ?? PPDBReRegistration::create([
+                'applicant_id' => $applicant->id,
+                'status' => 'menunggu',
+            ]);
+
+            $updates = [];
+
+            if (array_key_exists('dpp_amount', $data) && $data['dpp_amount'] !== null) {
+                $updates['dpp_amount'] = $data['dpp_amount'];
+            }
+            if (array_key_exists('uniform_amount', $data) && $data['uniform_amount'] !== null) {
+                $updates['uniform_amount'] = $data['uniform_amount'];
+            }
+
+            if (array_key_exists('dpp_paid_verified', $data)) {
+                $dppOk = (bool) $data['dpp_paid_verified'];
+                $updates['dpp_paid_verified'] = $dppOk;
+                if ($dppOk) {
+                    $updates['dpp_status'] = 'lunas';
+                    $updates['dpp_verified_at'] = $reReg->dpp_verified_at ?? now();
+                    $updates['dpp_verified_by'] = $actor->id;
+                    $updates['dpp_receipt_no'] = $reReg->dpp_receipt_no ?: $this->buildReceiptNo('DPP', $applicant->id);
+                    $updates['dpp_reject_reason'] = null;
+                } elseif (! empty($data['reject_dpp'])) {
+                    $updates['dpp_status'] = 'ditolak';
+                    $updates['dpp_reject_reason'] = $data['dpp_reject_reason'] ?? 'Bukti pembayaran DPP perlu diperbaiki.';
+                } else {
+                    $updates['dpp_status'] = $reReg->dpp_proof_file_id ? 'menunggu' : 'belum_bayar';
+                }
+            } elseif (! empty($data['reject_dpp'])) {
+                $updates['dpp_paid_verified'] = false;
+                $updates['dpp_status'] = 'ditolak';
+                $updates['dpp_reject_reason'] = $data['dpp_reject_reason'] ?? 'Bukti pembayaran DPP perlu diperbaiki.';
+            }
+
+            if (array_key_exists('uniform_paid_verified', $data)) {
+                $uniOk = (bool) $data['uniform_paid_verified'];
+                $updates['uniform_paid_verified'] = $uniOk;
+                if ($uniOk) {
+                    $updates['uniform_status'] = 'lunas';
+                    $updates['uniform_verified_at'] = $reReg->uniform_verified_at ?? now();
+                    $updates['uniform_verified_by'] = $actor->id;
+                    $updates['uniform_receipt_no'] = $reReg->uniform_receipt_no ?: $this->buildReceiptNo('SRG', $applicant->id);
+                    $updates['uniform_reject_reason'] = null;
+                } elseif (! empty($data['reject_uniform'])) {
+                    $updates['uniform_status'] = 'ditolak';
+                    $updates['uniform_reject_reason'] = $data['uniform_reject_reason'] ?? 'Bukti pembayaran Seragam perlu diperbaiki.';
+                } else {
+                    $updates['uniform_status'] = $reReg->uniform_proof_file_id ? 'menunggu' : 'belum_bayar';
+                }
+            } elseif (! empty($data['reject_uniform'])) {
+                $updates['uniform_paid_verified'] = false;
+                $updates['uniform_status'] = 'ditolak';
+                $updates['uniform_reject_reason'] = $data['uniform_reject_reason'] ?? 'Bukti pembayaran Seragam perlu diperbaiki.';
+            }
+
+            $reReg->update($updates);
+            $reReg->refresh();
+
+            // Sinkronkan total payment_amount bila tersedia
+            $totalAmount = (float) ($reReg->dpp_amount ?? 0) + (float) ($reReg->uniform_amount ?? 0);
+            if ($totalAmount > 0) {
+                $reReg->update(['payment_amount' => $totalAmount]);
+            }
+
+            $paidLabels = [];
+            if ($reReg->dpp_paid_verified) {
+                $paidLabels[] = "DPP ({$reReg->dpp_receipt_no})";
+            }
+            if ($reReg->uniform_paid_verified) {
+                $paidLabels[] = "Seragam ({$reReg->uniform_receipt_no})";
+            }
+
+            if ($paidLabels !== []) {
+                $labelText = implode(' & ', $paidLabels);
+                if ($applicant->user_id) {
+                    Notification::create([
+                        'user_id' => $applicant->user_id,
+                        'notif_type' => 'ppdb.payment_receipt_issued',
+                        'title' => 'Bukti Pembayaran Digital Daftar Ulang Terbit',
+                        'body' => "Pembayaran {$labelText} untuk {$applicant->full_name} telah diverifikasi panitia.",
+                        'data' => [
+                            'applicant_id' => $applicant->id,
+                            'dpp_receipt_no' => $reReg->dpp_receipt_no,
+                            'uniform_receipt_no' => $reReg->uniform_receipt_no,
+                        ],
+                    ]);
+                }
+
+                $guardianUserIds = $applicant->convertedStudent?->guardians?->pluck('user_id')->filter()->unique() ?? collect();
+                foreach ($guardianUserIds as $gUserId) {
+                    Notification::create([
+                        'user_id' => $gUserId,
+                        'notif_type' => 'ppdb.payment_receipt_issued',
+                        'title' => 'Bukti Pembayaran Digital Terbit',
+                        'body' => "Pembayaran {$labelText} untuk {$applicant->full_name} sudah lunas diverifikasi. Silakan unduh di Portal Orang Tua.",
+                        'data' => [
+                            'applicant_id' => $applicant->id,
+                            'student_id' => $applicant->student_id,
+                            'dpp_receipt_no' => $reReg->dpp_receipt_no,
+                            'uniform_receipt_no' => $reReg->uniform_receipt_no,
+                        ],
+                    ]);
+                }
+            }
+
+            $this->logAudit($actor->id, 'ppdb.reregistration_payments_updated', 'PPDBReRegistration', $reReg->id, null, $reReg->toArray(), $request);
+
+            return [
+                'applicant_id' => $applicant->id,
+                're_registration' => $reReg->fresh(),
+            ];
+        });
+    }
+
+    protected function buildReceiptNo(string $prefix, string $applicantId): string
+    {
+        return 'KW-'.$prefix.'-'.now()->format('Y').'-'.strtoupper(substr(str_replace('-', '', $applicantId), 0, 6));
+    }
+
     protected function recordPpdbFinanceIncome(
         Applicant $applicant,
         string $transactionNo,
@@ -1124,12 +1460,12 @@ class PPDBInitialFlowService
 
     protected function assertSchoolScope(User $actor, Applicant $applicant): void
     {
-        if (
-            ! $actor->hasRole('super_admin')
-            && ! empty($actor->school_id)
-            && ! empty($applicant->wave?->school_id)
-            && (string) $applicant->wave->school_id !== (string) $actor->school_id
-        ) {
+        if ($actor->hasRole('super_admin')) {
+            return;
+        }
+
+        $entitySchoolId = $applicant->wave?->school_id;
+        if (! empty($entitySchoolId) && (empty($actor->school_id) || (string) $entitySchoolId !== (string) $actor->school_id)) {
             throw new HttpException(403, 'Akses ditolak: Pendaftar berada di luar sekolah penugasan Anda.');
         }
     }

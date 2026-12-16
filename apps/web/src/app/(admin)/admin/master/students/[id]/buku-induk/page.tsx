@@ -173,14 +173,32 @@ export default function StudentBukuIndukPage() {
 
           <div>
             <h3 className="text-xs font-bold uppercase tracking-wide text-brand-blue mb-2">
-              D. Keterangan Pendidikan
+              D. Keterangan Pendidikan (Huruf D.1 – D.5)
             </h3>
-            <InfoRow label="PAUD Formal (TK) / Non Formal" value={`${d.paud_formal ? 'Ya' : 'Tidak'} / ${d.paud_nonformal ? 'Ya' : 'Tidak'}`} />
-            <InfoRow label="Asal SD/MI (NPSN)" value={`${d.origin_school_name || '-'} (${d.origin_school_npsn || '-'})`} />
-            <InfoRow label="No. & Tanggal Ijazah SD" value={`${d.ijazah_number || '-'} / ${d.ijazah_date || '-'}`} />
-            <InfoRow label="Pindahan Dari SMP/MTs" value={d.transfer_from_school} />
-            <InfoRow label="Alasan Pindah" value={d.transfer_reason} />
-            <InfoRow label="Diterima Sebagai / Program" value={`${d.admission_type || 'Baru'} • ${String(d.program_type || 'reguler').toUpperCase()}`} />
+            <InfoRow
+              label="D.1 PAUD Formal (TK) / Non Formal"
+              value={`${d.paud_formal ? 'Ya' : 'Tidak'} / ${d.paud_nonformal ? 'Ya' : 'Tidak'}${d.paud_school_name ? ` (${d.paud_school_name})` : ''}`}
+            />
+            <InfoRow label="D.2 Asal SD/MI (NPSN)" value={`${d.origin_school_name || '-'} (${d.origin_school_npsn || '-'})`} />
+            <InfoRow label="D.3 No. & Tanggal Ijazah SD" value={`${d.ijazah_number || '-'} / ${d.ijazah_date || '-'}`} />
+            <InfoRow
+              label="D.4 Khusus Mutasi — Asal SMP/MTs"
+              value={
+                d.transfer_from_school
+                  ? `${d.transfer_from_school}${d.transfer_from_grade ? ` (Dari Kelas ${d.transfer_from_grade})` : ''}`
+                  : '-'
+              }
+            />
+            {d.transfer_from_school && (
+              <InfoRow
+                label="D.4 No. Surat & Tgl Pindah"
+                value={`${d.transfer_letter_number || '-'} (${d.transfer_letter_date || '-'}) • Masuk: ${d.transfer_date || '-'} • Alasan: ${d.transfer_reason || '-'}`}
+              />
+            )}
+            <InfoRow
+              label="D.5 Diterima di Sekolah Ini (Baru & Mutasi)"
+              value={`${d.admission_type || 'Baru'} • Kelas ${d.admission_grade_level || 'VII'} • Tgl ${d.entry_date || '-'} • ${String(d.program_type || 'reguler').toUpperCase()}${d.acceptance_decree_no ? ` • SK: ${d.acceptance_decree_no}` : ''}`}
+            />
             <InfoRow label="Tanggal Diterima" value={d.entry_date} />
           </div>
 

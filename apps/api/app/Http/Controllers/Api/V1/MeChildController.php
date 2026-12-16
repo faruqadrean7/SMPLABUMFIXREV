@@ -4,9 +4,11 @@ namespace App\Http\Controllers\Api\V1;
 
 use App\Http\Controllers\Controller;
 use App\Models\Achievement;
+use App\Models\Applicant;
 use App\Models\Attendance;
 use App\Models\CharacterNote;
 use App\Models\Grade;
+use App\Models\PPDBUniformItem;
 use App\Models\ProgressReport;
 use App\Models\ReportCard;
 use App\Models\Semester;
@@ -44,7 +46,9 @@ class MeChildController extends Controller
      */
     protected function formatChildSummary(Student $student): array
     {
-        $currentClass = $student->classes->first();
+        $currentClass = $student->relationLoaded('activeClasses')
+            ? ($student->activeClasses->first() ?? $student->classes->first())
+            : $student->classes->first();
         $gender = strtolower($student->gender) === 'p' || strtolower($student->gender) === 'female' ? 'female' : 'male';
 
         return [
@@ -98,7 +102,7 @@ class MeChildController extends Controller
         }
 
         $students = $guardian->students()
-            ->with(['classes.academicYear', 'classes.homeroomTeacher.user', 'photoFile'])
+            ->with(['activeClasses.academicYear', 'activeClasses.homeroomTeacher.user', 'photoFile'])
             ->get();
 
         $data = $students->map(fn (Student $s) => $this->formatChildSummary($s));
@@ -116,7 +120,7 @@ class MeChildController extends Controller
             return $err;
         }
 
-        $student = Student::with(['classes.academicYear', 'classes.homeroomTeacher.user', 'photoFile'])->find($child);
+        $student = Student::with(['activeClasses.academicYear', 'activeClasses.homeroomTeacher.user', 'photoFile'])->find($child);
         if (! $student) {
             return $this->errorResponse('Data anak tidak ditemukan.', 'NOT_FOUND', 404);
         }
@@ -134,10 +138,14 @@ class MeChildController extends Controller
             return $err;
         }
 
-        $attendances = Attendance::where('student_id', $child)
+        $dateFrom = $request->query('date_from');
+        $dateTo = $request->query('date_to');
+        $attQuery = Attendance::where('student_id', $child)
+            ->when(is_string($dateFrom) && $dateFrom !== '', fn ($q) => $q->whereDate('att_date', '>=', $dateFrom))
+            ->when(is_string($dateTo) && $dateTo !== '', fn ($q) => $q->whereDate('att_date', '<=', $dateTo))
             ->orderBy('att_date', 'desc')
-            ->orderBy('created_at', 'desc')
-            ->get();
+            ->orderBy('created_at', 'desc');
+        $attendances = $attQuery->get();
 
         $presentCount = $attendances->where('status', 'hadir')->count();
         $sickCount = $attendances->where('status', 'sakit')->count();
@@ -195,12 +203,23 @@ class MeChildController extends Controller
             return $err;
         }
 
-        $student = Student::with('classes')->find($child);
-        $classId = $student?->classes->first()?->id;
+        $student = Student::with('activeClasses')->find($child);
+        $classId = $student?->activeClasses->first()?->id;
 
-        $grades = Grade::with(['component.subject'])
-            ->where('student_id', $child)
-            ->get()
+        $activeSemester = Semester::where('is_active', true)->first();
+        $gradeQuery = Grade::with(['component.subject'])->where('student_id', $child);
+        if ($activeSemester) {
+            $gradeQuery->where(function ($q) use ($activeSemester) {
+                $q->whereHas('period', fn ($p) => $p->where('semester_id', $activeSemester->id))
+                    ->orWhereHas('component', fn ($c) => $c->where('semester_id', $activeSemester->id))
+                    ->orWhere(function ($unscoped) {
+                        $unscoped->whereNull('period_id')
+                            ->whereHas('component', fn ($c) => $c->whereNull('semester_id'));
+                    });
+            });
+        }
+
+        $grades = $gradeQuery->get()
             ->groupBy(fn ($g) => $g->component?->subject_id ?? 'unknown');
 
         // Guru pengampu sebenarnya per (kelas, mapel) — dulu selalu "Guru Pengampu".
@@ -211,12 +230,11 @@ class MeChildController extends Controller
                 ->mapWithKeys(fn ($ta) => [$ta->subject_id => $ta->teacher?->full_name])
             : collect();
 
-        $kktp = 75.0;
-
         $result = [];
         foreach ($grades as $subjectId => $items) {
             $first = $items->first();
             $subject = $first?->component?->subject;
+            $kktp = (float) ($subject?->kktp ?? 75.0);
 
             // Pecah per komponen: Formatif (TGS), Sumatif tengah (UTS), Sumatif akhir (UAS).
             // Dulu ketiga kolom diisi satu angka rata-rata yang sama.
@@ -276,6 +294,7 @@ class MeChildController extends Controller
 
         $report = ReportCard::with(['semester.academicYear'])
             ->where('student_id', $child)
+            ->whereIn('status', ['disetujui', 'terbit'])
             ->latest()
             ->first();
 
@@ -305,7 +324,7 @@ class MeChildController extends Controller
         $average = $snapshot['average_score'] ?? ($scores->isNotEmpty() ? round($scores->avg(), 2) : 0);
 
         // Nama guru pengampu per mapel untuk kelas anak saat ini.
-        $childClassId = Student::with('classes')->find($child)?->classes->first()?->id;
+        $childClassId = Student::with('activeClasses')->find($child)?->activeClasses->first()?->id;
         $teacherBySubject = $childClassId
             ? TeachingAssignment::with('teacher')
                 ->where('class_id', $childClassId)
@@ -394,6 +413,7 @@ class MeChildController extends Controller
 
         $reports = ProgressReport::with(['period', 'approver'])
             ->where('student_id', $child)
+            ->whereIn('status', ['disetujui', 'terbit'])
             ->latest()
             ->get();
 
@@ -510,5 +530,117 @@ class MeChildController extends Controller
         $data = $programService->getTahfidzOverviewForStudent($student, $request->query(), false);
 
         return $this->successResponse($data);
+    }
+
+    /**
+     * GET /api/v1/me/children/{child}/spmb-summary
+     * Ringkasan Bukti Pembayaran Digital (DPP & Seragam) + Status Penyerahan Seragam anak.
+     */
+    public function spmbSummary(Request $request, string $child): JsonResponse
+    {
+        if ($err = $this->verifyAccess($request, $child)) {
+            return $err;
+        }
+
+        $student = Student::find($child);
+        if (! $student) {
+            return $this->errorResponse('Data anak tidak ditemukan.', 'NOT_FOUND', 404);
+        }
+
+        $applicant = Applicant::with([
+            'wave',
+            'reRegistration',
+            'uniforms.uniformItem',
+            'uniforms.deliveredByUser',
+        ])
+            ->where('student_id', $student->id)
+            ->orderByDesc('created_at')
+            ->first();
+
+        if (! $applicant) {
+            return $this->successResponse([
+                'has_spmb_record' => false,
+                'applicant_id' => null,
+                'payments' => null,
+                'uniforms' => [],
+            ]);
+        }
+
+        $reReg = $applicant->reRegistration;
+        $schoolId = (string) ($applicant->wave?->school_id ?: $student->school_id);
+        $activeItems = PPDBUniformItem::where('school_id', $schoolId)
+            ->where('is_active', true)
+            ->orderBy('sort_order')
+            ->orderBy('name')
+            ->get();
+
+        $normalizedGender = strtoupper(substr((string) ($applicant->gender ?: $student->gender), 0, 1));
+        if ($normalizedGender === 'M') {
+            $normalizedGender = 'L';
+        } elseif ($normalizedGender === 'F') {
+            $normalizedGender = 'P';
+        }
+
+        $uniformList = $activeItems
+            ->filter(function (PPDBUniformItem $item) use ($normalizedGender) {
+                if (! $item->target_gender || $item->target_gender === 'all' || $normalizedGender === '') {
+                    return true;
+                }
+
+                return strtoupper($item->target_gender) === $normalizedGender;
+            })
+            ->map(function (PPDBUniformItem $item) use ($applicant) {
+                $existing = $applicant->uniforms->firstWhere('uniform_item_id', $item->id);
+
+                return [
+                    'uniform_item_id' => $item->id,
+                    'item_name' => $item->name,
+                    'item_code' => $item->code,
+                    'category' => $item->category,
+                    'size' => $existing?->size,
+                    'quantity' => $existing?->quantity ?? 1,
+                    'is_delivered' => (bool) ($existing?->is_delivered ?? false),
+                    'delivered_at' => $existing?->delivered_at?->toIso8601String(),
+                    'delivered_by_name' => $existing?->deliveredByUser?->name,
+                    'received_by_name' => $existing?->received_by_name,
+                    'notes' => $existing?->notes,
+                ];
+            })
+            ->values()
+            ->all();
+
+        return $this->successResponse([
+            'has_spmb_record' => true,
+            'applicant_id' => $applicant->id,
+            'registration_no' => $applicant->registration_no,
+            'full_name' => $applicant->full_name,
+            'program_choice' => $applicant->program_choice,
+            'admission_type' => $applicant->step_data['origin_school']['admission_type'] ?? ($student->admission_type ?? 'Baru'),
+            'payments' => [
+                'dpp' => [
+                    'verified' => (bool) ($reReg?->dpp_paid_verified ?? false),
+                    'receipt_no' => $reReg?->dpp_receipt_no,
+                    'amount' => $reReg?->dpp_amount,
+                    'verified_at' => $reReg?->dpp_verified_at?->toIso8601String(),
+                    'has_proof' => (bool) $reReg?->dpp_proof_file_id,
+                    'rejection_reason' => $reReg?->dpp_reject_reason,
+                    'receipt_download_url' => $reReg?->dpp_paid_verified
+                        ? "/ppdb/applications/{$applicant->id}/digital-receipt/dpp"
+                        : null,
+                ],
+                'uniform' => [
+                    'verified' => (bool) ($reReg?->uniform_paid_verified ?? false),
+                    'receipt_no' => $reReg?->uniform_receipt_no,
+                    'amount' => $reReg?->uniform_amount,
+                    'verified_at' => $reReg?->uniform_verified_at?->toIso8601String(),
+                    'has_proof' => (bool) $reReg?->uniform_proof_file_id,
+                    'rejection_reason' => $reReg?->uniform_reject_reason,
+                    'receipt_download_url' => $reReg?->uniform_paid_verified
+                        ? "/ppdb/applications/{$applicant->id}/digital-receipt/uniform"
+                        : null,
+                ],
+            ],
+            'uniforms' => $uniformList,
+        ]);
     }
 }

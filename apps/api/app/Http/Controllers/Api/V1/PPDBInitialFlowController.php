@@ -7,8 +7,10 @@ use App\Models\Applicant;
 use App\Models\File;
 use App\Services\PPDBInitialFlowService;
 use App\Services\PPDBScheduleService;
+use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response;
 use Illuminate\Support\Facades\Storage;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 use Symfony\Component\HttpKernel\Exception\HttpException;
@@ -58,7 +60,9 @@ class PPDBInitialFlowController extends Controller
             'origin_school' => ['required', 'string', 'max:200'],
             'program_choice' => ['required', 'string', 'in:reguler,tahfidz,tahfiz,icp,inklusi,Reguler,Tahfidz,Tahfiz,ICP,Inklusi'],
             'whatsapp_number' => ['required', 'string', 'max:30'],
+            'father_name' => ['nullable', 'string', 'max:200'],
             'mother_name' => ['nullable', 'string', 'max:200'],
+            'guardian_name' => ['nullable', 'string', 'max:200'],
             'payment_proof' => ['required', 'file', 'mimes:jpg,jpeg,png,pdf', 'max:5120'],
             'wave_id' => ['nullable', 'uuid'],
             'track_id' => ['nullable', 'uuid'],
@@ -149,7 +153,7 @@ class PPDBInitialFlowController extends Controller
     {
         // Mendukung payload JSON langsung maupun multipart/form-data (payload string JSON + payment_proof file)
         $payload = $request->all();
-        foreach (['personal', 'parents', 'origin_school', 'grades'] as $jsonField) {
+        foreach (['personal', 'parents', 'origin_school', 'grades', 'uniform_selections'] as $jsonField) {
             if (isset($payload[$jsonField]) && is_string($payload[$jsonField])) {
                 $decoded = json_decode($payload[$jsonField], true);
                 if (json_last_error() === JSON_ERROR_NONE) {
@@ -164,6 +168,14 @@ class PPDBInitialFlowController extends Controller
             'notes' => ['nullable', 'string', 'max:1000'],
             'payment_amount' => ['nullable', 'numeric', 'min:0'],
             'payment_proof' => ['nullable', 'file', 'mimes:jpg,jpeg,png,pdf', 'max:5120'],
+            'dpp_amount' => ['nullable', 'numeric', 'min:0'],
+            'dpp_payment_proof' => ['nullable', 'file', 'mimes:jpg,jpeg,png,pdf', 'max:5120'],
+            'uniform_amount' => ['nullable', 'numeric', 'min:0'],
+            'uniform_payment_proof' => ['nullable', 'file', 'mimes:jpg,jpeg,png,pdf', 'max:5120'],
+            'uniform_selections' => ['nullable', 'array', 'max:30'],
+            'uniform_selections.*.uniform_item_id' => ['required_with:uniform_selections', 'uuid', 'exists:ppdb_uniform_items,id'],
+            'uniform_selections.*.size' => ['nullable', 'string', 'max:30'],
+            'uniform_selections.*.quantity' => ['nullable', 'integer', 'min:1', 'max:20'],
             'personal' => ['nullable', 'array'],
             'personal.full_name' => ['nullable', 'string', 'max:200'],
             'personal.nickname' => ['nullable', 'string', 'max:100'],
@@ -259,6 +271,7 @@ class PPDBInitialFlowController extends Controller
             'origin_school' => ['nullable', 'array'],
             'origin_school.paud_formal' => ['nullable', 'boolean'],
             'origin_school.paud_nonformal' => ['nullable', 'boolean'],
+            'origin_school.paud_school_name' => ['nullable', 'string', 'max:200'],
             'origin_school.school_name' => ['nullable', 'string', 'max:200'],
             'origin_school.npsn' => ['nullable', 'string', 'max:30'],
             'origin_school.school_address' => ['nullable', 'string', 'max:500'],
@@ -271,20 +284,29 @@ class PPDBInitialFlowController extends Controller
             'origin_school.skhun_number' => ['nullable', 'string', 'max:100'],
             'origin_school.sd_study_duration_years' => ['nullable', 'integer', 'min:1', 'max:12'],
             'origin_school.admission_type' => ['nullable', 'string', 'max:30'],
+            'origin_school.admission_grade_level' => ['nullable', 'string', 'max:30'],
+            'origin_school.acceptance_decree_no' => ['nullable', 'string', 'max:100'],
             'origin_school.transfer_from_school' => ['nullable', 'string', 'max:200'],
             'origin_school.transfer_from_npsn' => ['nullable', 'string', 'max:30'],
             'origin_school.transfer_from_district' => ['nullable', 'string', 'max:100'],
             'origin_school.transfer_from_city' => ['nullable', 'string', 'max:100'],
             'origin_school.transfer_from_province' => ['nullable', 'string', 'max:100'],
+            'origin_school.transfer_from_grade' => ['nullable', 'string', 'max:30'],
+            'origin_school.transfer_letter_number' => ['nullable', 'string', 'max:100'],
+            'origin_school.transfer_letter_date' => ['nullable', 'date'],
+            'origin_school.transfer_date' => ['nullable', 'date'],
             'origin_school.transfer_reason' => ['nullable', 'string', 'max:500'],
             'grades' => ['nullable', 'array'],
+            'grades.*' => ['nullable', 'numeric', 'min:0', 'max:100'],
         ]);
 
         $result = $this->service->submitReRegistrationCompleteData(
             $id,
             $validated,
             $request->file('payment_proof'),
-            $request
+            $request,
+            $request->file('dpp_payment_proof'),
+            $request->file('uniform_payment_proof')
         );
 
         return response()->json([
@@ -305,6 +327,8 @@ class PPDBInitialFlowController extends Controller
             'notes' => ['nullable', 'string', 'max:1000'],
             'reject_payment' => ['nullable', 'boolean'],
             'payment_amount' => ['nullable', 'numeric', 'min:0'],
+            'dpp_paid_verified' => ['nullable', 'boolean'],
+            'uniform_paid_verified' => ['nullable', 'boolean'],
         ]);
 
         $result = $this->service->adminVerifyReRegistration($id, $validated, $request);
@@ -318,31 +342,68 @@ class PPDBInitialFlowController extends Controller
     }
 
     /**
-     * Download/preview bukti pembayaran (formulir awal atau daftar ulang) secara terproteksi.
+     * Tahap 3 (Admin): Verifikasi independen Pembayaran DPP & Pembayaran Seragam.
+     * PATCH /api/v1/ppdb/applications/{id}/re-registration-payments
+     */
+    public function adminVerifyPayments(Request $request, string $id): JsonResponse
+    {
+        $validated = $request->validate([
+            'dpp_paid_verified' => ['nullable', 'boolean'],
+            'dpp_amount' => ['nullable', 'numeric', 'min:0'],
+            'reject_dpp' => ['nullable', 'boolean'],
+            'dpp_reject_reason' => ['nullable', 'string', 'max:500'],
+            'uniform_paid_verified' => ['nullable', 'boolean'],
+            'uniform_amount' => ['nullable', 'numeric', 'min:0'],
+            'reject_uniform' => ['nullable', 'boolean'],
+            'uniform_reject_reason' => ['nullable', 'string', 'max:500'],
+        ]);
+
+        $result = $this->service->adminVerifyReRegistrationPayments($id, $validated, $request);
+
+        return response()->json([
+            'message' => 'Status verifikasi pembayaran DPP & Seragam berhasil diperbarui.',
+            'data' => $result,
+        ]);
+    }
+
+    /**
+     * Download/preview bukti pembayaran (initial, re-registration, dpp, atau uniform) secara terproteksi.
      */
     public function downloadPaymentProof(Request $request, string $id, string $type): StreamedResponse
     {
         $actor = $request->user();
-        $applicant = Applicant::with(['wave', 'paymentProofFile', 'reRegistration.paymentProofFile'])->findOrFail($id);
+        $applicant = Applicant::with([
+            'wave',
+            'paymentProofFile',
+            'reRegistration.paymentProofFile',
+            'reRegistration.dppProofFile',
+            'reRegistration.uniformProofFile',
+            'convertedStudent.guardians',
+        ])->findOrFail($id);
 
-        if ($applicant->user_id !== $actor->id) {
+        $isOwner = (string) $applicant->user_id === (string) $actor->id;
+        $isLinkedGuardian = $applicant->convertedStudent?->guardians?->contains(fn ($g) => (string) $g->user_id === (string) $actor->id) ?? false;
+
+        if (! $isOwner && ! $isLinkedGuardian) {
             if (! $actor->hasPermission('ppdb.applicant.verify')) {
                 throw new HttpException(403, 'Anda tidak memiliki izin mengakses bukti pembayaran ini.');
             }
             if (
                 ! $actor->hasRole('super_admin')
-                && ! empty($actor->school_id)
                 && ! empty($applicant->wave?->school_id)
-                && (string) $applicant->wave->school_id !== (string) $actor->school_id
+                && (empty($actor->school_id) || (string) $applicant->wave->school_id !== (string) $actor->school_id)
             ) {
                 throw new HttpException(403, 'Akses ditolak: Pendaftar berada di luar sekolah penugasan Anda.');
             }
         }
 
         /** @var File|null $file */
-        $file = $type === 're-registration'
-            ? $applicant->reRegistration?->paymentProofFile
-            : $applicant->paymentProofFile;
+        $file = match ($type) {
+            're-registration' => $applicant->reRegistration?->paymentProofFile,
+            'dpp' => $applicant->reRegistration?->dppProofFile,
+            'uniform' => $applicant->reRegistration?->uniformProofFile,
+            default => $applicant->paymentProofFile,
+        };
 
         if (! $file) {
             throw new HttpException(404, 'Bukti pembayaran tidak ditemukan.');
@@ -354,8 +415,73 @@ class PPDBInitialFlowController extends Controller
             throw new HttpException(404, 'Berkas bukti pembayaran tidak tersedia di penyimpanan.');
         }
 
-        return Storage::disk($disk)->response($objectKey, basename($objectKey), [
-            'Content-Type' => $file->mime_type ?: 'application/octet-stream',
+        $safeMime = in_array($file->mime_type, ['image/jpeg', 'image/png', 'image/webp', 'application/pdf'], true)
+            ? $file->mime_type
+            : 'application/octet-stream';
+
+        $headers = [
+            'Content-Type' => $safeMime,
+            'X-Content-Type-Options' => 'nosniff',
+        ];
+        if ($safeMime === 'application/octet-stream') {
+            $headers['Content-Disposition'] = 'attachment; filename="'.basename($objectKey).'"';
+        }
+
+        return Storage::disk($disk)->response($objectKey, basename($objectKey), $headers);
+    }
+
+    /**
+     * Unduh Bukti Pembayaran Digital (Kwitansi PDF terverifikasi) untuk DPP atau Seragam.
+     * GET /api/v1/ppdb/applications/{id}/digital-receipt/{kind}
+     */
+    public function downloadDigitalReceipt(Request $request, string $id, string $kind): Response
+    {
+        $actor = $request->user();
+        $applicant = Applicant::with(['wave.school', 'reRegistration', 'convertedStudent.guardians'])->findOrFail($id);
+
+        $isOwner = (string) $applicant->user_id === (string) $actor->id;
+        $isLinkedGuardian = $applicant->convertedStudent?->guardians?->contains(fn ($g) => (string) $g->user_id === (string) $actor->id) ?? false;
+
+        if (! $isOwner && ! $isLinkedGuardian) {
+            if (! $actor->hasPermission('ppdb.applicant.read')) {
+                throw new HttpException(403, 'Anda tidak memiliki izin mengakses kwitansi digital ini.');
+            }
+            if (
+                ! $actor->hasRole('super_admin')
+                && ! empty($applicant->wave?->school_id)
+                && (empty($actor->school_id) || (string) $applicant->wave->school_id !== (string) $actor->school_id)
+            ) {
+                throw new HttpException(403, 'Akses ditolak: Pendaftar berada di luar sekolah penugasan Anda.');
+            }
+        }
+
+        $reReg = $applicant->reRegistration;
+        $isPaid = $kind === 'dpp'
+            ? (bool) ($reReg?->dpp_paid_verified)
+            : (bool) ($reReg?->uniform_paid_verified);
+
+        if (! $isPaid) {
+            throw new HttpException(422, 'Kwitansi digital hanya tersedia setelah pembayaran diverifikasi lunas oleh panitia.');
+        }
+
+        $receiptNo = $kind === 'dpp' ? $reReg->dpp_receipt_no : $reReg->uniform_receipt_no;
+        $amount = $kind === 'dpp' ? $reReg->dpp_amount : $reReg->uniform_amount;
+        $verifiedAt = $kind === 'dpp' ? $reReg->dpp_verified_at : $reReg->uniform_verified_at;
+        $paymentTitle = $kind === 'dpp'
+            ? 'Pembayaran Dana Pengembangan Pendidikan (DPP)'
+            : 'Pembayaran Seragam & Perlengkapan Murid';
+        $schoolName = $applicant->wave?->school?->name ?? 'SMP Laboratorium Universitas Negeri Malang';
+
+        $pdf = Pdf::loadView('ppdb.digital-payment-receipt', [
+            'schoolName' => $schoolName,
+            'applicant' => $applicant,
+            'receiptNo' => $receiptNo ?: ('KW-'.strtoupper($kind)),
+            'paymentTitle' => $paymentTitle,
+            'kind' => $kind,
+            'amount' => $amount,
+            'verifiedAt' => $verifiedAt?->translatedFormat('d F Y H:i') ?? now()->translatedFormat('d F Y H:i'),
         ]);
+
+        return $pdf->stream("kwitansi-{$kind}-{$applicant->registration_no}.pdf");
     }
 }

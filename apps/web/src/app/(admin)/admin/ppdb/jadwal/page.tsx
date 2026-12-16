@@ -55,6 +55,12 @@ interface PpdbSchedule {
   payment_va_number: string;
   payment_account_name: string;
   registration_fee_note: string;
+  dpp_va_portal_url?: string | null;
+  dpp_fee_note?: string | null;
+  uniform_bank_name?: string | null;
+  uniform_account_number?: string | null;
+  uniform_account_name?: string | null;
+  uniform_fee_note?: string | null;
   notes: string;
   is_published: boolean;
   flow_title: string;
@@ -88,6 +94,12 @@ const EMPTY: PpdbSchedule = {
   payment_va_number: '',
   payment_account_name: '',
   registration_fee_note: '',
+  dpp_va_portal_url: '',
+  dpp_fee_note: '',
+  uniform_bank_name: '',
+  uniform_account_number: '',
+  uniform_account_name: '',
+  uniform_fee_note: '',
   notes: '',
   is_published: true,
   flow_title: DEFAULT_FLOW_TITLE,
@@ -205,6 +217,12 @@ function PpdbScheduleForm() {
           payment_bank_name: form.payment_bank_name || null,
           payment_va_number: form.payment_va_number || null,
           payment_account_name: form.payment_account_name || null,
+          dpp_va_portal_url: form.dpp_va_portal_url || null,
+          dpp_fee_note: form.dpp_fee_note || null,
+          uniform_bank_name: form.uniform_bank_name || null,
+          uniform_account_number: form.uniform_account_number || null,
+          uniform_account_name: form.uniform_account_name || null,
+          uniform_fee_note: form.uniform_fee_note || null,
           flow_steps: sanitizedSteps,
           track_cards: sanitizedTracks,
           program_quotas: form.program_quotas.map((p) => ({
@@ -461,15 +479,94 @@ function PpdbScheduleForm() {
                 />
               </label>
               <label className="text-sm font-medium text-slate-700 sm:col-span-2">
-                Atas Nama Rekening / VA
+                Atas Nama Rekening / VA Formulir (VA Statis BNI)
                 <input
                   type="text"
                   value={form.payment_account_name}
                   onChange={(e) => set('payment_account_name', e.target.value)}
-                  placeholder="Contoh: SMP Laboratorium UM"
+                  placeholder="SMP LAB UM MALANG"
                   className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
                 />
+                <span className="mt-1 block text-[11px] font-normal text-slate-500">
+                  Digunakan pada Formulir Pendaftaran Awal (Default: VA Statis Bank BNI 9888855521030001 a.n. SMP LAB UM MALANG).
+                </span>
               </label>
+
+              <div className="sm:col-span-2 rounded-xl border border-blue-200 bg-blue-50/50 p-4 space-y-3 mt-1">
+                <h3 className="text-xs font-bold uppercase tracking-wider text-blue-900">
+                  Pengaturan Pembayaran Daftar Ulang: A. Pembayaran DPP (Link Generate VA Sistem UM)
+                </h3>
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <label className="text-xs font-medium text-slate-700 sm:col-span-2">
+                    Link Portal Generate VA DPP (Sistem UM)
+                    <input
+                      type="url"
+                      value={form.dpp_va_portal_url ?? ''}
+                      onChange={(e) => set('dpp_va_portal_url', e.target.value)}
+                      placeholder="https://va.um.ac.id/... (ditampilkan pada Pengumuman Lulus & Form DPP)"
+                      className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
+                    />
+                  </label>
+                  <label className="text-xs font-medium text-slate-700 sm:col-span-2">
+                    Keterangan Nominal / Panduan Pembayaran DPP
+                    <input
+                      type="text"
+                      value={form.dpp_fee_note ?? ''}
+                      onChange={(e) => set('dpp_fee_note', e.target.value)}
+                      placeholder="Contoh: Cek tagihan & generate VA melalui tautan UM di atas, lalu unggah bukti bayar."
+                      className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
+                    />
+                  </label>
+                </div>
+              </div>
+
+              <div className="sm:col-span-2 rounded-xl border border-teal-200 bg-teal-50/50 p-4 space-y-3">
+                <h3 className="text-xs font-bold uppercase tracking-wider text-teal-900">
+                  Pengaturan Pembayaran Daftar Ulang: B. Pembayaran Seragam (Rekening Sekolah Khusus Seragam)
+                </h3>
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <label className="text-xs font-medium text-slate-700">
+                    Nama Bank Seragam
+                    <input
+                      type="text"
+                      value={form.uniform_bank_name ?? ''}
+                      onChange={(e) => set('uniform_bank_name', e.target.value)}
+                      placeholder="Contoh: Bank BNI / Bank Jatim (isi setelah dikonfirmasi Bu Ayun)"
+                      className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
+                    />
+                  </label>
+                  <label className="text-xs font-medium text-slate-700">
+                    Nomor Rekening Seragam
+                    <input
+                      type="text"
+                      value={form.uniform_account_number ?? ''}
+                      onChange={(e) => set('uniform_account_number', e.target.value)}
+                      placeholder="Kosongkan bila menunggu konfirmasi Bendahara"
+                      className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-mono"
+                    />
+                  </label>
+                  <label className="text-xs font-medium text-slate-700">
+                    Atas Nama Rekening Seragam
+                    <input
+                      type="text"
+                      value={form.uniform_account_name ?? ''}
+                      onChange={(e) => set('uniform_account_name', e.target.value)}
+                      placeholder="Contoh: Panitia Seragam SMP LAB UM"
+                      className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
+                    />
+                  </label>
+                  <label className="text-xs font-medium text-slate-700">
+                    Keterangan Nominal Seragam
+                    <input
+                      type="text"
+                      value={form.uniform_fee_note ?? ''}
+                      onChange={(e) => set('uniform_fee_note', e.target.value)}
+                      placeholder="Contoh: Putra Rp 1.250.000 / Putri Rp 1.350.000"
+                      className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
+                    />
+                  </label>
+                </div>
+              </div>
             </div>
           </section>
 
