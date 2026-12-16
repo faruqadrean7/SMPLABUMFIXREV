@@ -47,29 +47,16 @@ else
   fail "real repo ci.yml or deploy.yml failed semantic YAML governance validator"
 fi
 
-# 2. Verify real 27-item P2/P3 manifest references actual Class::method definitions and no wildcards/P0/P1
+# 2. Verify zero-failure gate manifest has zero exemptions
 python3 - "$REPO_ROOT" "$REAL_MANIFEST" <<'PY'
-import json, pathlib, re, sys
+import json, pathlib, sys
 
-root = pathlib.Path(sys.argv[1])
 manifest = json.loads(pathlib.Path(sys.argv[2]).read_text(encoding="utf-8"))
-assert manifest.get("sunset_date") == "2026-12-14", manifest.get("sunset_date")
+assert manifest.get("policy") == "zero-failure-strict-gate", manifest.get("policy")
 entries = manifest.get("allowed_debt", [])
-assert len(entries) == 27, f"expected 27 exemptions, got {len(entries)}"
-seen = set()
-pat = re.compile(r"^Tests\\(?:[A-Za-z0-9_]+\\)+[A-Za-z0-9_]+::[A-Za-z_][A-Za-z0-9_]*$")
-for entry in entries:
-    t = entry.get("test", "")
-    assert entry.get("priority") in ("P2", "P3"), entry
-    assert pat.match(t), f"non-specific or wildcard test id: {t}"
-    assert t not in seen, f"duplicate manifest entry: {t}"
-    seen.add(t)
-    cls, meth = t.split("::", 1)
-    rel_php = root / "apps/api/tests" / (cls[6:].replace("\\", "/") + ".php")
-    assert rel_php.is_file(), f"missing test file for {t}: {rel_php}"
-    assert f"function {meth}(" in rel_php.read_text(encoding="utf-8"), f"missing method {meth} in {rel_php}"
+assert isinstance(entries, list) and len(entries) == 0, f"expected 0 exemptions in zero-failure mode, got {len(entries)}"
 PY
-pass "real 27-item P2/P3 debt manifest matches exact repo test files/methods without wildcards"
+pass "zero-failure debt manifest enforces zero exemptions"
 
 # 3. Positive + Negative workflow governance fixtures generated via PyYAML from real workflows
 python3 - "$REPO_ROOT/.github/workflows/ci.yml" "$REPO_ROOT/.github/workflows/deploy.yml" "$TMP_DIR" "$VALIDATOR" <<'PY'
@@ -296,6 +283,23 @@ cat > "$TMP_DIR/manifest_past_sunset.json" <<'JSON'
 }
 JSON
 expect_debt_fail "debt-neg-10 blocks exemption expires_on beyond sunset_date" "$TMP_DIR/junit_known.xml" "$TMP_DIR/manifest_past_sunset.json" "2026-11-30"
+
+cat > "$TMP_DIR/junit_all_pass.xml" <<'XML'
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuites>
+  <testsuite name="Feature" tests="2" failures="0" errors="0" skipped="0">
+    <testcase name="test_a" class="Tests.Feature.OkTest"/>
+    <testcase name="test_b" class="Tests.Feature.Ok2Test"/>
+  </testsuite>
+</testsuites>
+XML
+if php "$DEBT_CHECKER" "$TMP_DIR/junit_all_pass.xml" "$REAL_MANIFEST" "2026-12-16" >/dev/null; then
+  pass "zero-debt gate passes after sunset_date when JUnit has zero failures/skips"
+else
+  fail "zero-debt gate unexpectedly failed on all-passing JUnit"
+fi
+expect_debt_fail "debt-neg-11 zero-debt manifest rejects any failure" "$TMP_DIR/junit_known.xml" "$REAL_MANIFEST" "2026-12-16"
+expect_debt_fail "debt-neg-12 zero-debt manifest rejects any skipped test" "$TMP_DIR/junit_skipped_debt.xml" "$REAL_MANIFEST" "2026-12-16"
 
 printf '\nSummary: %d passed, %d failed\n' "$PASS_COUNT" "$FAIL_COUNT"
 [[ $FAIL_COUNT -eq 0 ]]

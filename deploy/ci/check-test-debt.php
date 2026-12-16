@@ -53,12 +53,19 @@ if (! is_array($manifest) || ! isset($manifest['allowed_debt']) || ! is_array($m
 }
 
 $sunsetDate = (string) ($manifest['sunset_date'] ?? '');
-if (! $isValidDate($sunsetDate)) {
-    fwrite(STDERR, "ERROR: Invalid or missing manifest sunset_date (expected YYYY-MM-DD): {$sunsetDate}\n");
-    exit(1);
-}
-if ($today > $sunsetDate) {
-    fwrite(STDERR, "ERROR: Transitional debt manifest expired (sunset_date={$sunsetDate}, today={$today}). Remove manifest and enforce zero failures.\n");
+$hasDebtExemptions = ! empty($manifest['allowed_debt']);
+
+if ($hasDebtExemptions) {
+    if (! $isValidDate($sunsetDate)) {
+        fwrite(STDERR, "ERROR: Invalid or missing manifest sunset_date (expected YYYY-MM-DD): {$sunsetDate}\n");
+        exit(1);
+    }
+    if ($today > $sunsetDate) {
+        fwrite(STDERR, "ERROR: Transitional debt manifest expired (sunset_date={$sunsetDate}, today={$today}). Remove manifest and enforce zero failures.\n");
+        exit(1);
+    }
+} elseif ($sunsetDate !== '' && ! $isValidDate($sunsetDate)) {
+    fwrite(STDERR, "ERROR: Invalid manifest sunset_date (expected YYYY-MM-DD): {$sunsetDate}\n");
     exit(1);
 }
 
@@ -257,5 +264,9 @@ if (! empty($unexpected)) {
     exit(1);
 }
 
-echo "PASS: Zero new failures outside bounded P2/P3 transitional manifest (expires {$sunsetDate}).\n";
+if (! $hasDebtExemptions) {
+    echo "PASS: Zero failures, zero errors, and zero skipped tests verified (zero-debt gate).\n";
+} else {
+    echo "PASS: Zero new failures outside bounded P2/P3 transitional manifest (expires {$sunsetDate}).\n";
+}
 exit(0);

@@ -8,6 +8,7 @@ use App\Models\ExamSession;
 use App\Models\Partnership;
 use App\Models\PPDBWave;
 use App\Models\Role;
+use App\Models\School;
 use App\Models\Student;
 use App\Models\Subject;
 use App\Models\Teacher;
@@ -59,8 +60,12 @@ class ScheduledJobsTest extends TestCase
 
     public function test_be_sched_01_ppdb_close_wave_closes_expired_waves(): void
     {
+        $schoolA = School::create(['name' => 'SMP Lab Uji A', 'is_active' => true]);
+        $schoolB = School::create(['name' => 'SMP Lab Uji B', 'is_active' => true]);
+
         // 1. Gelombang aktif tapi close_at sudah lewat
         $expiredWave = PPDBWave::create([
+            'school_id' => $schoolA->id,
             'name' => 'Gelombang 1 Reguler',
             'open_at' => Carbon::now()->subDays(10),
             'close_at' => Carbon::now()->subMinute(),
@@ -68,8 +73,9 @@ class ScheduledJobsTest extends TestCase
             'status' => 'aktif',
         ]);
 
-        // 2. Gelombang aktif masih berlaku
+        // 2. Gelombang aktif masih berlaku pada sekolah berbeda (menghormati uq_single_active_ppdb_wave)
         $activeWave = PPDBWave::create([
+            'school_id' => $schoolB->id,
             'name' => 'Gelombang 2 Prestasi',
             'open_at' => Carbon::now()->subDay(),
             'close_at' => Carbon::now()->addDays(5),
@@ -188,8 +194,8 @@ class ScheduledJobsTest extends TestCase
 
         $this->assertDatabaseHas('early_warnings', [
             'student_id' => $student->id,
-            'rule_code' => 'ATT_LOW',
-            'status' => 'aktif',
+            'rule_code' => 'ATTENDANCE_LOW',
+            'status' => 'open',
         ]);
 
         $this->assertDatabaseHas('audit_logs', [

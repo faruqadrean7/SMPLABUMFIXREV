@@ -231,7 +231,12 @@ class UserService
         $user = User::with('roles:id,code,name')->findOrFail($id);
 
         if ($user->id === $request->user()?->id && in_array($status, ['inactive', 'suspended', 'locked'], true)) {
-            throw new HttpException(400, 'Tidak dapat menonaktifkan, menangguhkan, atau mengunci akun Anda sendiri demi menjaga akses administratif.');
+            throw new HttpException(
+                400,
+                'Tidak dapat menonaktifkan, menangguhkan, atau mengunci akun Anda sendiri demi menjaga akses administratif.',
+                null,
+                ['X-Error-Code' => 'BUSINESS_RULE_VIOLATION']
+            );
         }
 
         $oldStatus = $user->status;

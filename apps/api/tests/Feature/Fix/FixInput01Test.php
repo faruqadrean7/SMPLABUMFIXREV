@@ -3,6 +3,7 @@
 namespace Tests\Feature\Fix;
 
 use App\Models\AcademicYear;
+use App\Models\CounselingRequest;
 use App\Models\GradeLevel;
 use App\Models\Role;
 use App\Models\Schedule;
@@ -15,6 +16,7 @@ use App\Models\TeachingAssignment;
 use App\Models\TimeSlot;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Tests\TestCase;
 
@@ -227,12 +229,17 @@ class FixInput01Test extends TestCase
         $res->assertStatus(201)
             ->assertJsonPath('data.topic', 'Konsultasi Minat Bakat SMA');
 
-        $this->assertDatabaseHas('counseling_requests', [
-            'student_id' => $this->student->id,
-            'topic' => 'Konsultasi Minat Bakat SMA',
-            'notes' => 'Ingin diskusi penjurusan IPA atau IPS setelah lulus SMP.',
-            'status' => 'pending',
-        ]);
+        $created = CounselingRequest::where('student_id', $this->student->id)->latest()->first();
+        $this->assertNotNull($created);
+        $this->assertSame('Konsultasi Minat Bakat SMA', $created->topic);
+        $this->assertSame('Ingin diskusi penjurusan IPA atau IPS setelah lulus SMP.', $created->notes);
+        $this->assertSame('pending', $created->status);
+
+        // Pastikan kolom terenkripsi (SafeEncryptedCast) tidak tersimpan plaintext di DB
+        $rawRow = DB::table('counseling_requests')->where('id', $created->id)->first();
+        $this->assertNotNull($rawRow);
+        $this->assertNotSame('Konsultasi Minat Bakat SMA', $rawRow->topic);
+        $this->assertNotSame('Ingin diskusi penjurusan IPA atau IPS setelah lulus SMP.', $rawRow->notes);
     }
 
     /**

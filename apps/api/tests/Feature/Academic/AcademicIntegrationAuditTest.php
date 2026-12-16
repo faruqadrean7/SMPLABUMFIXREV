@@ -504,7 +504,7 @@ class AcademicIntegrationAuditTest extends TestCase
         $resPdfMonthly->assertStatus(200);
         $this->assertEquals('application/pdf', $resPdfMonthly->headers->get('Content-Type'));
         $pdfContentMonthly = $resPdfMonthly->getContent();
-        $this->assertStringStartsWith('%PDF-1.4', $pdfContentMonthly);
+        $this->assertMatchesRegularExpression('/^%PDF-1\.[4-7]/', $pdfContentMonthly);
         $this->assertStringContainsString('E-PROGRESS REPORT BULANAN', $pdfContentMonthly);
         $this->assertStringContainsString($verifyTokenMonthly, $pdfContentMonthly);
 
@@ -589,7 +589,7 @@ class AcademicIntegrationAuditTest extends TestCase
         $resPdfSem->assertStatus(200);
         $this->assertEquals('application/pdf', $resPdfSem->headers->get('Content-Type'));
         $pdfContentSem = $resPdfSem->getContent();
-        $this->assertStringStartsWith('%PDF-1.4', $pdfContentSem);
+        $this->assertMatchesRegularExpression('/^%PDF-1\.[4-7]/', $pdfContentSem);
         $this->assertStringContainsString('LAPORAN HASIL BELAJAR', $pdfContentSem);
         $this->assertStringContainsString('Menunjukkan pemahaman sangat baik', $pdfContentSem);
         $this->assertStringContainsString($verifyTokenSem, $pdfContentSem);
@@ -838,12 +838,12 @@ class AcademicIntegrationAuditTest extends TestCase
         $this->assertEquals('application/pdf', $response->headers->get('Content-Type'));
         $content = $response->getContent();
 
-        // Verifikasi PDF 1.4
-        $this->assertStringStartsWith('%PDF-1.4', $content);
+        // Verifikasi PDF (1.4 - 1.7 dari DomPDF)
+        $this->assertMatchesRegularExpression('/^%PDF-1\.[4-7]/', $content);
         $this->assertStringContainsString('%%EOF', $content);
 
-        // Verifikasi multi-halaman (/Count 2 atau lebih)
-        $this->assertMatchesRegularExpression('/\/Type \/Pages \/Kids \[.*\] \/Count [2-9]/', $content);
+        // Verifikasi multi-halaman (/Count 2 atau lebih, mendukung format single-line maupun multi-line DomPDF)
+        $this->assertMatchesRegularExpression('/\/Type \/Pages\s+\/Kids \[[^\]]+\]\s+\/Count [2-9]/s', $content);
 
         // Verifikasi semua mata pelajaran 1 s.d. 14 tercantum
         for ($i = 1; $i <= 14; $i++) {

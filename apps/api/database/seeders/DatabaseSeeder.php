@@ -501,7 +501,11 @@ class DatabaseSeeder extends Seeder
         );
 
         // 5. Default Active PPDB Wave & SMP Tracks
-        $ppdbWave = PPDBWave::firstOrCreate(
+        $existingActiveWave = PPDBWave::where('school_id', $school->id)
+            ->where('status', 'aktif')
+            ->first();
+
+        $ppdbWave = $existingActiveWave ?? PPDBWave::firstOrCreate(
             ['name' => 'Gelombang 1 Reguler & Prestasi 2026/2027'],
             [
                 'school_id' => $school->id,

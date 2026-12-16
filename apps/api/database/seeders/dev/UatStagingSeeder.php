@@ -238,6 +238,12 @@ class UatStagingSeeder extends Seeder
             );
 
             // 4. PPDB Setup (Gelombang 1 & 4 Jalur Pendaftaran Faktual)
+            // Pastikan constraint unik uq_single_active_ppdb_wave (1 gelombang aktif per school_id) tidak bentrok dengan DatabaseSeeder
+            PPDBWave::where('school_id', $schoolId)
+                ->where('status', 'aktif')
+                ->where('name', '!=', 'Gelombang 1')
+                ->update(['status' => 'ditutup']);
+
             $wave1 = PPDBWave::firstOrCreate(
                 ['name' => 'Gelombang 1'],
                 [

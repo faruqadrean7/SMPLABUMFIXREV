@@ -136,7 +136,7 @@ class RbacService
                 400,
                 'Role bawaan sistem tidak dapat dihapus demi menjaga integritas aplikasi.',
                 null,
-                [],
+                ['X-Error-Code' => 'BUSINESS_RULE_VIOLATION'],
                 400
             );
         }

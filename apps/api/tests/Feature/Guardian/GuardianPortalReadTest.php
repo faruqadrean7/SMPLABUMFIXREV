@@ -85,7 +85,7 @@ class GuardianPortalReadTest extends TestCase
 
     public function test_rapor_membaca_nilai_dari_snapshot_subjects(): void
     {
-        ReportCard::create([
+        $report = ReportCard::create([
             'id' => (string) Str::uuid7(),
             'student_id' => $this->student->id,
             'semester_id' => $this->semester->id,
@@ -102,6 +102,15 @@ class GuardianPortalReadTest extends TestCase
                 'homeroom_note' => 'Pertahankan prestasi.',
             ],
         ]);
+
+        // Rapor berstatus draft tidak boleh terekspos ke wali murid
+        $draftRes = $this->actingAs($this->ortu, 'sanctum')
+            ->getJson("/api/v1/me/children/{$this->student->id}/report-cards")
+            ->assertOk();
+        $this->assertCount(0, $draftRes->json('data.grades'));
+
+        // Setelah disetujui/diterbitkan, seluruh mapel pada snapshot['subjects'] terbaca penuh
+        $report->update(['status' => 'terbit']);
 
         $res = $this->actingAs($this->ortu, 'sanctum')
             ->getJson("/api/v1/me/children/{$this->student->id}/report-cards")

@@ -282,15 +282,9 @@ jobs:
             tests/Feature/Cbt/QuestionBankTest.php \
             tests/Feature/Integration
 
-          # 2. Full suite transisi dengan No-New-Failure Gate (hanya 27 item P2/P3 manifest yang diizinkan hingga sunset)
-          set +e
+          # 2. Full suite dengan Zero-Failure Strict Gate (0 failure, 0 error, 0 skipped)
           ./vendor/bin/phpunit -c "$PHPUNIT_CI_CFG" --testsuite=Unit,Feature --log-junit "$JUNIT_LOG" --colors=never
-          PHPUNIT_EXIT=$?
-          set -e
           php ../../deploy/ci/check-test-debt.php "$JUNIT_LOG" ../../deploy/ci/backend-test-debt-manifest.json
-          if [[ $PHPUNIT_EXIT -ne 0 ]]; then
-            echo "Catatan: full suite memiliki item transisi P2/P3 yang sesuai manifest tanpa kegagalan baru."
-          fi
 
           # 3. PostgreSQL concurrency tests pada database terisolasi terpisah
           export PG_CONCURRENCY_HOST="$PG_HOST"
