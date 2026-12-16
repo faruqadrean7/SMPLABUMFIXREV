@@ -18,6 +18,10 @@ class Assignment extends Model
         'teacher_id',
         'title',
         'description',
+        'learning_goal',
+        'rubric',
+        'allowed_methods',
+        'allow_resubmit',
         'file_id',
         'due_at',
         'max_score',
@@ -31,6 +35,9 @@ class Assignment extends Model
             'due_at' => 'datetime',
             'max_score' => 'decimal:2',
             'is_locked' => 'boolean',
+            'allow_resubmit' => 'boolean',
+            'rubric' => 'array',
+            'allowed_methods' => 'array',
         ];
     }
 
@@ -62,5 +69,10 @@ class Assignment extends Model
     public function submissions(): HasMany
     {
         return $this->hasMany(AssignmentSubmission::class);
+    }
+
+    public function submissionVersions(): HasMany
+    {
+        return $this->hasMany(AssignmentSubmissionVersion::class);
     }
 }

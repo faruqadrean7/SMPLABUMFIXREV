@@ -65,12 +65,17 @@ export const lmsApi = {
     description?: string;
     max_score?: number;
     maxScore?: number;
+    grade_component_id?: string;
     grade_component_name?: string;
     gradeComponentName?: string;
     allow_late?: boolean;
     allowLate?: boolean;
     is_locked?: boolean;
     lockAfterDue?: boolean;
+    allowed_methods?: string[];
+    learning_goal?: string;
+    weight?: string;
+    allow_resubmit?: boolean;
     file?: File | null;
   }): Promise<Assignment> {
     const response = await apiClient.post('/me/teacher/assignments', payload);

@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { 
   Calendar, 
   CalendarCheck, 
@@ -10,9 +10,14 @@ import {
   GraduationCap, 
   BookOpen,
   RefreshCw,
-  AlertCircle
+  AlertCircle,
+  Lock,
+  Send,
+  X,
 } from 'lucide-react';
 import { useTeacherSchedules } from '@/lib/use-teacher-data';
+import { apiClient } from '@/lib/api-client';
+import { toast } from 'sonner';
 
 interface ScheduleSlot {
   id: string;
@@ -44,7 +49,43 @@ const normalizeDay = (dayName?: string, dayOfWeek?: number): 'Senin' | 'Selasa' 
 
 export default function JadwalMengajarPage() {
   const [selectedDayFilter, setSelectedDayFilter] = useState<string>('ALL');
+  const [changeModalOpen, setChangeModalOpen] = useState(false);
+  const [reqScheduleId, setReqScheduleId] = useState('');
+  const [reqDay, setReqDay] = useState('1');
+  const [reqStartTime, setReqStartTime] = useState('08:00');
+  const [reqEndTime, setReqEndTime] = useState('09:20');
+  const [reqReason, setReqReason] = useState('');
+  const [isSubmittingChange, setIsSubmittingChange] = useState(false);
+  const [changeRequests, setChangeRequests] = useState<
+    Array<{
+      id: string;
+      subject_name: string;
+      class_name: string;
+      requested_day: number;
+      requested_start_time: string;
+      requested_end_time: string;
+      reason: string;
+      status: string;
+      review_note?: string | null;
+    }>
+  >([]);
   const { data: liveSchedules = [], isLoading, isError, refetch } = useTeacherSchedules();
+
+  const loadChangeRequests = React.useCallback(async () => {
+    try {
+      const res = await apiClient?.get?.('/me/teacher/schedule-change-requests');
+      const rows = res?.data?.data;
+      if (Array.isArray(rows)) {
+        setChangeRequests(rows);
+      }
+    } catch {
+      // Abaikan pada environment test terisolasi tanpa backend
+    }
+  }, []);
+
+  useEffect(() => {
+    loadChangeRequests();
+  }, [loadChangeRequests]);
 
   const scheduleSlots: ScheduleSlot[] = (liveSchedules || []).map((s, idx) => ({
     id: s.id,
@@ -98,7 +139,25 @@ export default function JadwalMengajarPage() {
         </div>
 
         {/* Action Buttons */}
-        <div className="flex items-center gap-2 shrink-0">
+        <div className="flex flex-wrap items-center gap-2 shrink-0">
+          <span className="hidden sm:inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-slate-100 border border-slate-200 text-[11px] font-bold text-slate-600">
+            <Lock className="w-3 h-3" />
+            <span>Read-only Kurikulum</span>
+          </span>
+          <button
+            type="button"
+            disabled={scheduleSlots.length === 0}
+            onClick={() => {
+              if (scheduleSlots[0] && !reqScheduleId) {
+                setReqScheduleId(scheduleSlots[0].id);
+              }
+              setChangeModalOpen(true);
+            }}
+            className="px-3 py-1.5 rounded-lg text-xs font-bold border border-blue-200 bg-blue-50 hover:bg-blue-100 text-blue-900 flex items-center gap-1.5 shadow-xs cursor-pointer transition-colors disabled:opacity-50"
+          >
+            <Send className="w-3.5 h-3.5" />
+            <span>Ajukan Perubahan</span>
+          </button>
           <button
             type="button"
             onClick={handlePrint}
@@ -108,7 +167,7 @@ export default function JadwalMengajarPage() {
             <span>Cetak</span>
           </button>
           <a
-            href="/guru/jurnal"
+            href="/portal/guru/jurnal"
             className="px-3.5 py-1.5 rounded-lg text-xs font-black bg-blue-900 hover:bg-blue-950 text-white flex items-center gap-1.5 shadow-xs cursor-pointer transition-colors"
           >
             <BookOpen className="w-3.5 h-3.5" />
@@ -383,7 +442,7 @@ export default function JadwalMengajarPage() {
                             {/* Direct Shortcut to Jurnal & Presensi on Today's Sessions */}
                             {isToday && (
                               <a
-                                href="/guru/jurnal"
+                                href="/portal/guru/jurnal"
                                 className="mt-1.5 w-full py-1.5 px-2 rounded-lg text-[11px] font-black bg-blue-900 hover:bg-blue-950 text-white flex items-center justify-center gap-1 shadow-2xs transition-colors cursor-pointer"
                               >
                                 <BookOpen className="w-3 h-3" />
@@ -462,7 +521,7 @@ export default function JadwalMengajarPage() {
                         {/* Direct Shortcut to Jurnal & Presensi on Today's Sessions */}
                         {isToday && (
                           <a
-                            href="/guru/jurnal"
+                            href="/portal/guru/jurnal"
                             className="w-full py-2 px-3 rounded-xl text-xs font-black bg-blue-900 hover:bg-blue-950 text-white flex items-center justify-center gap-1.5 shadow-2xs transition-colors cursor-pointer"
                           >
                             <BookOpen className="w-3.5 h-3.5" />
@@ -478,6 +537,171 @@ export default function JadwalMengajarPage() {
           )}
         </div>
       </div>
+
+      {/* Riwayat Ajuan Perubahan Jadwal ke Admin Kurikulum */}
+      {changeRequests.length > 0 && (
+        <div className="bg-white border border-slate-200/90 rounded-2xl p-3.5 shadow-xs shrink-0 space-y-2">
+          <div className="flex items-center justify-between">
+            <h2 className="text-xs font-extrabold text-slate-900 uppercase tracking-wider">
+              Status Ajuan Perubahan Jadwal ({changeRequests.length})
+            </h2>
+            <span className="text-[11px] text-slate-500">Tinjauan Admin Akademik / Kurikulum</span>
+          </div>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-2 max-h-36 overflow-y-auto">
+            {changeRequests.map((cr) => (
+              <div
+                key={cr.id}
+                className="p-2.5 rounded-xl border border-slate-200 bg-slate-50/70 flex items-start justify-between gap-2 text-xs"
+              >
+                <div className="min-w-0">
+                  <p className="font-bold text-slate-900 truncate">
+                    {cr.class_name} · {cr.subject_name}
+                  </p>
+                  <p className="text-[11px] text-slate-600">
+                    Usulan: {dayNamesMap[cr.requested_day] ?? `Hari ${cr.requested_day}`} ({cr.requested_start_time} - {cr.requested_end_time})
+                  </p>
+                  {cr.review_note && (
+                    <p className="text-[11px] text-slate-500 italic truncate">Catatan: {cr.review_note}</p>
+                  )}
+                </div>
+                <span
+                  className={`shrink-0 px-2 py-0.5 rounded-full text-[10px] font-bold uppercase ${
+                    cr.status === 'disetujui'
+                      ? 'bg-emerald-100 text-emerald-800'
+                      : cr.status === 'ditolak'
+                      ? 'bg-rose-100 text-rose-800'
+                      : 'bg-amber-100 text-amber-800'
+                  }`}
+                >
+                  {cr.status}
+                </span>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* Modal Ajukan Perubahan Jadwal ke Admin Kurikulum */}
+      {changeModalOpen && (
+        <div className="fixed inset-0 z-50 bg-slate-900/50 flex items-center justify-center p-4">
+          <form
+            onSubmit={async (e) => {
+              e.preventDefault();
+              if (!reqScheduleId || !reqReason.trim()) {
+                toast.error('Pilih jadwal dan tuliskan alasan pengajuan perubahan.');
+                return;
+              }
+              setIsSubmittingChange(true);
+              try {
+                await apiClient.post('/me/teacher/schedule-change-requests', {
+                  schedule_id: reqScheduleId,
+                  requested_day: Number(reqDay),
+                  requested_start_time: reqStartTime,
+                  requested_end_time: reqEndTime,
+                  reason: reqReason.trim(),
+                });
+                toast.success('Ajuan perubahan jadwal berhasil dikirim ke Admin Akademik/Kurikulum.');
+                setChangeModalOpen(false);
+                setReqReason('');
+                await loadChangeRequests();
+              } catch {
+                toast.error('Gagal mengirim ajuan perubahan jadwal.');
+              } finally {
+                setIsSubmittingChange(false);
+              }
+            }}
+            className="bg-white rounded-2xl border border-slate-200 max-w-md w-full p-5 space-y-3 shadow-2xl"
+          >
+            <div className="flex items-center justify-between border-b border-slate-100 pb-2.5">
+              <h3 className="font-extrabold text-sm text-slate-900">Ajukan Perubahan Jadwal ke Admin Kurikulum</h3>
+              <button
+                type="button"
+                onClick={() => setChangeModalOpen(false)}
+                className="p-1 text-slate-500 hover:bg-slate-100 rounded-lg cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <p className="text-xs text-slate-600">
+              Jadwal resmi bersifat read-only. Permohonan perubahan akan ditinjau Admin Akademik agar tidak bentrok antar-ruang/guru.
+            </p>
+            <div>
+              <label className="text-xs font-bold block mb-1">Sesi Jadwal Saat Ini</label>
+              <select
+                value={reqScheduleId}
+                onChange={(e) => setReqScheduleId(e.target.value)}
+                className="w-full h-9 rounded-xl border border-slate-200 px-3 text-xs bg-white"
+              >
+                {scheduleSlots.map((slot) => (
+                  <option key={slot.id} value={slot.id}>
+                    {slot.day} · {slot.timeRange} — {slot.className} ({slot.subjectName})
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div className="grid grid-cols-3 gap-2">
+              <div>
+                <label className="text-xs font-bold block mb-1">Hari Usulan</label>
+                <select
+                  value={reqDay}
+                  onChange={(e) => setReqDay(e.target.value)}
+                  className="w-full h-9 rounded-xl border border-slate-200 px-2 text-xs bg-white"
+                >
+                  <option value="1">Senin</option>
+                  <option value="2">Selasa</option>
+                  <option value="3">Rabu</option>
+                  <option value="4">Kamis</option>
+                  <option value="5">Jumat</option>
+                </select>
+              </div>
+              <div>
+                <label className="text-xs font-bold block mb-1">Mulai</label>
+                <input
+                  type="time"
+                  value={reqStartTime}
+                  onChange={(e) => setReqStartTime(e.target.value)}
+                  className="w-full h-9 rounded-xl border border-slate-200 px-2 text-xs"
+                />
+              </div>
+              <div>
+                <label className="text-xs font-bold block mb-1">Selesai</label>
+                <input
+                  type="time"
+                  value={reqEndTime}
+                  onChange={(e) => setReqEndTime(e.target.value)}
+                  className="w-full h-9 rounded-xl border border-slate-200 px-2 text-xs"
+                />
+              </div>
+            </div>
+            <div>
+              <label className="text-xs font-bold block mb-1">Alasan Perubahan</label>
+              <textarea
+                rows={3}
+                value={reqReason}
+                onChange={(e) => setReqReason(e.target.value)}
+                placeholder="Contoh: Kegiatan praktikum laboratorium / rapat MGMP..."
+                className="w-full rounded-xl border border-slate-200 p-2.5 text-xs"
+              />
+            </div>
+            <div className="flex justify-end gap-2 pt-2">
+              <button
+                type="button"
+                onClick={() => setChangeModalOpen(false)}
+                className="px-3.5 py-1.5 rounded-xl border border-slate-200 text-xs font-bold cursor-pointer"
+              >
+                Batal
+              </button>
+              <button
+                type="submit"
+                disabled={isSubmittingChange}
+                className="px-4 py-1.5 rounded-xl bg-blue-900 text-white text-xs font-bold cursor-pointer disabled:opacity-60"
+              >
+                {isSubmittingChange ? 'Mengirim...' : 'Kirim Pengajuan'}
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
     </div>
   );
 }

@@ -3,6 +3,7 @@
 namespace Tests\Feature\Cbt;
 
 use App\Models\AcademicYear;
+use App\Models\ClassStudent;
 use App\Models\Exam;
 use App\Models\ExamSession;
 use App\Models\Grade;
@@ -180,6 +181,12 @@ class ExamPublishGradebookTest extends TestCase
             'status' => 'aktif',
         ]);
 
+        ClassStudent::create([
+            'class_id' => $classA->id,
+            'student_id' => $this->student1->id,
+            'joined_at' => '2026-07-01',
+        ]);
+
         $userStudent2 = User::create([
             'username' => 'siswa_cbt_2',
             'email' => 'siswa2@sekolah.sch.id',
@@ -197,6 +204,12 @@ class ExamPublishGradebookTest extends TestCase
             'birth_date' => '2010-02-02',
             'entry_date' => '2026-07-01',
             'status' => 'aktif',
+        ]);
+
+        ClassStudent::create([
+            'class_id' => $classA->id,
+            'student_id' => $this->student2->id,
+            'joined_at' => '2026-07-01',
         ]);
 
         $this->examMath = Exam::create([

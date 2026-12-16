@@ -7,6 +7,11 @@ use App\Http\Controllers\Api\V1\MeStaffController;
 use App\Http\Controllers\Api\V1\MeStudentController;
 use App\Http\Controllers\Api\V1\MeStudentProgramController;
 use App\Http\Controllers\Api\V1\MeTeacherController;
+use App\Http\Controllers\Api\V1\Student\MeStudentCourseController;
+use App\Http\Controllers\Api\V1\Student\MeStudentDiscussionController;
+use App\Http\Controllers\Api\V1\Student\MeStudentLibraryController;
+use App\Http\Controllers\Api\V1\Student\MeStudentPortalController;
+use App\Http\Controllers\Api\V1\Student\MeStudentToolkitController;
 use App\Http\Controllers\Api\V1\TataUsahaController;
 use App\Http\Controllers\Api\V1\Teacher\TeacherAttendanceController;
 use App\Http\Controllers\Api\V1\Teacher\TeacherDashboardController;
@@ -15,6 +20,8 @@ use App\Http\Controllers\Api\V1\Teacher\TeacherGradingController;
 use App\Http\Controllers\Api\V1\Teacher\TeacherHomeroomController;
 use App\Http\Controllers\Api\V1\Teacher\TeacherLeaveController;
 use App\Http\Controllers\Api\V1\Teacher\TeacherLmsController;
+use App\Http\Controllers\Api\V1\Teacher\TeacherPortalInteractionController;
+use App\Http\Controllers\Api\V1\Teacher\TeacherWorkspaceController;
 use App\Http\Controllers\Api\V1\TeacherController;
 use App\Http\Controllers\Api\V1\TeacherProgramController;
 use Illuminate\Support\Facades\Route;
@@ -38,6 +45,7 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::get('/{child}/progress-reports', [MeChildController::class, 'progressReports']);
         Route::get('/{child}/points', [MeChildController::class, 'points']);
         Route::get('/{child}/tahfidz', [MeChildController::class, 'tahfidz']);
+        Route::get('/{child}/spmb-summary', [MeChildController::class, 'spmbSummary']);
         Route::get('/{child}/invoices', [MeFinanceController::class, 'childInvoices']);
     });
 
@@ -48,7 +56,36 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::get('/grades', [MeStudentController::class, 'grades']);
         Route::get('/exams', [MeStudentController::class, 'exams']);
         Route::get('/tasks', [MeStudentController::class, 'tasks']);
+        Route::post('/tasks/{id}/draft', [MeStudentPortalController::class, 'saveTaskDraft']);
         Route::post('/tasks/{id}/submit', [MeStudentController::class, 'submitTask']);
+        // LMS Portal Siswa Terpadu (Pembelajaran, Kehadiran, Kalender, Diskusi, Perpustakaan, Dokumen, Toolkit, Profil)
+        Route::get('/courses', [MeStudentCourseController::class, 'index']);
+        Route::get('/courses/{subjectId}', [MeStudentCourseController::class, 'show']);
+        Route::post('/materials/{id}/complete', [MeStudentCourseController::class, 'toggleMaterialComplete']);
+        Route::get('/attendance', [MeStudentPortalController::class, 'attendance']);
+        Route::get('/calendar', [MeStudentPortalController::class, 'calendar']);
+        Route::get('/documents', [MeStudentPortalController::class, 'documents']);
+        Route::get('/student-card', [MeStudentPortalController::class, 'studentCard']);
+        Route::get('/profile', [MeStudentPortalController::class, 'profile']);
+        Route::get('/discussions', [MeStudentDiscussionController::class, 'indexDiscussions']);
+        Route::post('/discussions', [MeStudentDiscussionController::class, 'storeDiscussion']);
+        Route::post('/discussions/{id}/replies', [MeStudentDiscussionController::class, 'storeReply']);
+        Route::post('/discussions/{id}/report', [MeStudentDiscussionController::class, 'reportDiscussion']);
+        Route::get('/messages', [MeStudentDiscussionController::class, 'indexMessages']);
+        Route::post('/messages', [MeStudentDiscussionController::class, 'sendMessage']);
+        Route::get('/library/books', [MeStudentLibraryController::class, 'books']);
+        Route::get('/library/loans', [MeStudentLibraryController::class, 'loans']);
+        Route::post('/library/loan-requests', [MeStudentLibraryController::class, 'storeLoanRequest']);
+        Route::post('/library/ebooks/{id}/read', [MeStudentLibraryController::class, 'recordEbookRead']);
+        Route::get('/gamification', [MeStudentToolkitController::class, 'gamification']);
+        Route::get('/planner', [MeStudentToolkitController::class, 'indexPlanner']);
+        Route::post('/planner', [MeStudentToolkitController::class, 'storePlanner']);
+        Route::patch('/planner/{id}', [MeStudentToolkitController::class, 'updatePlanner']);
+        Route::delete('/planner/{id}', [MeStudentToolkitController::class, 'destroyPlanner']);
+        Route::get('/notes', [MeStudentToolkitController::class, 'indexNotes']);
+        Route::post('/notes', [MeStudentToolkitController::class, 'storeNote']);
+        Route::delete('/notes/{id}', [MeStudentToolkitController::class, 'destroyNote']);
+        Route::get('/virtual-classes', [MeStudentToolkitController::class, 'virtualClasses']);
         Route::get('/counseling-requests', [MeStudentController::class, 'counselingRequests']);
         Route::post('/counseling-requests', [MeStudentController::class, 'storeCounselingRequest']);
         Route::get('/points', [MeStudentController::class, 'points']);
@@ -78,6 +115,13 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::get('/classes', [TeacherDashboardController::class, 'classes']);
         Route::get('/schedules', [TeacherDashboardController::class, 'schedules']);
         Route::get('/classes/{classId}/students', [TeacherDashboardController::class, 'classStudents']);
+        Route::get('/reminders', [TeacherWorkspaceController::class, 'reminders']);
+        Route::get('/classes/{classId}/workspace', [TeacherWorkspaceController::class, 'classWorkspace']);
+        Route::get('/curriculum-plans', [TeacherWorkspaceController::class, 'curriculumPlans']);
+        Route::put('/curriculum-plans', [TeacherWorkspaceController::class, 'upsertCurriculumPlan']);
+        Route::get('/schedule-change-requests', [TeacherWorkspaceController::class, 'scheduleChangeRequests']);
+        Route::post('/schedule-change-requests', [TeacherWorkspaceController::class, 'submitScheduleChangeRequest']);
+        Route::get('/profile', [TeacherWorkspaceController::class, 'profile']);
 
         // Sub-domain 2: Presensi & Jurnal KBM
         Route::get('/attendance/sessions', [TeacherAttendanceController::class, 'attendanceSessions']);
@@ -94,14 +138,31 @@ Route::middleware('auth:sanctum')->group(function () {
         // Sub-domain 4: LMS (Materi & Tugas)
         Route::get('/materials', [TeacherLmsController::class, 'materials']);
         Route::post('/materials', [TeacherLmsController::class, 'storeMaterial']);
+        Route::get('/learning-materials', [TeacherWorkspaceController::class, 'learningMaterials']);
+        Route::get('/learning-materials/{id}/progress', [TeacherWorkspaceController::class, 'learningMaterialProgress']);
         Route::get('/assignments', [TeacherLmsController::class, 'assignments']);
         Route::post('/assignments', [TeacherLmsController::class, 'storeAssignment']);
         Route::get('/assignments/{id}', [TeacherLmsController::class, 'showAssignment']);
         Route::patch('/assignments/{id}/lock', [TeacherLmsController::class, 'toggleAssignmentLock']);
         Route::get('/assignments/{id}/submissions', [TeacherLmsController::class, 'submissions']);
+        Route::post('/assignments/{id}/bulk-grade', [TeacherWorkspaceController::class, 'bulkGradeAssignment']);
         Route::post('/submissions/{id}/grade', [TeacherLmsController::class, 'gradeSubmission']);
         // Pemilih periode penilaian (dipakai halaman penilaian tugas)
         Route::get('/periods', [TeacherLmsController::class, 'periods']);
+
+        // Sub-domain 4B: Diskusi Kelas, Moderasi Laporan, Pesan Siswa & Kelas Virtual
+        Route::get('/discussions', [TeacherPortalInteractionController::class, 'discussions']);
+        Route::post('/discussions', [TeacherPortalInteractionController::class, 'storeDiscussion']);
+        Route::post('/discussions/{id}/replies', [TeacherPortalInteractionController::class, 'replyDiscussion']);
+        Route::patch('/discussions/{id}/moderate', [TeacherPortalInteractionController::class, 'moderateDiscussion']);
+        Route::get('/messages', [TeacherPortalInteractionController::class, 'messages']);
+        Route::get('/message-recipients', [TeacherPortalInteractionController::class, 'messageRecipients']);
+        Route::patch('/messages/{id}/read', [TeacherPortalInteractionController::class, 'markMessageRead']);
+        Route::post('/messages', [TeacherPortalInteractionController::class, 'replyMessage']);
+        Route::get('/virtual-classes', [TeacherPortalInteractionController::class, 'virtualClasses']);
+        Route::post('/virtual-classes', [TeacherPortalInteractionController::class, 'storeVirtualClass']);
+        Route::patch('/virtual-classes/{id}', [TeacherPortalInteractionController::class, 'updateVirtualClass']);
+        Route::delete('/virtual-classes/{id}', [TeacherPortalInteractionController::class, 'destroyVirtualClass']);
 
         // Sub-domain 5: Ujian & Bank Soal CBT
         Route::get('/exams', [TeacherExamController::class, 'exams']);

@@ -6,6 +6,7 @@ use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class AssignmentSubmission extends Model
 {
@@ -14,8 +15,14 @@ class AssignmentSubmission extends Model
     protected $fillable = [
         'assignment_id',
         'student_id',
+        'version',
+        'is_draft',
+        'submission_method',
         'file_id',
         'notes',
+        'text_answer',
+        'draft_payload',
+        'receipt_code',
         'score',
         'feedback',
         'submitted_at',
@@ -26,6 +33,9 @@ class AssignmentSubmission extends Model
     protected function casts(): array
     {
         return [
+            'version' => 'integer',
+            'is_draft' => 'boolean',
+            'draft_payload' => 'array',
             'score' => 'decimal:2',
             'submitted_at' => 'datetime',
         ];
@@ -33,7 +43,7 @@ class AssignmentSubmission extends Model
 
     public function getIsLateAttribute(): bool
     {
-        if (! $this->submitted_at) {
+        if (! $this->submitted_at || $this->is_draft) {
             return false;
         }
 
@@ -47,6 +57,10 @@ class AssignmentSubmission extends Model
 
     public function getStatusAttribute(): string
     {
+        if ($this->is_draft) {
+            return 'draf';
+        }
+
         return $this->score !== null ? 'dinilai' : 'menunggu_penilaian';
     }
 
@@ -68,5 +82,10 @@ class AssignmentSubmission extends Model
     public function file(): BelongsTo
     {
         return $this->belongsTo(File::class);
+    }
+
+    public function versions(): HasMany
+    {
+        return $this->hasMany(AssignmentSubmissionVersion::class, 'submission_id')->orderBy('version');
     }
 }

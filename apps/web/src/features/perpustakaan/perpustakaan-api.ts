@@ -80,6 +80,17 @@ export interface LibraryLoanHistoryItem {
   borrower?: { id: string; username: string; email?: string | null } | null;
 }
 
+export interface LibraryStudentLoanRequestItem {
+  id: string;
+  book_id: string;
+  student_id: string;
+  status: 'menunggu' | 'disetujui' | 'ditolak' | string;
+  notes?: string | null;
+  created_at?: string | null;
+  book?: { id: string; title: string; isbn?: string | null } | null;
+  student?: { id: string; user_id?: string | null; full_name: string; nis?: string | null } | null;
+}
+
 export interface LibraryLiteracyTopBook {
   id: string;
   title: string;
@@ -291,6 +302,27 @@ export const perpustakaanApi = {
 
   async recordEbookRead(id: string): Promise<LibraryEbookItem> {
     const res = await apiClient.post<ApiResponse<LibraryEbookItem>>(`/perpustakaan/ebooks/${id}/read`);
+    return res.data.data;
+  },
+
+  async listLoanRequests(params?: {
+    status?: string;
+    search?: string;
+  }): Promise<LibraryStudentLoanRequestItem[]> {
+    const res = await apiClient.get<ApiResponse<LibraryStudentLoanRequestItem[]>>(
+      '/perpustakaan/loan-requests',
+      { params }
+    );
+    return res.data.data ?? [];
+  },
+
+  async decideLoanRequest(
+    id: string,
+    payload: { decision: 'disetujui' | 'ditolak'; due_date?: string; notes?: string }
+  ): Promise<{ request: LibraryStudentLoanRequestItem; loan?: LibraryLoanHistoryItem | null }> {
+    const res = await apiClient.patch<
+      ApiResponse<{ request: LibraryStudentLoanRequestItem; loan?: LibraryLoanHistoryItem | null }>
+    >(`/perpustakaan/loan-requests/${id}/decision`, payload);
     return res.data.data;
   },
 };

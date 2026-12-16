@@ -42,10 +42,14 @@ class TeacherLmsController extends Controller
             return $this->errorResponse('Akses ditolak: Profil guru tidak ditemukan.', 'FORBIDDEN', 403);
         }
 
-        $materials = TeachingMaterial::with(['subject', 'file', 'gradeLevel'])
-            ->where('uploaded_by', $request->user()->id)
-            ->latest()
-            ->get();
+        $materialsQuery = TeachingMaterial::with(['subject', 'file', 'gradeLevel'])
+            ->where('uploaded_by', $request->user()->id);
+
+        if ($request->filled('subject_id') && Str::isUuid((string) $request->query('subject_id'))) {
+            $materialsQuery->where('subject_id', $request->query('subject_id'));
+        }
+
+        $materials = $materialsQuery->latest()->get();
 
         $user = $request->user();
         $data = $materials->map(fn (TeachingMaterial $m) => $this->formatMaterialPayload($m, $user));
@@ -180,8 +184,17 @@ class TeacherLmsController extends Controller
             return $this->errorResponse('Akses ditolak: Profil guru tidak ditemukan.', 'FORBIDDEN', 403);
         }
 
-        $assignments = Assignment::with(['class' => fn ($q) => $q->withCount('students'), 'subject', 'gradeComponent'])
-            ->where('teacher_id', $teacher->id)
+        $assignmentsQuery = Assignment::with(['class' => fn ($q) => $q->withCount('students'), 'subject', 'gradeComponent'])
+            ->where('teacher_id', $teacher->id);
+
+        if ($request->filled('class_id') && Str::isUuid((string) $request->query('class_id'))) {
+            $assignmentsQuery->where('class_id', $request->query('class_id'));
+        }
+        if ($request->filled('subject_id') && Str::isUuid((string) $request->query('subject_id'))) {
+            $assignmentsQuery->where('subject_id', $request->query('subject_id'));
+        }
+
+        $assignments = $assignmentsQuery
             ->withCount(['submissions', 'submissions as graded_count' => fn ($q) => $q->whereNotNull('score')])
             ->latest()
             ->get();
@@ -200,8 +213,11 @@ class TeacherLmsController extends Controller
             'max_score' => (float) ($a->max_score ?? 100),
             'is_locked' => (bool) $a->is_locked,
             'totalStudents' => $a->class?->students_count ?? 0,
+            'total_students' => $a->class?->students_count ?? 0,
             'submittedCount' => $a->submissions_count,
+            'submissions_count' => $a->submissions_count,
             'gradedCount' => $a->graded_count,
+            'reviewed_count' => $a->graded_count,
             'description' => $a->description ?? '',
             // Wajib dikirim: UI memakainya untuk menandai tugas yang belum tertaut
             // ke komponen buku nilai (data lama).
@@ -224,12 +240,22 @@ class TeacherLmsController extends Controller
         }
 
         $input = $request->all();
-        $title = $input['title'] ?? 'Tugas Pembelajaran';
+        $title = trim((string) ($input['title'] ?? ''));
+        if ($title === '') {
+            $title = 'Tugas Pembelajaran';
+        }
         $classId = $input['class_id'] ?? $input['classId'] ?? null;
         $subjectId = $input['subject_id'] ?? $input['subjectId'] ?? null;
-        $description = $input['description'] ?? '';
-        $dueAt = $input['due_at'] ?? $input['dueDate'] ?? $input['due_date'] ?? now()->addDays(7);
-        $maxScore = $input['max_score'] ?? $input['maxScore'] ?? 100;
+        $description = (string) ($input['description'] ?? '');
+        $dueAtRaw = $input['due_at'] ?? $input['dueDate'] ?? $input['due_date'] ?? null;
+        if ($dueAtRaw !== null && $dueAtRaw !== '' && strtotime((string) $dueAtRaw) === false) {
+            return $this->errorResponse('Format tanggal tenggat tugas tidak valid.', 'VALIDATION_ERROR', 422);
+        }
+        $dueAt = ($dueAtRaw !== null && $dueAtRaw !== '') ? $dueAtRaw : now()->addDays(7);
+        $maxScore = (float) ($input['max_score'] ?? $input['maxScore'] ?? 100);
+        if ($maxScore <= 0 || $maxScore > 1000) {
+            return $this->errorResponse('Nilai maksimal tugas harus berada di antara 1 sampai 1000.', 'VALIDATION_ERROR', 422);
+        }
         $gradeComponentId = $input['grade_component_id'] ?? $input['gradeComponentId'] ?? null;
 
         if (! $classId || ! $subjectId) {
@@ -263,7 +289,9 @@ class TeacherLmsController extends Controller
             }
         }
 
-        $isLocked = (bool) ($input['is_locked'] ?? $input['lockAfterDue'] ?? false);
+        $isLocked = (bool) ($input['is_locked'] ?? false);
+        $allowedMethods = is_array($input['allowed_methods'] ?? null) ? $input['allowed_methods'] : null;
+        $rubric = is_array($input['rubric'] ?? null) ? $input['rubric'] : null;
 
         $assignment = Assignment::create([
             'teacher_id' => $teacher->id,
@@ -275,6 +303,11 @@ class TeacherLmsController extends Controller
             'max_score' => $maxScore,
             'grade_component_id' => $gradeComponentId,
             'is_locked' => $isLocked,
+            'allowed_methods' => $allowedMethods,
+            'learning_goal' => isset($input['learning_goal']) ? trim((string) $input['learning_goal']) : null,
+            'rubric' => $rubric,
+            'weight' => isset($input['weight']) ? trim((string) $input['weight']) : null,
+            'allow_resubmit' => array_key_exists('allow_resubmit', $input) ? (bool) $input['allow_resubmit'] : true,
         ]);
 
         $assignment->load(['class', 'subject', 'gradeComponent']);
@@ -307,6 +340,10 @@ class TeacherLmsController extends Controller
      */
     public function submissions(Request $request, string $id): JsonResponse
     {
+        if (! Str::isUuid($id)) {
+            return $this->errorResponse('Format ID tugas tidak valid.', 'VALIDATION_ERROR', 422);
+        }
+
         $teacher = $this->getTeacher($request);
         if (! $teacher) {
             return $this->errorResponse('Akses ditolak: Profil guru tidak ditemukan.', 'FORBIDDEN', 403);
@@ -326,8 +363,11 @@ class TeacherLmsController extends Controller
             return $this->errorResponse('Akses ditolak: Tugas berada di luar sekolah penugasan Anda.', 'FORBIDDEN', 403);
         }
 
-        $submissions = AssignmentSubmission::with(['student.photoFile', 'file'])
+        $submissions = AssignmentSubmission::with(['student.photoFile', 'file', 'versions'])
             ->where('assignment_id', $id)
+            ->where(function ($q) {
+                $q->where('is_draft', false)->orWhereNull('is_draft');
+            })
             ->get();
 
         $dueAt = $assignment->due_at;
@@ -384,6 +424,17 @@ class TeacherLmsController extends Controller
                 'notes' => $sub->notes,
                 'submission_url' => $driveLink,
                 'drive_link' => $driveLink,
+                'submission_method' => $sub->submission_method ?: ($sub->file_id ? 'file' : ($driveLink ? 'link' : ($sub->text_answer ? 'text' : ($sub->quiz_answer ? 'quiz' : 'file')))),
+                'text_answer' => $sub->text_answer,
+                'quiz_answer' => $sub->quiz_answer,
+                'versions' => $sub->versions->map(fn ($v) => [
+                    'id' => $v->id,
+                    'version' => (int) ($v->version ?? $v->version_no ?? 1),
+                    'receipt_code' => $v->receipt_code,
+                    'method' => $v->method,
+                    'summary' => $v->summary,
+                    'submitted_at' => $v->submitted_at?->toISOString(),
+                ])->values()->all(),
                 'file_id' => $sub->file_id,
                 'file' => $filePayload,
                 'status' => $sub->score !== null ? 'graded' : 'pending',
@@ -399,6 +450,10 @@ class TeacherLmsController extends Controller
      */
     public function gradeSubmission(Request $request, string $id): JsonResponse
     {
+        if (! Str::isUuid($id)) {
+            return $this->errorResponse('Format ID pengumpulan tidak valid.', 'VALIDATION_ERROR', 422);
+        }
+
         $teacher = $this->getTeacher($request);
         if (! $teacher) {
             return $this->errorResponse('Akses ditolak: Profil guru tidak ditemukan.', 'FORBIDDEN', 403);

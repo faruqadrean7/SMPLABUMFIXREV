@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api\V1\Teacher;
 
 use App\Http\Controllers\Controller;
 use App\Models\Attendance;
+use App\Models\Journal;
 use App\Models\Schedule;
 use App\Models\SchoolClass;
 use App\Models\Semester;
@@ -41,6 +42,18 @@ class TeacherDashboardController extends Controller
             ->distinct('class_id')
             ->count('class_id');
 
+        $todayScheduleIds = $todaySchedules->pluck('id')->all();
+        $recordedTodayScheduleIds = empty($todayScheduleIds)
+            ? []
+            : Journal::where('teacher_id', $teacher->id)
+                ->whereIn('schedule_id', $todayScheduleIds)
+                ->whereDate('session_date', now()->toDateString())
+                ->pluck('schedule_id')
+                ->all();
+        $pendingJournalsCount = $todaySchedules
+            ->reject(fn (Schedule $s) => in_array($s->id, $recordedTodayScheduleIds, true))
+            ->count();
+
         return $this->successResponse([
             'teacherName' => $teacher->full_name,
             'nip' => $teacher->nip ?? '',
@@ -48,7 +61,7 @@ class TeacherDashboardController extends Controller
             'photoUrl' => $teacher->photoFile?->url,
             'assignedClassesCount' => $classesCount,
             'todaySchedulesCount' => $todaySchedules->count(),
-            'pendingJournalsCount' => 0,
+            'pendingJournalsCount' => $pendingJournalsCount,
         ]);
     }
 
@@ -67,7 +80,7 @@ class TeacherDashboardController extends Controller
             ->merge(SchoolClass::where('homeroom_teacher_id', $teacher->id)->pluck('id'))
             ->unique();
 
-        $classes = SchoolClass::withCount('students')
+        $classes = SchoolClass::withCount(['activeStudents as students_count'])
             ->with('gradeLevel')
             ->whereIn('id', $assignedClassIds)
             ->get();
@@ -97,6 +110,15 @@ class TeacherDashboardController extends Controller
             ->orderBy('day_of_week')
             ->get();
 
+        $scheduleIds = $schedules->pluck('id')->all();
+        $recordedTodayIds = empty($scheduleIds)
+            ? []
+            : Journal::where('teacher_id', $teacher->id)
+                ->whereIn('schedule_id', $scheduleIds)
+                ->whereDate('session_date', now()->toDateString())
+                ->pluck('schedule_id')
+                ->all();
+
         $data = $schedules->map(fn (Schedule $s) => [
             'id' => $s->id,
             'dayOfWeek' => $s->day_of_week,
@@ -108,7 +130,7 @@ class TeacherDashboardController extends Controller
             'subjectId' => $s->subject_id,
             'subjectName' => $s->subject?->name ?? 'Mata Pelajaran',
             'roomName' => $s->room?->name ?? 'Ruang Kelas',
-            'isAttendanceRecorded' => false,
+            'isAttendanceRecorded' => in_array($s->id, $recordedTodayIds, true),
         ]);
 
         return $this->successResponse($data);
@@ -128,12 +150,12 @@ class TeacherDashboardController extends Controller
             return $this->errorResponse('Akses ditolak: Anda tidak ditugaskan di kelas ini.', 'FORBIDDEN', 403);
         }
 
-        $schoolClass = SchoolClass::with(['students.photoFile', 'students.guardians', 'academicYear'])->find($classId);
+        $schoolClass = SchoolClass::with(['activeStudents.photoFile', 'activeStudents.guardians', 'academicYear'])->find($classId);
         if (! $schoolClass) {
             return $this->errorResponse('Kelas tidak ditemukan.', 'NOT_FOUND', 404);
         }
 
-        $studentIds = $schoolClass->students->pluck('id')->all();
+        $studentIds = $schoolClass->activeStudents->pluck('id')->all();
         $attendancesByStudent = collect();
         $pointsByStudent = collect();
 
@@ -157,7 +179,7 @@ class TeacherDashboardController extends Controller
 
         $aggregator = app(AttendanceAggregator::class);
 
-        $data = $schoolClass->students->map(function (Student $s) use ($schoolClass, $attendancesByStudent, $pointsByStudent, $aggregator) {
+        $data = $schoolClass->activeStudents->map(function (Student $s) use ($schoolClass, $attendancesByStudent, $pointsByStudent, $aggregator) {
             $program = $this->resolveStudentProgram($s, $schoolClass);
 
             $primaryGuardian = $s->guardians

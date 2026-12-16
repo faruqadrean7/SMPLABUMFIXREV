@@ -32,6 +32,7 @@ import { toast } from '@/components/ui/toast';
 import { MathText } from '@/components/cbt/math-text';
 import { Confetti } from '@/features/portal/mascot/confetti';
 import { Labi } from '@/features/portal/mascot/labi';
+import { apiClient } from '@/lib/api-client';
 
 export default function StudentCbtPlayerPage() {
   const params = useParams();
@@ -69,6 +70,11 @@ export default function StudentCbtPlayerPage() {
   const [showExitConfirmDialog, setShowExitConfirmDialog] = useState<boolean>(false);
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
   const [isFinished, setIsFinished] = useState<boolean>(false);
+
+  // Lapor Masalah Soal (tanpa menghentikan timer)
+  const [reportModalOpen, setReportModalOpen] = useState<boolean>(false);
+  const [reportDescription, setReportDescription] = useState<string>('');
+  const [isReportingIssue, setIsReportingIssue] = useState<boolean>(false);
 
   // Refs for timing, clock skew, intervals
   const serverOffsetMsRef = useRef<number>(0);
@@ -1211,13 +1217,25 @@ export default function StudentCbtPlayerPage() {
                         ? 'Menjodohkan'
                         : currentQ.question_type === 'isian'
                         ? 'Isian Singkat'
+                        : currentQ.question_type === 'upload'
+                        ? 'Upload Jawaban'
+                        : currentQ.question_type === 'gambar'
+                        ? 'Soal Gambar'
                         : 'Uraian / Esai'}
                     </Badge>
                   </div>
 
-                  <span className="text-xs text-slate-500 font-medium">
-                    Bobot Nilai Butir Soal
-                  </span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setReportDescription('');
+                      setReportModalOpen(true);
+                    }}
+                    className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border border-amber-200 bg-amber-50 hover:bg-amber-100 text-[11px] font-bold text-amber-800 transition-colors cursor-pointer"
+                  >
+                    <AlertTriangle className="h-3.5 w-3.5" />
+                    <span>Lapor Masalah Soal</span>
+                  </button>
                 </div>
 
                 {/* Question Stem Text + Math Formula */}
@@ -1256,10 +1274,10 @@ export default function StudentCbtPlayerPage() {
                   </div>
                 )}
 
-                {/* Question Options Renderer (6 Models) */}
+                {/* Question Options Renderer (8 Models) */}
                 <div className="space-y-3 pt-2">
-                  {/* Model 1: Pilihan Ganda Tunggal (PG) */}
-                  {currentQ.question_type === 'pg' && currentQ.options && (
+                  {/* Model 1 & 8: Pilihan Ganda Tunggal (PG) & Soal Gambar */}
+                  {(currentQ.question_type === 'pg' || currentQ.question_type === 'gambar') && currentQ.options && (
                     <div className="space-y-2.5" role="radiogroup" aria-label={`Pilihan jawaban soal nomor ${currentIndex + 1}`}>
                       {currentQ.options.map((opt) => {
                         const isSelected =
@@ -1484,6 +1502,36 @@ export default function StudentCbtPlayerPage() {
                       />
                     </div>
                   )}
+
+                  {/* Model 7: Upload Jawaban (Foto / Dokumen) */}
+                  {currentQ.question_type === 'upload' && (
+                    <div className="space-y-2 pt-2">
+                      <label className="text-xs font-semibold text-slate-700 block">
+                        Unggah Foto Coretan / Lembar Kerja (JPG, PNG, PDF):
+                      </label>
+                      <div className="border-2 border-dashed border-slate-300 rounded-xl p-4 bg-slate-50 space-y-2">
+                        <input
+                          type="file"
+                          accept="image/*,.pdf"
+                          onChange={(e) => {
+                            const f = e.target.files?.[0];
+                            if (!f) return;
+                            handleAnswerChange(currentQ.question_id, {
+                              file_name: f.name,
+                              size_bytes: f.size,
+                              mime_type: f.type,
+                            });
+                          }}
+                          className="text-xs text-slate-700 cursor-pointer"
+                        />
+                        {answers[currentQ.question_id]?.file_name && (
+                          <p className="text-xs font-bold text-emerald-700">
+                            Terpilih: {answers[currentQ.question_id].file_name}
+                          </p>
+                        )}
+                      </div>
+                    </div>
+                  )}
                 </div>
 
                 {/* Action Bar (Ragu-Ragu & Navigasi) */}
@@ -1698,6 +1746,71 @@ export default function StudentCbtPlayerPage() {
                 className="bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold"
               >
                 {isSubmitting ? 'Mengumpulkan...' : 'Ya, Kumpulkan Sekarang'}
+              </Button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Modal Lapor Masalah Soal */}
+      {reportModalOpen && currentQ && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4">
+          <div className="w-full max-w-md rounded-2xl bg-white p-5 shadow-2xl space-y-4">
+            <div className="flex items-center justify-between border-b border-slate-100 pb-2.5">
+              <h3 className="font-bold text-slate-900 text-sm">
+                Laporkan Masalah Soal No. {currentIndex + 1}
+              </h3>
+              <button
+                type="button"
+                onClick={() => setReportModalOpen(false)}
+                className="p-1 rounded-lg text-slate-500 hover:bg-slate-100 cursor-pointer"
+                aria-label="Tutup dialog laporan"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            <p className="text-xs text-slate-600">
+              Laporan akan tercatat pada audit ujian untuk ditinjau guru/pengawas tanpa menghentikan waktu pengerjaan Anda.
+            </p>
+            <Textarea
+              rows={3}
+              value={reportDescription}
+              onChange={(e) => setReportDescription(e.target.value)}
+              placeholder="Contoh: Gambar soal tidak jelas atau pilihan jawaban ganda tidak muncul..."
+              className="text-xs"
+            />
+            <div className="flex items-center justify-end gap-2">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => setReportModalOpen(false)}
+                className="text-xs"
+              >
+                Batal
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                disabled={isReportingIssue || !reportDescription.trim()}
+                onClick={async () => {
+                  setIsReportingIssue(true);
+                  try {
+                    await apiClient.post(
+                      `/exams/${examId}/questions/${currentQ.question_id}/report`,
+                      { description: reportDescription.trim() }
+                    );
+                    toast.success('Laporan kendala soal telah dikirim ke pengawas!', 'Laporan Terkirim');
+                    setReportModalOpen(false);
+                  } catch {
+                    toast.error('Gagal mengirim laporan kendala soal.', 'Gagal');
+                  } finally {
+                    setIsReportingIssue(false);
+                  }
+                }}
+                className="bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold"
+              >
+                {isReportingIssue ? 'Mengirim...' : 'Kirim Laporan'}
               </Button>
             </div>
           </div>

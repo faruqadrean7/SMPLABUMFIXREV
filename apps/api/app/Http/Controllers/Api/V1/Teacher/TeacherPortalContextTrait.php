@@ -49,6 +49,41 @@ trait TeacherPortalContextTrait
     }
 
     /**
+     * Returns all class UUIDs taught or homeroomed by the teacher.
+     *
+     * @return list<string>
+     */
+    protected function getTeacherClassIds(Teacher $teacher): array
+    {
+        return TeachingAssignment::where('teacher_id', $teacher->id)
+            ->pluck('class_id')
+            ->merge(Schedule::where('teacher_id', $teacher->id)->pluck('class_id'))
+            ->merge(SchoolClass::where('homeroom_teacher_id', $teacher->id)->pluck('id'))
+            ->filter()
+            ->unique()
+            ->map(fn ($id) => (string) $id)
+            ->values()
+            ->all();
+    }
+
+    /**
+     * Returns all subject UUIDs assigned to or scheduled for the teacher.
+     *
+     * @return list<string>
+     */
+    protected function getTeacherSubjectIds(Teacher $teacher): array
+    {
+        return TeachingAssignment::where('teacher_id', $teacher->id)
+            ->pluck('subject_id')
+            ->merge(Schedule::where('teacher_id', $teacher->id)->pluck('subject_id'))
+            ->filter()
+            ->unique()
+            ->map(fn ($id) => (string) $id)
+            ->values()
+            ->all();
+    }
+
+    /**
      * Verifies that the teacher is authorized to teach the specified subject (optionally scoped to class).
      */
     protected function verifySubjectAccess(Teacher $teacher, string $subjectId, ?string $classId = null): bool
@@ -88,7 +123,7 @@ trait TeacherPortalContextTrait
             return false;
         }
 
-        $studentClassIds = $student->classes()->pluck('classes.id');
+        $studentClassIds = $student->classes()->wherePivotNull('left_at')->pluck('classes.id');
 
         $isHomeroom = SchoolClass::whereIn('id', $studentClassIds)
             ->where('homeroom_teacher_id', $teacher->id)
@@ -98,7 +133,15 @@ trait TeacherPortalContextTrait
             return true;
         }
 
-        return TeachingAssignment::where('teacher_id', $teacher->id)
+        $hasAssignment = TeachingAssignment::where('teacher_id', $teacher->id)
+            ->whereIn('class_id', $studentClassIds)
+            ->exists();
+
+        if ($hasAssignment) {
+            return true;
+        }
+
+        return Schedule::where('teacher_id', $teacher->id)
             ->whereIn('class_id', $studentClassIds)
             ->exists();
     }

@@ -304,7 +304,7 @@ export default function StudentCBTListPage() {
         </div>
         <div className="pt-2 border-t border-slate-100">
           <Link
-            href="/siswa/nilai"
+            href="/portal/siswa/nilai"
             className="text-xs font-bold text-slate-700 hover:text-blue-900 flex items-center justify-between group transition-colors"
           >
             <span>Ledger Nilai Rapor</span>
@@ -793,6 +793,33 @@ export default function StudentCBTListPage() {
               </div>
             </div>
           </div>
+        </div>
+      </div>
+
+      {/* Bentuk Soal yang Didukung Sistem CBT (8 Tipe Sesuai Prototipe) */}
+      <div className="portal-card p-5 space-y-3">
+        <div>
+          <h3 className="text-sm font-extrabold text-slate-900">Bentuk Soal yang Didukung Sistem CBT</h3>
+          <p className="text-xs text-slate-500 mt-0.5">
+            Timer divalidasi server, jawaban tersimpan otomatis, dan mendukung 8 format evaluasi digital.
+          </p>
+        </div>
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-xs">
+          {[
+            { name: '1. Pilihan Ganda', desc: 'Satu jawaban benar' },
+            { name: '2. PG Kompleks', desc: 'Lebih dari satu jawaban' },
+            { name: '3. Benar / Salah', desc: 'Evaluasi pernyataan' },
+            { name: '4. Isian Singkat', desc: 'Jawaban pendek' },
+            { name: '5. Esai / Uraian', desc: 'Dinilai guru' },
+            { name: '6. Menjodohkan', desc: 'Pasangan konsep' },
+            { name: '7. Upload Jawaban', desc: 'Foto / dokumen' },
+            { name: '8. Soal Gambar', desc: 'Diagram / grafik' },
+          ].map((item) => (
+            <div key={item.name} className="rounded-xl border border-slate-200 bg-slate-50/70 p-3">
+              <div className="font-bold text-slate-900">{item.name}</div>
+              <div className="text-slate-500 mt-0.5">{item.desc}</div>
+            </div>
+          ))}
         </div>
       </div>
 

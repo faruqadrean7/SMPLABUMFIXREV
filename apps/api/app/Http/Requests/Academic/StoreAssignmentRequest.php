@@ -20,6 +20,13 @@ class StoreAssignmentRequest extends BaseApiRequest
             'grade_component_id' => ['required', 'uuid', 'exists:grade_components,id'],
             'file' => ['nullable', 'file', 'mimes:pdf,doc,docx,ppt,pptx,xls,xlsx,zip', 'max:25600'],
             'file_id' => ['nullable', 'uuid', 'exists:files,id'],
+            'allowed_methods' => ['nullable', 'array'],
+            'allowed_methods.*' => ['string', 'in:file,text,link,photo,quiz,project'],
+            'learning_goal' => ['nullable', 'string', 'max:1000'],
+            'rubric' => ['nullable', 'array'],
+            'weight' => ['nullable', 'string', 'max:60'],
+            'allow_resubmit' => ['nullable', 'boolean'],
+            'is_locked' => ['nullable', 'boolean'],
         ];
     }
 

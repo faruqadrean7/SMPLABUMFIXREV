@@ -14,6 +14,7 @@ use App\Http\Controllers\Api\V1\ReportCardController;
 use App\Http\Controllers\Api\V1\ReportDescriptionTemplateController;
 use App\Http\Controllers\Api\V1\ScheduleController;
 use App\Http\Controllers\Api\V1\StaffAttendanceController;
+use App\Http\Controllers\Api\V1\Teacher\TeacherPortalInteractionController;
 use App\Http\Controllers\Api\V1\TeachingMaterialController;
 use App\Http\Controllers\Api\V1\TimeSlotController;
 use Illuminate\Support\Facades\Route;
@@ -41,6 +42,10 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::put('/schedules/{id}', [ScheduleController::class, 'update'])
         ->middleware('permission:academic.schedule.manage');
     Route::delete('/schedules/{id}', [ScheduleController::class, 'destroy'])
+        ->middleware('permission:academic.schedule.manage');
+    Route::get('/schedule-change-requests', [ScheduleController::class, 'scheduleChangeRequests'])
+        ->middleware('permission:academic.schedule.manage');
+    Route::patch('/schedule-change-requests/{id}/decision', [ScheduleController::class, 'decideScheduleChangeRequest'])
         ->middleware('permission:academic.schedule.manage');
 
     // =====================================================================
@@ -127,6 +132,15 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::get('/assignments/{id}/submissions', [AssignmentController::class, 'submissions']);
     Route::post('/assignments/{id}/submissions', [AssignmentController::class, 'submit']);
     Route::patch('/assignments/{assignment_id}/submissions/{submission_id}/grade', [AssignmentController::class, 'grade']);
+
+    // Diskusi Kelas, Moderasi Laporan & Kelas Virtual (Admin Akademik & Guru)
+    Route::get('/discussions', [TeacherPortalInteractionController::class, 'discussions']);
+    Route::post('/discussions/{id}/replies', [TeacherPortalInteractionController::class, 'replyDiscussion']);
+    Route::patch('/discussions/{id}/moderate', [TeacherPortalInteractionController::class, 'moderateDiscussion']);
+    Route::get('/virtual-classes', [TeacherPortalInteractionController::class, 'virtualClasses']);
+    Route::post('/virtual-classes', [TeacherPortalInteractionController::class, 'storeVirtualClass']);
+    Route::patch('/virtual-classes/{id}', [TeacherPortalInteractionController::class, 'updateVirtualClass']);
+    Route::delete('/virtual-classes/{id}', [TeacherPortalInteractionController::class, 'destroyVirtualClass']);
 
     // =====================================================================
     // BE-GRD-01: Komponen & Buku Nilai Bulanan

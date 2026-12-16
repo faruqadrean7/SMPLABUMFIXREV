@@ -59,8 +59,8 @@ class TeacherLeaveController extends Controller
         }
 
         $validated = $request->validate([
-            'leave_type' => 'nullable|string',
-            'leaveType' => 'nullable|string',
+            'leave_type' => 'nullable|string|max:50',
+            'leaveType' => 'nullable|string|max:50',
             'start_date' => 'nullable|date',
             'startDate' => 'nullable|date',
             'end_date' => 'nullable|date',
@@ -73,10 +73,17 @@ class TeacherLeaveController extends Controller
             'sick', 'Sakit' => 'sakit',
             'duty', 'Dispensasi', 'dispen' => 'dispen',
             'annual', 'family', 'Izin', 'izin' => 'izin',
-            default => $rawType,
+            default => strtolower(trim((string) $rawType)),
         };
+        if (! in_array($leaveType, ['sakit', 'izin', 'dispen', 'cuti'], true)) {
+            $leaveType = 'izin';
+        }
         $startDate = $validated['start_date'] ?? ($validated['startDate'] ?? now()->toDateString());
-        $endDate = $validated['end_date'] ?? ($validated['endDate'] ?? now()->toDateString());
+        $endDate = $validated['end_date'] ?? ($validated['endDate'] ?? $startDate);
+
+        if (Carbon::parse($endDate)->lt(Carbon::parse($startDate))) {
+            return $this->errorResponse('Tanggal selesai izin tidak boleh lebih awal dari tanggal mulai.', 'VALIDATION_ERROR', 422);
+        }
 
         $leave = LeaveRequest::create([
             'student_id' => null,
@@ -106,10 +113,24 @@ class TeacherLeaveController extends Controller
             ->whereDate('att_date', $today)
             ->first();
 
-        $workHours = StaffAttendance::where('user_id', $request->user()->id)
+        $presentDaysThisMonth = StaffAttendance::where('user_id', $request->user()->id)
             ->whereMonth('att_date', now()->month)
             ->whereYear('att_date', now()->year)
-            ->count() * 8;
+            ->whereIn('status', ['hadir', 'terlambat', 'present'])
+            ->count();
+
+        $workHours = $presentDaysThisMonth * 8;
+        $workingDaysElapsed = 0;
+        $cursor = now()->startOfMonth();
+        while ($cursor->lte(now())) {
+            if ($cursor->dayOfWeekIso <= 5) {
+                $workingDaysElapsed++;
+            }
+            $cursor->addDay();
+        }
+        $attendancePercentage = $workingDaysElapsed > 0
+            ? min(100.0, round(($presentDaysThisMonth / $workingDaysElapsed) * 100, 1))
+            : ($presentDaysThisMonth > 0 ? 100.0 : 0.0);
 
         return $this->successResponse([
             'todayDate' => $today,
@@ -118,7 +139,7 @@ class TeacherLeaveController extends Controller
             'status' => $record ? ($record->status ?? 'present') : 'not_checked_in',
             'workHoursThisMonth' => $workHours,
             'targetWorkHours' => 160,
-            'attendancePercentage' => 95.0,
+            'attendancePercentage' => $attendancePercentage,
         ]);
     }
 
@@ -141,17 +162,21 @@ class TeacherLeaveController extends Controller
             ->whereDate('att_date', $today)
             ->first();
 
-        if (! $record) {
-            $record = new StaffAttendance([
-                'user_id' => $request->user()->id,
-                'att_date' => $today,
-            ]);
-        }
-
         if ($validated['action'] === 'check_in') {
-            $record->check_in = now();
-            $record->status = 'hadir';
+            if (! $record) {
+                $record = new StaffAttendance([
+                    'user_id' => $request->user()->id,
+                    'att_date' => $today,
+                ]);
+            }
+            if ($record->check_in === null) {
+                $record->check_in = now();
+            }
+            $record->status = $record->status ?: 'hadir';
         } else {
+            if (! $record || $record->check_in === null) {
+                return $this->errorResponse('Anda harus melakukan check-in terlebih dahulu sebelum check-out.', 'CHECK_IN_REQUIRED', 422);
+            }
             $record->check_out = now();
         }
         $record->save();
@@ -159,7 +184,7 @@ class TeacherLeaveController extends Controller
         return $this->successResponse([
             'success' => true,
             'message' => 'Presensi berhasil dicatat.',
-            'timestamp' => now()->format('H:i:s'),
+            'timestamp' => ($validated['action'] === 'check_in' ? $record->check_in : $record->check_out)?->format('H:i:s') ?? now()->format('H:i:s'),
         ]);
     }
 }

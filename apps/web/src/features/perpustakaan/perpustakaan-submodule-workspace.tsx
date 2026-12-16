@@ -9,6 +9,7 @@ import {
   LibraryLiteracyReport,
   LibraryLoanHistoryItem,
   LibraryMemberItem,
+  LibraryStudentLoanRequestItem,
   perpustakaanApi,
 } from '@/features/perpustakaan/perpustakaan-api';
 import { ECOSYSTEM_MODULES } from '@/lib/ecosystem/modules';
@@ -63,6 +64,7 @@ export function PerpustakaanSubmoduleWorkspace({ submoduleSlug }: { submoduleSlu
   const [members, setMembers] = useState<LibraryMemberItem[]>([]);
   const [ebooks, setEbooks] = useState<LibraryEbookItem[]>([]);
   const [loans, setLoans] = useState<LibraryLoanHistoryItem[]>([]);
+  const [loanRequests, setLoanRequests] = useState<LibraryStudentLoanRequestItem[]>([]);
   const [books, setBooks] = useState<LibraryBookOption[]>([]);
   const [borrowers, setBorrowers] = useState<LibraryBorrowersLookup>({ users: [], students: [] });
   const [report, setReport] = useState<LibraryLiteracyReport>({
@@ -171,17 +173,21 @@ export function PerpustakaanSubmoduleWorkspace({ submoduleSlug }: { submoduleSlu
       } else if (submoduleSlug === 'denda-keterlambatan') {
         setLoans(await perpustakaanApi.listLoanHistory({ fines_only: true, search }));
       } else if (submoduleSlug === 'peminjaman-pengembalian') {
-        const [loanRows, bookOpts, borrowerOpts] = await Promise.all([
+        const [loanRows, bookOpts, borrowerOpts, reqRows] = await Promise.all([
           perpustakaanApi.listLoanHistory({
             search,
             status: statusFilter || undefined,
           }),
           perpustakaanApi.listBooks(),
           perpustakaanApi.listBorrowers(),
+          typeof perpustakaanApi.listLoanRequests === 'function'
+            ? perpustakaanApi.listLoanRequests({ search }).catch(() => [])
+            : Promise.resolve([]),
         ]);
         setLoans(loanRows);
         setBooks(bookOpts);
         setBorrowers(borrowerOpts);
+        setLoanRequests(reqRows);
       } else {
         setLoans(
           await perpustakaanApi.listLoanHistory({
@@ -287,6 +293,25 @@ export function PerpustakaanSubmoduleWorkspace({ submoduleSlug }: { submoduleSlu
       await loadData();
     } catch (err: unknown) {
       setError(getApiErrorMessage(err, 'Gagal memproses pelunasan denda.'));
+    }
+  }
+
+  async function handleDecideLoanRequest(
+    reqItem: LibraryStudentLoanRequestItem,
+    decision: 'disetujui' | 'ditolak'
+  ) {
+    setError(null);
+    setNotice(null);
+    try {
+      await perpustakaanApi.decideLoanRequest(reqItem.id, { decision });
+      setNotice(
+        decision === 'disetujui'
+          ? `Ajuan pinjam "${reqItem.book?.title || 'Buku'}" disetujui & peminjaman aktif dicatat.`
+          : `Ajuan pinjam "${reqItem.book?.title || 'Buku'}" ditolak.`
+      );
+      await loadData();
+    } catch (err: unknown) {
+      setError(getApiErrorMessage(err, 'Gagal memproses ajuan pinjam siswa.'));
     }
   }
 
@@ -1142,6 +1167,83 @@ export function PerpustakaanSubmoduleWorkspace({ submoduleSlug }: { submoduleSlu
                 </table>
               </div>
             )}
+          </CardContent>
+        </Card>
+      )}
+
+      {submoduleSlug === 'peminjaman-pengembalian' && loanRequests.length > 0 && (
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-sm font-semibold">
+              Ajuan Pinjam Buku dari Portal Siswa ({loanRequests.filter((r) => r.status === 'menunggu').length} Menunggu)
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-xs">
+                <thead className="bg-slate-50 text-slate-600 uppercase">
+                  <tr>
+                    <th className="px-3 py-2">Siswa</th>
+                    <th className="px-3 py-2">Judul Buku</th>
+                    <th className="px-3 py-2">Catatan</th>
+                    <th className="px-3 py-2">Status</th>
+                    <th className="px-3 py-2 text-right">Aksi</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y">
+                  {loanRequests.map((reqItem) => (
+                    <tr key={reqItem.id}>
+                      <td className="px-3 py-2 font-medium text-slate-900">
+                        {reqItem.student?.full_name || '-'}
+                        {reqItem.student?.nis ? ` (${reqItem.student.nis})` : ''}
+                      </td>
+                      <td className="px-3 py-2">{reqItem.book?.title || '-'}</td>
+                      <td className="px-3 py-2 text-slate-600">{reqItem.notes || '-'}</td>
+                      <td className="px-3 py-2">
+                        <Badge
+                          variant={
+                            reqItem.status === 'disetujui'
+                              ? 'success'
+                              : reqItem.status === 'ditolak'
+                              ? 'danger'
+                              : 'warning'
+                          }
+                        >
+                          {reqItem.status}
+                        </Badge>
+                      </td>
+                      <td className="px-3 py-2 text-right">
+                        {reqItem.status === 'menunggu' && (
+                          <PermissionGate permission={LIBRARY_MANAGE_PERMISSION}>
+                            <div className="inline-flex items-center gap-1.5">
+                              <Button
+                                type="button"
+                                size="sm"
+                                variant="outline"
+                                className="h-7 text-[11px] gap-1 text-emerald-700 border-emerald-200 hover:bg-emerald-50"
+                                onClick={() => void handleDecideLoanRequest(reqItem, 'disetujui')}
+                              >
+                                <CheckCircle2 className="h-3 w-3" />
+                                Setujui
+                              </Button>
+                              <Button
+                                type="button"
+                                size="sm"
+                                variant="ghost"
+                                className="h-7 text-[11px] text-rose-600 hover:text-rose-700"
+                                onClick={() => void handleDecideLoanRequest(reqItem, 'ditolak')}
+                              >
+                                Tolak
+                              </Button>
+                            </div>
+                          </PermissionGate>
+                        )}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           </CardContent>
         </Card>
       )}

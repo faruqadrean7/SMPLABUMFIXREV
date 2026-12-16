@@ -135,6 +135,8 @@ Route::middleware('auth:sanctum')->group(function () {
         ->middleware('throttle:60,1');
     Route::post('/exams/{id}/finish-session', [ExamSessionController::class, 'finish'])
         ->middleware('throttle:60,1');
+    Route::post('/exams/{id}/questions/{questionId}/report', [ExamSessionController::class, 'reportQuestion'])
+        ->middleware('throttle:30,1');
     Route::get('/exams/{id}/review', [ExamSessionController::class, 'review'])
         ->middleware('throttle:30,1');
 
@@ -145,6 +147,8 @@ Route::middleware('auth:sanctum')->group(function () {
     // BE-CBT-06: Monitoring Live Sesi Ujian Pengawas (Real-time Status)
     // =====================================================================
     Route::get('/exams/{id}/monitor', [ExamSessionController::class, 'monitor']);
+    Route::get('/exams/{id}/question-reports', [ExamSessionController::class, 'questionReports']);
+    Route::patch('/exams/question-reports/{reportId}/resolve', [ExamSessionController::class, 'resolveQuestionReport']);
 
     // =====================================================================
     // BE-CBT-12: Heartbeat Sesi & Deteksi Anomali Perangkat/IP

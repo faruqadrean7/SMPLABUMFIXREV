@@ -11,11 +11,20 @@ import {
   UploadCloud, 
   X, 
   Layers,
-  BookmarkCheck
+  BookmarkCheck,
+  Users,
+  Video,
+  CheckCircle2,
 } from 'lucide-react';
 import { lmsApi } from '@/lib/api-client';
 import { MaterialCategory } from '@/types/lms';
 import { useTeacherClasses, useTeacherSubjects } from '@/lib/use-teacher-data';
+import {
+  getApiErrorMessage,
+  useCreateTeacherLearningMaterial,
+  useMaterialAccessProgress,
+  useTeacherLearningMaterials,
+} from '@/features/portal/guru/teacher-lms-portal-api';
 import { toast } from 'sonner';
 
 export default function GuruMateriPage() {
@@ -24,9 +33,23 @@ export default function GuruMateriPage() {
   const [selectedClassFilter, setSelectedClassFilter] = useState('all');
   const [selectedCategoryFilter, setSelectedCategoryFilter] = useState<string>('all');
   const [isModalOpen, setIsModalOpen] = useState(false);
+  const [activeTab, setActiveTab] = useState<'modul' | 'lms'>('modul');
+  const [progressMaterialId, setProgressMaterialId] = useState<string | null>(null);
+  const [isLmsModalOpen, setIsLmsModalOpen] = useState(false);
+  const [lmsTitle, setLmsTitle] = useState('');
+  const [lmsChapter, setLmsChapter] = useState('Bab 1');
+  const [lmsType, setLmsType] = useState('PDF');
+  const [lmsPublishAt, setLmsPublishAt] = useState('');
+  const [lmsVideoUrl, setLmsVideoUrl] = useState('');
+  const [lmsContentBody, setLmsContentBody] = useState('');
+  const [lmsDownloadable, setLmsDownloadable] = useState(true);
+  const [lmsFile, setLmsFile] = useState<File | null>(null);
 
   const { data: teacherClasses = [] } = useTeacherClasses();
   const { data: teacherSubjects = [] } = useTeacherSubjects();
+  const { data: learningMaterials = [], isLoading: isLmsLoading } = useTeacherLearningMaterials();
+  const createLmsMaterial = useCreateTeacherLearningMaterial();
+  const { data: progressData, isLoading: isProgressLoading } = useMaterialAccessProgress(progressMaterialId);
 
   // Form state
   const [title, setTitle] = useState('');
@@ -152,13 +175,46 @@ export default function GuruMateriPage() {
           </p>
         </div>
 
-        <button
-          onClick={() => setIsModalOpen(true)}
-          className="inline-flex items-center justify-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-teal-800 text-white text-xs font-black hover:bg-teal-900 transition-all shadow-xs cursor-pointer shrink-0"
-        >
-          <Plus className="w-4 h-4" />
-          <span>+ Unggah Perangkat Ajar</span>
-        </button>
+        <div className="flex flex-wrap items-center gap-2 shrink-0">
+          <div className="inline-flex rounded-xl bg-slate-100 p-1 border border-slate-200">
+            <button
+              type="button"
+              onClick={() => setActiveTab('modul')}
+              className={`px-3 py-1 rounded-lg text-xs font-bold cursor-pointer ${
+                activeTab === 'modul' ? 'bg-blue-900 text-white shadow-xs' : 'text-slate-600'
+              }`}
+            >
+              Bank Modul Ajar
+            </button>
+            <button
+              type="button"
+              onClick={() => setActiveTab('lms')}
+              className={`px-3 py-1 rounded-lg text-xs font-bold cursor-pointer ${
+                activeTab === 'lms' ? 'bg-blue-900 text-white shadow-xs' : 'text-slate-600'
+              }`}
+            >
+              Materi Kelas LMS ({learningMaterials.length})
+            </button>
+          </div>
+          {activeTab === 'modul' ? (
+            <button
+              onClick={() => setIsModalOpen(true)}
+              className="inline-flex items-center justify-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-teal-800 text-white text-xs font-black hover:bg-teal-900 transition-all shadow-xs cursor-pointer shrink-0"
+            >
+              <Plus className="w-4 h-4" />
+              <span>+ Unggah Perangkat Ajar</span>
+            </button>
+          ) : (
+            <button
+              type="button"
+              onClick={() => setIsLmsModalOpen(true)}
+              className="inline-flex items-center justify-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-blue-900 text-white text-xs font-black hover:bg-blue-950 transition-all shadow-xs cursor-pointer shrink-0"
+            >
+              <Plus className="w-4 h-4" />
+              <span>+ Buat Materi Kelas</span>
+            </button>
+          )}
+        </div>
       </div>
 
       {/* ─── SEARCH & CATEGORY FILTER TABS ─── */}
@@ -210,7 +266,8 @@ export default function GuruMateriPage() {
         </div>
       </div>
 
-      {/* ─── MATERIALS GRID CONTAINER (SCROLLABLE INSIDE VIEWPORT) ─── */}
+      {/* ─── TAB 1: BANK MODUL AJAR ─── */}
+      {activeTab === 'modul' && (
       <div className="flex-1 min-h-0 overflow-y-auto pr-1">
         {isLoading ? (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3.5">
@@ -328,6 +385,218 @@ export default function GuruMateriPage() {
         </div>
       )}
       </div>
+      )}
+
+      {/* ─── TAB 2: MATERI KELAS TERSTRUKTUR (LMS) ─── */}
+      {activeTab === 'lms' && (
+        <div className="flex-1 min-h-0 overflow-y-auto pr-1 space-y-3">
+          {isLmsLoading ? (
+            <div className="bg-white border border-slate-200 rounded-xl p-8 text-center text-xs text-slate-500">
+              Memuat materi kelas LMS...
+            </div>
+          ) : learningMaterials.length === 0 ? (
+            <div className="bg-white border border-slate-200 rounded-2xl p-10 text-center space-y-3">
+              <Layers className="w-10 h-10 text-blue-800 mx-auto" />
+              <p className="text-sm font-bold text-slate-900">Belum ada materi terstruktur per bab di kelas ampuan Anda.</p>
+              <p className="text-xs text-slate-500 max-w-md mx-auto">
+                Materi yang dibuat di sini otomatis tampil berurutan per bab di Portal Siswa (menu Pembelajaran Saya).
+              </p>
+              <button
+                type="button"
+                onClick={() => setIsLmsModalOpen(true)}
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-blue-900 text-white text-xs font-bold cursor-pointer"
+              >
+                <Plus className="w-4 h-4" />
+                <span>Buat Materi Kelas Pertama</span>
+              </button>
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3.5">
+              {learningMaterials.map((lm) => (
+                <div key={lm.id} className="bg-white border border-slate-200 rounded-xl p-4 flex flex-col justify-between gap-3 shadow-xs">
+                  <div className="space-y-1.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="px-2 py-0.5 rounded-full text-[10px] font-bold guru-pill-blue">
+                        {lm.chapter_title || 'Bab Umum'} &middot; {lm.material_type}
+                      </span>
+                      <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${lm.status === 'Published' ? 'guru-pill-mint' : 'guru-pill-amber'}`}>
+                        {lm.status}
+                      </span>
+                    </div>
+                    <h3 className="text-sm font-extrabold text-slate-900">{lm.title}</h3>
+                    <p className="text-xs text-slate-600 line-clamp-2">{lm.description || '-'}</p>
+                    <p className="text-[11px] font-semibold text-slate-500">
+                      Kelas {lm.class_name} &middot; {lm.subject_name}
+                    </p>
+                  </div>
+
+                  <div className="pt-3 border-t border-slate-100 flex items-center justify-between text-xs">
+                    <span className="text-slate-600 font-semibold inline-flex items-center gap-1">
+                      <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
+                      {lm.completed_students_count}/{lm.total_students_count} tuntas
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setProgressMaterialId(lm.id)}
+                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-blue-200 bg-blue-50 hover:bg-blue-100 text-blue-900 text-[11px] font-bold cursor-pointer"
+                    >
+                      <Users className="w-3.5 h-3.5" />
+                      <span>Statistik Akses</span>
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* Modal Buat Materi Kelas LMS */}
+      {isLmsModalOpen && (
+        <div className="fixed inset-0 bg-slate-900/75 z-50 flex items-center justify-center p-4">
+          <form
+            onSubmit={async (e) => {
+              e.preventDefault();
+              if (!lmsTitle.trim() || !classId || !subjectId) {
+                toast.error('Judul, kelas, dan mapel wajib diisi.');
+                return;
+              }
+              const fd = new FormData();
+              fd.append('class_id', classId);
+              fd.append('subject_id', subjectId);
+              fd.append('title', lmsTitle.trim());
+              fd.append('chapter_title', lmsChapter.trim() || 'Bab 1');
+              fd.append('material_type', lmsType);
+              fd.append('downloadable', lmsDownloadable ? '1' : '0');
+              if (lmsPublishAt) fd.append('publish_at', new Date(lmsPublishAt).toISOString());
+              if (lmsVideoUrl.trim()) fd.append('video_url', lmsVideoUrl.trim());
+              if (lmsContentBody.trim()) fd.append('content_body', lmsContentBody.trim());
+              if (lmsFile) fd.append('file', lmsFile);
+
+              try {
+                await createLmsMaterial.mutateAsync(fd);
+                toast.success('Materi kelas LMS berhasil diterbitkan ke Portal Siswa!');
+                setIsLmsModalOpen(false);
+                setLmsTitle('');
+                setLmsVideoUrl('');
+                setLmsContentBody('');
+                setLmsFile(null);
+              } catch (err) {
+                toast.error(getApiErrorMessage(err, 'Gagal menerbitkan materi kelas LMS.'));
+              }
+            }}
+            className="bg-white w-full max-w-lg rounded-2xl shadow-2xl border border-slate-200 overflow-hidden"
+          >
+            <div className="px-5 py-3.5 bg-slate-900 text-white flex items-center justify-between">
+              <h3 className="font-extrabold text-sm">Buat Materi Kelas Terstruktur (LMS)</h3>
+              <button type="button" onClick={() => setIsLmsModalOpen(false)} className="p-1 text-slate-300 hover:text-white cursor-pointer">
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <div className="p-5 space-y-3 text-xs max-h-[80vh] overflow-y-auto">
+              <div>
+                <label className="font-bold block mb-1">Judul Materi *</label>
+                <input type="text" required value={lmsTitle} onChange={(e) => setLmsTitle(e.target.value)} className="w-full h-9 rounded-lg border border-slate-300 px-3" />
+              </div>
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="font-bold block mb-1">Bab / Topik</label>
+                  <input type="text" value={lmsChapter} onChange={(e) => setLmsChapter(e.target.value)} placeholder="Bab 1: Teks Deskripsi" className="w-full h-9 rounded-lg border border-slate-300 px-3" />
+                </div>
+                <div>
+                  <label className="font-bold block mb-1">Tipe Konten</label>
+                  <select value={lmsType} onChange={(e) => setLmsType(e.target.value)} className="w-full h-9 rounded-lg border border-slate-300 px-2.5">
+                    <option value="PDF">Dokumen PDF</option>
+                    <option value="Video">Video Pembelajaran</option>
+                    <option value="Teks">Artikel / Bacaan</option>
+                    <option value="Slide">Slide Presentasi</option>
+                    <option value="Latihan">Latihan Interaktif</option>
+                  </select>
+                </div>
+              </div>
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="font-bold block mb-1">Kelas *</label>
+                  <select value={classId} onChange={(e) => setClassId(e.target.value)} className="w-full h-9 rounded-lg border border-slate-300 px-2.5">
+                    {teacherClasses.map((c) => <option key={c.id} value={c.id}>Kelas {c.name}</option>)}
+                  </select>
+                </div>
+                <div>
+                  <label className="font-bold block mb-1">Mata Pelajaran *</label>
+                  <select value={subjectId} onChange={(e) => setSubjectId(e.target.value)} className="w-full h-9 rounded-lg border border-slate-300 px-2.5">
+                    {teacherSubjects.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
+                  </select>
+                </div>
+              </div>
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="font-bold block mb-1">Jadwal Terbit (Opsional)</label>
+                  <input type="datetime-local" value={lmsPublishAt} onChange={(e) => setLmsPublishAt(e.target.value)} className="w-full h-9 rounded-lg border border-slate-300 px-2.5" />
+                </div>
+                <div>
+                  <label className="font-bold block mb-1 flex items-center gap-1"><Video className="w-3.5 h-3.5" /> Tautan Video (Opsional)</label>
+                  <input type="url" value={lmsVideoUrl} onChange={(e) => setLmsVideoUrl(e.target.value)} placeholder="https://..." className="w-full h-9 rounded-lg border border-slate-300 px-2.5" />
+                </div>
+              </div>
+              <div>
+                <label className="font-bold block mb-1">Ringkasan / Teks Materi</label>
+                <textarea rows={3} value={lmsContentBody} onChange={(e) => setLmsContentBody(e.target.value)} placeholder="Isi ringkasan bacaan untuk siswa..." className="w-full rounded-lg border border-slate-300 p-2.5" />
+              </div>
+              <div className="flex items-center justify-between gap-2">
+                <label className="inline-flex items-center gap-2 font-semibold cursor-pointer">
+                  <input type="checkbox" checked={lmsDownloadable} onChange={(e) => setLmsDownloadable(e.target.checked)} />
+                  <span>Izinkan siswa mengunduh lampiran</span>
+                </label>
+                <input type="file" accept=".pdf,.doc,.docx,.ppt,.pptx,.zip,.mp4" onChange={(e) => setLmsFile(e.target.files?.[0] ?? null)} className="text-[11px]" />
+              </div>
+            </div>
+            <div className="px-5 py-3 bg-slate-50 border-t border-slate-200 flex justify-end gap-2">
+              <button type="button" onClick={() => setIsLmsModalOpen(false)} className="px-3.5 py-1.5 rounded-lg border border-slate-300 text-xs font-bold cursor-pointer">Batal</button>
+              <button type="submit" disabled={createLmsMaterial.isPending} className="px-4 py-1.5 rounded-lg bg-blue-900 text-white text-xs font-bold cursor-pointer">
+                {createLmsMaterial.isPending ? 'Menyimpan...' : 'Publikasikan Materi'}
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+
+      {/* Modal Statistik Akses & Ketuntasan Siswa */}
+      {progressMaterialId && (
+        <div className="fixed inset-0 bg-slate-900/60 z-50 flex items-center justify-center p-4">
+          <div className="bg-white w-full max-w-lg rounded-2xl shadow-2xl border border-slate-200 p-5 space-y-3">
+            <div className="flex items-center justify-between border-b border-slate-100 pb-2.5">
+              <h3 className="font-extrabold text-sm text-slate-900">
+                Statistik Akses Materi: {progressData?.title || 'Memuat...'}
+              </h3>
+              <button type="button" onClick={() => setProgressMaterialId(null)} className="p-1 text-slate-500 hover:bg-slate-100 rounded-lg cursor-pointer">
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            {isProgressLoading || !progressData ? (
+              <p className="text-xs text-slate-500 py-4 text-center">Memuat progres siswa...</p>
+            ) : (
+              <>
+                <p className="text-xs font-semibold text-slate-600">
+                  Telah menyelesaikan materi: <strong>{progressData.completed_count}</strong> / {progressData.total_students} siswa
+                </p>
+                <div className="max-h-72 overflow-y-auto divide-y divide-slate-100 text-xs">
+                  {progressData.students.map((st) => (
+                    <div key={st.student_id} className="py-2 flex items-center justify-between">
+                      <div>
+                        <span className="font-bold text-slate-900">{st.name}</span>{' '}
+                        <span className="text-slate-500 font-mono">({st.nis})</span>
+                      </div>
+                      <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${st.completed ? 'guru-pill-mint' : 'guru-pill-amber'}`}>
+                        {st.completed ? 'Tuntas' : 'Belum Selesai'}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              </>
+            )}
+          </div>
+        </div>
+      )}
 
       {/* ─── MODAL UNGGAH MODUL AJAR ─── */}
       {isModalOpen && (

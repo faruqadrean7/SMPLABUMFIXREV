@@ -431,6 +431,34 @@ export const cbtApi = {
     return res.data;
   },
 
+  getQuestionReports: async (
+    examId: string
+  ): Promise<
+    ApiResponse<
+      Array<{
+        id: string;
+        exam_id: string;
+        question_id: string;
+        student_id: string;
+        student_name: string;
+        student_nis: string;
+        question_excerpt: string;
+        description: string;
+        status: string;
+        resolved_by?: string | null;
+        created_at?: string | null;
+      }>
+    >
+  > => {
+    const res = await apiClient.get<ApiResponse<any>>(`/exams/${examId}/question-reports`);
+    return res.data;
+  },
+
+  resolveQuestionReport: async (reportId: string): Promise<ApiResponse<any>> => {
+    const res = await apiClient.patch<ApiResponse<any>>(`/exams/question-reports/${reportId}/resolve`);
+    return res.data;
+  },
+
   // =========================================================================
   // 6. Impor Naskah Soal DOCX (BE-CBT-13)
   // =========================================================================

@@ -6,6 +6,7 @@ use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class LearningMaterial extends Model
 {
@@ -16,9 +17,25 @@ class LearningMaterial extends Model
         'subject_id',
         'teacher_id',
         'title',
+        'chapter_title',
         'description',
+        'material_type',
+        'content_meta',
+        'publish_at',
+        'downloadable',
+        'sort_order',
         'file_id',
     ];
+
+    protected function casts(): array
+    {
+        return [
+            'content_meta' => 'array',
+            'publish_at' => 'datetime',
+            'downloadable' => 'boolean',
+            'sort_order' => 'integer',
+        ];
+    }
 
     public function class(): BelongsTo
     {
@@ -38,5 +55,10 @@ class LearningMaterial extends Model
     public function file(): BelongsTo
     {
         return $this->belongsTo(File::class);
+    }
+
+    public function progress(): HasMany
+    {
+        return $this->hasMany(LearningMaterialProgress::class, 'material_id');
     }
 }

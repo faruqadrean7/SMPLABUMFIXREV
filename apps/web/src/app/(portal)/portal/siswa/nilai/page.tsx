@@ -35,6 +35,10 @@ export default function SiswaNilaiPage() {
         expression="study"
       />
 
+      <div className="rounded-xl border border-emerald-200 bg-emerald-50/70 px-4 py-3 text-xs text-emerald-900">
+        <strong>Privasi &amp; Integritas Nilai:</strong> Kamu hanya melihat datamu sendiri tanpa peringkat publik antarsiswa. Nilai resmi rapor tetap dikelola dan divalidasi oleh Modul Akademik.
+      </div>
+
       <div className="flex flex-wrap gap-2">
         {[
           { key: 'nilai' as const, label: 'Nilai Mapel' },
@@ -181,48 +185,85 @@ export default function SiswaNilaiPage() {
             {graded.length === 0 ? (
               <StudentEmpty title="Nilai belum tersedia" hint="Guru belum menginput nilai untuk periode berjalan." />
             ) : (
-              <div className="overflow-x-auto">
-                <table className="w-full text-sm">
-                  <thead>
-                    <tr className="text-left text-xs text-slate-500 border-b border-slate-200">
-                      <th className="py-2 pr-3 font-bold">Mata Pelajaran</th>
-                      <th className="py-2 px-2 font-bold text-center">Nilai Akhir</th>
-                      <th className="py-2 px-2 font-bold text-center">Predikat</th>
-                      <th className="py-2 pl-2 font-bold text-center">Status</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {graded.map((g) => (
-                      <tr key={g.subjectId} className="border-b border-slate-100">
-                        <td className="py-2 pr-3">
-                          <div className="flex items-center gap-2">
-                            <p className="font-semibold">{g.subjectName}</p>
-                            {g.isSpecialProgramSubject && (
-                              <span className="px-1.5 py-0.5 rounded bg-blue-100 text-blue-900 text-[10px] font-extrabold">
-                                Mapel Khusus {g.programTag || 'ICP'}
-                              </span>
-                            )}
-                          </div>
-                          <p className="text-[11px] text-slate-500">
-                            {g.subjectCode} &middot; {g.teacherName}
-                          </p>
-                        </td>
-                        <td className="py-2 px-2 text-center font-bold">{g.finalScore}</td>
-                        <td className="py-2 px-2 text-center">{g.letterGrade}</td>
-                        <td className="py-2 pl-2 text-center">
-                          <span
-                            className={
-                              'px-2 py-0.5 rounded-md text-[11px] font-bold ' +
-                              (g.isPassed ? 'bg-emerald-700 text-white' : 'bg-amber-600 text-white')
-                            }
-                          >
-                            {g.isPassed ? 'Tuntas' : 'Perlu Pendampingan'}
-                          </span>
-                        </td>
+              <div className="space-y-4">
+                <div className="overflow-x-auto">
+                  <table className="w-full text-sm">
+                    <thead>
+                      <tr className="text-left text-xs text-slate-500 border-b border-slate-200">
+                        <th className="py-2 pr-3 font-bold">Mata Pelajaran</th>
+                        <th className="py-2 px-2 font-bold text-center">Nilai Akhir</th>
+                        <th className="py-2 px-2 font-bold text-center">Predikat</th>
+                        <th className="py-2 pl-2 font-bold text-center">Status</th>
                       </tr>
-                    ))}
-                  </tbody>
-                </table>
+                    </thead>
+                    <tbody>
+                      {graded.map((g) => (
+                        <tr key={g.subjectId} className="border-b border-slate-100">
+                          <td className="py-2 pr-3">
+                            <div className="flex items-center gap-2">
+                              <p className="font-semibold">{g.subjectName}</p>
+                              {g.isSpecialProgramSubject && (
+                                <span className="px-1.5 py-0.5 rounded bg-blue-100 text-blue-900 text-[10px] font-extrabold">
+                                  Mapel Khusus {g.programTag || 'ICP'}
+                                </span>
+                              )}
+                            </div>
+                            <p className="text-[11px] text-slate-500">
+                              {g.subjectCode} &middot; {g.teacherName}
+                            </p>
+                          </td>
+                          <td className="py-2 px-2 text-center font-bold">{g.finalScore}</td>
+                          <td className="py-2 px-2 text-center">{g.letterGrade}</td>
+                          <td className="py-2 pl-2 text-center">
+                            <span
+                              className={
+                                'px-2 py-0.5 rounded-md text-[11px] font-bold ' +
+                                (g.isPassed ? 'bg-emerald-700 text-white' : 'bg-amber-600 text-white')
+                              }
+                            >
+                              {g.isPassed ? 'Tuntas' : 'Perlu Pendampingan'}
+                            </span>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+
+                {graded.some((g) => g.componentDetails?.length || g.recommendation) && (
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-3 pt-2">
+                    {graded
+                      .filter((g) => g.componentDetails?.length || g.recommendation)
+                      .map((g) => (
+                        <div key={`detail-${g.subjectId}`} className="rounded-xl border border-slate-200 bg-slate-50/60 p-3.5 space-y-2.5 text-xs">
+                          <div className="flex items-center justify-between gap-2">
+                            <div>
+                              <p className="font-extrabold text-slate-900">{g.subjectName}</p>
+                              <p className="text-[11px] text-slate-500">{g.teacherName}</p>
+                            </div>
+                            <span className="text-base font-black text-indigo-700">{g.finalScore}</span>
+                          </div>
+                          {g.componentDetails && g.componentDetails.length > 0 && (
+                            <div className="space-y-1">
+                              {g.componentDetails.map((c) => (
+                                <div key={c.name} className="flex items-center justify-between bg-white rounded-lg border border-slate-200 px-2.5 py-1.5">
+                                  <span>
+                                    <strong>{c.name}</strong> ({c.weight})
+                                  </span>
+                                  <span className="font-bold text-slate-800">{c.score ?? '—'}</span>
+                                </div>
+                              ))}
+                            </div>
+                          )}
+                          {g.recommendation && (
+                            <div className="rounded-lg bg-sky-50 border border-sky-200 px-2.5 py-2 text-sky-900">
+                              <strong>Rekomendasi Belajar:</strong> {g.recommendation}
+                            </div>
+                          )}
+                        </div>
+                      ))}
+                  </div>
+                )}
               </div>
             )}
           </SectionCard>

@@ -18,7 +18,8 @@ import {
   PlayCircle
 } from 'lucide-react';
 import { StudentScheduleItem } from '@/lib/use-student-data';
-import { useStudentSchedule } from '@/lib/use-student-data';
+import { useStudentDashboard, useStudentSchedule } from '@/lib/use-student-data';
+import { StudentCalendarEvent, useStudentCalendarEvents } from '@/features/student-portal/student-portal-api';
 import { ScheduleListSkeleton } from '@/components/ui/student-skeletons';
 import { EmptyState } from '@/components/ui/empty-state';
 import { StudentError } from '@/features/portal/mascot/student-states';
@@ -34,8 +35,12 @@ export default function StudentJadwalPage() {
   }, []);
   const [scheduleViewMode, setScheduleViewMode] = useState<'timeline' | 'matriks'>('timeline');
   const [selectedDay, setSelectedDay] = useState<'Senin' | 'Selasa' | 'Rabu' | 'Kamis' | 'Jumat'>('Senin');
+  const [calendarCategory, setCalendarCategory] = useState<string>('Semua');
+  const [selectedCalendarEvent, setSelectedCalendarEvent] = useState<StudentCalendarEvent | null>(null);
 
+  const { data: dash } = useStudentDashboard();
   const { data: apiSchedule, isLoading, isError, refetch } = useStudentSchedule();
+  const { data: apiCalendarEvents = [], isLoading: isCalendarLoading } = useStudentCalendarEvents();
 
   const days: Array<'Senin' | 'Selasa' | 'Rabu' | 'Kamis' | 'Jumat'> = [
     'Senin', 
@@ -97,84 +102,14 @@ export default function StudentJadwalPage() {
     };
   };
 
-  // Academic calendar data grouped by month
-  const calendarMonths = [
-    {
-      month: 'Oktober 2026',
-      events: [
-        { 
-          date: '14 - 23 Okt 2026', 
-          title: 'Sumatif Tengah Semester (STS) Gasal', 
-          category: 'Ujian Digital CBT', 
-          badgeColor: 'bg-rose-50 text-rose-800 border-rose-200', 
-          note: 'Pelaksanaan CBT di Lab Komputer 1 & 2. Sesi ujian berstandar SEB.',
-          isUrgent: true
-        },
-        { 
-          date: '28 Okt 2026', 
-          title: 'Peringatan Hari Sumpah Pemuda & Bulan Bahasa', 
-          category: 'Kegiatan Kesiswaan', 
-          badgeColor: 'bg-emerald-50 text-emerald-800 border-emerald-200', 
-          note: 'Upacara bendera dan lomba pidato 3 bahasa di Lapangan Utama.',
-          isUrgent: false
-        }
-      ]
-    },
-    {
-      month: 'November 2026',
-      events: [
-        { 
-          date: '02 - 04 Nov 2026', 
-          title: 'Gladi Bersih & Simulasi Asesmen Nasional (ANBK)', 
-          category: 'Asesmen Nasional', 
-          badgeColor: 'bg-blue-50 text-blue-900 border-blue-200', 
-          note: 'Khusus siswa sampling Kelas VIII & pendampingan tim IT.',
-          isUrgent: false
-        },
-        { 
-          date: '25 Nov 2026', 
-          title: 'Hari Guru Nasional & Gelar Karya P5 "Rekayasa Teknologi"', 
-          category: 'Gelar Karya P5', 
-          badgeColor: 'bg-purple-50 text-purple-900 border-purple-200', 
-          note: 'Pameran prototipe aplikasi web siswa di Aula Utama.',
-          isUrgent: false
-        }
-      ]
-    },
-    {
-      month: 'Desember 2026 - Januari 2027',
-      events: [
-        { 
-          date: '07 - 18 Des 2026', 
-          title: 'Sumatif Akhir Semester (SAS) Gasal', 
-          category: 'Ujian Digital CBT', 
-          badgeColor: 'bg-rose-50 text-rose-800 border-rose-200', 
-          note: 'Ujian digital CBT seluruh mata pelajaran dengan token dinamis.',
-          isUrgent: true
-        },
-        { 
-          date: '23 Des 2026', 
-          title: 'Penyerahan E-Rapor Semester Gasal & Pertemuan Wali Murid', 
-          category: 'E-Rapor Sah Ber-QR', 
-          badgeColor: 'bg-blue-50 text-blue-900 border-blue-200', 
-          note: 'Pengesahan digital dokumen rapor resmi oleh Kepala Sekolah.',
-          isUrgent: false
-        },
-        { 
-          date: '24 Des 2026 - 08 Jan 2027', 
-          title: 'Libur Akhir Semester Gasal T.A. 2026/2027', 
-          category: 'Libur Resmi Sekolah', 
-          badgeColor: 'bg-amber-50 text-amber-800 border-amber-200', 
-          note: 'KBM Semester Genap dimulai serentak pada Senin, 11 Januari 2027.',
-          isUrgent: false
-        }
-      ]
-    }
-  ];
+  const calendarCategories = ['Semua', 'Tugas', 'Ujian', 'Praktik', 'Ekskul', 'Kegiatan', 'Libur'];
+  const filteredCalendarEvents = apiCalendarEvents.filter(
+    (e) => calendarCategory === 'Semua' || e.category.toLowerCase().includes(calendarCategory.toLowerCase())
+  );
 
   return (
     <div className="flex flex-col gap-3 max-w-full xl:h-[calc(100vh-112px)] xl:overflow-hidden text-slate-900 font-sans">
-      {/* ─── 1. HEADER CARD (COMPACT PROFILE/TITLE BAR IDENTICAL TO DASHBOARD) ─── */}
+      {/* ─── 1. HEADER CARD ─── */}
       <div className="bg-white border border-slate-200/90 rounded-xl p-3 px-4 shadow-xs shrink-0 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div className="flex items-center gap-3">
           <div className="w-10 h-10 rounded-xl bg-blue-50 text-blue-900 border border-blue-200 flex items-center justify-center shrink-0">
@@ -183,17 +118,14 @@ export default function StudentJadwalPage() {
           <div>
             <div className="flex items-center gap-2">
               <h1 className="text-base sm:text-lg font-extrabold text-slate-900 tracking-tight">
-                Jadwal Pelajaran & Kalender Akademik
+                Jadwal Pelajaran &amp; Kalender Akademik
               </h1>
-              <span className="px-2 py-0.5 rounded-md text-[11px] font-bold bg-blue-900 text-white shadow-2xs font-mono">
-                Kelas IX-A
-              </span>
-              <span className="text-xs text-slate-500 font-semibold hidden md:inline">
-                • T.A. 2026/2027 Ganjil
+              <span className="px-2 py-0.5 rounded-md text-[11px] font-bold bg-indigo-600 text-white shadow-2xs font-mono">
+                {dash?.className || 'Kelas Aktif'}
               </span>
             </div>
             <p className="text-xs text-slate-500 font-normal mt-0.5">
-              Wali Kelas: <strong className="text-slate-800 font-semibold">Dra. Siti Rahayu, M.Pd.</strong> • SMP Labschool Universitas Negeri Malang
+              Jadwal diambil otomatis dari Modul Akademik (Read-only &middot; SMP Laboratorium UM)
             </p>
           </div>
         </div>
@@ -824,67 +756,91 @@ export default function StudentJadwalPage() {
       {/* ─── TAB 2: KALENDER AKADEMIK RESMI ─── */}
       {activeMainTab === 'kalender' && (
         <div className="flex-1 min-h-0 bg-white border border-slate-200/90 rounded-xl p-3.5 sm:p-4 shadow-xs flex flex-col overflow-hidden">
-          <div className="shrink-0 flex items-center justify-between pb-3 border-b border-slate-100">
+          <div className="shrink-0 flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3 border-b border-slate-100">
             <div>
               <h3 className="font-extrabold text-sm sm:text-base text-slate-900">
-                Agenda Kalender Pendidikan Semester Gasal 2026/2027
+                Kalender Pendidikan &amp; Agenda Akademik
               </h3>
               <p className="text-xs text-slate-500 font-normal mt-0.5">
-                SMP Labschool Universitas Negeri Malang • Jadwal Asesmen & Libur Resmi
+                Overlay tugas, ujian CBT, kegiatan sekolah, dan jadwal libur resmi
               </p>
             </div>
-            <span className="px-2.5 py-1 rounded-md text-xs font-bold bg-blue-50 text-blue-900 border border-blue-200 shadow-2xs">
-              Kalender Resmi
-            </span>
+            <div className="flex flex-wrap gap-1.5">
+              {calendarCategories.map((cat) => (
+                <button
+                  key={cat}
+                  type="button"
+                  onClick={() => setCalendarCategory(cat)}
+                  className={`px-2.5 py-1 rounded-full text-[11px] font-bold border transition-colors cursor-pointer ${
+                    calendarCategory === cat
+                      ? 'bg-indigo-600 text-white border-indigo-600'
+                      : 'bg-white text-slate-600 border-slate-200 hover:border-indigo-300'
+                  }`}
+                >
+                  {cat}
+                </button>
+              ))}
+            </div>
           </div>
 
-          {/* Grouped by Months with Internal Scroll */}
-          <div className="flex-1 min-h-0 overflow-y-auto pt-3 pr-1 space-y-4">
-            {calendarMonths.map((group, gIdx) => (
-              <div key={gIdx} className="space-y-2.5">
-                <div className="flex items-center gap-2">
-                  <span className="w-2 h-2 rounded-full bg-blue-900"></span>
-                  <h4 className="text-xs font-extrabold uppercase tracking-wider text-slate-800">
-                    {group.month}
-                  </h4>
-                </div>
-
-                <div className="space-y-2">
-                  {group.events.map((evt, idx) => (
-                    <div
-                      key={`${evt.date}-${evt.title}-${idx}`}
-                      className={`p-3 px-3.5 rounded-xl border transition-all flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-2xs ${
-                        evt.isUrgent 
-                          ? 'bg-rose-50/40 border-rose-200' 
-                          : 'bg-slate-50/60 border-slate-200/90 hover:bg-white hover:border-slate-300'
-                      }`}
-                    >
-                      <div className="flex items-start gap-2.5 min-w-0">
-                        <div className={`w-8 h-8 rounded-lg border flex items-center justify-center shrink-0 font-bold shadow-2xs ${
-                          evt.isUrgent ? 'bg-rose-100 text-rose-800 border-rose-300' : 'bg-blue-50 text-blue-900 border-blue-200'
-                        }`}>
-                          <CalendarIcon className="w-4 h-4" />
-                        </div>
-                        <div className="min-w-0">
-                          <div className="flex items-center gap-2">
-                            <span className={`px-2 py-0.2 rounded text-[10px] font-bold border uppercase tracking-wider ${evt.badgeColor}`}>
-                              {evt.category}
-                            </span>
-                            <span className="text-xs font-semibold text-slate-400">{evt.date}</span>
-                          </div>
-                          <h4 className="font-bold text-xs sm:text-sm text-slate-900 mt-0.5 truncate">{evt.title}</h4>
-                          <p className="text-[11px] text-slate-500 font-normal">{evt.note}</p>
-                        </div>
-                      </div>
-
-                      <span className="text-xs font-mono font-bold text-slate-700 px-2.5 py-1 bg-white rounded-lg border border-slate-200 self-start sm:self-auto shrink-0 shadow-2xs">
-                        {evt.date}
-                      </span>
+          <div className="flex-1 min-h-0 overflow-y-auto pt-3 pr-1 space-y-2.5">
+            {isCalendarLoading ? (
+              <ScheduleListSkeleton />
+            ) : filteredCalendarEvents.length === 0 ? (
+              <EmptyState
+                icon={CalendarIcon}
+                title="Belum ada agenda pada kategori ini"
+                description="Agenda tugas, ujian, dan kegiatan sekolah akan muncul otomatis di sini."
+              />
+            ) : (
+              filteredCalendarEvents.map((evt) => (
+                <button
+                  key={evt.id}
+                  type="button"
+                  onClick={() => setSelectedCalendarEvent(evt)}
+                  className="w-full text-left p-3.5 rounded-xl border border-slate-200 bg-slate-50/60 hover:bg-white hover:border-indigo-300 transition-all flex flex-col sm:flex-row sm:items-center justify-between gap-3 cursor-pointer"
+                >
+                  <div className="flex items-start gap-2.5 min-w-0">
+                    <div className="w-8 h-8 rounded-lg border bg-indigo-50 text-indigo-700 border-indigo-200 flex items-center justify-center shrink-0">
+                      <CalendarIcon className="w-4 h-4" />
                     </div>
-                  ))}
-                </div>
-              </div>
-            ))}
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-2">
+                        <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-sky-50 text-sky-800 border border-sky-200">
+                          {evt.category}
+                        </span>
+                        <span className="text-xs font-semibold text-slate-500">{evt.date}</span>
+                      </div>
+                      <h4 className="font-bold text-xs sm:text-sm text-slate-900 mt-0.5 truncate">{evt.title}</h4>
+                      <p className="text-[11px] text-slate-500 line-clamp-1">{evt.detail}</p>
+                    </div>
+                  </div>
+                  <span className="text-xs font-bold text-indigo-700 shrink-0">Detail &rarr;</span>
+                </button>
+              ))
+            )}
+          </div>
+        </div>
+      )}
+
+      {selectedCalendarEvent && (
+        <div className="fixed inset-0 z-50 bg-slate-900/50 flex items-center justify-center p-4">
+          <div className="bg-white rounded-2xl border border-slate-200 max-w-md w-full p-5 space-y-3 shadow-2xl">
+            <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-indigo-50 text-indigo-700 border border-indigo-200">
+              {selectedCalendarEvent.category}
+            </span>
+            <h3 className="text-base font-extrabold text-slate-900">{selectedCalendarEvent.title}</h3>
+            <p className="text-xs text-slate-500"><strong>Tanggal:</strong> {selectedCalendarEvent.date}</p>
+            <p className="text-xs sm:text-sm text-slate-700 leading-relaxed">{selectedCalendarEvent.detail}</p>
+            <div className="text-right pt-2">
+              <button
+                type="button"
+                onClick={() => setSelectedCalendarEvent(null)}
+                className="px-4 py-2 rounded-xl bg-indigo-600 text-white text-xs font-bold cursor-pointer"
+              >
+                Tutup
+              </button>
+            </div>
           </div>
         </div>
       )}

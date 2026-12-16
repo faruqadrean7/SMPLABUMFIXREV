@@ -51,6 +51,10 @@ export default function GuruTugasPage() {
   const [maxScore, setMaxScore] = useState(100);
   const [allowLate, setAllowLate] = useState(true);
   const [lockAfterDue, setLockAfterDue] = useState(false);
+  const [allowedMethods, setAllowedMethods] = useState<string[]>(['file', 'text', 'link']);
+  const [learningGoal, setLearningGoal] = useState('');
+  const [taskWeight, setTaskWeight] = useState('10%');
+  const [allowResubmit, setAllowResubmit] = useState(true);
   const [description, setDescription] = useState('');
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
 
@@ -149,8 +153,8 @@ export default function GuruTugasPage() {
         a.subject?.name || a.subjectName || '-',
         `"${a.grade_component_name || '-'}"`,
         a.due_at,
-        a.submissions_count || 0,
-        a.total_students || 0,
+        a.submittedCount ?? a.submissions_count ?? 0,
+        a.totalStudents ?? a.total_students ?? 0,
         a.is_locked ? 'Terkunci' : 'Aktif'
       ])
     ];
@@ -181,8 +185,6 @@ export default function GuruTugasPage() {
     onSuccess: (newAsg) => {
       newAsg.grade_component_name =
         gradeComponents.find((c) => c.id === gradeComponentId)?.name ?? '';
-      newAsg.allow_late = allowLate;
-      newAsg.is_locked = lockAfterDue;
       queryClient.invalidateQueries({ queryKey: ['assignments'] });
       toast.success(
         gradeComponentId
@@ -212,7 +214,20 @@ export default function GuruTugasPage() {
       toast.error('Komponen nilai wajib dipilih agar nilai tugas masuk ke Buku Nilai.');
       return;
     }
-    createMutation.mutate({
+    const payload: {
+      class_id: string;
+      subject_id: string;
+      title: string;
+      description: string;
+      due_at: string;
+      max_score: number;
+      grade_component_id: string;
+      allowed_methods?: string[];
+      learning_goal?: string;
+      weight?: string;
+      allow_resubmit?: boolean;
+      file?: File;
+    } = {
       class_id: classId,
       subject_id: subjectId,
       title,
@@ -220,8 +235,13 @@ export default function GuruTugasPage() {
       due_at: new Date(dueDate).toISOString(),
       max_score: Number(maxScore) || 0,
       grade_component_id: gradeComponentId,
+      allowed_methods: allowedMethods.length > 0 ? allowedMethods : ['file'],
+      learning_goal: learningGoal.trim() || undefined,
+      weight: taskWeight.trim() || undefined,
+      allow_resubmit: allowResubmit,
       file: selectedFile || undefined,
-    });
+    };
+    createMutation.mutate(payload);
   };
 
   // Filtered list
@@ -240,10 +260,13 @@ export default function GuruTugasPage() {
 
   // Calculations for stats
   const totalActive = assignments.filter(a => new Date(a.due_at).getTime() >= Date.now() && !a.is_locked).length;
-  const totalSubmissions = assignments.reduce((acc, curr) => acc + (curr.submissions_count || 0), 0);
-  const totalExpected = assignments.reduce((acc, curr) => acc + (curr.total_students || 0), 0);
+  const totalSubmissions = assignments.reduce((acc, curr) => acc + (curr.submittedCount ?? curr.submissions_count ?? 0), 0);
+  const totalExpected = assignments.reduce((acc, curr) => acc + (curr.totalStudents ?? curr.total_students ?? 0), 0);
   const complianceRate = totalExpected > 0 ? Math.round((totalSubmissions / totalExpected) * 100) : 0;
-  const needsGrading = assignments.reduce((acc, curr) => acc + Math.max(0, (curr.submissions_count || 0) - (curr.reviewed_count || 0)), 0);
+  const needsGrading = assignments.reduce(
+    (acc, curr) => acc + Math.max(0, (curr.submittedCount ?? curr.submissions_count ?? 0) - (curr.gradedCount ?? curr.reviewed_count ?? 0)),
+    0
+  );
 
   return (
     <div className="flex flex-col gap-3 max-w-full xl:h-[calc(100vh-112px)] xl:overflow-hidden text-slate-900">
@@ -482,10 +505,10 @@ export default function GuruTugasPage() {
                 {filteredAssignments.map((assignment) => {
                   const dueDateObj = new Date(assignment.due_at);
                   const isPastDue = dueDateObj.getTime() < Date.now();
-                  const collected = assignment.submissions_count || 0;
-                  const total = assignment.total_students || 0;
+                  const collected = assignment.submittedCount ?? assignment.submissions_count ?? 0;
+                  const total = assignment.totalStudents ?? assignment.total_students ?? 0;
                   const percent = total > 0 ? Math.round((collected / total) * 100) : 0;
-                  const unreviewed = collected - (assignment.reviewed_count || 0);
+                  const unreviewed = collected - (assignment.gradedCount ?? assignment.reviewed_count ?? 0);
 
                   return (
                     <tr key={assignment.id} className="hover:bg-slate-50 transition-colors">
@@ -497,7 +520,7 @@ export default function GuruTugasPage() {
                           </div>
                           <div>
                             <Link
-                              href={`/guru/tugas/${assignment.id}/penilaian`}
+                              href={`/portal/guru/tugas/${assignment.id}/penilaian`}
                               className="font-bold text-slate-900 hover:text-blue-900 transition-colors line-clamp-1 hover:underline text-sm"
                             >
                               {assignment.title}
@@ -650,7 +673,7 @@ export default function GuruTugasPage() {
 
                           {/* Meja Penilaian Button */}
                           <Link
-                            href={`/guru/tugas/${assignment.id}/penilaian`}
+                            href={`/portal/guru/tugas/${assignment.id}/penilaian`}
                             className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold bg-blue-900 text-white hover:bg-blue-950 transition-colors shadow-xs"
                           >
                             <span>Meja Penilaian</span>
@@ -825,6 +848,70 @@ export default function GuruTugasPage() {
                   />
                   <span>Kunci pengumpulan otomatis tepat pada batas waktu tenggat</span>
                 </label>
+
+                <label className="flex items-center gap-2.5 cursor-pointer text-xs font-semibold text-slate-800">
+                  <input
+                    type="checkbox"
+                    checked={allowResubmit}
+                    onChange={(e) => setAllowResubmit(e.target.checked)}
+                    className="w-4 h-4 rounded border-slate-300 text-blue-900 focus:ring-blue-900"
+                  />
+                  <span>Izinkan pengumpulan ulang (riwayat versi tersimpan permanen)</span>
+                </label>
+
+                <div className="pt-1.5 border-t border-slate-200 space-y-1.5">
+                  <span className="text-[11px] font-bold text-slate-700 block">Metode Pengumpulan Diizinkan di Portal Siswa</span>
+                  <div className="flex flex-wrap gap-2">
+                    {[
+                      { id: 'file', label: 'File' },
+                      { id: 'text', label: 'Teks Langsung' },
+                      { id: 'link', label: 'Tautan URL' },
+                      { id: 'photo', label: 'Foto' },
+                      { id: 'quiz', label: 'Kuis Singkat' },
+                      { id: 'project', label: 'Multi-File Proyek' },
+                    ].map((m) => (
+                      <label key={m.id} className="inline-flex items-center gap-1.5 text-[11px] font-semibold bg-white border border-slate-200 px-2.5 py-1 rounded-lg cursor-pointer">
+                        <input
+                          type="checkbox"
+                          checked={allowedMethods.includes(m.id)}
+                          onChange={() =>
+                            setAllowedMethods((prev) =>
+                              prev.includes(m.id) ? prev.filter((x) => x !== m.id) : [...prev, m.id]
+                            )
+                          }
+                        />
+                        <span>{m.label}</span>
+                      </label>
+                    ))}
+                  </div>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div className="sm:col-span-2">
+                  <label className="block text-xs font-extrabold text-slate-900 uppercase tracking-wider mb-1">
+                    Tujuan Pembelajaran (Opsional)
+                  </label>
+                  <input
+                    type="text"
+                    value={learningGoal}
+                    onChange={(e) => setLearningGoal(e.target.value)}
+                    placeholder="Contoh: Siswa mampu memecahkan soal..."
+                    className="w-full px-3 py-2 text-xs bg-white border border-slate-300 rounded-lg"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-extrabold text-slate-900 uppercase tracking-wider mb-1">
+                    Bobot Label
+                  </label>
+                  <input
+                    type="text"
+                    value={taskWeight}
+                    onChange={(e) => setTaskWeight(e.target.value)}
+                    placeholder="10%"
+                    className="w-full px-3 py-2 text-xs bg-white border border-slate-300 rounded-lg"
+                  />
+                </div>
               </div>
 
               {/* Instructions */}

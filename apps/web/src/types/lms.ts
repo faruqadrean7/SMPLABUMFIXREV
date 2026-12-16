@@ -78,6 +78,9 @@ export interface Assignment {
   submissions_count?: number;
   total_students?: number;
   reviewed_count?: number;
+  submittedCount?: number;
+  totalStudents?: number;
+  gradedCount?: number;
   class?: AcademicClass;
   className?: string;
   class_name?: string;
@@ -94,6 +97,17 @@ export interface AssignmentSubmission {
   student_id: string;
   file_id?: string;
   submission_url?: string;
+  submission_method?: string;
+  text_answer?: string | null;
+  quiz_answer?: string | null;
+  versions?: Array<{
+    id: string;
+    version: number;
+    receipt_code: string;
+    method: string;
+    summary: string;
+    submitted_at?: string | null;
+  }>;
   notes?: string;
   submitted_at: string;
   is_late: boolean;

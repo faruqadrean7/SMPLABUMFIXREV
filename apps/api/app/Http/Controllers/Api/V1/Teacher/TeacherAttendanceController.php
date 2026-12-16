@@ -169,7 +169,7 @@ class TeacherAttendanceController extends Controller
             return $this->errorResponse('Akses ditolak: Profil guru tidak ditemukan.', 'FORBIDDEN', 403);
         }
 
-        $query = Journal::with(['schedule.class', 'schedule.subject', 'attendances.student'])
+        $query = Journal::with(['schedule.class', 'schedule.subject', 'schedule.timeSlot', 'attendances.student'])
             ->where('teacher_id', $teacher->id);
 
         if ($request->filled('class_id') && Str::isUuid($request->input('class_id'))) {
@@ -203,7 +203,9 @@ class TeacherAttendanceController extends Controller
                 'meeting_number' => $totalCount - $index,
                 'date' => $j->session_date?->format('Y-m-d') ?? (string) $j->session_date,
                 'session_date' => $j->session_date?->format('Y-m-d') ?? (string) $j->session_date,
-                'timeSlot' => '07:00 - 08:20',
+                'timeSlot' => ($j->schedule?->timeSlot?->start_time && $j->schedule?->timeSlot?->end_time)
+                    ? substr($j->schedule->timeSlot->start_time, 0, 5).' - '.substr($j->schedule->timeSlot->end_time, 0, 5)
+                    : '07:00 - 08:20',
                 'lessonTopic' => $j->topic ?? '',
                 'topic' => $j->topic ?? '',
                 'method' => $j->method ?? 'Tatap Muka',
@@ -409,7 +411,7 @@ class TeacherAttendanceController extends Controller
     /**
      * Hitung rekap presensi dari koleksi Attendance.
      *
-     * @param  iterable<\App\Models\Attendance>  $attendances
+     * @param  iterable<Attendance>  $attendances
      * @return array<string, int>
      */
     private function summarizeAttendances($attendances): array
@@ -439,7 +441,7 @@ class TeacherAttendanceController extends Controller
     /**
      * Daftar siswa yang tidak hadir (untuk tampilan riwayat).
      *
-     * @param  iterable<\App\Models\Attendance>  $attendances
+     * @param  iterable<Attendance>  $attendances
      * @return array<int, array<string, mixed>>
      */
     private function extractAbsentees($attendances): array

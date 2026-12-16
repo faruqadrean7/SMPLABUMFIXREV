@@ -35,6 +35,9 @@ export default function SpeedGraderPage() {
   const [zoomLevel, setZoomLevel] = useState(100);
   // Periode buku nilai tujuan (dipilih guru, default periode aktif)
   const [selectedPeriodId, setSelectedPeriodId] = useState<string>('');
+  const [gradingMode, setGradingMode] = useState<'individual' | 'bulk'>('individual');
+  const [bulkScores, setBulkScores] = useState<Record<string, { score: string; feedback: string }>>({});
+  const [isBulkSaving, setIsBulkSaving] = useState(false);
 
   // Fetch Assignment Detail
   const { data: assignment } = useQuery({
@@ -195,7 +198,28 @@ export default function SpeedGraderPage() {
         </div>
 
         {/* Action Controls & Student Navigator */}
-        <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center gap-2 sm:gap-3">
+          <div className="inline-flex rounded-lg bg-slate-100 p-0.5 border border-slate-300">
+            <button
+              type="button"
+              onClick={() => setGradingMode('individual')}
+              className={`px-2.5 py-1 rounded-md text-xs font-bold cursor-pointer ${
+                gradingMode === 'individual' ? 'bg-blue-900 text-white' : 'text-slate-600'
+              }`}
+            >
+              Individual
+            </button>
+            <button
+              type="button"
+              onClick={() => setGradingMode('bulk')}
+              className={`px-2.5 py-1 rounded-md text-xs font-bold cursor-pointer ${
+                gradingMode === 'bulk' ? 'bg-blue-900 text-white' : 'text-slate-600'
+              }`}
+            >
+              Penilaian Massal
+            </button>
+          </div>
+
           {/* Sync to Gradebook (BE-GRD-01) */}
           <button
             onClick={handleSyncToGradebook}
@@ -242,7 +266,135 @@ export default function SpeedGraderPage() {
         </div>
       </div>
 
+      {/* ─── BULK GRADING TABLE VIEW ─── */}
+      {gradingMode === 'bulk' && (
+        <div className="flex-1 overflow-auto p-4 sm:p-6 bg-slate-100">
+          <div className="max-w-5xl mx-auto bg-white rounded-xl border border-slate-200 shadow-xs p-5 space-y-4">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-200 pb-3">
+              <div>
+                <h2 className="text-sm font-black text-slate-900">
+                  Penilaian Massal ({submissions.length} Pengumpulan · Skor 0 - {assignment?.max_score ?? 100})
+                </h2>
+                <p className="text-xs text-slate-500">
+                  Seluruh nilai yang disimpan otomatis masuk ke komponen nilai tugas dalam satu transaksi.
+                </p>
+              </div>
+              <button
+                type="button"
+                disabled={isBulkSaving || !assignment?.grade_component_id}
+                onClick={async () => {
+                  const maxAllowed = assignment?.max_score ?? 100;
+                  const rows = submissions
+                    .map((sub) => {
+                      const entry = bulkScores[sub.id];
+                      const raw = entry?.score ?? (sub.score !== null && sub.score !== undefined ? String(sub.score) : '');
+                      if (raw === '') return null;
+                      const num = Number(raw);
+                      if (Number.isNaN(num) || num < 0 || num > maxAllowed) return 'invalid';
+                      return {
+                        submission_id: sub.id,
+                        score: num,
+                        feedback: entry?.feedback ?? sub.feedback ?? '',
+                      };
+                    })
+                    .filter(Boolean);
+
+                  if (rows.includes('invalid')) {
+                    toast.error(`Pastikan semua skor berada antara 0 sampai ${maxAllowed}.`);
+                    return;
+                  }
+                  const validRows = rows.filter((r): r is { submission_id: string; score: number; feedback: string } => typeof r === 'object');
+                  if (validRows.length === 0) {
+                    toast.error('Isi minimal satu skor siswa sebelum menyimpan.');
+                    return;
+                  }
+                  setIsBulkSaving(true);
+                  try {
+                    const { apiClient } = await import('@/lib/api-client');
+                    await apiClient.post(`/me/teacher/assignments/${assignmentId}/bulk-grade`, {
+                      grades: validRows,
+                      period_id: selectedPeriodId || undefined,
+                    });
+                    queryClient.invalidateQueries({ queryKey: ['submissions', assignmentId] });
+                    queryClient.invalidateQueries({ queryKey: ['assignments'] });
+                    toast.success(`${validRows.length} nilai siswa berhasil disimpan serentak!`);
+                  } catch {
+                    toast.error('Gagal menyimpan penilaian massal.');
+                  } finally {
+                    setIsBulkSaving(false);
+                  }
+                }}
+                className="px-4 py-2 rounded-lg bg-blue-900 hover:bg-blue-950 text-white text-xs font-bold cursor-pointer disabled:opacity-50"
+              >
+                {isBulkSaving ? 'Menyimpan...' : 'Simpan Semua Nilai Massal'}
+              </button>
+            </div>
+
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-xs">
+                <thead className="bg-slate-50 text-slate-600 uppercase">
+                  <tr>
+                    <th className="px-3 py-2">NIS</th>
+                    <th className="px-3 py-2">Nama Siswa</th>
+                    <th className="px-3 py-2">Jawaban / Metode</th>
+                    <th className="px-3 py-2 w-28">Skor</th>
+                    <th className="px-3 py-2">Catatan Feedback</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100">
+                  {submissions.map((sub) => {
+                    const currentVal =
+                      bulkScores[sub.id]?.score ??
+                      (sub.score !== null && sub.score !== undefined ? String(sub.score) : '');
+                    const currentFb = bulkScores[sub.id]?.feedback ?? sub.feedback ?? '';
+                    return (
+                      <tr key={sub.id}>
+                        <td className="px-3 py-2 font-mono">{sub.student.nis}</td>
+                        <td className="px-3 py-2 font-bold text-slate-900">{sub.student.name}</td>
+                        <td className="px-3 py-2 text-slate-600">
+                          {sub.file?.filename || sub.submission_url || (sub.text_answer ? 'Teks Langsung' : sub.quiz_answer ? 'Kuis' : 'Catatan')}
+                        </td>
+                        <td className="px-3 py-2">
+                          <input
+                            type="number"
+                            min={0}
+                            max={assignment?.max_score ?? 100}
+                            value={currentVal}
+                            onChange={(e) =>
+                              setBulkScores((prev) => ({
+                                ...prev,
+                                [sub.id]: { score: e.target.value, feedback: currentFb },
+                              }))
+                            }
+                            className="w-20 h-8 px-2 rounded border border-slate-300 font-mono font-bold text-slate-900"
+                          />
+                        </td>
+                        <td className="px-3 py-2">
+                          <input
+                            type="text"
+                            value={currentFb}
+                            onChange={(e) =>
+                              setBulkScores((prev) => ({
+                                ...prev,
+                                [sub.id]: { score: currentVal, feedback: e.target.value },
+                              }))
+                            }
+                            placeholder="Catatan untuk siswa..."
+                            className="w-full h-8 px-2.5 rounded border border-slate-300 text-xs"
+                          />
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* ─── MAIN TWO-PANE SPEEDGRADER SPLIT VIEW ─── */}
+      {gradingMode === 'individual' && (
       <div className="flex-1 flex overflow-hidden">
         {/* ─── LEFT PANE: DOCUMENT VIEWER CANVAS (65%) ─── */}
         <div className="flex-1 bg-slate-200 flex flex-col border-r border-slate-300 relative overflow-hidden">
@@ -344,9 +496,29 @@ export default function SpeedGraderPage() {
                     {currentSubmission.submission_url}
                   </a>
                 </div>
+              ) : currentSubmission?.text_answer || currentSubmission?.quiz_answer ? (
+                <div className="p-5 rounded-lg border border-indigo-200 bg-indigo-50/60 text-xs space-y-2">
+                  <p className="font-bold text-indigo-950">
+                    Jawaban {currentSubmission.quiz_answer ? 'Kuis Singkat' : 'Teks Langsung'}:
+                  </p>
+                  <div className="rounded-md bg-white border border-indigo-100 p-4 text-sm text-slate-800 whitespace-pre-wrap leading-relaxed">
+                    {currentSubmission.text_answer || currentSubmission.quiz_answer}
+                  </div>
+                </div>
               ) : (
                 <div className="p-8 text-center rounded-lg border border-dashed border-slate-300 bg-slate-50 text-xs text-slate-600">
                   Siswa tidak melampirkan berkas dokumen fisik untuk tugas ini.
+                </div>
+              )}
+
+              {currentSubmission?.versions && currentSubmission.versions.length > 0 && (
+                <div className="mt-4 p-3.5 rounded-lg border border-slate-200 bg-slate-50 text-xs space-y-1.5">
+                  <span className="font-bold text-slate-800 block">Snapshot Versi Pengumpulan:</span>
+                  {currentSubmission.versions.map((v) => (
+                    <div key={v.id} className="text-slate-600">
+                      Versi {v.version} · <code>{v.receipt_code}</code> · {v.method} — <em>{v.summary}</em>
+                    </div>
+                  ))}
                 </div>
               )}
 
@@ -548,6 +720,7 @@ export default function SpeedGraderPage() {
           </form>
         </div>
       </div>
+      )}
 
       {/* ─── BOTTOM STUDENT THUMBNAIL RAIL (SOLID SWITCHER) ─── */}
       <div className="h-14 bg-slate-100 border-t border-slate-300 px-6 flex items-center gap-2 overflow-x-auto shrink-0 shadow-inner">

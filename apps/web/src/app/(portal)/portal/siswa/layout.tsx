@@ -2,18 +2,20 @@
 
 import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { usePathname } from 'next/navigation';
+import { usePathname, useRouter } from 'next/navigation';
 import {
-  School,
   LogOut,
-  Wifi,
   CalendarCheck,
   Menu,
   X,
   LayoutDashboard,
-  Calendar,
+  BookOpen,
   CheckSquare,
-  FileSpreadsheet,
+  MonitorPlay,
+  Search,
+  ShieldAlert,
+  UserCheck,
+  Sparkles,
 } from 'lucide-react';
 import { useAuth } from '@/providers/auth-provider';
 import { RoleGuard } from '@/components/shared/role-guard';
@@ -26,11 +28,17 @@ import { getStudentNavLinks, STUDENT_NAV_SECTIONS } from '@/lib/student-navigati
 import { Labi } from '@/features/portal/mascot/labi';
 import { SchoolLogo } from '@/components/brand/school-logo';
 
-// Tab bawaan tiap halaman, dipakai agar menu bertab tidak semuanya tampak aktif.
 const DEFAULT_TAB: Record<string, string> = {
   '/portal/siswa/jadwal': 'jadwal',
   '/portal/siswa/tugas': 'tugas',
   '/portal/siswa/poin': 'poin',
+};
+
+const PROGRAM_DISPLAY: Record<string, { label: string; pillClass: string }> = {
+  tahfidz: { label: 'Tahfidz', pillClass: 'bg-emerald-50 text-emerald-800 border-emerald-200' },
+  icp: { label: 'ICP · Cambridge', pillClass: 'bg-sky-50 text-sky-800 border-sky-200' },
+  inklusi: { label: 'Inklusi · PPI', pillClass: 'bg-violet-50 text-violet-800 border-violet-200' },
+  reguler: { label: 'Reguler · P5', pillClass: 'bg-indigo-50 text-indigo-800 border-indigo-200' },
 };
 
 function normalizeStudentPath(pathname: string): string {
@@ -41,19 +49,19 @@ function normalizeStudentPath(pathname: string): string {
 
 export default function StudentLayout({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
+  const router = useRouter();
   const normalizedPathname = normalizeStudentPath(pathname);
   const { user, logout } = useAuth();
   const academicYearLabel = useActiveAcademicYearLabel();
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
   const [navSearch, setNavSearch] = useState('');
+  const [globalQuery, setGlobalQuery] = useState('');
   const { data: studentDash } = useStudentDashboard();
 
-  // Drawer mobile: tutup otomatis setiap kali rute berubah
   useEffect(() => {
     setIsSidebarOpen(false);
   }, [pathname]);
 
-  // Kunci scroll body saat drawer terbuka di layar kecil
   useEffect(() => {
     if (typeof document === 'undefined') return;
     document.body.style.overflow = isSidebarOpen ? 'hidden' : '';
@@ -67,7 +75,7 @@ export default function StudentLayout({ children }: { children: React.ReactNode 
     setNavSearch(window.location.search);
   }, [normalizedPathname]);
 
-  // Distraction-free full-screen kiosk mode for active CBT exam session
+  // Mode kiosk bebas distraksi untuk sesi ujian CBT aktif
   const isExamTakingSession =
     (normalizedPathname.startsWith('/portal/siswa/cbt/') && normalizedPathname !== '/portal/siswa/cbt') ||
     (normalizedPathname.startsWith('/portal/siswa/ujian/') && normalizedPathname !== '/portal/siswa/ujian');
@@ -110,6 +118,8 @@ export default function StudentLayout({ children }: { children: React.ReactNode 
         .toUpperCase()
     : 'SW';
 
+  const activeProgramKey = studentDash?.programType || 'reguler';
+  const programMeta = PROGRAM_DISPLAY[activeProgramKey] || PROGRAM_DISPLAY.reguler;
   const navLinks = getStudentNavLinks(studentDash?.programType, studentDash?.programProfile);
   const currentTab = new URLSearchParams(navSearch).get('tab') || DEFAULT_TAB[normalizedPathname] || '';
 
@@ -121,10 +131,12 @@ export default function StudentLayout({ children }: { children: React.ReactNode 
       isActive: normalizedPathname === '/portal/siswa/dashboard',
     },
     {
-      label: 'Jadwal',
-      href: '/portal/siswa/jadwal',
-      icon: Calendar,
-      isActive: normalizedPathname === '/portal/siswa/jadwal' || normalizedPathname.startsWith('/portal/siswa/jadwal/'),
+      label: 'Belajar',
+      href: '/portal/siswa/pembelajaran',
+      icon: BookOpen,
+      isActive:
+        normalizedPathname === '/portal/siswa/pembelajaran' ||
+        normalizedPathname.startsWith('/portal/siswa/pembelajaran/'),
     },
     {
       label: 'Tugas',
@@ -133,12 +145,30 @@ export default function StudentLayout({ children }: { children: React.ReactNode 
       isActive: normalizedPathname === '/portal/siswa/tugas' || normalizedPathname.startsWith('/portal/siswa/tugas/'),
     },
     {
-      label: 'Nilai',
-      href: '/portal/siswa/nilai',
-      icon: FileSpreadsheet,
-      isActive: normalizedPathname === '/portal/siswa/nilai' || normalizedPathname.startsWith('/portal/siswa/nilai/'),
+      label: 'Ujian',
+      href: '/portal/siswa/cbt',
+      icon: MonitorPlay,
+      isActive: normalizedPathname === '/portal/siswa/cbt' || normalizedPathname.startsWith('/portal/siswa/cbt/'),
     },
   ];
+
+  const handleGlobalSearchSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    const q = globalQuery.trim();
+    if (!q) return;
+    const lower = q.toLowerCase();
+    if (lower.includes('tugas') || lower.includes('pr')) {
+      router.push(`/portal/siswa/tugas?q=${encodeURIComponent(q)}`);
+    } else if (lower.includes('buku') || lower.includes('perpus') || lower.includes('ebook')) {
+      router.push(`/portal/siswa/perpustakaan?q=${encodeURIComponent(q)}`);
+    } else if (lower.includes('catatan') || lower.includes('planner')) {
+      router.push(`/portal/siswa/planner-catatan?tab=catatan&q=${encodeURIComponent(q)}`);
+    } else if (lower.includes('ujian') || lower.includes('cbt') || lower.includes('kuis')) {
+      router.push(`/portal/siswa/cbt?q=${encodeURIComponent(q)}`);
+    } else {
+      router.push(`/portal/siswa/pembelajaran?q=${encodeURIComponent(q)}`);
+    }
+  };
 
   return (
     <RoleGuard
@@ -148,93 +178,78 @@ export default function StudentLayout({ children }: { children: React.ReactNode 
       deniedDescription="Halaman ini hanya dapat diakses oleh akun Siswa aktif dan administrator SMP Laboratorium UM."
     >
       <div className="portal-siswa siswa-bg flex min-h-screen text-slate-900 font-sans">
-        {/* ─── OVERLAY DRAWER (mobile) ─── */}
+        {/* Overlay Drawer Mobile */}
         {isSidebarOpen && (
           <div
-            className="fixed inset-0 z-40 bg-slate-900/50 backdrop-blur-sm lg:hidden"
+            className="fixed inset-0 z-40 bg-slate-900/45 backdrop-blur-xs lg:hidden"
             onClick={() => setIsSidebarOpen(false)}
             aria-hidden="true"
           />
         )}
 
-        {/* ─── SIDEBAR ─── */}
+        {/* Sidebar Terang Glassmorphism (Sesuai Prototipe Portal Siswa & LMS) */}
         <aside
-          className={`w-72 max-w-[85vw] border-r border-white/10 bg-gradient-to-b from-[#132347] via-[#172b58] to-[#112042] text-white flex flex-col fixed inset-y-0 left-0 z-50 shadow-2xl transition-transform duration-300 ease-out lg:z-30 lg:translate-x-0 ${
+          className={`w-72 max-w-[85vw] border-r border-slate-200/90 bg-white/95 backdrop-blur-md text-slate-800 flex flex-col fixed inset-y-0 left-0 z-50 shadow-xl lg:shadow-sm transition-transform duration-300 ease-out lg:z-30 lg:translate-x-0 ${
             isSidebarOpen ? 'translate-x-0' : '-translate-x-full'
           }`}
-          aria-label="Menu navigasi siswa"
+          aria-label="Navigasi Portal Siswa"
         >
           {/* Brand Header */}
-          <div className="px-5 py-4 border-b border-white/10 flex items-center gap-3">
-            <SchoolLogo size={40} className="shadow-md" />
+          <div className="px-4 py-3.5 border-b border-slate-200/80 flex items-center gap-3">
+            <SchoolLogo size={40} className="shadow-xs rounded-xl" />
             <div className="min-w-0 flex-1">
-              <h1 className="font-extrabold text-sm text-white tracking-tight leading-tight">LABSCHOOL UM</h1>
-              <p className="text-xs text-sky-300 font-medium truncate">Portal Belajar Siswa</p>
+              <h1 className="font-extrabold text-sm text-slate-900 tracking-tight leading-tight">SMP Lab Malang</h1>
+              <p className="text-[11px] text-slate-500 font-semibold truncate">Portal Siswa · LMS Terpadu</p>
             </div>
             <button
               type="button"
               onClick={() => setIsSidebarOpen(false)}
-              className="lg:hidden p-2 -mr-1 rounded-xl text-white/70 hover:bg-white/10 hover:text-white transition-colors"
+              className="lg:hidden p-2 -mr-1 rounded-xl text-slate-500 hover:bg-slate-100 hover:text-slate-800 transition-colors"
               aria-label="Tutup menu"
             >
               <X className="w-5 h-5" />
             </button>
           </div>
 
-          {/* Profil Siswa Card with Real Avatar */}
-          <div className="mx-4 my-3.5 p-3.5 rounded-2xl border border-white/15 bg-white/10 text-white backdrop-blur-xs space-y-2.5">
+          {/* Kartu Profil Siswa */}
+          <div className="mx-3.5 my-3 p-3 rounded-2xl border border-sky-200/80 bg-gradient-to-br from-sky-50 via-indigo-50/70 to-white space-y-2 shadow-2xs">
             <div className="flex items-center gap-2.5">
               {studentAvatar ? (
                 <img
                   src={studentAvatar}
                   alt={studentName}
-                  className="w-10 h-10 rounded-xl object-cover border border-white/25 shrink-0 shadow-sm"
+                  className="w-10 h-10 rounded-full object-cover border border-indigo-200 shrink-0 shadow-2xs"
                 />
               ) : (
-                <div className="w-10 h-10 rounded-xl bg-white/20 border border-white/25 text-white font-extrabold flex items-center justify-center text-xs shrink-0">
+                <div className="w-10 h-10 rounded-full bg-gradient-to-br from-indigo-600 to-sky-600 text-white font-extrabold flex items-center justify-center text-xs shrink-0 shadow-xs">
                   {studentInitials}
                 </div>
               )}
               <div className="min-w-0 flex-1">
-                <p className="text-sm font-bold text-white truncate">{studentName}</p>
-                <p className="text-xs text-sky-200/80 font-medium truncate">
-                  NIS: {studentNis} • {studentClass}
+                <p className="text-[13px] font-extrabold text-slate-900 truncate">{studentName}</p>
+                <p className="text-[11px] text-slate-500 font-semibold truncate">
+                  {studentClass} · NIS {studentNis}
                 </p>
               </div>
-              <div className="shrink-0 -mr-1 opacity-90 pointer-events-none">
-                <Labi expression="wave" size={40} />
+              <div className="shrink-0 -mr-1 opacity-95 pointer-events-none">
+                <Labi expression="wave" size={38} />
               </div>
             </div>
 
-            {/* Status Program Belajar */}
-            <div className="pt-2 border-t border-white/10 flex items-center justify-between gap-2 text-xs">
-              <span className="text-sky-200/70 font-medium shrink-0">Program:</span>
-              <span
-                className={`px-2 py-0.5 rounded-full font-bold text-[10px] tracking-wide border truncate ${
-                  studentDash?.programType === 'tahfidz'
-                    ? 'bg-emerald-400/15 text-emerald-200 border-emerald-300/30'
-                    : studentDash?.programType === 'icp'
-                    ? 'bg-sky-400/15 text-sky-200 border-sky-300/30'
-                    : studentDash?.programType === 'inklusi'
-                    ? 'bg-violet-400/15 text-violet-200 border-violet-300/30'
-                    : 'bg-white/10 text-slate-200 border-white/20'
-                }`}
-              >
-                {studentDash?.programType === 'tahfidz' && 'Tahfidz'}
-                {studentDash?.programType === 'icp' && 'ICP Cambridge'}
-                {studentDash?.programType === 'inklusi' && 'Inklusi'}
-                {(!studentDash?.programType || studentDash?.programType === 'reguler') && 'Reguler'}
+            <div className="pt-2 border-t border-sky-200/60 flex items-center justify-between gap-2 text-[11px]">
+              <span className="text-slate-500 font-semibold shrink-0">Program:</span>
+              <span className={`px-2 py-0.5 rounded-full font-bold text-[10px] border truncate ${programMeta.pillClass}`}>
+                {programMeta.label}
               </span>
             </div>
 
-            {/* Status Presensi Siswa */}
-            <div className="pt-2 border-t border-white/10 flex items-center justify-between gap-2 text-xs">
-              <span className="text-sky-200/70 font-medium shrink-0">Tingkat Hadir:</span>
+            <div className="flex items-center justify-between gap-2 text-[11px]">
+              <span className="text-slate-500 font-semibold shrink-0">Kehadiran:</span>
               <span
-                className={`px-2 py-0.5 rounded-full font-bold text-[10px] tracking-wide border truncate ${
+                className={`px-2 py-0.5 rounded-full font-bold text-[10px] border truncate ${
                   studentDash?.attendanceRate != null
-                    ? 'bg-emerald-400/15 text-emerald-200 border-emerald-300/30'
-                    : 'bg-white/10 text-slate-300 border-white/20'
+                    ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
+                    : 'bg-slate-100 text-slate-600 border-slate-200'
                 }`}
               >
                 {studentDash?.attendanceRate != null ? `${studentDash.attendanceRate}% Hadir` : 'Belum ada presensi'}
@@ -242,17 +257,17 @@ export default function StudentLayout({ children }: { children: React.ReactNode 
             </div>
           </div>
 
-          {/* Navigation Menu */}
-          <nav className="flex-1 px-3 py-2 overflow-y-auto">
+          {/* Menu Navigasi */}
+          <nav className="flex-1 px-3 py-1 overflow-y-auto space-y-3">
             {STUDENT_NAV_SECTIONS.map((section) => {
               const sectionLinks = navLinks.filter((link) => link.section === section.id);
               if (sectionLinks.length === 0) return null;
               return (
-                <div key={section.id} className="pt-2 first:pt-0">
-                  <div className="px-3.5 py-1.5 text-[10px] font-bold uppercase tracking-wider text-slate-400/90">
+                <div key={section.id}>
+                  <div className="px-2.5 py-1 text-[10px] font-extrabold uppercase tracking-wider text-slate-400">
                     {section.label}
                   </div>
-                  <div className="space-y-1">
+                  <div className="space-y-0.5">
                     {sectionLinks.map((link) => {
                       const Icon = link.icon;
                       const [linkPath, linkQuery] = link.href.split('?');
@@ -267,20 +282,20 @@ export default function StudentLayout({ children }: { children: React.ReactNode 
                         <Link
                           key={link.href}
                           href={link.href}
-                          className={`flex items-center justify-between px-3.5 py-2.5 rounded-xl text-sm transition-all ${
+                          className={`flex items-center justify-between px-3 py-2 rounded-xl text-[13px] transition-all ${
                             isActive
-                              ? 'bg-gradient-to-r from-[#2563eb] to-[#3b82f6] text-white font-semibold shadow-md shadow-blue-950/40'
-                              : 'text-slate-200/85 hover:bg-white/10 hover:text-white font-medium'
+                              ? 'bg-gradient-to-r from-sky-50 to-indigo-50 text-indigo-700 font-bold border border-indigo-200/80 shadow-2xs'
+                              : 'text-slate-600 hover:bg-slate-100/80 hover:text-slate-900 font-semibold border border-transparent'
                           }`}
                         >
-                          <div className="flex items-center gap-3 min-w-0">
-                            <Icon className={`w-4 h-4 shrink-0 ${isActive ? 'text-white' : 'text-slate-300'}`} />
-                            <span className="leading-snug">{link.name}</span>
+                          <div className="flex items-center gap-2.5 min-w-0">
+                            <Icon className={`w-4 h-4 shrink-0 ${isActive ? 'text-indigo-600' : 'text-slate-400'}`} />
+                            <span className="truncate leading-snug">{link.name}</span>
                           </div>
                           {link.badge && (
                             <span
-                              className={`ml-2 px-2.5 py-0.5 rounded-full text-[11px] font-semibold shrink-0 ${
-                                isActive ? 'bg-white text-blue-950 font-bold shadow-2xs' : link.badgeColor || 'bg-white/15 text-white'
+                              className={`ml-2 px-2 py-0.5 rounded-full text-[10px] font-bold shrink-0 ${
+                                isActive ? 'bg-indigo-600 text-white' : link.badgeColor || 'bg-slate-100 text-slate-700'
                               }`}
                             >
                               {link.badge}
@@ -295,107 +310,118 @@ export default function StudentLayout({ children }: { children: React.ReactNode 
             })}
           </nav>
 
-          {/* Bottom Sidebar Profil, RoleSwitcher Berbasis Izin, & Logout */}
-          <div className="p-3 border-t border-white/10 bg-[#0f1c3a]/80 space-y-2.5">
-            <div className="flex items-center gap-2.5 p-2 rounded-xl bg-white/10 border border-white/15">
-              {studentAvatar ? (
-                <img
-                  src={studentAvatar}
-                  alt={studentName}
-                  className="w-9 h-9 rounded-full object-cover border border-white/25 shrink-0 shadow-2xs"
-                />
-              ) : (
-                <div className="w-9 h-9 rounded-full bg-blue-600 text-white font-bold flex items-center justify-center text-xs shrink-0 shadow-2xs">
-                  {studentInitials}
-                </div>
-              )}
-              <div className="min-w-0 flex-1">
-                <p className="text-xs font-semibold text-white truncate">{studentName}</p>
-                <p className="text-[11px] text-slate-300 truncate">{studentClass}</p>
+          {/* Footer Sidebar: Shortcut Profil, Lapor Aman, RoleSwitcher & Logout */}
+          <div className="p-3 border-t border-slate-200/80 bg-slate-50/90 space-y-2">
+            <div className="flex items-center gap-2">
+              <Link
+                href="/portal/siswa/profil"
+                className="flex-1 inline-flex items-center justify-center gap-1.5 px-2.5 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-100 text-xs font-bold text-slate-700 transition-colors"
+              >
+                <UserCheck className="w-3.5 h-3.5 text-indigo-600" />
+                <span>Profil</span>
+              </Link>
+              <Link
+                href="/lapor"
+                className="flex-1 inline-flex items-center justify-center gap-1.5 px-2.5 py-2 rounded-xl border border-rose-200 bg-rose-50 hover:bg-rose-100 text-xs font-bold text-rose-700 transition-colors"
+              >
+                <ShieldAlert className="w-3.5 h-3.5 text-rose-600" />
+                <span>Lapor Aman</span>
+              </Link>
+            </div>
+
+            <div className="flex items-center justify-between gap-2 pt-1">
+              <div className="flex-1 min-w-0">
+                <RoleSwitcher />
               </div>
               <button
                 type="button"
                 onClick={() => logout()}
-                className="p-1.5 rounded-lg text-rose-300 hover:bg-rose-500/20 hover:text-rose-200 transition-colors shrink-0 cursor-pointer"
+                className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl border border-rose-200 bg-white text-rose-600 hover:bg-rose-50 text-xs font-bold transition-colors shrink-0 cursor-pointer"
                 aria-label="Keluar Akun Siswa"
                 title="Keluar Akun Siswa"
               >
-                <LogOut className="w-4 h-4" />
+                <LogOut className="w-3.5 h-3.5" />
+                <span>Keluar</span>
               </button>
-            </div>
-            <div className="flex justify-center">
-              <RoleSwitcher />
             </div>
           </div>
         </aside>
 
-        {/* ─── MAIN CONTENT VIEWPORT ─── */}
+        {/* Main Content Viewport */}
         <div className="flex-1 min-w-0 flex flex-col min-h-screen lg:ml-72">
-          {/* Top Navbar Bar */}
-          <header className="h-16 border-b border-slate-200/90 bg-white/95 backdrop-blur-md flex items-center justify-between gap-2 px-3 sm:px-6 lg:px-8 sticky top-0 z-20 shadow-xs">
-            {/* Left: hamburger (mobile) + breadcrumb */}
-            <div className="flex items-center gap-2 min-w-0">
+          {/* Topbar */}
+          <header className="h-[68px] border-b border-slate-200/90 bg-white/88 backdrop-blur-md flex items-center justify-between gap-3 px-3 sm:px-6 sticky top-0 z-20">
+            <div className="flex items-center gap-2.5 flex-1 min-w-0">
               <button
                 type="button"
                 onClick={() => setIsSidebarOpen(true)}
-                className="lg:hidden p-2 -ml-1 rounded-xl text-slate-600 hover:bg-slate-100 active:bg-slate-200 transition-colors shrink-0"
+                className="lg:hidden p-2 -ml-1 rounded-xl border border-slate-200 bg-white text-slate-700 hover:bg-slate-100 transition-colors shrink-0"
                 aria-label="Buka menu navigasi"
                 aria-expanded={isSidebarOpen}
               >
                 <Menu className="w-5 h-5" />
               </button>
+
+              <form onSubmit={handleGlobalSearchSubmit} className="relative flex-1 max-w-md hidden sm:block">
+                <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                <input
+                  type="search"
+                  value={globalQuery}
+                  onChange={(e) => setGlobalQuery(e.target.value)}
+                  placeholder="Cari mapel, tugas, materi, buku, atau catatan..."
+                  aria-label="Pencarian cepat portal siswa"
+                  className="w-full h-10 pl-10 pr-4 rounded-full border border-slate-200 bg-slate-50/80 focus:bg-white focus:border-indigo-400 focus:outline-none focus:ring-2 focus:ring-indigo-100 text-xs font-medium text-slate-900 placeholder:text-slate-400 transition-all"
+                />
+              </form>
+
               <div className="flex sm:hidden items-center gap-1.5 min-w-0">
                 <span className="font-bold text-xs text-slate-900 truncate max-w-[8rem]">{studentName}</span>
                 <span className="px-1.5 py-0.5 rounded-md text-[10px] font-bold bg-indigo-50 text-indigo-800 border border-indigo-200 shrink-0">
                   {studentClass}
                 </span>
               </div>
-              <div className="hidden sm:flex items-center gap-2 text-xs min-w-0">
-                <span className="font-medium text-slate-400 uppercase tracking-wider text-[11px]">Portal Siswa</span>
-                <span className="text-slate-300 font-light">/</span>
-                <span className="font-semibold text-slate-900 text-xs truncate max-w-[9rem]">{studentName}</span>
-                <span className="px-2 py-0.5 rounded-md text-xs font-medium bg-slate-100 text-slate-700 font-mono border border-slate-200 shrink-0">
-                  {studentClass}
-                </span>
-              </div>
             </div>
 
-            {/* Right: Dynamic Academic Year Pill, Lab Status, Real Notifications, & Avatar */}
-            <div className="flex items-center gap-1.5 sm:gap-3 shrink-0">
-              <div className="hidden sm:flex items-center gap-2 px-3 py-1.5 rounded-lg border border-slate-200 bg-slate-50 text-xs font-medium text-slate-600">
+            <div className="flex items-center gap-2 shrink-0">
+              <div
+                className={`hidden md:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full border text-xs font-bold ${programMeta.pillClass}`}
+                title="Program belajar aktif dari data sekolah"
+              >
+                <Sparkles className="w-3.5 h-3.5" />
+                <span>Program: {programMeta.label}</span>
+              </div>
+
+              <div className="hidden xl:flex items-center gap-1.5 px-3 py-1.5 rounded-full border border-slate-200 bg-slate-50 text-xs font-semibold text-slate-600">
                 <CalendarCheck className="w-3.5 h-3.5 text-slate-500" />
                 <span>{academicYearLabel}</span>
               </div>
 
-              <div className="hidden md:flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 bg-slate-50 text-xs font-medium text-slate-700">
-                <Wifi className="w-3.5 h-3.5 text-emerald-600" />
-                <span>Lab Komputer Online</span>
-              </div>
-
               <NotificationBell portal="siswa" />
 
-              <div className="flex items-center gap-2.5 pl-2 sm:pl-3 sm:border-l border-slate-200">
+              <Link
+                href="/portal/siswa/profil"
+                className="flex items-center gap-2 pl-2 pr-3 py-1 rounded-full border border-slate-200 bg-white hover:bg-slate-50 transition-colors"
+                aria-label="Profil akun siswa"
+              >
                 {studentAvatar ? (
                   <img
                     src={studentAvatar}
                     alt={studentName}
-                    className="w-8 h-8 rounded-full object-cover border border-slate-200 shrink-0"
+                    className="w-7 h-7 rounded-full object-cover border border-slate-200 shrink-0"
                   />
                 ) : (
-                  <div className="w-8 h-8 rounded-full bg-blue-900 text-white font-bold text-xs flex items-center justify-center shrink-0">
+                  <div className="w-7 h-7 rounded-full bg-indigo-600 text-white font-bold text-[11px] flex items-center justify-center shrink-0">
                     {studentInitials}
                   </div>
                 )}
-                <div className="hidden md:block text-left">
-                  <p className="text-xs font-semibold text-slate-900 leading-tight">{studentName}</p>
-                  <p className="text-[11px] text-slate-500 font-normal leading-tight">Siswa ({studentClass})</p>
-                </div>
-              </div>
+                <span className="hidden sm:inline text-xs font-bold text-slate-800">{studentClass}</span>
+              </Link>
             </div>
           </header>
 
-          {/* Fluid Page Body Container */}
-          <main className="flex-1 w-full min-w-0 px-3 sm:px-6 xl:px-8 py-3 sm:py-4 xl:py-5 pb-20 lg:pb-5">{children}</main>
+          <main className="flex-1 w-full min-w-0 max-w-[1440px] mx-auto px-3 sm:px-6 py-4 sm:py-5 pb-24 lg:pb-6">
+            {children}
+          </main>
         </div>
 
         <MobileBottomNav

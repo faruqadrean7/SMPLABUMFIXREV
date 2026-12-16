@@ -191,6 +191,17 @@ export interface StudentDashboardData {
   /** null = belum ada catatan presensi (jangan ditampilkan sebagai 100%). */
   attendanceRate: number | null;
   totalAchievements: number;
+  weeklyGoalPercent?: number;
+  streakDays?: number;
+  activityPoints?: number;
+  newMaterialsCount?: number;
+  unreadDiscussionsCount?: number;
+  lateTasksCount?: number;
+  learningTrend?: Array<{ month: string; score: number }>;
+  studyFocusNote?: string | null;
+  overallGradeAvg?: number | null;
+  materialCompletionRate?: number | null;
+  onTimeTaskRate?: number | null;
 }
 
 export interface StudentScheduleItem {
@@ -214,18 +225,53 @@ export interface StudentGradeItem {
   isPassed: boolean;
   isSpecialProgramSubject?: boolean;
   programTag?: string | null;
+  recommendation?: string | null;
+  componentDetails?: Array<{
+    name: string;
+    kind: string;
+    weight: string;
+    score: number | null;
+    status: string;
+  }>;
+}
+
+export interface StudentTaskSubmissionSnapshot {
+  id: string;
+  version: string;
+  receiptId: string;
+  method: string;
+  summary: string;
+  submittedAt: string;
+  lockedSnapshot: boolean;
 }
 
 export interface StudentTaskItem {
   id: string;
+  subjectId?: string;
   title: string;
   subjectName: string;
   dueDate: string;
   dueTime: string;
-  status: 'aktif' | 'dikumpulkan' | 'dinilai';
+  dueGroup?: string;
+  assignedDate?: string;
+  status: 'aktif' | 'dikumpulkan' | 'dinilai' | 'terlambat' | 'draf';
   description: string;
+  learningGoal?: string;
   teacherName: string;
+  weight?: string;
   maxScore: number;
+  is_locked?: boolean;
+  allowResubmit?: boolean;
+  allowedMethods?: Array<'file' | 'text' | 'link' | 'photo' | 'quiz' | 'project'>;
+  defaultMethod?: 'file' | 'text' | 'link' | 'photo' | 'quiz' | 'project';
+  rubric?: Array<{ aspect: string; weight: string }>;
+  attachments?: Array<{ id?: string; name: string; size?: string; url?: string | null }>;
+  draft?: {
+    method: string;
+    content: string;
+    savedAt: string;
+  } | null;
+  submissions?: StudentTaskSubmissionSnapshot[];
   score: number | null;
   teacherFeedback: string | null;
   submission: {
@@ -282,10 +328,14 @@ export interface CreateCounselingPayload {
 
 export interface SubmitTaskPayload {
   taskId: string;
+  method?: 'file' | 'text' | 'link' | 'photo' | 'quiz' | 'project';
   notes?: string;
+  text_answer?: string;
+  quiz_answer?: string;
   drive_link?: string;
   file_name?: string;
   file?: File | null;
+  files?: File[];
 }
 
 export function useStudentDashboard() {
@@ -348,11 +398,20 @@ export function useSubmitTask() {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: async ({ taskId, file, ...payload }: SubmitTaskPayload) => {
-      if (file instanceof File) {
+    mutationFn: async ({ taskId, file, files, ...payload }: SubmitTaskPayload) => {
+      const hasMultiFiles = Array.isArray(files) && files.length > 0;
+      if (file instanceof File || hasMultiFiles) {
         const formData = new FormData();
-        formData.append('file', file);
+        if (file instanceof File) {
+          formData.append('file', file);
+        }
+        if (hasMultiFiles) {
+          files.forEach((f) => formData.append('files[]', f));
+        }
+        if (payload.method) formData.append('method', payload.method);
         if (payload.notes) formData.append('notes', payload.notes);
+        if (payload.text_answer) formData.append('text_answer', payload.text_answer);
+        if (payload.quiz_answer) formData.append('quiz_answer', payload.quiz_answer);
         if (payload.drive_link) formData.append('drive_link', payload.drive_link);
         if (payload.file_name) formData.append('file_name', payload.file_name);
 
@@ -368,6 +427,7 @@ export function useSubmitTask() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['student-tasks'] });
       queryClient.invalidateQueries({ queryKey: ['student-dashboard'] });
+      queryClient.invalidateQueries({ queryKey: ['student-gamification'] });
     },
   });
 }

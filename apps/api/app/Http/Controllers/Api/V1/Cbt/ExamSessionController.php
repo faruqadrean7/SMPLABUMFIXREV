@@ -9,6 +9,10 @@ use App\Http\Requests\Cbt\MonitorExamRequest;
 use App\Http\Requests\Cbt\SaveExamAnswerRequest;
 use App\Http\Requests\Cbt\StartExamSessionRequest;
 use App\Http\Requests\Cbt\UnlockExamSessionRequest;
+use App\Models\ExamQuestion;
+use App\Models\ExamQuestionReport;
+use App\Models\ExamSession;
+use App\Services\AuditLogService;
 use App\Services\Cbt\ExamSessionService;
 use App\Traits\ApiResponse;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
@@ -300,6 +304,102 @@ class ExamSessionController extends Controller
             report($e);
 
             return $this->errorResponse('Terjadi kesalahan saat memuat pembahasan ujian.', 'INTERNAL_ERROR', 500);
+        }
+    }
+
+    /**
+     * BE-CBT-04: Siswa melaporkan kendala butir soal tanpa menghentikan sesi ujian.
+     * POST /api/v1/exams/{id}/questions/{questionId}/report
+     */
+    public function reportQuestion(string $id, string $questionId, Request $request): JsonResponse
+    {
+        $student = $request->user()?->student;
+        if (! $student) {
+            return $this->errorResponse('Akses ditolak: Profil siswa tidak ditemukan.', 'FORBIDDEN', 403);
+        }
+
+        $validated = $request->validate([
+            'description' => ['required', 'string', 'max:1000'],
+        ]);
+
+        $session = ExamSession::where('exam_id', $id)
+            ->where('student_id', $student->id)
+            ->first();
+
+        if (! $session) {
+            return $this->errorResponse('Sesi ujian tidak ditemukan untuk siswa ini.', 'FORBIDDEN', 403);
+        }
+
+        $questionInExam = ExamQuestion::where('exam_id', $id)
+            ->where('question_id', $questionId)
+            ->exists();
+
+        if (! $questionInExam) {
+            return $this->errorResponse('Butir soal tidak ditemukan pada ujian ini.', 'NOT_FOUND', 404);
+        }
+
+        $report = ExamQuestionReport::create([
+            'exam_id' => $id,
+            'session_id' => $session->id,
+            'question_id' => $questionId,
+            'student_id' => $student->id,
+            'description' => trim($validated['description']),
+            'status' => 'terbuka',
+        ]);
+
+        app(AuditLogService::class)->record(
+            action: 'cbt.question.reported',
+            entity: 'ExamQuestionReport',
+            entityId: $report->id,
+            newValues: [
+                'exam_id' => $id,
+                'question_id' => $questionId,
+                'student_id' => $student->id,
+            ],
+            request: $request,
+            isAuthoritative: true
+        );
+
+        return $this->successResponse($report, 201, ['message' => 'Laporan masalah soal berhasil dikirim ke pengawas.']);
+    }
+
+    /**
+     * BE-CBT-06: Pengawas / Admin membaca daftar laporan kendala butir soal pada ujian.
+     * GET /api/v1/exams/{id}/question-reports
+     */
+    public function questionReports(string $id, Request $request): JsonResponse
+    {
+        try {
+            return $this->successResponse($this->service->listQuestionReports($id, $request));
+        } catch (ModelNotFoundException) {
+            return $this->errorResponse('Ujian CBT tidak ditemukan.', 'NOT_FOUND', 404);
+        } catch (HttpException $e) {
+            return $this->errorResponse($e->getMessage(), 'FORBIDDEN', $e->getStatusCode());
+        } catch (Throwable $e) {
+            report($e);
+
+            return $this->errorResponse('Gagal memuat laporan kendala soal.', 'INTERNAL_ERROR', 500);
+        }
+    }
+
+    /**
+     * BE-CBT-06: Pengawas / Admin menandai laporan kendala soal selesai.
+     * PATCH /api/v1/exams/question-reports/{reportId}/resolve
+     */
+    public function resolveQuestionReport(string $reportId, Request $request): JsonResponse
+    {
+        try {
+            $updated = $this->service->resolveQuestionReport($reportId, $request);
+
+            return $this->successResponse($updated, 200, ['message' => 'Laporan kendala soal ditandai selesai.']);
+        } catch (ModelNotFoundException) {
+            return $this->errorResponse('Laporan kendala soal tidak ditemukan.', 'NOT_FOUND', 404);
+        } catch (HttpException $e) {
+            return $this->errorResponse($e->getMessage(), 'FORBIDDEN', $e->getStatusCode());
+        } catch (Throwable $e) {
+            report($e);
+
+            return $this->errorResponse('Gagal memproses laporan kendala soal.', 'INTERNAL_ERROR', 500);
         }
     }
 }

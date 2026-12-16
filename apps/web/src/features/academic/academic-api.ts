@@ -165,6 +165,43 @@ export const academicApi = {
     await apiClient.delete(`/schedules/${id}`);
   },
 
+  /**
+   * Mengambil daftar ajuan perubahan jadwal dari Portal Guru
+   * GET /api/v1/schedule-change-requests
+   */
+  async listScheduleChangeRequests(): Promise<
+    Array<{
+      id: string;
+      schedule_id?: string | null;
+      teacher_name: string;
+      subject_name: string;
+      class_name: string;
+      current_day?: number | null;
+      current_time?: string | null;
+      requested_day: number;
+      requested_start_time: string;
+      requested_end_time: string;
+      reason: string;
+      status: string;
+      review_note?: string | null;
+      created_at?: string | null;
+    }>
+  > {
+    const res = await apiClient.get<ApiResponse<any[]>>('/schedule-change-requests');
+    return res.data.data ?? [];
+  },
+
+  /**
+   * Memutuskan ajuan perubahan jadwal guru (Admin Kurikulum)
+   * PATCH /api/v1/schedule-change-requests/{id}/decision
+   */
+  async decideScheduleChangeRequest(
+    id: string,
+    payload: { decision: 'disetujui' | 'ditolak'; review_note?: string }
+  ): Promise<void> {
+    await apiClient.patch(`/schedule-change-requests/${id}/decision`, payload);
+  },
+
   // =========================================================================
   // TIME SLOTS (Jam Pelajaran)
   // =========================================================================

@@ -6,6 +6,7 @@ use App\Models\AuditLog;
 use App\Models\LibraryBook;
 use App\Models\LibraryCategory;
 use App\Models\LibraryEbook;
+use App\Models\LibraryLoanRequest;
 use App\Models\LibraryMember;
 use App\Models\Loan;
 use App\Models\Student;
@@ -486,6 +487,92 @@ class LibraryWorkspaceService
             $this->logAudit($user->id, 'library.loan.created', 'Loan', $loan->id, null, $loan->toArray(), $request);
 
             return $loan->fresh(['book:id,title,isbn', 'borrower:id,username,email']);
+        });
+    }
+
+    public function listLoanRequests(User $user, ?string $status = null, ?string $search = null): array
+    {
+        $schoolId = $this->schoolScope($user);
+
+        return LibraryLoanRequest::with(['book:id,school_id,title,isbn,book_type', 'student:id,user_id,full_name,nis'])
+            ->when($schoolId, fn ($q) => $q->where(fn ($sub) => $sub->where('school_id', $schoolId)->orWhereNull('school_id')))
+            ->when($status, fn ($q, string $st) => $q->where('status', $st))
+            ->when($search, function ($q, string $search) {
+                $term = '%'.strtolower($search).'%';
+                $q->where(function ($sub) use ($term) {
+                    $sub->whereHas('book', fn ($bq) => $bq->whereRaw('LOWER(title) LIKE ?', [$term]))
+                        ->orWhereHas('student', fn ($sq) => $sq->whereRaw('LOWER(full_name) LIKE ?', [$term])->orWhereRaw('LOWER(nis) LIKE ?', [$term]));
+                });
+            })
+            ->orderByRaw("CASE WHEN status = 'menunggu' THEN 0 ELSE 1 END")
+            ->orderByDesc('created_at')
+            ->limit(100)
+            ->get()
+            ->map(fn (LibraryLoanRequest $req) => [
+                'id' => $req->id,
+                'book_id' => $req->book_id,
+                'student_id' => $req->student_id,
+                'status' => $req->status,
+                'notes' => $req->notes,
+                'created_at' => $req->created_at?->toIso8601String(),
+                'book' => $req->book ? [
+                    'id' => $req->book->id,
+                    'title' => $req->book->title,
+                    'isbn' => $req->book->isbn,
+                ] : null,
+                'student' => $req->student ? [
+                    'id' => $req->student->id,
+                    'user_id' => $req->student->user_id,
+                    'full_name' => $req->student->full_name,
+                    'nis' => $req->student->nis,
+                ] : null,
+            ])
+            ->values()
+            ->all();
+    }
+
+    public function decideLoanRequest(User $user, string $id, array $data, Request $request): array
+    {
+        return DB::transaction(function () use ($user, $id, $data, $request) {
+            $reqItem = LibraryLoanRequest::with(['book', 'student'])->lockForUpdate()->findOrFail($id);
+            $this->assertSameSchool($user, $reqItem->school_id ?? $reqItem->book?->school_id);
+
+            if ($reqItem->status !== 'menunggu') {
+                throw new HttpException(422, 'Pengajuan peminjaman ini sudah diproses sebelumnya.');
+            }
+
+            $decision = $data['decision'];
+            $oldData = $reqItem->toArray();
+            $createdLoan = null;
+
+            if ($decision === 'disetujui') {
+                $borrowerUserId = $reqItem->student?->user_id;
+                if (! $borrowerUserId) {
+                    throw new HttpException(422, 'Akun pengguna siswa pemohon tidak ditemukan.');
+                }
+
+                $dueDate = ! empty($data['due_date']) ? $data['due_date'] : Carbon::today()->addDays(7)->toDateString();
+                $createdLoan = $this->createWorkspaceLoan($user, [
+                    'book_id' => $reqItem->book_id,
+                    'borrower_id' => $borrowerUserId,
+                    'loan_date' => Carbon::today()->toDateString(),
+                    'due_date' => $dueDate,
+                    'notes' => $data['notes'] ?? $reqItem->notes,
+                ], $request);
+            }
+
+            $reqItem->status = $decision;
+            if (array_key_exists('notes', $data) && $data['notes'] !== null) {
+                $reqItem->notes = $data['notes'];
+            }
+            $reqItem->save();
+
+            $this->logAudit($user->id, 'library.loan_request.'.$decision, 'LibraryLoanRequest', $reqItem->id, $oldData, $reqItem->toArray(), $request);
+
+            return [
+                'request' => $reqItem->fresh(['book:id,title,isbn', 'student:id,full_name,nis']),
+                'loan' => $createdLoan,
+            ];
         });
     }
 

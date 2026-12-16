@@ -13,6 +13,12 @@ class UpdateMaterialRequest extends BaseApiRequest
             'description' => ['nullable', 'string', 'max:2000'],
             'file' => ['nullable', 'file', 'mimes:pdf,doc,docx,ppt,pptx,xls,xlsx,zip,mp4', 'max:51200'],
             'file_id' => ['nullable', 'uuid', 'exists:files,id'],
+            'chapter_title' => ['nullable', 'string', 'max:150'],
+            'material_type' => ['nullable', 'string', 'max:40'],
+            'publish_at' => ['nullable', 'date'],
+            'downloadable' => ['nullable', 'boolean'],
+            'video_url' => ['nullable', 'url', 'max:500'],
+            'content_body' => ['nullable', 'string', 'max:30000'],
         ];
     }
 

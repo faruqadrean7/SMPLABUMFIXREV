@@ -8,6 +8,7 @@ use App\Models\ExamAnswer;
 use App\Models\ExamParticipant;
 use App\Models\ExamProctorAction;
 use App\Models\ExamQuestion;
+use App\Models\ExamQuestionReport;
 use App\Models\ExamRoom;
 use App\Models\ExamSession;
 use App\Models\ExamViolation;
@@ -1568,6 +1569,55 @@ class ExamSessionService
         } elseif (is_string($answerData) && Str::isUuid($answerData) && ! in_array($answerData, $validIds, true)) {
             throw new HttpException(422, 'Pilihan jawaban tidak terdaftar pada butir soal ini.');
         }
+    }
+
+    /**
+     * BE-CBT-06: Daftar laporan kendala butir soal dari siswa untuk pengawas/admin.
+     */
+    public function listQuestionReports(string $examId, Request $request): array
+    {
+        $this->authorizeProctorOrAdminForExam($examId, $request->user());
+
+        return ExamQuestionReport::with(['student:id,full_name,nis', 'question:id,question_type,body', 'resolver:id,username'])
+            ->where('exam_id', $examId)
+            ->orderByRaw("CASE WHEN status = 'terbuka' THEN 0 ELSE 1 END")
+            ->orderByDesc('created_at')
+            ->limit(100)
+            ->get()
+            ->map(fn (ExamQuestionReport $r) => [
+                'id' => $r->id,
+                'exam_id' => $r->exam_id,
+                'question_id' => $r->question_id,
+                'student_id' => $r->student_id,
+                'student_name' => $r->student?->full_name ?? 'Siswa',
+                'student_nis' => $r->student?->nis ?? '-',
+                'question_excerpt' => mb_strimwidth(strip_tags((string) ($r->question?->body['content'] ?? $r->question?->body['text'] ?? 'Butir Soal')), 0, 100, '...'),
+                'description' => $r->description,
+                'status' => $r->status,
+                'resolved_by' => $r->resolver?->username,
+                'created_at' => $r->created_at?->toIso8601String(),
+            ])
+            ->values()
+            ->all();
+    }
+
+    /**
+     * BE-CBT-06: Pengawas / Admin menandai laporan masalah soal selesai ditindaklanjuti.
+     */
+    public function resolveQuestionReport(string $reportId, Request $request): ExamQuestionReport
+    {
+        $report = ExamQuestionReport::findOrFail($reportId);
+        $user = $request->user();
+        $this->authorizeProctorOrAdminForExam($report->exam_id, $user);
+
+        $oldData = $report->toArray();
+        $report->status = 'selesai';
+        $report->resolved_by = $user?->id;
+        $report->save();
+
+        $this->logAudit($user?->id, 'cbt.question_report.resolved', 'ExamQuestionReport', $report->id, $oldData, $report->toArray(), $request);
+
+        return $report->fresh(['student:id,full_name,nis', 'resolver:id,username']);
     }
 
     protected function logAudit(

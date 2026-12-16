@@ -46,6 +46,18 @@ export default function LiveCbtMonitorPage() {
   const [extraMinutes, setExtraMinutes] = useState<number>(15);
   const [actionReason, setActionReason] = useState<string>('');
   const [isSubmittingAction, setIsSubmittingAction] = useState<boolean>(false);
+  const [questionReports, setQuestionReports] = useState<
+    Array<{
+      id: string;
+      student_name: string;
+      student_nis: string;
+      question_excerpt: string;
+      description: string;
+      status: string;
+      resolved_by?: string | null;
+      created_at?: string | null;
+    }>
+  >([]);
 
   const autoRefreshIntervalRef = useRef<NodeJS.Timeout | null>(null);
 
@@ -71,8 +83,14 @@ export default function LiveCbtMonitorPage() {
     if (!examId) return;
     if (!background) setIsRefreshing(true);
     try {
-      const res = await cbtApi.getExamMonitor(examId);
+      const [res, repRes] = await Promise.all([
+        cbtApi.getExamMonitor(examId),
+        typeof cbtApi.getQuestionReports === 'function'
+          ? cbtApi.getQuestionReports(examId).catch(() => ({ data: [] }))
+          : Promise.resolve({ data: [] }),
+      ]);
       setMonitorData(res.data);
+      setQuestionReports(repRes.data || []);
     } catch (err: any) {
       if (!background) {
         setFeedbackMsg({ type: 'error', text: err?.message || 'Gagal memuat live monitoring.' });
@@ -474,6 +492,60 @@ export default function LiveCbtMonitorPage() {
           </div>
         )}
       </div>
+
+      {/* Laporan Kendala Butir Soal dari Peserta */}
+      {questionReports.length > 0 && (
+        <Card className="border-amber-200 bg-amber-50/30">
+          <CardHeader className="pb-2">
+            <CardTitle className="text-sm font-bold text-slate-900 flex items-center gap-2">
+              <AlertTriangle className="h-4 w-4 text-amber-600" />
+              Laporan Kendala Soal dari Siswa ({questionReports.filter((r) => r.status === 'terbuka').length} Terbuka)
+            </CardTitle>
+            <CardDescription className="text-xs">
+              Dikirim real-time dari halaman ujian siswa tanpa menghentikan timer pengerjaan.
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-2.5">
+            {questionReports.map((rep) => (
+              <div
+                key={rep.id}
+                className="rounded-lg border border-slate-200 bg-white p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs"
+              >
+                <div className="space-y-0.5 min-w-0">
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <span className="font-bold text-slate-900">{rep.student_name}</span>
+                    <span className="text-slate-500">({rep.student_nis})</span>
+                    <Badge variant={rep.status === 'selesai' ? 'success' : 'warning'}>
+                      {rep.status}
+                    </Badge>
+                  </div>
+                  <p className="text-slate-700 font-medium">{rep.description}</p>
+                  <p className="text-[11px] text-slate-500 truncate">Soal: {rep.question_excerpt}</p>
+                </div>
+                {rep.status === 'terbuka' && (
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    className="h-7 text-[11px] shrink-0"
+                    onClick={async () => {
+                      try {
+                        await cbtApi.resolveQuestionReport(rep.id);
+                        setFeedbackMsg({ type: 'success', text: 'Laporan kendala soal ditandai selesai.' });
+                        await fetchMonitor(selectedExamId);
+                      } catch {
+                        setFeedbackMsg({ type: 'error', text: 'Gagal menandai laporan kendala soal.' });
+                      }
+                    }}
+                  >
+                    Tandai Selesai
+                  </Button>
+                )}
+              </div>
+            ))}
+          </CardContent>
+        </Card>
+      )}
 
       {/* Proctor Action Confirmation Modal */}
       {activeSession && actionType && (

@@ -4,7 +4,9 @@ export type QuestionType =
   | 'bs'
   | 'menjodohkan'
   | 'isian'
-  | 'uraian';
+  | 'uraian'
+  | 'upload'
+  | 'gambar';
 
 export interface QuestionOptionItem {
   id: string;

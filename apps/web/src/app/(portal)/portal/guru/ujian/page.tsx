@@ -32,7 +32,12 @@ import {
 
 export default function TeacherExamsPage() {
   const { data: exams = [], isLoading: isLoadingExams } = useTeacherExams();
-  const [activeTab, setActiveTab] = useState<'jadwal' | 'bank_soal'>('jadwal');
+  const [activeTab, setActiveTab] = useState<'jadwal' | 'bank_soal' | 'monitor' | 'analisis'>('jadwal');
+  const [selectedExamId, setSelectedExamId] = useState<string>('');
+  const [monitorData, setMonitorData] = useState<any>(null);
+  const [questionReports, setQuestionReports] = useState<any[]>([]);
+  const [itemAnalysis, setItemAnalysis] = useState<any[]>([]);
+  const [isLoadingInsight, setIsLoadingInsight] = useState(false);
 
   // Bank Soal States
   const [banks, setBanks] = useState<TeacherQuestionBankItem[]>([]);
@@ -269,21 +274,21 @@ export default function TeacherExamsPage() {
       )}
 
       {/* Tabs */}
-      <div className="flex items-center gap-2 border-b border-slate-200 pb-2">
+      <div className="flex flex-wrap items-center gap-2 border-b border-slate-200 pb-2">
         <button
           onClick={() => setActiveTab('jadwal')}
-          className={`px-4 py-2 text-xs font-bold rounded-xl transition-all flex items-center gap-2 ${
+          className={`px-4 py-2 text-xs font-bold rounded-xl transition-all flex items-center gap-2 cursor-pointer ${
             activeTab === 'jadwal'
               ? 'bg-brand-blue text-white shadow-xs'
               : 'text-slate-600 hover:bg-slate-100'
           }`}
         >
           <Calendar className="h-4 w-4" />
-          <span>Jadwal & Pengawas Ujian</span>
+          <span>Jadwal &amp; Pengawas Ujian</span>
         </button>
         <button
           onClick={() => setActiveTab('bank_soal')}
-          className={`px-4 py-2 text-xs font-bold rounded-xl transition-all flex items-center gap-2 ${
+          className={`px-4 py-2 text-xs font-bold rounded-xl transition-all flex items-center gap-2 cursor-pointer ${
             activeTab === 'bank_soal'
               ? 'bg-brand-blue text-white shadow-xs'
               : 'text-slate-600 hover:bg-slate-100'
@@ -291,6 +296,66 @@ export default function TeacherExamsPage() {
         >
           <FileQuestion className="h-4 w-4" />
           <span>Bank Soal Mandiri</span>
+        </button>
+        <button
+          type="button"
+          onClick={async () => {
+            setActiveTab('monitor');
+            const targetId = selectedExamId || exams[0]?.id;
+            if (!targetId) return;
+            setSelectedExamId(targetId);
+            setIsLoadingInsight(true);
+            try {
+              const { cbtApi } = await import('@/features/cbt/cbt-api');
+              const [monRes, repRes] = await Promise.all([
+                cbtApi.getExamMonitor(targetId).catch(() => ({ data: null })),
+                cbtApi.getQuestionReports(targetId).catch(() => ({ data: [] })),
+              ]);
+              setMonitorData(monRes.data);
+              setQuestionReports(repRes.data || []);
+            } finally {
+              setIsLoadingInsight(false);
+            }
+          }}
+          className={`px-4 py-2 text-xs font-bold rounded-xl transition-all flex items-center gap-2 cursor-pointer ${
+            activeTab === 'monitor'
+              ? 'bg-brand-blue text-white shadow-xs'
+              : 'text-slate-600 hover:bg-slate-100'
+          }`}
+        >
+          <Eye className="h-4 w-4" />
+          <span>Monitoring &amp; Kendala Soal</span>
+        </button>
+        <button
+          type="button"
+          onClick={async () => {
+            setActiveTab('analisis');
+            const targetId = selectedExamId || exams[0]?.id;
+            if (!targetId) return;
+            setSelectedExamId(targetId);
+            setIsLoadingInsight(true);
+            try {
+              const { cbtApi } = await import('@/features/cbt/cbt-api');
+              const res = await cbtApi.getItemAnalysis(targetId).catch(() => ({ data: [] }));
+              const rawData = res?.data;
+              const items = Array.isArray(rawData)
+                ? rawData
+                : Array.isArray((rawData as { analysis?: unknown[] })?.analysis)
+                ? (rawData as { analysis: any[] }).analysis
+                : [];
+              setItemAnalysis(items);
+            } finally {
+              setIsLoadingInsight(false);
+            }
+          }}
+          className={`px-4 py-2 text-xs font-bold rounded-xl transition-all flex items-center gap-2 cursor-pointer ${
+            activeTab === 'analisis'
+              ? 'bg-brand-blue text-white shadow-xs'
+              : 'text-slate-600 hover:bg-slate-100'
+          }`}
+        >
+          <Layers className="h-4 w-4" />
+          <span>Analisis Butir Soal</span>
         </button>
       </div>
 
@@ -439,6 +504,206 @@ export default function TeacherExamsPage() {
               ))}
             </div>
           )}
+        </div>
+      )}
+
+      {/* TAB 3: MONITORING LIVE & KENDALA SOAL DARI SISWA */}
+      {activeTab === 'monitor' && (
+        <div className="space-y-4">
+          {exams.length > 0 && (
+            <div className="flex items-center gap-2 bg-white p-3 rounded-xl border border-slate-200">
+              <span className="text-xs font-bold text-slate-600">Pilih Ujian:</span>
+              <select
+                value={selectedExamId}
+                onChange={async (e) => {
+                  const id = e.target.value;
+                  setSelectedExamId(id);
+                  setIsLoadingInsight(true);
+                  try {
+                    const { cbtApi } = await import('@/features/cbt/cbt-api');
+                    const [monRes, repRes] = await Promise.all([
+                      cbtApi.getExamMonitor(id).catch(() => ({ data: null })),
+                      cbtApi.getQuestionReports(id).catch(() => ({ data: [] })),
+                    ]);
+                    setMonitorData(monRes.data);
+                    setQuestionReports(repRes.data || []);
+                  } finally {
+                    setIsLoadingInsight(false);
+                  }
+                }}
+                className="h-8 rounded-lg border border-slate-200 px-2.5 text-xs font-semibold"
+              >
+                {exams.map((ex: any) => (
+                  <option key={ex.id} value={ex.id}>
+                    {ex.title}
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
+
+          {isLoadingInsight ? (
+            <div className="p-8 bg-white rounded-xl border border-slate-200 text-center text-xs text-slate-500">
+              Memuat monitoring live &amp; laporan kendala soal...
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+              <Card>
+                <CardHeader>
+                  <CardTitle className="text-sm font-bold">Status Peserta Real-time</CardTitle>
+                  <CardDescription className="text-xs">
+                    Sumber data langsung dari backend exam sessions.
+                  </CardDescription>
+                </CardHeader>
+                <CardContent className="space-y-2 text-xs">
+                  {(monitorData?.participants || monitorData?.sessions || []).length === 0 ? (
+                    <p className="text-slate-500">Belum ada peserta aktif pada ujian ini.</p>
+                  ) : (
+                    (monitorData?.participants || monitorData?.sessions || []).slice(0, 20).map((p: any, i: number) => (
+                      <div key={p.session_id || i} className="p-2.5 rounded-lg border border-slate-200 flex items-center justify-between">
+                        <div>
+                          <span className="font-bold text-slate-900">{p.student_name}</span>
+                          <p className="text-[11px] text-slate-500">{p.status}</p>
+                        </div>
+                        <span className="font-mono text-[11px] font-bold text-blue-800">
+                          {p.answered_questions ?? p.answered_count ?? 0}
+                          {p.total_questions ? ` / ${p.total_questions}` : ''} soal terjawab
+                        </span>
+                      </div>
+                    ))
+                  )}
+                </CardContent>
+              </Card>
+
+              <Card>
+                <CardHeader>
+                  <CardTitle className="text-sm font-bold">Laporan Kendala Soal Siswa</CardTitle>
+                  <CardDescription className="text-xs">
+                    Keluhan gambar/opsi soal yang dikirim siswa saat ujian berlangsung.
+                  </CardDescription>
+                </CardHeader>
+                <CardContent className="space-y-2 text-xs">
+                  {questionReports.length === 0 ? (
+                    <p className="text-slate-500">Belum ada laporan kendala soal untuk ujian ini.</p>
+                  ) : (
+                    questionReports.map((rep: any) => (
+                      <div key={rep.id} className="p-2.5 rounded-lg border border-slate-200 flex items-center justify-between gap-2">
+                        <div className="min-w-0">
+                          <p className="font-bold text-slate-900">{rep.student_name} ({rep.status})</p>
+                          <p className="text-slate-600">{rep.description}</p>
+                        </div>
+                        {rep.status === 'terbuka' && (
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="outline"
+                            onClick={async () => {
+                              const { cbtApi } = await import('@/features/cbt/cbt-api');
+                              await cbtApi.resolveQuestionReport(rep.id);
+                              setQuestionReports((prev) =>
+                                prev.map((r) => (r.id === rep.id ? { ...r, status: 'selesai' } : r))
+                              );
+                            }}
+                            className="h-7 text-[11px]"
+                          >
+                            Selesai
+                          </Button>
+                        )}
+                      </div>
+                    ))
+                  )}
+                </CardContent>
+              </Card>
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* TAB 4: ANALISIS KUALITAS BUTIR SOAL */}
+      {activeTab === 'analisis' && (
+        <div className="space-y-4">
+          {exams.length > 0 && (
+            <div className="flex items-center gap-2 bg-white p-3 rounded-xl border border-slate-200">
+              <span className="text-xs font-bold text-slate-600">Pilih Ujian:</span>
+              <select
+                value={selectedExamId}
+                onChange={async (e) => {
+                  const id = e.target.value;
+                  setSelectedExamId(id);
+                  setIsLoadingInsight(true);
+                  try {
+                    const { cbtApi } = await import('@/features/cbt/cbt-api');
+                    const res = await cbtApi.getItemAnalysis(id).catch(() => ({ data: [] }));
+                    const rawData = res?.data;
+                    const items = Array.isArray(rawData)
+                      ? rawData
+                      : Array.isArray((rawData as { analysis?: unknown[] })?.analysis)
+                      ? (rawData as { analysis: any[] }).analysis
+                      : [];
+                    setItemAnalysis(items);
+                  } finally {
+                    setIsLoadingInsight(false);
+                  }
+                }}
+                className="h-8 rounded-lg border border-slate-200 px-2.5 text-xs font-semibold"
+              >
+                {exams.map((ex: any) => (
+                  <option key={ex.id} value={ex.id}>
+                    {ex.title}
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
+          <Card>
+            <CardHeader>
+              <CardTitle className="text-sm font-bold">Analisis Kualitas Butir Soal (Empiris)</CardTitle>
+              <CardDescription className="text-xs">
+                Tingkat kesukaran dan daya pembeda soal dihitung dari jawaban siswa di backend.
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="text-xs">
+              {isLoadingInsight ? (
+                <p className="text-slate-500">Menghitung analisis butir soal...</p>
+              ) : itemAnalysis.length === 0 ? (
+                <p className="text-slate-500">Belum tersedia data analisis untuk ujian ini.</p>
+              ) : (
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left">
+                    <thead className="bg-slate-50 text-slate-600 uppercase">
+                      <tr>
+                        <th className="px-3 py-2">Soal</th>
+                        <th className="px-3 py-2">Indeks Kesukaran (p)</th>
+                        <th className="px-3 py-2">Kategori Kesukaran</th>
+                        <th className="px-3 py-2">Daya Pembeda (D)</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100">
+                      {itemAnalysis.map((ia: any, idx: number) => {
+                        const qText =
+                          ia.question_text ||
+                          ia.body?.text ||
+                          ia.body?.content ||
+                          `Butir Soal #${idx + 1}`;
+                        const diffPct =
+                          typeof ia.difficulty_index === 'number'
+                            ? Math.round(ia.difficulty_index * 100)
+                            : ia.correct_percentage ?? ia.pct_correct ?? 0;
+                        return (
+                          <tr key={ia.question_id || idx}>
+                            <td className="px-3 py-2 font-medium max-w-md truncate">{qText}</td>
+                            <td className="px-3 py-2 font-mono">{diffPct}%</td>
+                            <td className="px-3 py-2">{ia.difficulty_category || ia.difficulty_label || '-'}</td>
+                            <td className="px-3 py-2">{ia.discrimination_category || ia.discrimination_label || '-'}</td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </CardContent>
+          </Card>
         </div>
       )}
 

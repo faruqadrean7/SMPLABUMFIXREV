@@ -15,20 +15,28 @@ import {
   Receipt,
   Bell,
   Trophy,
+  MessageSquare,
+  Megaphone,
+  Library,
+  FolderOpen,
+  Video,
+  UserCheck,
+  Sparkles,
   LucideIcon,
 } from 'lucide-react';
 import { StudentProgramType, StudentProgramProfileData } from './use-student-data';
 
 export type { StudentProgramType };
 
-export type StudentNavSectionId = 'umum' | 'akademik' | 'pembinaan' | 'keuangan' | 'help';
+export type StudentNavSectionId = 'umum' | 'akademik' | 'pembinaan' | 'pengembangan' | 'keuangan' | 'help';
 
 export const STUDENT_NAV_SECTIONS: { id: StudentNavSectionId; label: string }[] = [
-  { id: 'umum', label: 'Informasi Umum' },
-  { id: 'akademik', label: 'Akademik' },
-  { id: 'pembinaan', label: 'Pembinaan' },
-  { id: 'keuangan', label: 'Keuangan' },
-  { id: 'help', label: 'Bantuan' },
+  { id: 'umum', label: 'Menu Utama LMS' },
+  { id: 'akademik', label: 'Pembelajaran & Ujian' },
+  { id: 'pembinaan', label: 'Layanan Siswa & SISTLABUM' },
+  { id: 'pengembangan', label: 'Pengembangan & Akun' },
+  { id: 'keuangan', label: 'Administrasi & Keuangan' },
+  { id: 'help', label: 'Bantuan & Keamanan' },
 ];
 
 export interface StudentNavLink {
@@ -54,6 +62,24 @@ export function getStudentNavLinks(
       section: 'umum',
     },
     {
+      name: 'Pembelajaran Saya',
+      href: '/portal/siswa/pembelajaran',
+      icon: BookOpen,
+      section: 'umum',
+    },
+    {
+      name: 'Tugas',
+      href: '/portal/siswa/tugas',
+      icon: CheckSquare,
+      section: 'umum',
+    },
+    {
+      name: 'Ujian CBT',
+      href: '/portal/siswa/cbt',
+      icon: MonitorPlay,
+      section: 'umum',
+    },
+    {
       name: 'Jadwal Pelajaran',
       href: '/portal/siswa/jadwal',
       icon: Calendar,
@@ -65,11 +91,29 @@ export function getStudentNavLinks(
       icon: CalendarDays,
       section: 'umum',
     },
+    {
+      name: 'Nilai Tugas & Ulangan',
+      href: '/portal/siswa/nilai',
+      icon: FileSpreadsheet,
+      section: 'umum',
+    },
+    {
+      name: 'Diskusi & Pesan',
+      href: '/portal/siswa/diskusi',
+      icon: MessageSquare,
+      section: 'umum',
+    },
+    {
+      name: 'Pengumuman',
+      href: '/portal/siswa/pengumuman',
+      icon: Megaphone,
+      section: 'umum',
+    },
   ];
 
   const akademikLinks: StudentNavLink[] = [];
 
-  // Menu akademik mengikuti program belajar siswa.
+  // Menu program khusus mengikuti program belajar siswa.
   if (currentProg === 'tahfidz') {
     const currentJuz = programProfile?.current_juz ?? 2;
     akademikLinks.push({
@@ -78,7 +122,7 @@ export function getStudentNavLinks(
       icon: BookOpen,
       section: 'akademik',
       badge: `${currentJuz} Juz`,
-      badgeColor: 'bg-emerald-700 text-white',
+      badgeColor: 'bg-emerald-100 text-emerald-800 border border-emerald-200',
     });
   } else if (currentProg === 'icp') {
     akademikLinks.push({
@@ -87,7 +131,7 @@ export function getStudentNavLinks(
       icon: Globe,
       section: 'akademik',
       badge: 'Cambridge',
-      badgeColor: 'bg-blue-800 text-white',
+      badgeColor: 'bg-sky-100 text-sky-800 border border-sky-200',
     });
   } else if (currentProg === 'inklusi') {
     akademikLinks.push({
@@ -96,7 +140,7 @@ export function getStudentNavLinks(
       icon: Target,
       section: 'akademik',
       badge: 'PPI Aktif',
-      badgeColor: 'bg-purple-700 text-white',
+      badgeColor: 'bg-violet-100 text-violet-800 border border-violet-200',
     });
   } else if (currentProg === 'reguler') {
     akademikLinks.push({
@@ -105,38 +149,30 @@ export function getStudentNavLinks(
       icon: Layers,
       section: 'akademik',
       badge: 'P5 Aktif',
-      badgeColor: 'bg-slate-700 text-white',
+      badgeColor: 'bg-indigo-100 text-indigo-800 border border-indigo-200',
     });
   }
 
-  akademikLinks.push(
-    {
-      name: 'Modul Online',
-      href: '/portal/siswa/tugas?tab=modul',
-      icon: BookOpen,
-      section: 'akademik',
-    },
-    {
-      name: 'Tugas',
-      href: '/portal/siswa/tugas',
-      icon: CheckSquare,
-      section: 'akademik',
-    },
-    {
-      name: 'Nilai Tugas & Ulangan',
-      href: '/portal/siswa/nilai',
-      icon: FileSpreadsheet,
-      section: 'akademik',
-    },
-    {
-      name: 'Ujian CBT',
-      href: '/portal/siswa/cbt',
-      icon: MonitorPlay,
-      section: 'akademik',
-    }
-  );
+  akademikLinks.push({
+    name: 'Modul Online',
+    href: '/portal/siswa/tugas?tab=modul',
+    icon: BookOpen,
+    section: 'akademik',
+  });
 
   const pembinaanLinks: StudentNavLink[] = [
+    {
+      name: 'Kehadiran & Izin',
+      href: '/portal/siswa/kehadiran',
+      icon: CalendarDays,
+      section: 'pembinaan',
+    },
+    {
+      name: 'Perizinan',
+      href: '/portal/siswa/perizinan',
+      icon: CalendarDays,
+      section: 'pembinaan',
+    },
     {
       name: 'Tatib & Poin Karakter',
       href: '/portal/siswa/poin',
@@ -150,26 +186,47 @@ export function getStudentNavLinks(
       section: 'pembinaan',
     },
     {
-      name: 'Prestasi',
-      href: '/portal/siswa/poin?tab=poin&kind=prestasi',
-      icon: Award,
-      section: 'pembinaan',
-    },
-    {
-      name: 'Perizinan',
-      href: '/portal/siswa/perizinan',
-      icon: CalendarDays,
-      section: 'pembinaan',
-    },
-    {
       name: 'Konseling',
       href: '/portal/siswa/konseling',
       icon: HeartHandshake,
       section: 'pembinaan',
     },
+    {
+      name: 'Perpustakaan Digital',
+      href: '/portal/siswa/perpustakaan',
+      icon: Library,
+      section: 'pembinaan',
+    },
+  ];
+
+  const pengembanganLinks: StudentNavLink[] = [
+    {
+      name: 'Gamifikasi, Planner & Catatan',
+      href: '/portal/siswa/planner-catatan',
+      icon: Sparkles,
+      section: 'pengembangan',
+    },
+    {
+      name: 'Kelas Virtual',
+      href: '/portal/siswa/kelas-virtual',
+      icon: Video,
+      section: 'pengembangan',
+    },
+    {
+      name: 'Profil & Sesi Saya',
+      href: '/portal/siswa/profil',
+      icon: UserCheck,
+      section: 'pengembangan',
+    },
   ];
 
   const keuanganLinks: StudentNavLink[] = [
+    {
+      name: 'Dokumen & Kartu Pelajar',
+      href: '/portal/siswa/dokumen',
+      icon: FolderOpen,
+      section: 'keuangan',
+    },
     {
       name: 'Tagihan & Riwayat Pembayaran',
       href: '/portal/siswa/tagihan',
@@ -193,5 +250,12 @@ export function getStudentNavLinks(
     },
   ];
 
-  return [...umumLinks, ...akademikLinks, ...pembinaanLinks, ...keuanganLinks, ...helpLinks];
+  return [
+    ...umumLinks,
+    ...akademikLinks,
+    ...pembinaanLinks,
+    ...pengembanganLinks,
+    ...keuanganLinks,
+    ...helpLinks,
+  ];
 }

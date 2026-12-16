@@ -57,7 +57,7 @@ export default function StudentHafalanPage() {
           </div>
         </div>
         <Link
-          href="/siswa/dashboard"
+          href="/portal/siswa/dashboard"
           className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-600 hover:text-slate-900 px-3 py-1.5 rounded-lg border border-slate-200 bg-slate-50 hover:bg-slate-100 self-start sm:self-auto cursor-pointer"
         >
           <ArrowLeft className="w-3.5 h-3.5" /> Kembali ke Beranda

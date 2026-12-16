@@ -14,6 +14,7 @@ Route::middleware(['auth:sanctum', 'permission:library.book.manage,facility.asse
     Route::get('/perpustakaan/categories', [LibraryWorkspaceController::class, 'indexCategories']);
     Route::get('/perpustakaan/members', [LibraryWorkspaceController::class, 'indexMembers']);
     Route::get('/perpustakaan/ebooks', [LibraryWorkspaceController::class, 'indexEbooks']);
+    Route::get('/perpustakaan/loan-requests', [LibraryWorkspaceController::class, 'indexLoanRequests']);
 });
 
 Route::middleware(['auth:sanctum', 'permission:library.book.manage'])->group(function () {
@@ -31,6 +32,7 @@ Route::middleware(['auth:sanctum', 'permission:library.book.manage'])->group(fun
     Route::post('/perpustakaan/ebooks/{id}/read', [LibraryWorkspaceController::class, 'recordEbookRead']);
 
     Route::post('/perpustakaan/loans', [LibraryWorkspaceController::class, 'storeLoan']);
+    Route::patch('/perpustakaan/loan-requests/{id}/decision', [LibraryWorkspaceController::class, 'decideLoanRequest']);
     Route::patch('/perpustakaan/loans/{id}/return', [LibraryWorkspaceController::class, 'returnLoan']);
     Route::patch('/perpustakaan/loans/{id}/pay-fine', [LibraryWorkspaceController::class, 'payFine']);
 });

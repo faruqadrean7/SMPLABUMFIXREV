@@ -77,22 +77,41 @@
    Portal Siswa — fun theme tokens & helpers (scoped)
    ============================================================ */
 .portal-siswa {
-  --siswa-sky: #38bdf8;
-  --siswa-indigo: #6366f1;
-  --siswa-sun: #fbbf24;
-  --siswa-mint: #34d399;
-  --siswa-coral: #fb7185;
-  --siswa-grape: #a78bfa;
+  --siswa-sky: #0284c7;
+  --siswa-sky-bright: #38bdf8;
+  --siswa-indigo: #4f46e5;
+  --siswa-indigo-soft: #6366f1;
+  --siswa-sun: #d97706;
+  --siswa-sun-soft: #fbbf24;
+  --siswa-mint: #059669;
+  --siswa-mint-soft: #34d399;
+  --siswa-coral: #e11d48;
+  --siswa-coral-soft: #fb7185;
+  --siswa-grape: #7c3aed;
+  --siswa-grape-soft: #a78bfa;
 }
 .portal-siswa .siswa-bg {
   background:
-    radial-gradient(1200px 400px at 10% -10%, #e0f2fe 0%, transparent 60%),
-    radial-gradient(1000px 400px at 100% 0%, #f3e8ff 0%, transparent 55%),
-    linear-gradient(160deg, #eff6ff 0%, #f5f3ff 50%, #ecfdf5 100%);
+    radial-gradient(1100px 420px at 8% -10%, #e0f2fe 0%, transparent 60%),
+    radial-gradient(960px 380px at 100% 0%, #ede9fe 0%, transparent 55%),
+    linear-gradient(165deg, #eff6ff 0%, #f5f3ff 48%, #ecfdf5 100%);
 }
 .portal-siswa .siswa-hero {
-  background: linear-gradient(120deg, var(--siswa-sky), var(--siswa-indigo));
+  background: linear-gradient(135deg, #0284c7 0%, #4f46e5 55%, #7c3aed 100%);
 }
+.portal-siswa .siswa-pill-todo { background: #f1f5f9; color: #475569; border: 1px solid #cbd5e1; }
+.portal-siswa .siswa-pill-doing { background: #fef3c7; color: #b45309; border: 1px solid #fde68a; }
+.portal-siswa .siswa-pill-submitted { background: #e0f2fe; color: #0369a1; border: 1px solid #bae6fd; }
+.portal-siswa .siswa-pill-graded { background: #d1fae5; color: #047857; border: 1px solid #a7f3d0; }
+.portal-siswa .siswa-pill-late { background: #ffe4e6; color: #be123c; border: 1px solid #fecdd3; }
+.portal-siswa .siswa-pill-purple { background: #ede9fe; color: #6d28d9; border: 1px solid #ddd6fe; }
+
+.portal-siswa .siswa-heat-H { background: #dcfce7; color: #166534; }
+.portal-siswa .siswa-heat-S { background: #dbeafe; color: #1e40af; }
+.portal-siswa .siswa-heat-I { background: #ede9fe; color: #5b21b6; }
+.portal-siswa .siswa-heat-T { background: #fef3c7; color: #92400e; }
+.portal-siswa .siswa-heat-A { background: #ffe4e6; color: #9f1239; }
+.portal-siswa .siswa-heat-L { background: #f1f5f9; color: #64748b; }
 
 /* Tone chips for the unified stat card (consumed by StatTile).
    The `.tile-*` class now tints the icon chip, not the card body, so all
@@ -173,6 +192,21 @@
 }
 
 /* Portal Guru — executive navy & crisp academic background */
+.portal-guru {
+  --guru-navy: #0f172a;
+  --guru-blue: #1e3a8a;
+  --guru-indigo: #312e81;
+  --guru-accent: #2563eb;
+  color-scheme: light;
+}
+
+.portal-guru input,
+.portal-guru select,
+.portal-guru textarea {
+  color: #0f172a;
+  background-color: #ffffff;
+}
+
 .portal-guru .guru-bg {
   background:
     radial-gradient(1100px 360px at 8% -8%, #dbeafe 0%, transparent 58%),
@@ -182,6 +216,36 @@
 
 .portal-guru .guru-hero {
   background: linear-gradient(125deg, #0f172a 0%, #1e3a8a 58%, #312e81 100%);
+}
+
+.guru-pill-blue {
+  background-color: #eff6ff;
+  color: #1d4ed8;
+  border: 1px solid #bfdbfe;
+}
+
+.guru-pill-mint {
+  background-color: #ecfdf5;
+  color: #047857;
+  border: 1px solid #a7f3d0;
+}
+
+.guru-pill-amber {
+  background-color: #fffbeb;
+  color: #b45309;
+  border: 1px solid #fde68a;
+}
+
+.guru-pill-rose {
+  background-color: #fff1f2;
+  color: #be123c;
+  border: 1px solid #fecdd3;
+}
+
+.guru-pill-violet {
+  background-color: #f5f3ff;
+  color: #6d28d9;
+  border: 1px solid #ddd6fe;
 }
 
 /* Portal Ortu — warm emerald & teal family background */

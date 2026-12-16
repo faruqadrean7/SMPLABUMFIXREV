@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Models\Assignment;
 use App\Models\AssignmentSubmission;
+use App\Models\AssignmentSubmissionVersion;
 use App\Models\AuditLog;
 use App\Models\ClassStudent;
 use App\Models\File;
@@ -25,6 +26,7 @@ use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Symfony\Component\HttpKernel\Exception\HttpException;
 
 class LmsService
@@ -151,7 +153,13 @@ class LmsService
             $this->authorizeFileAttachmentOwnership((string) $fileId, $currentUser);
         }
 
-        return DB::transaction(function () use ($data, $teacherId, $fileId, $currentUser, $request) {
+        $contentMeta = array_filter([
+            'video_url' => $data['video_url'] ?? null,
+            'external_url' => $data['video_url'] ?? ($data['external_url'] ?? null),
+            'content_body' => $data['content_body'] ?? null,
+        ], fn ($v) => $v !== null && $v !== '');
+
+        return DB::transaction(function () use ($data, $teacherId, $fileId, $contentMeta, $currentUser, $request) {
             $material = LearningMaterial::create([
                 'class_id' => $data['class_id'],
                 'subject_id' => $data['subject_id'],
@@ -159,6 +167,11 @@ class LmsService
                 'title' => trim($data['title']),
                 'description' => isset($data['description']) ? trim($data['description']) : null,
                 'file_id' => $fileId,
+                'chapter_title' => isset($data['chapter_title']) ? trim((string) $data['chapter_title']) : null,
+                'material_type' => $data['material_type'] ?? 'PDF',
+                'publish_at' => $data['publish_at'] ?? null,
+                'downloadable' => array_key_exists('downloadable', $data) ? (bool) $data['downloadable'] : true,
+                'content_meta' => ! empty($contentMeta) ? $contentMeta : null,
             ]);
 
             $this->logAudit(
@@ -270,6 +283,29 @@ class LmsService
             }
             if (array_key_exists('description', $data)) {
                 $material->description = $data['description'] !== null ? trim($data['description']) : null;
+            }
+            if (array_key_exists('chapter_title', $data)) {
+                $material->chapter_title = $data['chapter_title'] !== null ? trim((string) $data['chapter_title']) : null;
+            }
+            if (array_key_exists('material_type', $data) && $data['material_type'] !== null) {
+                $material->material_type = (string) $data['material_type'];
+            }
+            if (array_key_exists('publish_at', $data)) {
+                $material->publish_at = $data['publish_at'];
+            }
+            if (array_key_exists('downloadable', $data) && $data['downloadable'] !== null) {
+                $material->downloadable = (bool) $data['downloadable'];
+            }
+            if (array_key_exists('video_url', $data) || array_key_exists('content_body', $data)) {
+                $existingMeta = is_array($material->content_meta) ? $material->content_meta : [];
+                if (array_key_exists('video_url', $data)) {
+                    $existingMeta['video_url'] = $data['video_url'];
+                    $existingMeta['external_url'] = $data['video_url'];
+                }
+                if (array_key_exists('content_body', $data)) {
+                    $existingMeta['content_body'] = $data['content_body'];
+                }
+                $material->content_meta = array_filter($existingMeta, fn ($v) => $v !== null && $v !== '');
             }
             $material->file_id = $fileId;
             $material->save();
@@ -469,6 +505,12 @@ class LmsService
                 'due_at' => $data['due_at'],
                 'max_score' => $data['max_score'] ?? 100.00,
                 'grade_component_id' => $data['grade_component_id'] ?? null,
+                'allowed_methods' => $data['allowed_methods'] ?? null,
+                'learning_goal' => isset($data['learning_goal']) ? trim((string) $data['learning_goal']) : null,
+                'rubric' => $data['rubric'] ?? null,
+                'weight' => isset($data['weight']) ? trim((string) $data['weight']) : null,
+                'allow_resubmit' => array_key_exists('allow_resubmit', $data) ? (bool) $data['allow_resubmit'] : true,
+                'is_locked' => (bool) ($data['is_locked'] ?? false),
             ]);
 
             $this->logAudit(
@@ -599,6 +641,24 @@ class LmsService
             if (array_key_exists('grade_component_id', $data)) {
                 $assignment->grade_component_id = $data['grade_component_id'];
             }
+            if (array_key_exists('allowed_methods', $data)) {
+                $assignment->allowed_methods = $data['allowed_methods'];
+            }
+            if (array_key_exists('learning_goal', $data)) {
+                $assignment->learning_goal = $data['learning_goal'] !== null ? trim((string) $data['learning_goal']) : null;
+            }
+            if (array_key_exists('rubric', $data)) {
+                $assignment->rubric = $data['rubric'];
+            }
+            if (array_key_exists('weight', $data)) {
+                $assignment->weight = $data['weight'] !== null ? trim((string) $data['weight']) : null;
+            }
+            if (array_key_exists('allow_resubmit', $data) && $data['allow_resubmit'] !== null) {
+                $assignment->allow_resubmit = (bool) $data['allow_resubmit'];
+            }
+            if (array_key_exists('is_locked', $data) && $data['is_locked'] !== null) {
+                $assignment->is_locked = (bool) $data['is_locked'];
+            }
             $assignment->file_id = $fileId;
             $assignment->save();
 
@@ -670,6 +730,7 @@ class LmsService
 
         $query = AssignmentSubmission::with(['student', 'file'])
             ->where('assignment_id', $assignment->id)
+            ->where('is_draft', false)
             ->orderBy('submitted_at', 'desc');
 
         if (! $isAdmin) {
@@ -720,10 +781,23 @@ class LmsService
             throw new HttpException(403, 'Anda tidak terdaftar di kelas tugas ini.');
         }
 
-        // Simpan berkas pengumpulan
+        // Simpan berkas pengumpulan (tunggal maupun multi-file proyek)
         $fileId = $data['file_id'] ?? null;
+        $uploadedFileIds = [];
+        $uploadedFileNames = [];
+        $filesToProcess = [];
         if ($request->hasFile('file')) {
-            $uploaded = $request->file('file');
+            $filesToProcess[] = $request->file('file');
+        }
+        if ($request->hasFile('files')) {
+            foreach ((array) $request->file('files') as $extraFile) {
+                if ($extraFile) {
+                    $filesToProcess[] = $extraFile;
+                }
+            }
+        }
+
+        foreach ($filesToProcess as $uploaded) {
             $storagePath = $uploaded->store("assignment-submissions/{$assignment->id}/{$student->id}", 'local');
             $checksum = hash_file('sha256', $uploaded->getRealPath());
 
@@ -739,23 +813,39 @@ class LmsService
                 'checksum' => $checksum,
             ]);
 
-            $fileId = $fileRecord->id;
-        } elseif (! empty($fileId)) {
+            $uploadedFileIds[] = $fileRecord->id;
+            $uploadedFileNames[] = $uploaded->getClientOriginalName();
+            if (! $fileId) {
+                $fileId = $fileRecord->id;
+            }
+        }
+
+        if (empty($filesToProcess) && ! empty($fileId)) {
             $this->authorizeFileAttachmentOwnership((string) $fileId, $currentUser, $student);
         }
 
-        if (! $fileId && empty($data['drive_link']) && empty($data['notes']) && empty($data['file_name'])) {
-            throw new HttpException(422, 'Berkas pengerjaan, tautan berkas/drive, atau catatan tugas wajib disertakan.');
+        $method = $data['method'] ?? ($fileId ? 'file' : (! empty($data['drive_link']) ? 'link' : (! empty($data['text_answer']) ? 'text' : (! empty($data['quiz_answer']) ? 'quiz' : 'file'))));
+
+        if (! $fileId && empty($data['drive_link']) && empty($data['notes']) && empty($data['file_name']) && empty($data['text_answer']) && empty($data['quiz_answer'])) {
+            throw new HttpException(422, 'Berkas pengerjaan, tautan berkas/drive, atau jawaban tugas wajib disertakan.');
         }
 
-        $submission = DB::transaction(function () use ($assignment, $student, $fileId, $data, $currentUser, $request) {
+        $submission = DB::transaction(function () use ($assignment, $student, $fileId, $uploadedFileIds, $uploadedFileNames, $method, $data, $currentUser, $request) {
             $existing = AssignmentSubmission::where('assignment_id', $assignment->id)
                 ->where('student_id', $student->id)
+                ->lockForUpdate()
                 ->first();
 
             if ($existing && $existing->score !== null) {
                 throw new HttpException(422, 'Tugas ini sudah dinilai oleh guru dan tidak dapat diubah kembali.');
             }
+
+            if ($existing && ! $existing->is_draft && $assignment->allow_resubmit === false) {
+                throw new HttpException(422, 'Tugas ini hanya mengizinkan 1 kali pengumpulan dan sudah dikunci.');
+            }
+
+            $nextVersion = $existing && ! $existing->is_draft ? ((int) ($existing->version ?? 1) + 1) : 1;
+            $receiptCode = 'SUB-'.now()->format('Ymd').'-'.strtoupper(Str::random(4));
 
             $submission = $existing ?? new AssignmentSubmission([
                 'assignment_id' => $assignment->id,
@@ -763,6 +853,13 @@ class LmsService
             ]);
 
             $submission->file_id = $fileId;
+            $submission->version = $nextVersion;
+            $submission->is_draft = false;
+            $submission->submission_method = $method;
+            $submission->text_answer = $data['text_answer'] ?? ($data['quiz_answer'] ?? null);
+            $submission->draft_payload = null;
+            $submission->receipt_code = $receiptCode;
+
             $combinedNotes = $data['notes'] ?? '';
             if (! empty($data['drive_link'])) {
                 $linkPrefix = '[Tautan Berkas/Drive]: '.$data['drive_link'];
@@ -772,11 +869,39 @@ class LmsService
                 $namePrefix = '[Nama Berkas]: '.$data['file_name'];
                 $combinedNotes = $namePrefix."\n".$combinedNotes;
             }
+            if (! empty($data['quiz_answer'])) {
+                $quizPrefix = '[Jawaban Kuis]: '.$data['quiz_answer'];
+                $combinedNotes = $combinedNotes ? ($quizPrefix."\n".$combinedNotes) : $quizPrefix;
+            }
             if ($combinedNotes) {
                 $submission->notes = trim($combinedNotes);
             }
             $submission->submitted_at = Carbon::now();
             $submission->save();
+
+            $summaryText = match ($method) {
+                'text' => Str::limit((string) ($data['text_answer'] ?? 'Jawaban teks'), 120),
+                'link' => (string) ($data['drive_link'] ?? 'Tautan URL'),
+                'quiz' => 'Jawaban kuis: '.($data['quiz_answer'] ?? '-'),
+                default => ! empty($uploadedFileNames)
+                    ? implode(', ', $uploadedFileNames)
+                    : ($data['file_name'] ?? 'Berkas Terlampir'),
+            };
+
+            AssignmentSubmissionVersion::create([
+                'submission_id' => $submission->id,
+                'assignment_id' => $assignment->id,
+                'student_id' => $student->id,
+                'version' => $nextVersion,
+                'receipt_code' => $receiptCode,
+                'method' => $method,
+                'summary' => $summaryText,
+                'file_id' => $fileId,
+                'text_answer' => $submission->text_answer,
+                'drive_link' => $data['drive_link'] ?? null,
+                'payload' => ['file_ids' => $uploadedFileIds],
+                'submitted_at' => $submission->submitted_at,
+            ]);
 
             $this->logAudit(
                 $currentUser->id,
@@ -788,7 +913,7 @@ class LmsService
                 $request
             );
 
-            return $submission->load(['assignment', 'student', 'file']);
+            return $submission->load(['assignment', 'student', 'file', 'versions']);
         });
 
         try {
@@ -837,6 +962,9 @@ class LmsService
         }
 
         $submission = AssignmentSubmission::with('student:id,school_id')->where('assignment_id', $assignment->id)->findOrFail($submissionId);
+        if ($submission->is_draft) {
+            throw new HttpException(422, 'Pengumpulan masih berstatus draf siswa dan belum dikirim untuk dinilai.');
+        }
         $this->assertSameSchool($currentUser, $submission->student?->school_id);
 
         return DB::transaction(function () use ($submission, $assignment, $data, $currentUser, $request) {

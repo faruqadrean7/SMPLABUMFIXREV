@@ -17,7 +17,12 @@ use App\Models\Extracurricular;
 use App\Models\ExtracurricularJournal;
 use App\Models\ExtracurricularMember;
 use App\Models\Grade;
+use App\Models\LearningMaterial;
+use App\Models\LearningMaterialProgress;
+use App\Models\LmsDiscussion;
+use App\Models\Notification;
 use App\Models\Schedule;
+use App\Models\Semester;
 use App\Models\Student;
 use App\Models\StudentPoint;
 use App\Models\StudentProgramProfile;
@@ -74,8 +79,8 @@ class MeStudentController extends Controller
             return $this->errorResponse('Akses ditolak: Profil siswa tidak ditemukan.', 'FORBIDDEN', 403);
         }
 
-        $student->loadMissing(['classes.academicYear', 'programProfile']);
-        $currentClass = $student->classes->first();
+        $student->loadMissing(['activeClasses.academicYear', 'programProfile']);
+        $currentClass = $student->activeClasses->first();
 
         // Resolusi program belajar (prioritas: student.program_type -> class.program_type -> 'reguler')
         $programType = $this->resolveProgramType($student);
@@ -92,9 +97,18 @@ class MeStudentController extends Controller
 
         $programProfile = $this->enrichProgramProfile($student, $programType, $programProfile);
 
-        // Presensi
-        $totalAtt = Attendance::where('student_id', $student->id)->count();
-        $presentAtt = Attendance::where('student_id', $student->id)->where('status', 'hadir')->count();
+        // Presensi (scope semester aktif hanya bila tanggal hari ini berada pada rentang semester tersebut)
+        $activeSemester = Semester::where('is_active', true)->first();
+        $attQuery = Attendance::where('student_id', $student->id);
+        if (
+            $activeSemester?->start_date
+            && $activeSemester?->end_date
+            && now()->between($activeSemester->start_date, $activeSemester->end_date)
+        ) {
+            $attQuery->whereBetween('att_date', [$activeSemester->start_date, $activeSemester->end_date]);
+        }
+        $totalAtt = (clone $attQuery)->count();
+        $presentAtt = (clone $attQuery)->where('status', 'hadir')->count();
         // Tanpa catatan presensi, tingkat kehadiran TIDAK BOLEH diklaim 100%.
         $attendanceRate = $totalAtt > 0 ? round(($presentAtt / $totalAtt) * 100, 1) : null;
 
@@ -135,8 +149,44 @@ class MeStudentController extends Controller
                 'status' => $p->exam?->status ?? 'scheduled',
             ])->values()->all();
 
-        // Total prestasi
+        // Total prestasi & progres belajar LMS
         $achievementsCount = Achievement::where('student_id', $student->id)->count();
+        $classIds = $student->activeClasses->pluck('id')->all();
+
+        $totalMaterialsCount = ! empty($classIds)
+            ? LearningMaterial::whereIn('class_id', $classIds)->count()
+            : 0;
+        $completedMaterialsCount = LearningMaterialProgress::where('student_id', $student->id)
+            ->whereNotNull('completed_at')
+            ->count();
+        $materialCompletionRate = $totalMaterialsCount > 0
+            ? (int) round(($completedMaterialsCount / $totalMaterialsCount) * 100)
+            : null;
+
+        $studentAssignments = ! empty($classIds)
+            ? Assignment::whereIn('class_id', $classIds)->get(['id', 'due_at'])
+            : collect();
+        $submittedAssignIds = AssignmentSubmission::where('student_id', $student->id)
+            ->where('is_draft', false)
+            ->pluck('assignment_id')
+            ->flip();
+        $lateTasksCount = $studentAssignments->filter(function (Assignment $a) use ($submittedAssignIds) {
+            return ! $submittedAssignIds->has($a->id) && $a->due_at && $a->due_at->isPast();
+        })->count();
+
+        $unreadDiscussionsCount = LmsDiscussion::query()
+            ->when($student->school_id, fn ($q) => $q->where(fn ($sub) => $sub->where('school_id', $student->school_id)->orWhereNull('school_id')))
+            ->whereIn('audience_role', ['semua', 'siswa'])
+            ->where('status', 'aktif')
+            ->count();
+
+        $gradeSummaries = $this->computeSubjectGradeSummaries($student, $programType);
+        $overallGradeAvg = count($gradeSummaries) > 0
+            ? round(array_sum(array_column($gradeSummaries, 'finalScore')) / count($gradeSummaries), 1)
+            : null;
+
+        $activityPoints = ($completedMaterialsCount * 10) + ($submittedAssignIds->count() * 20) + ($achievementsCount * 25);
+        $weeklyGoalPercent = min(100, ($completedMaterialsCount * 15) + ($submittedAssignIds->count() * 25));
 
         return $this->successResponse([
             'id' => $student->id,
@@ -153,6 +203,16 @@ class MeStudentController extends Controller
             'upcomingExams' => $exams,
             'attendanceRate' => $attendanceRate,
             'totalAchievements' => $achievementsCount,
+            'weeklyGoalPercent' => $weeklyGoalPercent,
+            'streakDays' => min(30, $completedMaterialsCount + $submittedAssignIds->count()),
+            'activityPoints' => $activityPoints,
+            'newMaterialsCount' => $totalMaterialsCount,
+            'unreadDiscussionsCount' => $unreadDiscussionsCount,
+            'lateTasksCount' => $lateTasksCount,
+            'overallGradeAvg' => $overallGradeAvg,
+            'materialCompletionRate' => $materialCompletionRate,
+            'learningTrend' => [],
+            'studyFocusNote' => null,
         ]);
     }
 
@@ -321,7 +381,7 @@ class MeStudentController extends Controller
             return $this->errorResponse('Akses ditolak: Profil siswa tidak ditemukan.', 'FORBIDDEN', 403);
         }
 
-        $currentClass = $student->classes()->first();
+        $currentClass = $student->activeClasses()->first();
         if (! $currentClass) {
             return $this->successResponse([]);
         }
@@ -447,12 +507,22 @@ class MeStudentController extends Controller
 
     protected function computeSubjectGradeSummaries(Student $student, string $programType): array
     {
-        $student->loadMissing('classes');
-        $classId = $student->classes->first()?->id;
+        $student->loadMissing('activeClasses');
+        $classId = $student->activeClasses->first()?->id;
 
-        $grades = Grade::with(['component.subject'])
-            ->where('student_id', $student->id)
-            ->get()
+        $activeSemester = Semester::where('is_active', true)->first();
+        $gradeQuery = Grade::with(['component.subject'])->where('student_id', $student->id);
+        if ($activeSemester) {
+            $gradeQuery->where(function ($q) use ($activeSemester) {
+                $q->whereHas('period', fn ($p) => $p->where('semester_id', $activeSemester->id))
+                    ->orWhereHas('component', fn ($c) => $c->where('semester_id', $activeSemester->id))
+                    ->orWhere(function ($unscoped) {
+                        $unscoped->whereNull('period_id')
+                            ->whereHas('component', fn ($c) => $c->whereNull('semester_id'));
+                    });
+            });
+        }
+        $grades = $gradeQuery->get()
             ->groupBy(fn ($g) => $g->component?->subject_id ?? 'unknown');
 
         // Guru pengampu nyata per (kelas, mapel). Dulu selalu "Guru Pengampu".
@@ -470,6 +540,7 @@ class MeStudentController extends Controller
             $kktp = (float) ($subject?->kktp ?? 75.0);
 
             $byCode = [];
+            $componentDetails = [];
             $weighted = 0.0;
             $totalWeight = 0.0;
             foreach ($items as $grade) {
@@ -482,6 +553,13 @@ class MeStudentController extends Controller
                     $weighted += (float) $grade->value * $weight;
                     $totalWeight += $weight;
                 }
+                $componentDetails[] = [
+                    'name' => $grade->component?->name ?? ($code ?: 'Komponen'),
+                    'kind' => $code ?: 'Nilai',
+                    'weight' => $weight > 0 ? $weight.'%' : '-',
+                    'score' => (float) $grade->value,
+                    'status' => 'Terpublikasi',
+                ];
             }
 
             $finalScore = $totalWeight > 0
@@ -501,6 +579,10 @@ class MeStudentController extends Controller
                 'finalExam' => $byCode['UAS'] ?? null,
                 'attitude' => $byCode['SIKAP'] ?? null,
                 'components' => $byCode,
+                'componentDetails' => $componentDetails,
+                'recommendation' => $finalScore >= $kktp
+                    ? 'Capaian melampaui KKTP. Pertahankan ritme belajar dan eksplorasi latihan pengayaan.'
+                    : 'Fokus mengulang materi inti dan berkonsultasi dengan guru pengampu untuk mencapai KKTP.',
                 'finalScore' => $finalScore,
                 'letterGrade' => $finalScore >= 85 ? 'A' : ($finalScore >= 75 ? 'B' : ($finalScore >= 65 ? 'C' : 'D')),
                 'passingGrade' => $kktp,
@@ -594,14 +676,16 @@ class MeStudentController extends Controller
             return $this->errorResponse('Akses ditolak: Profil siswa tidak ditemukan.', 'FORBIDDEN', 403);
         }
 
-        $studentClassIds = ClassStudent::where('student_id', $student->id)->pluck('class_id');
+        $studentClassIds = ClassStudent::where('student_id', $student->id)
+            ->whereNull('left_at')
+            ->pluck('class_id');
         $assignments = Assignment::with(['subject', 'teacher', 'file'])
             ->whereIn('class_id', $studentClassIds)
             ->orderBy('due_at', 'desc')
             ->get();
 
         $assignmentIds = $assignments->pluck('id');
-        $submissions = AssignmentSubmission::with('file')
+        $submissions = AssignmentSubmission::with(['file', 'versions'])
             ->where('student_id', $student->id)
             ->whereIn('assignment_id', $assignmentIds)
             ->get()
@@ -611,26 +695,66 @@ class MeStudentController extends Controller
             $sub = $submissions->get($a->id);
             $status = 'aktif';
             if ($sub) {
-                $status = $sub->score !== null ? 'dinilai' : 'dikumpulkan';
+                if ($sub->is_draft) {
+                    $status = 'draf';
+                } elseif ($sub->score !== null) {
+                    $status = 'dinilai';
+                } else {
+                    $status = 'dikumpulkan';
+                }
+            } elseif ($a->due_at && $a->due_at->isPast()) {
+                $status = 'terlambat';
             }
 
             $dueDate = $a->due_at?->format('Y-m-d') ?? '';
             $dueTime = $a->due_at?->format('H:i') ?? '';
 
+            $snapshots = $sub
+                ? $sub->versions->map(fn ($v) => [
+                    'id' => (string) $v->id,
+                    'version' => 'v'.$v->version,
+                    'receiptId' => $v->receipt_code,
+                    'method' => strtoupper((string) $v->method),
+                    'summary' => $v->summary ?: '-',
+                    'submittedAt' => $v->submitted_at?->format('d M Y · H:i').' WIB' ?? '-',
+                    'lockedSnapshot' => true,
+                ])->values()->all()
+                : [];
+
             return [
                 'id' => $a->id,
+                'subjectId' => $a->subject_id,
                 'title' => $a->title,
                 'subjectName' => $a->subject?->name ?? 'Mata Pelajaran',
                 'dueDate' => $dueDate,
                 'dueTime' => $dueTime,
+                'dueGroup' => $a->due_at?->isToday() ? 'Hari Ini' : ($a->due_at?->isPast() ? 'Melewati Tenggat' : 'Mendatang'),
+                'assignedDate' => $a->created_at?->format('d M Y') ?? '-',
                 'status' => $status,
                 'description' => $a->description ?? '',
+                'learningGoal' => $a->learning_goal,
                 'teacherName' => $a->teacher?->full_name ?? 'Guru Pengampu',
                 'maxScore' => (float) ($a->max_score ?? 100),
                 'is_locked' => (bool) $a->is_locked,
+                'allowResubmit' => (bool) ($a->allow_resubmit ?? true),
+                'allowedMethods' => is_array($a->allowed_methods) && ! empty($a->allowed_methods)
+                    ? $a->allowed_methods
+                    : ['file', 'text', 'link', 'photo', 'quiz', 'project'],
+                'defaultMethod' => is_array($a->allowed_methods) && ! empty($a->allowed_methods)
+                    ? $a->allowed_methods[0]
+                    : 'file',
+                'rubric' => is_array($a->rubric) ? $a->rubric : [],
+                'attachments' => $a->file ? [[
+                    'id' => $a->file->id,
+                    'name' => basename((string) $a->file->object_key),
+                    'size' => $a->file->size_bytes ? max(1, (int) round($a->file->size_bytes / 1024)).' KB' : null,
+                    'url' => $a->file->url,
+                ]] : [],
+                'draft' => $sub?->draft_payload,
+                'submissions' => $snapshots,
                 'score' => $sub?->score !== null ? (float) $sub->score : null,
                 'teacherFeedback' => $sub?->feedback,
-                'submission' => $sub ? [
+                'submission' => ($sub && ! $sub->is_draft) ? [
                     'id' => $sub->id,
                     'file_name' => $sub->file?->object_key ? basename($sub->file->object_key) : 'Berkas Terlampir',
                     'submitted_at' => $sub->submitted_at?->toISOString() ?? $sub->created_at?->toISOString(),
@@ -802,6 +926,18 @@ class MeStudentController extends Controller
             : mb_substr($validated['reason'], 0, 200);
 
         $preferredCounselorId = $validated['preferred_counselor_id'] ?? null;
+        if ($preferredCounselorId) {
+            $preferredUser = User::with('roles')->find($preferredCounselorId);
+            if (! $preferredUser) {
+                return $this->errorResponse('Konselor/pembimbing tujuan tidak ditemukan.', 'VALIDATION_ERROR', 422);
+            }
+            if ($student->school_id && $preferredUser->school_id && (string) $preferredUser->school_id !== (string) $student->school_id) {
+                return $this->errorResponse('Konselor/pembimbing tujuan berada di luar sekolah Anda.', 'FORBIDDEN', 403);
+            }
+            if ($preferredUser->roles->pluck('code')->intersect(['counselor', 'guru_bk', 'teacher', 'homeroom'])->isEmpty()) {
+                return $this->errorResponse('Tujuan permohonan konseling harus guru, wali kelas, atau guru BK.', 'VALIDATION_ERROR', 422);
+            }
+        }
         $targetRole = $validated['target_role'] ?? $request->input('target_role');
         if (! $preferredCounselorId && is_string($targetRole) && stripos($targetRole, 'wali') !== false) {
             $activeClass = $student->classes()->wherePivotNull('left_at')->with('homeroomTeacher')->first();

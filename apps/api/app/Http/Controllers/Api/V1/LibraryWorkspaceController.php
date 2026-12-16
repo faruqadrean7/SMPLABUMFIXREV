@@ -242,4 +242,31 @@ class LibraryWorkspaceController extends Controller
             'data' => $this->service->recordEbookRead($request->user(), $id, $request),
         ]);
     }
+
+    public function indexLoanRequests(Request $request): JsonResponse
+    {
+        return response()->json([
+            'data' => $this->service->listLoanRequests(
+                $request->user(),
+                $request->query('status'),
+                $request->query('search')
+            ),
+        ]);
+    }
+
+    public function decideLoanRequest(Request $request, string $id): JsonResponse
+    {
+        $validated = $request->validate([
+            'decision' => ['required', 'in:disetujui,ditolak'],
+            'due_date' => ['nullable', 'date'],
+            'notes' => ['nullable', 'string', 'max:500'],
+        ]);
+
+        return response()->json([
+            'message' => $validated['decision'] === 'disetujui'
+                ? 'Pengajuan pinjam disetujui & peminjaman dicatat.'
+                : 'Pengajuan pinjam ditolak.',
+            'data' => $this->service->decideLoanRequest($request->user(), $id, $validated, $request),
+        ]);
+    }
 }
