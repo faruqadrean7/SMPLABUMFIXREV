@@ -92,6 +92,11 @@ class PpdbFourStageFlowTest extends TestCase
                 'data' => ['applicant_id', 'username', 'email', 'password', 'whatsapp_number', 'whatsapp_url', 'wa_status'],
             ]);
 
+        $issuedPassword = (string) $issueRes->json('data.password');
+        $decodedIssueWa = urldecode((string) $issueRes->json('data.whatsapp_url'));
+        $this->assertStringContainsString("```{$issuedPassword}```", $decodedIssueWa);
+        $this->assertStringContainsString('```'.$issueRes->json('data.email').'```', $decodedIssueWa);
+
         $applicant = Applicant::findOrFail($applicantId);
         $this->assertEquals('verified', $applicant->status);
         $this->assertEquals('verified', $applicant->payment_status);
@@ -329,6 +334,11 @@ class PpdbFourStageFlowTest extends TestCase
                     ],
                 ],
             ]);
+
+        $studentWaText = urldecode((string) $enrollRes->json('data.credentials.student.whatsapp_url'));
+        $guardianWaText = urldecode((string) $enrollRes->json('data.credentials.guardian.whatsapp_url'));
+        $this->assertStringContainsString('```'.$enrollRes->json('data.credentials.student.password').'```', $studentWaText);
+        $this->assertStringContainsString('```'.$enrollRes->json('data.credentials.guardian.password').'```', $guardianWaText);
 
         $student = Student::with(['guardians.user', 'user.roles', 'documents'])->where('ppdb_applicant_id', $applicantId)->firstOrFail();
         $this->assertEquals('tahfidz', $student->program_type);

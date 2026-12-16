@@ -400,6 +400,27 @@ function ProofPreviewBox({
   );
 }
 
+function CopyCredentialButton({ value, label = 'Salin' }: { value?: string | null; label?: string }) {
+  const [copied, setCopied] = useState(false);
+  if (!value) return null;
+  return (
+    <button
+      type="button"
+      onClick={() => {
+        if (typeof navigator !== 'undefined' && navigator.clipboard) {
+          navigator.clipboard.writeText(value).then(() => {
+            setCopied(true);
+            setTimeout(() => setCopied(false), 1800);
+          }).catch(() => {});
+        }
+      }}
+      className="ml-1.5 inline-flex items-center rounded border border-slate-300 bg-white px-1.5 py-0.5 text-[10px] font-semibold text-slate-700 hover:bg-slate-100"
+    >
+      {copied ? 'Tersalin ✓' : label}
+    </button>
+  );
+}
+
 export function PpdbAdminWorkspace({ mode = 'all' }: { mode?: WorkspaceMode }) {
   const meta = MODE_META[mode];
   const focused = mode !== 'all';
@@ -1060,8 +1081,10 @@ export function PpdbAdminWorkspace({ mode = 'all' }: { mode?: WorkspaceMode }) {
           </div>
           {issuedInfo.action !== 'reject' && (
             <p className="text-sm text-emerald-900">
-              Email/Login: <span className="font-mono font-bold">{issuedInfo.email}</span> • Password:{' '}
-              <span className="font-mono font-bold">{issuedInfo.password}</span> • Gateway:{' '}
+              Email/Login: <span className="font-mono font-bold">{issuedInfo.email}</span>
+              <CopyCredentialButton value={issuedInfo.email} label="Salin Email" /> • Password:{' '}
+              <span className="font-mono font-bold">{issuedInfo.password}</span>
+              <CopyCredentialButton value={issuedInfo.password} label="Salin Sandi" /> • Gateway:{' '}
               <span className="font-semibold">{issuedInfo.wa_status ?? 'manual'}</span>
             </p>
           )}
@@ -1121,8 +1144,8 @@ export function PpdbAdminWorkspace({ mode = 'all' }: { mode?: WorkspaceMode }) {
             {enrolledInfo.student && (
               <div className="rounded-lg border bg-white p-3 text-xs space-y-1">
                 <p className="font-bold text-slate-900">Akun Belajar Resmi Murid</p>
-                <p>Username (NISN): <span className="font-mono font-bold text-blue-700">{enrolledInfo.student.username}</span></p>
-                <p>Password Awal Acak: <span className="font-mono font-semibold">{enrolledInfo.student.password}</span> <span className="text-slate-400">(bisa diganti murid)</span></p>
+                <p>Username (NISN): <span className="font-mono font-bold text-blue-700">{enrolledInfo.student.username}</span><CopyCredentialButton value={enrolledInfo.student.username} /></p>
+                <p>Password Awal Acak: <span className="font-mono font-semibold">{enrolledInfo.student.password}</span><CopyCredentialButton value={enrolledInfo.student.password} /> <span className="text-slate-400">(bisa diganti murid)</span></p>
                 <p>No. WA Murid: <span className="font-mono">{enrolledInfo.student.whatsapp_number || '-'}</span></p>
                 {enrolledInfo.student.whatsapp_url && (
                   <a href={enrolledInfo.student.whatsapp_url} target="_blank" rel="noreferrer" className="mt-2 inline-flex rounded bg-emerald-600 px-3 py-1.5 font-semibold text-white hover:bg-emerald-700">
@@ -1134,8 +1157,8 @@ export function PpdbAdminWorkspace({ mode = 'all' }: { mode?: WorkspaceMode }) {
             {enrolledInfo.guardian && (
               <div className="rounded-lg border bg-white p-3 text-xs space-y-1">
                 <p className="font-bold text-slate-900">Akun Portal Orang Tua Utama ({enrolledInfo.guardian.full_name})</p>
-                <p>Username (No. WA): <span className="font-mono font-bold text-blue-700">{enrolledInfo.guardian.username}</span></p>
-                <p>Password Awal Acak: <span className="font-mono font-semibold">{enrolledInfo.guardian.password}</span> <span className="text-slate-400">(bisa diganti ortu)</span></p>
+                <p>Username (No. WA): <span className="font-mono font-bold text-blue-700">{enrolledInfo.guardian.username}</span><CopyCredentialButton value={enrolledInfo.guardian.username} /></p>
+                <p>Password Awal Acak: <span className="font-mono font-semibold">{enrolledInfo.guardian.password}</span><CopyCredentialButton value={enrolledInfo.guardian.password} /> <span className="text-slate-400">(bisa diganti ortu)</span></p>
                 <p>No. WA Orang Tua: <span className="font-mono">{enrolledInfo.guardian.whatsapp_number || '-'}</span></p>
                 {enrolledInfo.guardian.whatsapp_url && (
                   <a href={enrolledInfo.guardian.whatsapp_url} target="_blank" rel="noreferrer" className="mt-2 inline-flex rounded bg-blue-600 px-3 py-1.5 font-semibold text-white hover:bg-blue-700">

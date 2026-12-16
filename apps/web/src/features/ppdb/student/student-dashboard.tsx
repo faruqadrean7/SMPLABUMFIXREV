@@ -2611,7 +2611,7 @@ export default function StudentPpdbDashboard() {
                 )}
 
                 <div className="space-y-2">
-                  <h3 className="text-sm font-bold text-slate-900">Berkas Persyaratan Pendaftaran</h3>
+                  <h3 className="text-sm font-bold text-slate-900">Berkas Persyaratan Daftar Ulang</h3>
                   {DOC_TYPES.map((dt) => {
                     const existing = data.documents?.find((d) => d.document_type.toUpperCase() === dt.code);
                     return (

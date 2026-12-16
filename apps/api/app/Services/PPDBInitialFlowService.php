@@ -154,6 +154,11 @@ class PPDBInitialFlowService
         return $digits;
     }
 
+    public static function formatWhatsAppCopyField(string $label, string $value): string
+    {
+        return "{$label}:\n```{$value}```";
+    }
+
     /**
      * Mode Hybrid WhatsApp: kirim otomatis via Gateway bila WHATSAPP_GATEWAY_URL aktif,
      * dan selalu siapkan URL fallback wa.me untuk admin.
@@ -502,11 +507,12 @@ class PPDBInitialFlowService
 
             $loginUrl = rtrim((string) config('app.frontend_url', config('app.url')), '/').'/ppdb/masuk';
             $waMessage = "Halo {$applicant->full_name},\n"
-                ."Pendaftaran awal SPMB SMP LAB Malang ({$applicant->registration_no}) telah DIVERIFIKASI.\n\n"
+                ."Pendaftaran awal SPMB SMP LAB Malang telah DIVERIFIKASI.\n\n"
                 ."Silakan login ke Dashboard Calon Murid:\n"
-                ."Link: {$loginUrl}\n"
-                ."Username / Email: {$user->email}\n"
-                ."Password: {$plainPassword}\n\n"
+                ."Link: {$loginUrl}\n\n"
+                .self::formatWhatsAppCopyField('Nomor Pendaftaran', (string) $applicant->registration_no)."\n\n"
+                .self::formatWhatsAppCopyField('Username / Email', (string) $user->email)."\n\n"
+                .self::formatWhatsAppCopyField('Kata Sandi (ketuk & salin lalu tempel)', $plainPassword)."\n\n"
                 .'Pantau jadwal ujian & wawancara Anda di dashboard tersebut.';
 
             $wa = self::dispatchWhatsAppHybrid($applicant->whatsapp_number, $waMessage);

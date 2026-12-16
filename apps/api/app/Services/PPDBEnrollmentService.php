@@ -936,9 +936,9 @@ class PPDBEnrollmentService
         $message = "Selamat {$studentName}!\n"
             ."Anda resmi diterima sebagai Peserta Didik SMP LAB Malang (NIS: {$nis}).\n\n"
             ."Akun Belajar Portal Siswa Anda telah AKTIF:\n"
-            ."Link Masuk: {$portalBase}/masuk\n"
-            ."Username (NISN): {$username}\n"
-            ."Password Awal: {$plainPassword}\n\n"
+            ."Link Masuk: {$portalBase}/masuk\n\n"
+            .PPDBInitialFlowService::formatWhatsAppCopyField('Username (NISN)', $username)."\n\n"
+            .PPDBInitialFlowService::formatWhatsAppCopyField('Kata Sandi Awal (ketuk & salin lalu tempel)', $plainPassword)."\n\n"
             .'Demi keamanan, Anda dapat langsung mengganti kata sandi setelah login pertama.';
 
         return PPDBInitialFlowService::dispatchWhatsAppHybrid($phone, $message);
@@ -956,9 +956,9 @@ class PPDBEnrollmentService
         $message = "Yth. Bapak/Ibu {$guardianName},\n"
             ."Putra/Putri Anda ({$studentName}, NIS: {$nis}) resmi diterima sebagai Peserta Didik SMP LAB Malang.\n\n"
             ."Akun Portal Orang Tua Anda telah AKTIF:\n"
-            ."Link Masuk: {$portalBase}/masuk\n"
-            ."Username (No. WA): {$username}\n"
-            ."Password Awal: {$plainPassword}\n\n"
+            ."Link Masuk: {$portalBase}/masuk\n\n"
+            .PPDBInitialFlowService::formatWhatsAppCopyField('Username (No. WA)', $username)."\n\n"
+            .PPDBInitialFlowService::formatWhatsAppCopyField('Kata Sandi Awal (ketuk & salin lalu tempel)', $plainPassword)."\n\n"
             .'Gunakan akun ini untuk memantau perkembangan belajar, presensi, dan informasi sekolah. Anda dapat mengganti kata sandi setelah login pertama.';
 
         return PPDBInitialFlowService::dispatchWhatsAppHybrid($phone, $message);
