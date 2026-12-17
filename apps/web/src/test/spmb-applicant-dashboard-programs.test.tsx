@@ -78,7 +78,8 @@ describe('SPMB Applicant Dashboard Program-Specific Experience', () => {
     expect(screen.getByText(/Panduan & Keunggulan Program Tahfiz/i)).toBeInTheDocument();
     expect(screen.getByText('Metode UMMI Terpadu')).toBeInTheDocument();
     expect(screen.getByText('Pondok Tahfiz')).toBeInTheDocument();
-    expect(screen.getByText(/Nilai Tes Program Tahfiz \(Tartil, Tajwid & Hafalan\)/i)).toBeInTheDocument();
+    expect(screen.queryByText(/Hasil Penilaian Seleksi/i)).toBeNull();
+    expect(screen.queryByText('Nilai Akhir Seleksi')).toBeNull();
 
     fireEvent.click(screen.getByRole('tab', { name: /Fokus Seleksi & Materi Tes/i }));
     expect(await screen.findByText(/Tes Program Tahfiz \(Praktik Al-Qur'an\)/i)).toBeInTheDocument();
@@ -102,7 +103,7 @@ describe('SPMB Applicant Dashboard Program-Specific Experience', () => {
     expect(screen.getByText(/Jalur Program ICP • Cambridge Lower Secondary/i)).toBeInTheDocument();
     expect(screen.getByText('Program LABEL & IPT')).toBeInTheDocument();
     expect(screen.getByText('English Fun Adventure (EFA)')).toBeInTheDocument();
-    expect(screen.getByText(/Nilai Tes Program ICP \(Bilingual & Cambridge Readiness\)/i)).toBeInTheDocument();
+    expect(screen.queryByText(/Hasil Penilaian Seleksi/i)).toBeNull();
   });
 
   it('merender tema & catatan PPI khusus Program Inklusi saat program_choice = inklusi dan lulus', async () => {
@@ -122,7 +123,28 @@ describe('SPMB Applicant Dashboard Program-Specific Experience', () => {
     expect(screen.getByText(/Jalur Program Inklusi • Binaan Khusus P2LP UM/i)).toBeInTheDocument();
     expect(screen.getByText('Program Pembelajaran Individual (PPI)')).toBeInTheDocument();
     expect(screen.getByText('Guru Pendamping Khusus (GPK)')).toBeInTheDocument();
+    expect(screen.getByText(/Selamat! Ananda Dinyatakan Lulus & Diterima di Program Inklusi/i)).toBeInTheDocument();
     expect(screen.getByText(/Catatan Program Inklusi:/i)).toBeInTheDocument();
+  });
+
+  it('menampilkan status Tidak Diterima pada Program tanpa menampilkan angka nilai saat gagal', async () => {
+    mockFetch(
+      buildPayload({
+        program_choice: 'tahfidz',
+        program_label: 'Tahfiz',
+        selection_status: 'failed',
+        can_re_register: false,
+      })
+    );
+
+    render(<ApplicantDashboardPage />);
+
+    await waitFor(() => {
+      expect(screen.getByText(/Tidak Diterima pada Program Tahfiz/i)).toBeInTheDocument();
+    });
+    expect(screen.queryByText('Nilai Ujian')).toBeNull();
+    expect(screen.queryByText('Nilai Wawancara')).toBeNull();
+    expect(screen.queryByText('Nilai Akhir Seleksi')).toBeNull();
   });
 
   it('merender tema & panduan khusus Program Reguler saat program_choice = reguler', async () => {

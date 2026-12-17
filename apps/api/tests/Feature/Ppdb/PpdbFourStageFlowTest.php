@@ -143,13 +143,16 @@ class PpdbFourStageFlowTest extends TestCase
             ->assertJsonPath('data.final_selection_score', '90.00')
             ->assertJsonPath('data.score', '90.00');
 
-        // Dashboard calon siswa menampilkan nilai seleksi yang sudah diatur admin
+        // Dashboard calon siswa TIDAK mengekspos angka nilai (hanya keputusan + program + daftar ulang)
         $dashScored = $this->actingAs($candidateUser, 'sanctum')
             ->getJson('/api/v1/ppdb/student/selection-dashboard');
         $dashScored->assertOk()
-            ->assertJsonPath('data.exam_score', 88)
-            ->assertJsonPath('data.interview_score', 92)
-            ->assertJsonPath('data.final_selection_score', 90)
+            ->assertJsonPath('data.selection_status', 'passed')
+            ->assertJsonPath('data.program_label', 'Tahfiz')
+            ->assertJsonMissingPath('data.exam_score')
+            ->assertJsonMissingPath('data.interview_score')
+            ->assertJsonMissingPath('data.program_test_score')
+            ->assertJsonMissingPath('data.final_selection_score')
             ->assertJsonPath('data.can_re_register', true);
 
         // ============================================================

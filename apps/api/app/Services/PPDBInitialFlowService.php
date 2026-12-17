@@ -596,6 +596,9 @@ class PPDBInitialFlowService
                 'interview_schedule_at' => array_key_exists('interview_schedule_at', $data) ? $data['interview_schedule_at'] : $applicant->interview_schedule_at,
                 'interview_location' => array_key_exists('interview_location', $data) ? $data['interview_location'] : $applicant->interview_location,
                 'selection_status' => $selectionStatus,
+                'program_choice' => ! empty($data['program_choice'])
+                    ? self::normalizeProgramChoice((string) $data['program_choice'])
+                    : $applicant->program_choice,
                 'exam_score' => $examScore,
                 'interview_score' => $interviewScore,
                 'program_test_score' => $programTestScore,
@@ -650,15 +653,16 @@ class PPDBInitialFlowService
                 'scored' => $anyScoreProvided,
             ], $request);
 
-            // Siapkan notifikasi WA tanpa memuat angka nilai sensitif (aturan privasi)
+            // Siapkan notifikasi WA tanpa memuat angka nilai sensitif (nilai merupakan arsip internal sekolah)
             $wa = null;
+            $programLabel = self::FIXED_PROGRAMS[$applicant->program_choice] ?? ucfirst((string) $applicant->program_choice);
             if (in_array($selectionStatus, ['scheduled', 'passed', 'failed'], true) && ! empty($applicant->whatsapp_number)) {
                 $loginUrl = rtrim((string) config('app.frontend_url', config('app.url')), '/').'/ppdb/masuk';
                 $waMessage = match ($selectionStatus) {
-                    'passed' => "Halo {$applicant->full_name}, pembaruan status SPMB SMP LAB Malang ({$applicant->registration_no}): "
-                        ."Selamat, Anda LULUS seleksi. Silakan login ke Dashboard Calon Murid ({$loginUrl}) untuk melanjutkan tahap Daftar Ulang.",
-                    'failed' => "Halo {$applicant->full_name}, hasil seleksi SPMB SMP LAB Malang ({$applicant->registration_no}) telah tersedia. "
-                        ."Silakan login ke Dashboard Calon Murid ({$loginUrl}) untuk melihat informasi selengkapnya.",
+                    'passed' => "Halo {$applicant->full_name}, pengumuman hasil seleksi SPMB SMP LAB Malang ({$applicant->registration_no}): "
+                        ."Selamat, Anda dinyatakan LULUS dan DITERIMA pada Program {$programLabel}. Silakan login ke Dashboard Calon Murid ({$loginUrl}) untuk melanjutkan tahap Daftar Ulang.",
+                    'failed' => "Halo {$applicant->full_name}, hasil seleksi SPMB SMP LAB Malang ({$applicant->registration_no}) pada Program {$programLabel} telah tersedia. "
+                        ."Silakan login ke Dashboard Calon Murid ({$loginUrl}) untuk melihat pengumuman resmi.",
                     default => "Halo {$applicant->full_name}, jadwal ujian & wawancara SPMB SMP LAB Malang ({$applicant->registration_no}) telah diperbarui. "
                         ."Silakan login ke Dashboard Calon Murid ({$loginUrl}) untuk melihat jadwal Anda.",
                 };
@@ -727,11 +731,6 @@ class PPDBInitialFlowService
             'exam_location' => $applicant->exam_location,
             'interview_schedule_at' => $applicant->interview_schedule_at,
             'interview_location' => $applicant->interview_location,
-            'exam_score' => $applicant->exam_score !== null ? (float) $applicant->exam_score : null,
-            'interview_score' => $applicant->interview_score !== null ? (float) $applicant->interview_score : null,
-            'program_test_score' => $applicant->program_test_score !== null ? (float) $applicant->program_test_score : null,
-            'final_selection_score' => $applicant->final_selection_score !== null ? (float) $applicant->final_selection_score : null,
-            'scored_at' => $applicant->scored_at,
             'selection_notes' => $applicant->selection_notes,
             'can_re_register' => $canReRegister,
             'step_data' => $applicant->step_data ?? [],

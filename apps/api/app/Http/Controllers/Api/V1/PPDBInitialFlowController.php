@@ -7,6 +7,7 @@ use App\Models\Applicant;
 use App\Models\File;
 use App\Services\PPDBInitialFlowService;
 use App\Services\PPDBScheduleService;
+use App\Services\PPDBSelectionImportService;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -18,7 +19,8 @@ use Symfony\Component\HttpKernel\Exception\HttpException;
 class PPDBInitialFlowController extends Controller
 {
     public function __construct(
-        protected PPDBInitialFlowService $service
+        protected PPDBInitialFlowService $service,
+        protected PPDBSelectionImportService $selectionImportService
     ) {}
 
     /**
@@ -112,6 +114,7 @@ class PPDBInitialFlowController extends Controller
             'interview_schedule_at' => ['nullable', 'date'],
             'interview_location' => ['nullable', 'string', 'max:200'],
             'selection_status' => ['required', 'in:pending,scheduled,passed,failed'],
+            'program_choice' => ['nullable', 'in:reguler,tahfidz,icp,inklusi'],
             'exam_score' => ['nullable', 'numeric', 'min:0', 'max:100'],
             'interview_score' => ['nullable', 'numeric', 'min:0', 'max:100'],
             'program_test_score' => ['nullable', 'numeric', 'min:0', 'max:100'],
@@ -131,7 +134,70 @@ class PPDBInitialFlowController extends Controller
         $data = $this->service->adminUpdateSelection($id, $validated, $request);
 
         return response()->json([
-            'message' => 'Jadwal, nilai ujian, dan status seleksi berhasil diperbarui.',
+            'message' => 'Jadwal dan status seleksi berhasil diperbarui.',
+            'data' => $data,
+        ]);
+    }
+
+    /**
+     * Tahap 2 (Admin): Unduh template CSV/Excel untuk rekap kelulusan massal.
+     */
+    public function exportSelectionTemplate(Request $request): Response
+    {
+        $exported = $this->selectionImportService->exportTemplateCsv($request);
+
+        return response($exported['content'], 200, [
+            'Content-Type' => 'text/csv; charset=UTF-8',
+            'Content-Disposition' => 'attachment; filename="'.$exported['filename'].'"',
+        ]);
+    }
+
+    /**
+     * Tahap 2 (Admin): Preview impor hasil seleksi dari berkas (.xlsx/.csv/.docx) atau link Google Sheet.
+     */
+    public function previewSelectionImport(Request $request): JsonResponse
+    {
+        $validated = $request->validate([
+            'file' => ['nullable', 'file', 'extensions:xlsx,csv,txt,docx', 'mimes:xlsx,csv,txt,docx,zip', 'max:5120'],
+            'sheet_url' => ['nullable', 'string', 'max:1000'],
+        ], [
+            'file.extensions' => 'Berkas harus berformat Excel (.xlsx), CSV (.csv), atau Word (.docx).',
+            'file.mimes' => 'Berkas harus berformat Excel (.xlsx), CSV (.csv), atau Word (.docx).',
+            'file.max' => 'Ukuran berkas maksimal 5 MB.',
+        ]);
+
+        $data = $this->selectionImportService->previewImport(
+            $request->file('file'),
+            $validated['sheet_url'] ?? null,
+            $request
+        );
+
+        return response()->json([
+            'message' => 'Pratinjau berkas/sheet hasil seleksi berhasil diproses.',
+            'data' => $data,
+        ]);
+    }
+
+    /**
+     * Tahap 2 (Admin): Terapkan status kelulusan & program secara massal (1 klik).
+     */
+    public function bulkUpdateSelection(Request $request): JsonResponse
+    {
+        $validated = $request->validate([
+            'items' => ['required', 'array', 'min:1', 'max:500'],
+            'items.*.applicant_id' => ['required', 'uuid'],
+            'items.*.selection_status' => ['required', 'in:pending,scheduled,passed,failed'],
+            'items.*.program_choice' => ['nullable', 'in:reguler,tahfidz,icp,inklusi'],
+            'items.*.selection_notes' => ['nullable', 'string', 'max:1000'],
+        ], [
+            'items.required' => 'Pilih minimal satu pendaftar untuk diperbarui.',
+            'items.min' => 'Pilih minimal satu pendaftar untuk diperbarui.',
+        ]);
+
+        $data = $this->selectionImportService->bulkUpdateSelection($validated['items'], $request);
+
+        return response()->json([
+            'message' => "Berhasil memperbarui status seleksi {$data['updated_count']} pendaftar.",
             'data' => $data,
         ]);
     }

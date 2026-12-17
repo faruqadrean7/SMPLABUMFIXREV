@@ -192,6 +192,45 @@ interface EnrolledCredentialsInfo {
   } | null;
 }
 
+interface SelectionImportPreviewRow {
+  row_number: number;
+  input_registration_no: string;
+  input_name: string;
+  input_decision: string;
+  input_program: string;
+  notes: string | null;
+  applicant_id: string | null;
+  registration_no: string | null;
+  full_name: string | null;
+  old_selection_status: string | null;
+  new_selection_status: string | null;
+  old_program_choice: string | null;
+  new_program_choice: string | null;
+  new_program_label: string | null;
+  match_status: 'ready' | 'locked' | 'not_found' | 'ambiguous' | 'unverified' | 'error';
+  error: string | null;
+}
+
+interface SelectionImportPreviewResult {
+  source_type: string;
+  total_rows: number;
+  ready_count: number;
+  locked_count: number;
+  error_count: number;
+  rows: SelectionImportPreviewRow[];
+}
+
+interface SelectionBulkUpdatedItem {
+  applicant_id: string;
+  registration_no: string;
+  full_name: string;
+  selection_status: string;
+  program_choice: string;
+  program_label: string;
+  whatsapp_url?: string | null;
+  wa_status?: string | null;
+}
+
 type StageFilter = 'all' | 'stage1' | 'stage2' | 'stage3' | 'stage4';
 
 export type WorkspaceMode = 'all' | 'payment' | 'selection' | 're_registration' | 'activation';
@@ -457,7 +496,21 @@ export function PpdbAdminWorkspace({ mode = 'all' }: { mode?: WorkspaceMode }) {
   const [programTestScore, setProgramTestScore] = useState('');
   const [finalSelectionScore, setFinalSelectionScore] = useState('');
   const [selectionStatus, setSelectionStatus] = useState('scheduled');
+  const [selectionProgramChoice, setSelectionProgramChoice] = useState('reguler');
   const [selectionNotes, setSelectionNotes] = useState('');
+
+  // Seleksi Massal & Impor Excel/CSV/Word/Google Sheet
+  const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  const [bulkProgramChoice, setBulkProgramChoice] = useState<string>('');
+  const [bulkBusy, setBulkBusy] = useState(false);
+  const [bulkWaResults, setBulkWaResults] = useState<SelectionBulkUpdatedItem[] | null>(null);
+  const [importModalOpen, setImportModalOpen] = useState(false);
+  const [importSourceMode, setImportSourceMode] = useState<'file' | 'sheet'>('file');
+  const [importFile, setImportFile] = useState<File | null>(null);
+  const [importSheetUrl, setImportSheetUrl] = useState('');
+  const [importLoading, setImportLoading] = useState(false);
+  const [importError, setImportError] = useState<string | null>(null);
+  const [importPreview, setImportPreview] = useState<SelectionImportPreviewResult | null>(null);
 
   // Modal Tahap 3: Verifikasi Pembayaran & Data Daftar Ulang
   const [verifyingReReg, setVerifyingReReg] = useState<ApplicantItem | null>(null);
@@ -627,6 +680,7 @@ export function PpdbAdminWorkspace({ mode = 'all' }: { mode?: WorkspaceMode }) {
     setProgramTestScore(item.program_test_score !== null && item.program_test_score !== undefined ? String(item.program_test_score) : '');
     setFinalSelectionScore(item.final_selection_score !== null && item.final_selection_score !== undefined ? String(item.final_selection_score) : '');
     setSelectionStatus(item.selection_status ?? 'scheduled');
+    setSelectionProgramChoice(item.program_choice ?? 'reguler');
     setSelectionNotes(item.selection_notes ?? '');
   }
 
@@ -668,6 +722,7 @@ export function PpdbAdminWorkspace({ mode = 'all' }: { mode?: WorkspaceMode }) {
           program_test_score: programTestScore.trim() !== '' ? Number(programTestScore) : null,
           final_selection_score: finalSelectionScore.trim() !== '' ? Number(finalSelectionScore) : null,
           selection_status: selectionStatus,
+          program_choice: selectionProgramChoice,
           selection_notes: selectionNotes || null,
         }),
       });
@@ -684,13 +739,132 @@ export function PpdbAdminWorkspace({ mode = 'all' }: { mode?: WorkspaceMode }) {
         });
       }
       setEditing(null);
-      setFeedback(json.message ?? 'Jadwal, nilai ujian, dan status seleksi berhasil diperbarui.');
+      setFeedback(json.message ?? 'Keputusan hasil seleksi berhasil diperbarui.');
       await fetchApplicants();
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Gagal menyimpan jadwal & nilai seleksi.');
+      setError(err instanceof Error ? err.message : 'Gagal menyimpan jadwal & hasil seleksi.');
     } finally {
       setBusyId(null);
     }
+  }
+
+  async function handleExportSelectionTemplate() {
+    setError(null);
+    try {
+      const res = await apiFetch('/api/v1/ppdb/selection-stage/template', {
+        credentials: 'include',
+      });
+      if (!res.ok) throw new Error('Gagal mengunduh template kelulusan.');
+      const blob = await res.blob();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `template-hasil-seleksi-spmb-${new Date().toISOString().slice(0, 10)}.csv`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Gagal mengunduh template kelulusan.');
+    }
+  }
+
+  async function submitBulkSelectionItems(
+    items: Array<{ applicant_id: string; selection_status: string; program_choice?: string | null; selection_notes?: string | null }>
+  ) {
+    setBulkBusy(true);
+    setError(null);
+    setFeedback(null);
+    try {
+      const res = await apiFetch('/api/v1/ppdb/selection-stage/bulk', {
+        method: 'POST',
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+        body: JSON.stringify({ items }),
+      });
+      const json = await res.json();
+      if (!res.ok) throw new Error(json.message ?? 'Gagal menerapkan hasil seleksi massal.');
+      setFeedback(json.message ?? `Berhasil memperbarui ${json.data?.updated_count ?? items.length} pendaftar.`);
+      if (Array.isArray(json.data?.updated) && json.data.updated.length > 0) {
+        setBulkWaResults(json.data.updated);
+      }
+      setSelectedIds([]);
+      setBulkProgramChoice('');
+      setImportModalOpen(false);
+      setImportPreview(null);
+      setImportError(null);
+      await fetchApplicants();
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Gagal menerapkan hasil seleksi massal.';
+      setError(msg);
+      if (importModalOpen) setImportError(msg);
+    } finally {
+      setBulkBusy(false);
+    }
+  }
+
+  async function handleBulkDirectDecision(status: 'passed' | 'failed') {
+    if (selectedIds.length === 0) return;
+    await submitBulkSelectionItems(
+      selectedIds.map((id) => ({
+        applicant_id: id,
+        selection_status: status,
+        ...(bulkProgramChoice ? { program_choice: bulkProgramChoice } : {}),
+      }))
+    );
+  }
+
+  async function handlePreviewSelectionImport() {
+    setImportLoading(true);
+    setError(null);
+    setImportError(null);
+    setImportPreview(null);
+    try {
+      let res: Response;
+      if (importSourceMode === 'file') {
+        if (!importFile) throw new Error('Silakan pilih berkas Excel (.xlsx), CSV (.csv), atau Word (.docx) terlebih dahulu.');
+        const fd = new FormData();
+        fd.append('file', importFile);
+        res = await apiFetch('/api/v1/ppdb/selection-stage/import-preview', {
+          method: 'POST',
+          credentials: 'include',
+          body: fd,
+        });
+      } else {
+        if (!importSheetUrl.trim()) throw new Error('Masukkan tautan Google Sheet terlebih dahulu.');
+        res = await apiFetch('/api/v1/ppdb/selection-stage/import-preview', {
+          method: 'POST',
+          credentials: 'include',
+          headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+          body: JSON.stringify({ sheet_url: importSheetUrl.trim() }),
+        });
+      }
+      const json = await res.json();
+      if (!res.ok) throw new Error(json.message ?? 'Gagal membaca berkas / sheet hasil seleksi.');
+      setImportPreview(json.data ?? null);
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Gagal memproses pratinjau impor.';
+      setImportError(msg);
+    } finally {
+      setImportLoading(false);
+    }
+  }
+
+  async function handleApplyImportPreview() {
+    if (!importPreview) return;
+    const readyItems = importPreview.rows
+      .filter((r) => r.match_status === 'ready' && r.applicant_id && r.new_selection_status)
+      .map((r) => ({
+        applicant_id: r.applicant_id as string,
+        selection_status: r.new_selection_status as string,
+        program_choice: r.new_program_choice,
+        selection_notes: r.notes,
+      }));
+    if (readyItems.length === 0) {
+      setError('Tidak ada baris valid yang siap diterapkan.');
+      return;
+    }
+    await submitBulkSelectionItems(readyItems);
   }
 
   async function openReRegModal(item: ApplicantItem) {
@@ -1051,6 +1225,29 @@ export function PpdbAdminWorkspace({ mode = 'all' }: { mode?: WorkspaceMode }) {
             </label>
           )}
 
+          {(mode === 'selection' || mode === 'all') && (
+            <>
+              <button
+                type="button"
+                onClick={handleExportSelectionTemplate}
+                className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+              >
+                Unduh Template Excel/CSV
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setImportPreview(null);
+                  setImportError(null);
+                  setImportModalOpen(true);
+                }}
+                className="rounded-lg bg-indigo-600 px-3 py-2 text-xs font-semibold text-white hover:bg-indigo-700"
+              >
+                Impor / Link Rekap Kelulusan
+              </button>
+            </>
+          )}
+
           <input
             type="search"
             value={searchQuery}
@@ -1171,32 +1368,151 @@ export function PpdbAdminWorkspace({ mode = 'all' }: { mode?: WorkspaceMode }) {
         </div>
       )}
 
+      {bulkWaResults && bulkWaResults.length > 0 && (
+        <div className="rounded-xl border border-indigo-200 bg-indigo-50 p-4 space-y-2">
+          <div className="flex items-center justify-between">
+            <p className="text-xs font-bold text-indigo-950">
+              Hasil Seleksi Massal Tersimpan ({bulkWaResults.length} pendaftar) — Kirim Pengumuman via WhatsApp
+            </p>
+            <button type="button" onClick={() => setBulkWaResults(null)} className="text-xs text-indigo-700 underline">
+              Tutup
+            </button>
+          </div>
+          <div className="max-h-40 overflow-y-auto grid gap-1.5 sm:grid-cols-2 lg:grid-cols-3">
+            {bulkWaResults.map((row) => (
+              <div key={row.applicant_id} className="flex items-center justify-between rounded-lg border border-indigo-100 bg-white px-2.5 py-1.5 text-xs">
+                <div className="truncate pr-2">
+                  <span className="font-semibold text-slate-800">{row.full_name}</span>
+                  <span className="block text-[10px] text-slate-500">
+                    {row.selection_status === 'passed' ? 'LULUS' : row.selection_status === 'failed' ? 'TIDAK DITERIMA' : row.selection_status} • {row.program_label}
+                  </span>
+                </div>
+                {row.whatsapp_url && (
+                  <a
+                    href={row.whatsapp_url}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="shrink-0 rounded bg-emerald-600 px-2 py-1 text-[10px] font-semibold text-white hover:bg-emerald-700"
+                  >
+                    WA
+                  </a>
+                )}
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {(mode === 'selection' || mode === 'all') && selectedIds.length > 0 && (
+        <div className="rounded-xl border border-blue-200 bg-blue-50 px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+          <div className="text-xs font-semibold text-blue-950">
+            {selectedIds.length} pendaftar dipilih untuk keputusan massal
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <select
+              aria-label="Program Diterima Massal"
+              value={bulkProgramChoice}
+              onChange={(e) => setBulkProgramChoice(e.target.value)}
+              className="rounded-lg border border-blue-200 bg-white px-2.5 py-1.5 text-xs text-slate-700"
+            >
+              <option value="">Pertahankan Program Pilihan Awal</option>
+              <option value="reguler">Tetapkan Program: Reguler</option>
+              <option value="tahfidz">Tetapkan Program: Tahfiz</option>
+              <option value="icp">Tetapkan Program: ICP</option>
+              <option value="inklusi">Tetapkan Program: Inklusi</option>
+            </select>
+            <button
+              type="button"
+              disabled={bulkBusy}
+              onClick={() => handleBulkDirectDecision('passed')}
+              className="rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-700 disabled:opacity-50"
+            >
+              Tetapkan Lulus ({selectedIds.length})
+            </button>
+            <button
+              type="button"
+              disabled={bulkBusy}
+              onClick={() => handleBulkDirectDecision('failed')}
+              className="rounded-lg bg-rose-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-rose-700 disabled:opacity-50"
+            >
+              Tidak Diterima ({selectedIds.length})
+            </button>
+            <button
+              type="button"
+              onClick={() => setSelectedIds([])}
+              className="text-xs text-slate-600 underline"
+            >
+              Batal Pilih
+            </button>
+          </div>
+        </div>
+      )}
+
       {/* Tabel Pendaftar */}
       <div className="overflow-x-auto rounded-xl border bg-white shadow-sm">
         <table className="min-w-full divide-y divide-slate-200 text-left text-sm">
           <thead className="bg-slate-50 text-xs font-semibold uppercase text-slate-600">
             <tr>
+              {(mode === 'selection' || mode === 'all') && (
+                <th className="w-10 px-3 py-3 text-center">
+                  <input
+                    type="checkbox"
+                    aria-label="Pilih semua pendaftar eligible"
+                    checked={
+                      filtered.some((a) => (a.payment_status === 'verified' || Boolean(a.user_id)) && !['accepted_final', 'enrolled'].includes(a.status)) &&
+                      filtered
+                        .filter((a) => (a.payment_status === 'verified' || Boolean(a.user_id)) && !['accepted_final', 'enrolled'].includes(a.status))
+                        .every((a) => selectedIds.includes(a.id))
+                    }
+                    onChange={(e) => {
+                      const eligibleIds = filtered
+                        .filter((a) => (a.payment_status === 'verified' || Boolean(a.user_id)) && !['accepted_final', 'enrolled'].includes(a.status))
+                        .map((a) => a.id);
+                      setSelectedIds(e.target.checked ? eligibleIds : []);
+                    }}
+                  />
+                </th>
+              )}
               <th className="px-4 py-3">Calon Murid</th>
               <th className="px-4 py-3">Program &amp; Asal</th>
               <th className="px-4 py-3">Pembayaran Formulir</th>
-              <th className="px-4 py-3">Nilai Ujian &amp; Seleksi</th>
+              <th className="px-4 py-3">Jadwal &amp; Hasil Seleksi</th>
               <th className="px-4 py-3">Status Tahap</th>
               <th className="px-4 py-3">Aksi Admin</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-100">
             {loading ? (
-              <tr><td colSpan={6} className="px-4 py-6 text-center text-slate-500">Memuat data pendaftar...</td></tr>
+              <tr><td colSpan={mode === 'selection' || mode === 'all' ? 7 : 6} className="px-4 py-6 text-center text-slate-500">Memuat data pendaftar...</td></tr>
             ) : filtered.length === 0 ? (
-              <tr><td colSpan={6} className="px-4 py-6 text-center text-slate-500">Belum ada pendaftar pada filter ini.</td></tr>
+              <tr><td colSpan={mode === 'selection' || mode === 'all' ? 7 : 6} className="px-4 py-6 text-center text-slate-500">Belum ada pendaftar pada filter ini.</td></tr>
             ) : (
               filtered.map((item) => {
                 const payKey = item.payment_status || (item.user_id ? 'verified' : 'pending');
                 const payBadge = PAYMENT_BADGE[payKey] ?? PAYMENT_BADGE.pending;
                 const isPaymentVerified = payKey === 'verified' || Boolean(item.user_id);
+                const canBulkSelect = isPaymentVerified && !['accepted_final', 'enrolled'].includes(item.status);
 
                 return (
                   <tr key={item.id} className="hover:bg-slate-50">
+                    {(mode === 'selection' || mode === 'all') && (
+                      <td className="px-3 py-3 text-center">
+                        {canBulkSelect ? (
+                          <input
+                            type="checkbox"
+                            aria-label={`Pilih ${item.full_name}`}
+                            checked={selectedIds.includes(item.id)}
+                            onChange={(e) =>
+                              setSelectedIds((prev) =>
+                                e.target.checked ? [...prev, item.id] : prev.filter((id) => id !== item.id)
+                              )
+                            }
+                          />
+                        ) : (
+                          <span className="text-slate-300">—</span>
+                        )}
+                      </td>
+                    )}
                     <td className="px-4 py-3">
                       <div className="font-semibold text-slate-900">
                         {item.full_name}
@@ -1230,14 +1546,22 @@ export function PpdbAdminWorkspace({ mode = 'all' }: { mode?: WorkspaceMode }) {
                     </td>
                     <td className="px-4 py-3 text-xs">
                       <div className="font-semibold text-slate-900">
-                        Akhir: {formatScore(item.final_selection_score ?? item.score)}
+                        {item.selection_status === 'passed'
+                          ? `Lulus (${PROGRAM_LABELS[item.program_choice ?? ''] ?? item.program_choice ?? '-'})`
+                          : item.selection_status === 'failed'
+                            ? 'Tidak Diterima'
+                            : item.selection_status === 'scheduled'
+                              ? 'Terjadwal Seleksi'
+                              : 'Menunggu Seleksi'}
                       </div>
-                      <div className="text-[11px] text-slate-500">
-                        Ujian: {formatScore(item.exam_score)} • Wwcr: {formatScore(item.interview_score)}
-                        {item.program_test_score !== null && item.program_test_score !== undefined
-                          ? ` • Prog: ${formatScore(item.program_test_score)}`
-                          : ''}
-                      </div>
+                      {(item.final_selection_score !== null && item.final_selection_score !== undefined) ||
+                      (item.exam_score !== null && item.exam_score !== undefined) ? (
+                        <div className="text-[11px] text-slate-500">
+                          Arsip Akhir: {formatScore(item.final_selection_score ?? item.score)}
+                          {item.exam_score !== null && item.exam_score !== undefined ? ` • Ujian: ${formatScore(item.exam_score)}` : ''}
+                          {item.interview_score !== null && item.interview_score !== undefined ? ` • Wwcr: ${formatScore(item.interview_score)}` : ''}
+                        </div>
+                      ) : null}
                       {(item.exam_schedule_at || item.interview_schedule_at) && (
                         <div className="mt-0.5 text-[11px] text-blue-700">
                           {item.exam_schedule_at ? `Tes: ${formatScheduleDateTime(item.exam_schedule_at)}` : ''}
@@ -1276,7 +1600,7 @@ export function PpdbAdminWorkspace({ mode = 'all' }: { mode?: WorkspaceMode }) {
                             onClick={() => openSelectionModal(item)}
                             className="rounded-lg bg-blue-600 px-2.5 py-1.5 text-xs font-semibold text-white hover:bg-blue-700"
                           >
-                            2. Atur Nilai &amp; Seleksi
+                            2. Atur Hasil &amp; Jadwal
                           </button>
                         )}
 
@@ -1447,7 +1771,7 @@ export function PpdbAdminWorkspace({ mode = 'all' }: { mode?: WorkspaceMode }) {
             <div className="flex items-start justify-between border-b pb-3">
               <div>
                 <h3 className="text-lg font-bold text-slate-900">
-                  Tahap 2: Atur Jadwal, Nilai Ujian &amp; Hasil Seleksi
+                  Tahap 2: Atur Hasil Seleksi, Program &amp; Jadwal
                 </h3>
                 <p className="text-xs text-slate-500">
                   {editing.full_name} • {editing.registration_no} • Program:{' '}
@@ -1491,97 +1815,106 @@ export function PpdbAdminWorkspace({ mode = 'all' }: { mode?: WorkspaceMode }) {
               </div>
             </div>
 
-            {/* Bagian 2: Input Nilai Ujian Pendaftar */}
-            <div className="rounded-xl border border-blue-200 bg-blue-50/50 p-4 space-y-3">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <h4 className="text-xs font-bold uppercase tracking-wider text-blue-900">
-                  2. Penilaian Ujian &amp; Wawancara Pendaftar (Skala 0 – 100)
-                </h4>
-                <span className="rounded-full bg-white border border-blue-200 px-2.5 py-0.5 text-xs font-bold text-blue-900">
-                  Rata-rata Otomatis: {computedAutoFinalScore ?? '-'}
-                </span>
-              </div>
-              <div className="grid gap-3 sm:grid-cols-2 md:grid-cols-4">
+            {/* Bagian 2: Keputusan Kelulusan & Program Diterima */}
+            <div className="space-y-3">
+              <h4 className="text-xs font-bold uppercase tracking-wider text-slate-600">2. Keputusan Kelulusan &amp; Program Diterima</h4>
+              <div className="grid gap-3 sm:grid-cols-2">
                 <div>
-                  <label className="block text-xs font-medium text-slate-700">Nilai Ujian</label>
-                  <input
-                    type="number"
-                    min="0"
-                    max="100"
-                    step="0.01"
-                    value={examScore}
-                    onChange={(e) => setExamScore(e.target.value)}
-                    placeholder="0 - 100"
-                    className="mt-1 w-full rounded-lg border bg-white px-3 py-2 text-sm"
-                  />
+                  <label className="block text-xs font-medium text-slate-700">Keputusan Hasil Seleksi</label>
+                  <select value={selectionStatus} onChange={(e) => setSelectionStatus(e.target.value)} className="mt-1 w-full rounded-lg border px-3 py-2 text-sm">
+                    <option value="pending">Menunggu Jadwal</option>
+                    <option value="scheduled">Terjadwal Ujian &amp; Wawancara</option>
+                    <option value="passed">Lulus &amp; Diterima (Buka Daftar Ulang)</option>
+                    <option value="failed">Tidak Diterima</option>
+                  </select>
                 </div>
                 <div>
-                  <label className="block text-xs font-medium text-slate-700">Nilai Wawancara</label>
-                  <input
-                    type="number"
-                    min="0"
-                    max="100"
-                    step="0.01"
-                    value={interviewScore}
-                    onChange={(e) => setInterviewScore(e.target.value)}
-                    placeholder="0 - 100"
-                    className="mt-1 w-full rounded-lg border bg-white px-3 py-2 text-sm"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-medium text-slate-700">Tes Program (Opsional)</label>
-                  <input
-                    type="number"
-                    min="0"
-                    max="100"
-                    step="0.01"
-                    value={programTestScore}
-                    onChange={(e) => setProgramTestScore(e.target.value)}
-                    placeholder="Tahfiz/ICP"
-                    className="mt-1 w-full rounded-lg border bg-white px-3 py-2 text-sm"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-medium text-slate-700">Nilai Akhir (Override)</label>
-                  <input
-                    type="number"
-                    min="0"
-                    max="100"
-                    step="0.01"
-                    value={finalSelectionScore}
-                    onChange={(e) => setFinalSelectionScore(e.target.value)}
-                    placeholder={computedAutoFinalScore ?? 'Otomatis'}
-                    className="mt-1 w-full rounded-lg border bg-white px-3 py-2 text-sm font-semibold"
-                  />
+                  <label className="block text-xs font-medium text-slate-700">Program Diterima</label>
+                  <select value={selectionProgramChoice} onChange={(e) => setSelectionProgramChoice(e.target.value)} className="mt-1 w-full rounded-lg border px-3 py-2 text-sm">
+                    <option value="reguler">Reguler</option>
+                    <option value="tahfidz">Tahfiz</option>
+                    <option value="icp">ICP (International Class Program)</option>
+                    <option value="inklusi">Inklusi</option>
+                  </select>
                 </div>
               </div>
-              <p className="text-[11px] text-blue-800">
-                Kosongkan kolom <strong>Nilai Akhir (Override)</strong> jika ingin sistem menghitung rata-rata otomatis dari komponen nilai yang diisi.
-              </p>
+              <div>
+                <label className="block text-xs font-medium text-slate-700">Catatan Panitia (Opsional)</label>
+                <textarea rows={2} value={selectionNotes} onChange={(e) => setSelectionNotes(e.target.value)} placeholder="Catatan evaluasi / informasi untuk pendaftar..." className="mt-1 w-full rounded-lg border px-3 py-2 text-sm" />
+              </div>
             </div>
 
-            {/* Bagian 3: Keputusan Seleksi */}
-            <div className="space-y-3">
-              <h4 className="text-xs font-bold uppercase tracking-wider text-slate-600">3. Status Kelulusan Seleksi</h4>
-              <div>
-                <label className="block text-xs font-medium text-slate-700">Keputusan Hasil Seleksi</label>
-                <select value={selectionStatus} onChange={(e) => setSelectionStatus(e.target.value)} className="mt-1 w-full rounded-lg border px-3 py-2 text-sm">
-                  <option value="pending">Menunggu Jadwal</option>
-                  <option value="scheduled">Terjadwal Ujian &amp; Wawancara</option>
-                  <option value="passed">Lulus Seleksi (Buka Tahap Daftar Ulang)</option>
-                  <option value="failed">Tidak Lulus Seleksi</option>
-                </select>
+            {/* Bagian 3 (Opsional): Arsip Nilai Internal Sekolah — tidak ditampilkan ke siswa */}
+            <details className="rounded-xl border border-slate-200 bg-slate-50/70 p-3.5">
+              <summary className="cursor-pointer text-xs font-bold text-slate-700">
+                3. Arsip Nilai Internal Sekolah (Opsional — tidak ditampilkan ke siswa)
+              </summary>
+              <div className="mt-3 space-y-2.5">
+                <div className="flex items-center justify-between text-[11px] text-slate-500">
+                  <span>Nilai di sini hanya untuk catatan internal admin, tidak wajib diisi.</span>
+                  <span className="font-semibold text-slate-700">Rata-rata: {computedAutoFinalScore ?? '-'}</span>
+                </div>
+                <div className="grid gap-3 sm:grid-cols-2 md:grid-cols-4">
+                  <div>
+                    <label className="block text-xs font-medium text-slate-700">Nilai Ujian</label>
+                    <input
+                      type="number"
+                      min="0"
+                      max="100"
+                      step="0.01"
+                      value={examScore}
+                      onChange={(e) => setExamScore(e.target.value)}
+                      placeholder="0 - 100"
+                      className="mt-1 w-full rounded-lg border bg-white px-3 py-2 text-sm"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-medium text-slate-700">Nilai Wawancara</label>
+                    <input
+                      type="number"
+                      min="0"
+                      max="100"
+                      step="0.01"
+                      value={interviewScore}
+                      onChange={(e) => setInterviewScore(e.target.value)}
+                      placeholder="0 - 100"
+                      className="mt-1 w-full rounded-lg border bg-white px-3 py-2 text-sm"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-medium text-slate-700">Tes Program</label>
+                    <input
+                      type="number"
+                      min="0"
+                      max="100"
+                      step="0.01"
+                      value={programTestScore}
+                      onChange={(e) => setProgramTestScore(e.target.value)}
+                      placeholder="Tahfiz/ICP"
+                      className="mt-1 w-full rounded-lg border bg-white px-3 py-2 text-sm"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-medium text-slate-700">Nilai Akhir</label>
+                    <input
+                      type="number"
+                      min="0"
+                      max="100"
+                      step="0.01"
+                      value={finalSelectionScore}
+                      onChange={(e) => setFinalSelectionScore(e.target.value)}
+                      placeholder={computedAutoFinalScore ?? 'Otomatis'}
+                      className="mt-1 w-full rounded-lg border bg-white px-3 py-2 text-sm font-semibold"
+                    />
+                  </div>
+                </div>
               </div>
-              <div>
-                <label className="block text-xs font-medium text-slate-700">Catatan Panitia</label>
-                <textarea rows={2} value={selectionNotes} onChange={(e) => setSelectionNotes(e.target.value)} placeholder="Catatan evaluasi ujian / wawancara..." className="mt-1 w-full rounded-lg border px-3 py-2 text-sm" />
-              </div>
-            </div>
+            </details>
 
             <div className="flex justify-end gap-2 border-t pt-4">
               <button onClick={() => setEditing(null)} className="rounded-lg border px-4 py-2 text-xs font-semibold text-slate-700">Batal</button>
               <button disabled={busyId === editing.id} onClick={handleSaveSelection} className="rounded-lg bg-blue-600 px-5 py-2 text-xs font-semibold text-white hover:bg-blue-700 disabled:opacity-50">
-                Simpan Jadwal, Nilai &amp; Hasil Seleksi
+                Simpan Keputusan &amp; Jadwal
               </button>
             </div>
           </div>
@@ -2138,6 +2471,161 @@ export function PpdbAdminWorkspace({ mode = 'all' }: { mode?: WorkspaceMode }) {
         </div>
         );
       })()}
+
+      {/* Modal Impor / Tarik Rekap Kelulusan (Excel / CSV / Word / Google Sheet) */}
+      {importModalOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 overflow-y-auto">
+          <div className="my-8 w-full max-w-3xl rounded-xl bg-white p-6 shadow-xl space-y-4">
+            <div className="flex items-start justify-between border-b pb-3">
+              <div>
+                <h3 className="text-lg font-bold text-slate-900">Impor / Link Rekap Kelulusan Seleksi</h3>
+                <p className="text-xs text-slate-500">
+                  Unggah rekap Excel (.xlsx/.csv), tabel Word (.docx), atau tempel link Google Sheet — nilai tetap disimpan sebagai arsip internal.
+                </p>
+              </div>
+              <button type="button" onClick={() => setImportModalOpen(false)} className="text-xs text-slate-500 hover:text-slate-800">✕</button>
+            </div>
+
+            <div className="flex gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  setImportSourceMode('file');
+                  setImportPreview(null);
+                  setImportError(null);
+                }}
+                className={`rounded-lg px-3 py-1.5 text-xs font-semibold ${importSourceMode === 'file' ? 'bg-indigo-600 text-white' : 'border bg-white text-slate-700'}`}
+              >
+                Upload File (.xlsx / .csv / .docx)
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setImportSourceMode('sheet');
+                  setImportPreview(null);
+                  setImportError(null);
+                }}
+                className={`rounded-lg px-3 py-1.5 text-xs font-semibold ${importSourceMode === 'sheet' ? 'bg-indigo-600 text-white' : 'border bg-white text-slate-700'}`}
+              >
+                Tarik dari Link Google Sheet
+              </button>
+            </div>
+
+            {importError && (
+              <div className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-medium text-rose-700">
+                {importError}
+              </div>
+            )}
+
+            {importSourceMode === 'file' ? (
+              <div className="rounded-lg border border-slate-200 bg-slate-50 p-4 space-y-2">
+                <label className="block text-xs font-semibold text-slate-700">Pilih Berkas Rekap (.xlsx, .csv, atau tabel .docx)</label>
+                <input
+                  type="file"
+                  accept=".xlsx,.csv,.txt,.docx"
+                  onChange={(e) => setImportFile(e.target.files?.[0] ?? null)}
+                  className="block w-full text-xs text-slate-700"
+                />
+                <p className="text-[11px] text-slate-500">
+                  Kolom minimal: <strong>No. Pendaftaran</strong> (atau <strong>Nama Lengkap</strong>) + <strong>Keputusan</strong> (<code>LULUS</code> / <code>TIDAK DITERIMA</code>) + opsional <strong>Program Diterima</strong> &amp; <strong>Catatan</strong>.
+                </p>
+              </div>
+            ) : (
+              <div className="rounded-lg border border-slate-200 bg-slate-50 p-4 space-y-2">
+                <label className="block text-xs font-semibold text-slate-700">Tautan Google Spreadsheet (HTTPS)</label>
+                <input
+                  type="url"
+                  value={importSheetUrl}
+                  onChange={(e) => setImportSheetUrl(e.target.value)}
+                  placeholder="https://docs.google.com/spreadsheets/d/..."
+                  className="w-full rounded-lg border bg-white px-3 py-2 text-xs"
+                />
+                <p className="text-[11px] text-slate-500">
+                  Pastikan akses Google Sheet diatur ke <strong>Siapa saja yang memiliki link dapat melihat (Viewer)</strong> dan hanya memuat kolom keputusan kelulusan (tanpa data sensitif).
+                </p>
+              </div>
+            )}
+
+            <div className="flex justify-end gap-2">
+              <button
+                type="button"
+                disabled={importLoading}
+                onClick={handlePreviewSelectionImport}
+                className="rounded-lg bg-slate-900 px-4 py-2 text-xs font-semibold text-white hover:bg-slate-800 disabled:opacity-50"
+              >
+                {importLoading ? 'Memproses Pratinjau...' : 'Cek & Preview Data'}
+              </button>
+            </div>
+
+            {importPreview && (
+              <div className="space-y-3 border-t pt-3">
+                <div className="flex flex-wrap gap-2 text-xs">
+                  <span className="rounded-full bg-slate-100 px-3 py-1 font-semibold text-slate-700">Total Baris: {importPreview.total_rows}</span>
+                  <span className="rounded-full bg-emerald-100 px-3 py-1 font-semibold text-emerald-800">Siap Diterapkan: {importPreview.ready_count}</span>
+                  {importPreview.locked_count > 0 && (
+                    <span className="rounded-full bg-amber-100 px-3 py-1 font-semibold text-amber-800">Terkunci: {importPreview.locked_count}</span>
+                  )}
+                  {importPreview.error_count > 0 && (
+                    <span className="rounded-full bg-rose-100 px-3 py-1 font-semibold text-rose-800">Perlu Perbaikan: {importPreview.error_count}</span>
+                  )}
+                </div>
+
+                <div className="max-h-64 overflow-y-auto rounded-lg border">
+                  <table className="min-w-full divide-y divide-slate-200 text-xs">
+                    <thead className="bg-slate-50 text-left font-semibold text-slate-600">
+                      <tr>
+                        <th className="px-3 py-2">Baris</th>
+                        <th className="px-3 py-2">Pendaftar</th>
+                        <th className="px-3 py-2">Keputusan</th>
+                        <th className="px-3 py-2">Program</th>
+                        <th className="px-3 py-2">Status</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100">
+                      {importPreview.rows.map((r) => (
+                        <tr key={r.row_number}>
+                          <td className="px-3 py-2 font-mono">{r.row_number}</td>
+                          <td className="px-3 py-2">
+                            <div className="font-semibold text-slate-800">{r.full_name ?? r.input_name ?? '-'}</div>
+                            <div className="font-mono text-[10px] text-slate-500">{r.registration_no ?? r.input_registration_no}</div>
+                          </td>
+                          <td className="px-3 py-2">
+                            {r.new_selection_status === 'passed'
+                              ? 'LULUS'
+                              : r.new_selection_status === 'failed'
+                                ? 'TIDAK DITERIMA'
+                                : r.input_decision || '-'}
+                          </td>
+                          <td className="px-3 py-2">{r.new_program_label ?? r.input_program ?? '-'}</td>
+                          <td className="px-3 py-2">
+                            {r.match_status === 'ready' ? (
+                              <span className="rounded bg-emerald-100 px-2 py-0.5 font-semibold text-emerald-800">Siap</span>
+                            ) : (
+                              <span className="text-rose-700">{r.error ?? r.match_status}</span>
+                            )}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+
+                <div className="flex justify-end gap-2">
+                  <button type="button" onClick={() => setImportModalOpen(false)} className="rounded-lg border px-4 py-2 text-xs font-semibold text-slate-700">Batal</button>
+                  <button
+                    type="button"
+                    disabled={bulkBusy || importPreview.ready_count === 0}
+                    onClick={handleApplyImportPreview}
+                    className="rounded-lg bg-emerald-600 px-4 py-2 text-xs font-semibold text-white hover:bg-emerald-700 disabled:opacity-50"
+                  >
+                    {bulkBusy ? 'Menyimpan...' : `Terapkan ${importPreview.ready_count} Keputusan Seleksi`}
+                  </button>
+                </div>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
     </div>
   );
 }

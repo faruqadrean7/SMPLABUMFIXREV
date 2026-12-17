@@ -166,7 +166,7 @@ describe('SPMB Admin Workspace Integration', () => {
     fireEvent.change(selectProgram, { target: { value: 'tahfidz' } });
     expect(screen.getByText('FIKTIF HAFIDZ PUTRA')).toBeTruthy();
 
-    fireEvent.click(screen.getByRole('button', { name: /2\. Atur Nilai & Seleksi/i }));
+    fireEvent.click(screen.getByRole('button', { name: /2\. Atur Hasil & Jadwal/i }));
     await waitFor(() => {
       expect(screen.getByRole('button', { name: 'Salin dari Jadwal Umum SPMB' })).toBeTruthy();
     });
@@ -174,5 +174,83 @@ describe('SPMB Admin Workspace Integration', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Salin dari Jadwal Umum SPMB' }));
     expect(screen.getByDisplayValue('2027-02-10T08:00')).toBeTruthy();
     expect(screen.getByDisplayValue('2027-02-11T09:30')).toBeTruthy();
+  });
+
+  it('mendukung seleksi massal via checkbox dan modal impor rekap kelulusan', async () => {
+    mockApiFetch.mockImplementation(async (url: string) => {
+      if (url.startsWith('/api/v1/ppdb/applications?')) {
+        return new Response(
+          JSON.stringify({
+            data: [
+              {
+                ...sampleApplicants[0],
+                status: 'verified',
+                selection_status: 'pending',
+              },
+            ],
+          }),
+          { status: 200 }
+        );
+      }
+      if (url === '/api/v1/public/ppdb/schedule') {
+        return new Response(JSON.stringify({ data: {} }), { status: 200 });
+      }
+      if (url === '/api/v1/ppdb/selection-stage/bulk') {
+        return new Response(
+          JSON.stringify({
+            message: 'Berhasil memperbarui status seleksi 1 pendaftar.',
+            data: {
+              updated_count: 1,
+              updated: [
+                {
+                  applicant_id: 'app-1',
+                  registration_no: '3599-27-01-001',
+                  full_name: 'FIKTIF HAFIDZ PUTRA',
+                  selection_status: 'passed',
+                  program_choice: 'icp',
+                  program_label: 'ICP (International Class Program)',
+                  whatsapp_url: 'https://wa.me/6281277788899?text=ok',
+                },
+              ],
+            },
+          }),
+          { status: 200 }
+        );
+      }
+      return new Response(JSON.stringify({ data: {} }), { status: 200 });
+    });
+
+    render(<PpdbAdminWorkspace mode="selection" />);
+
+    const rowCheckbox = await screen.findByLabelText('Pilih FIKTIF HAFIDZ PUTRA');
+    fireEvent.click(rowCheckbox);
+
+    const bulkProgramSelect = await screen.findByLabelText('Program Diterima Massal');
+    fireEvent.change(bulkProgramSelect, { target: { value: 'icp' } });
+
+    fireEvent.click(screen.getByRole('button', { name: /Tetapkan Lulus \(1\)/i }));
+
+    await waitFor(() => {
+      expect(mockApiFetch).toHaveBeenCalledWith(
+        '/api/v1/ppdb/selection-stage/bulk',
+        expect.objectContaining({
+          method: 'POST',
+          body: JSON.stringify({
+            items: [
+              {
+                applicant_id: 'app-1',
+                selection_status: 'passed',
+                program_choice: 'icp',
+              },
+            ],
+          }),
+        })
+      );
+    });
+
+    expect(await screen.findByText(/Hasil Seleksi Massal Tersimpan/i)).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('button', { name: /Impor \/ Link Rekap Kelulusan/i }));
+    expect(await screen.findByText(/Impor \/ Link Rekap Kelulusan Seleksi/i)).toBeTruthy();
   });
 });

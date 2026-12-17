@@ -139,6 +139,12 @@ Route::middleware('auth:sanctum')->group(function () {
 
     Route::post('/ppdb/applications/{id}/issue-account', [PPDBInitialFlowController::class, 'adminIssueAccount'])
         ->middleware('permission:ppdb.applicant.verify');
+    Route::get('/ppdb/selection-stage/template', [PPDBInitialFlowController::class, 'exportSelectionTemplate'])
+        ->middleware('permission:ppdb.selection.run');
+    Route::post('/ppdb/selection-stage/import-preview', [PPDBInitialFlowController::class, 'previewSelectionImport'])
+        ->middleware('permission:ppdb.selection.run');
+    Route::post('/ppdb/selection-stage/bulk', [PPDBInitialFlowController::class, 'bulkUpdateSelection'])
+        ->middleware('permission:ppdb.selection.run');
     Route::patch('/ppdb/applications/{id}/selection-stage', [PPDBInitialFlowController::class, 'adminUpdateSelection'])
         ->middleware('permission:ppdb.selection.run');
     Route::patch('/ppdb/applications/{id}/re-registration/verify', [PPDBInitialFlowController::class, 'adminVerifyReRegistration'])

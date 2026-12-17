@@ -1048,51 +1048,7 @@ export default function StudentPpdbDashboard() {
           </div>
         )}
 
-        {/* Hasil Nilai Ujian & Wawancara dari Admin */}
-        {(data.exam_score !== null && data.exam_score !== undefined) ||
-        (data.interview_score !== null && data.interview_score !== undefined) ||
-        (data.final_selection_score !== null && data.final_selection_score !== undefined) ? (
-          <div className={`rounded-2xl border bg-white p-5 sm:p-6 shadow-xs spmb-fade-up spmb-delay-4 ${theme.accentCardBorderClass}`}>
-            <div className="flex items-center gap-2 mb-4">
-              <Award className={`h-5 w-5 ${theme.accentTextClass}`} aria-hidden="true" />
-              <h2 className="font-pub-heading text-base sm:text-lg font-bold text-[#062940]">
-                Hasil Penilaian Seleksi ({theme.shortTitle})
-              </h2>
-            </div>
-            <div className="grid gap-3 sm:grid-cols-2 md:grid-cols-4">
-              <div className="rounded-xl bg-slate-50 border border-slate-200/70 p-3.5 spmb-card-lift">
-                <p className="text-xs text-slate-500">Nilai Ujian</p>
-                <p className="mt-1 text-2xl font-extrabold text-slate-900 tabular-nums">
-                  {data.exam_score !== null && data.exam_score !== undefined ? Number(data.exam_score).toFixed(1) : '-'}
-                </p>
-              </div>
-              <div className="rounded-xl bg-slate-50 border border-slate-200/70 p-3.5 spmb-card-lift">
-                <p className="text-xs text-slate-500">Nilai Wawancara</p>
-                <p className="mt-1 text-2xl font-extrabold text-slate-900 tabular-nums">
-                  {data.interview_score !== null && data.interview_score !== undefined ? Number(data.interview_score).toFixed(1) : '-'}
-                </p>
-              </div>
-              {data.program_test_score !== null && data.program_test_score !== undefined && (
-                <div className={`rounded-xl border p-3.5 spmb-card-lift ${theme.accentCardBorderClass} ${theme.accentSoftBgClass}`}>
-                  <p className={`text-xs font-semibold ${theme.accentTextClass}`}>{theme.programTestLabel}</p>
-                  <p className="mt-1 text-2xl font-extrabold text-[#062940] tabular-nums">
-                    {Number(data.program_test_score).toFixed(1)}
-                  </p>
-                </div>
-              )}
-              <div className={`rounded-xl border p-3.5 spmb-card-lift ${theme.accentCardBorderClass} ${theme.accentSoftBgClass}`}>
-                <p className={`text-xs font-bold ${theme.accentTextClass}`}>Nilai Akhir Seleksi</p>
-                <p className="mt-1 text-2xl font-extrabold text-[#062940] tabular-nums">
-                  {data.final_selection_score !== null && data.final_selection_score !== undefined
-                    ? Number(data.final_selection_score).toFixed(1)
-                    : '-'}
-                </p>
-              </div>
-            </div>
-          </div>
-        ) : null}
-
-        {/* Banner Pengumuman Kelulusan Seleksi + Link Generate VA UM */}
+        {/* Banner Pengumuman Kelulusan Seleksi (tanpa menampilkan angka nilai internal) */}
         {data.selection_status === 'passed' && !isEnrolled && (
           <div className="rounded-2xl border-2 border-emerald-300 bg-gradient-to-r from-emerald-50 via-white to-sky-50 p-5 sm:p-6 shadow-sm spmb-fade-up">
             <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
@@ -1102,10 +1058,10 @@ export default function StudentPpdbDashboard() {
                   PENGUMUMAN KELULUSAN SELEKSI
                 </span>
                 <h2 className="font-pub-heading text-base sm:text-lg font-bold text-slate-900">
-                  Selamat! Ananda Dinyatakan Lulus Seleksi SPMB — Silakan Lanjutkan Daftar Ulang
+                  Selamat! Ananda Dinyatakan Lulus &amp; Diterima di Program {data.program_label || theme.shortTitle}
                 </h2>
                 <p className="text-xs sm:text-sm text-slate-600">
-                  Pembayaran <strong>DPP Daftar Ulang</strong> dilakukan dengan mengakses tautan sistem Virtual Account UM untuk melihat &amp; membuat tagihan (generate VA), sedangkan <strong>Pembayaran Seragam</strong> ditransfer ke rekening sekolah terpisah.
+                  Silakan lanjutkan tahap <strong>Daftar Ulang</strong>. Pembayaran <strong>DPP Daftar Ulang</strong> dilakukan dengan mengakses tautan sistem Virtual Account UM untuk melihat &amp; membuat tagihan (generate VA), sedangkan <strong>Pembayaran Seragam</strong> ditransfer ke rekening sekolah terpisah.
                 </p>
                 {data.schedule?.dpp_fee_note && (
                   <p className="text-xs font-medium text-emerald-900">
@@ -1128,6 +1084,23 @@ export default function StudentPpdbDashboard() {
                   Link Portal Generate VA UM segera diinformasikan panitia
                 </span>
               )}
+            </div>
+          </div>
+        )}
+
+        {data.selection_status === 'failed' && !isEnrolled && (
+          <div className="rounded-2xl border-2 border-rose-200 bg-gradient-to-r from-rose-50 via-white to-slate-50 p-5 sm:p-6 shadow-sm spmb-fade-up">
+            <div className="space-y-1.5">
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-rose-100 px-3 py-0.5 text-[11px] font-bold text-rose-800">
+                <AlertCircle className="h-3.5 w-3.5" aria-hidden="true" />
+                PENGUMUMAN HASIL SELEKSI
+              </span>
+              <h2 className="font-pub-heading text-base sm:text-lg font-bold text-slate-900">
+                Mohon Maaf — Ananda Dinyatakan Tidak Diterima pada Program {data.program_label || theme.shortTitle}
+              </h2>
+              <p className="text-xs sm:text-sm text-slate-600">
+                Terima kasih telah berpartisipasi dalam seleksi SPMB SMP Laboratorium UM Malang.
+              </p>
             </div>
           </div>
         )}
