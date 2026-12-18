@@ -1,0 +1,97 @@
+openapi: 3.0.3
+info:
+  title: SPMB Flow Extension API
+  version: 1.0.0
+  description: Contract for deadline, export, and mass interview scheduling endpoints.
+servers:
+  - url: /
+paths:
+  /api/v1/ppdb/applications/{id}/document-deadline/extend:
+    patch:
+      summary: Extend document submission deadline once
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - $ref: '#/components/parameters/ApplicationId'
+      responses:
+        '200': { description: Deadline extended }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+  /api/v1/ppdb/re-registration/export:
+    get:
+      summary: Export re-registration applicants as CSV
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200':
+          description: CSV stream
+          content:
+            text/csv: { schema: { type: string, format: binary } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /api/v1/ppdb/exports/applications:
+    get:
+      summary: Export applicants for a SPMB stage as CSV
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - in: query
+          name: stage
+          required: true
+          schema:
+            type: string
+            enum: [payment, selection, re_registration, activation]
+      responses:
+        '200':
+          description: CSV stream
+          content:
+            text/csv: { schema: { type: string, format: binary } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+  /api/v1/ppdb/selection-stage/bulk:
+    post:
+      summary: Schedule or update selection stage for multiple applicants
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [items]
+              properties:
+                items:
+                  type: array
+                  items:
+                    type: object
+                    required: [applicant_id, selection_status]
+                    properties:
+                      applicant_id: { type: string, format: uuid }
+                      selection_status: { type: string, enum: [scheduled, passed, failed, accepted_final] }
+                      program_choice: { type: string, nullable: true }
+                      selection_notes: { type: string, nullable: true }
+                      interview_schedule_at: { type: string, format: date-time, nullable: true }
+                      interview_location: { type: string, nullable: true }
+      responses:
+        '200': { description: Applicants updated }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+    
+  parameters:
+    ApplicationId:
+      in: path
+      name: id
+      required: true
+      schema: { type: string, format: uuid }
+  responses:
+    Unauthorized:
+      description: Authentication required
+    Forbidden:
+      description: Permission or school scope denied
+    ValidationError:
+      description: Validation or business rule error

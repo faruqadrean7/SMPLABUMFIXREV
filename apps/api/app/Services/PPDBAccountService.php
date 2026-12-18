@@ -342,6 +342,23 @@ class PPDBAccountService
      */
     public function login(string $identifier, string $password, Request $request): array
     {
+        $normalizedIdentifier = trim($identifier);
+        $expiredAccount = Applicant::query()
+            ->whereNotNull('login_expires_at')
+            ->where('login_expires_at', '<', now())
+            ->where(function ($query) use ($normalizedIdentifier) {
+                $query->where('registration_no', $normalizedIdentifier)
+                    ->orWhereHas('user', function ($userQuery) use ($normalizedIdentifier) {
+                        $userQuery->where('email', $normalizedIdentifier)
+                            ->orWhere('username', $normalizedIdentifier)
+                            ->orWhere('phone', $normalizedIdentifier);
+                    });
+            })
+            ->exists();
+        if ($expiredAccount) {
+            throw new HttpException(422, 'Masa login akun pendaftar telah berakhir. Hubungi panitia SPMB untuk perpanjangan akses.');
+        }
+
         /** @var AuthService $authService */
         $authService = app(AuthService::class);
         $authResult = $authService->login([

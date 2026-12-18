@@ -355,6 +355,12 @@ class PPDBSelectionImportService
                 if (array_key_exists('selection_notes', $item) && $item['selection_notes'] !== null && $item['selection_notes'] !== '') {
                     $updates['selection_notes'] = $item['selection_notes'];
                 }
+                if (array_key_exists('interview_schedule_at', $item)) {
+                    $updates['interview_schedule_at'] = $item['interview_schedule_at'];
+                }
+                if (array_key_exists('interview_location', $item)) {
+                    $updates['interview_location'] = $item['interview_location'];
+                }
 
                 if ($selectionStatus === 'passed') {
                     if (! in_array($applicant->status, ['re_registration_submitted', 'accepted_final', 'enrolled'], true)) {

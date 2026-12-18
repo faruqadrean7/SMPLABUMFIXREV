@@ -471,6 +471,7 @@ class PPDBInitialFlowService
                     'password_hash' => Hash::make($plainPassword),
                     'status' => 'active',
                     'must_change_password' => true,
+                    'last_login_at' => null,
                 ]);
                 $user->roles()->syncWithoutDetaching([$roleApplicant->id]);
             }
@@ -513,9 +514,29 @@ class PPDBInitialFlowService
                 .self::formatWhatsAppCopyField('Nomor Pendaftaran', (string) $applicant->registration_no)."\n\n"
                 .self::formatWhatsAppCopyField('Username / Email', (string) $user->email)."\n\n"
                 .self::formatWhatsAppCopyField('Kata Sandi (ketuk & salin lalu tempel)', $plainPassword)."\n\n"
+                ."Informasi Penyerahan Berkas:\n"
+                ."Mohon segera menyerahkan berkas calon siswa maksimal 3 hari setelah terverifikasi, meliputi:\n\n"
+                ."• Fotokopi Akte Kelahiran\n"
+                ."• Fotokopi Kartu Keluarga (KK)\n"
+                ."• Fotokopi KTP orang tua kandung (Ayah dan Ibu)\n"
+                ."• Print Out NISN\n"
+                ."• Fotokopi rapor kelas 4 dan 5 (semester 1 dan 2), serta kelas 6 (semester 1)\n"
+                ."• Pas foto ukuran 3x4\n"
+                ."• Fotokopi sertifikat prestasi (jika ada)\n\n"
                 .'Pantau jadwal ujian & wawancara Anda di dashboard tersebut.';
 
             $wa = self::dispatchWhatsAppHybrid($applicant->whatsapp_number, $waMessage);
+
+            // Masa login dimulai saat pesan akun disiapkan untuk dikirim.
+            // Batas berkas dimulai bersamaan dengan penerbitan akun.
+            $issuedAt = $applicant->account_issued_at ?? now();
+            $applicant->update([
+                'whatsapp_sent_at' => $wa['whatsapp_url'] ? now() : null,
+                'login_expires_at' => now()->addHours(24),
+                'document_deadline_at' => $issuedAt->copy()->addDays(3),
+                'document_extension_until' => null,
+                'document_extension_count' => 0,
+            ]);
 
             $this->logAudit($actor->id, 'ppdb.account_issued', 'Applicant', $applicant->id, ['status' => $oldStatus], [
                 'status' => $applicant->status,
@@ -531,6 +552,8 @@ class PPDBInitialFlowService
                 'password' => $plainPassword,
                 'status' => $applicant->status,
                 'payment_status' => $applicant->payment_status,
+                'login_expires_at' => $applicant->login_expires_at?->toIso8601String(),
+                'document_deadline_at' => $applicant->document_deadline_at?->toIso8601String(),
             ], $wa);
         });
     }
@@ -722,6 +745,10 @@ class PPDBInitialFlowService
             'program_choice' => $applicant->program_choice,
             'program_label' => self::FIXED_PROGRAMS[$applicant->program_choice] ?? ucfirst((string) $applicant->program_choice),
             'whatsapp_number' => $applicant->whatsapp_number,
+            'login_expires_at' => $applicant->login_expires_at,
+            'document_deadline_at' => $applicant->document_deadline_at,
+            'document_extension_until' => $applicant->document_extension_until,
+            'document_extension_count' => (int) ($applicant->document_extension_count ?? 0),
             'mother_name' => $applicant->mother_name,
             'status' => $applicant->status,
             'payment_status' => $applicant->payment_status,
@@ -833,6 +860,66 @@ class PPDBInitialFlowService
     }
 
     /**
+     * BE-PPDB-FLOW-02: Perpanjang batas pengumpulan berkas satu kali selama 3 x 24 jam.
+     */
+    public function extendApplicantDocumentDeadline(string $applicantId, Request $request): array
+    {
+        /** @var User $actor */
+        $actor = $request->user();
+
+        return DB::transaction(function () use ($applicantId, $actor, $request) {
+            $applicant = Applicant::with('wave')->lockForUpdate()->findOrFail($applicantId);
+            $this->assertSchoolScope($actor, $applicant);
+
+            if (! $applicant->user_id || ! $applicant->account_issued_at) {
+                throw new HttpException(422, 'Akun pendaftar belum diterbitkan sehingga batas berkas belum dapat diperpanjang.');
+            }
+            if ((int) ($applicant->document_extension_count ?? 0) >= 1) {
+                throw new HttpException(422, 'Perpanjangan batas berkas sudah pernah digunakan untuk pendaftar ini.');
+            }
+
+            $baseDeadline = $applicant->document_extension_until
+                ?? $applicant->document_deadline_at
+                ?? $applicant->account_issued_at;
+            $extensionUntil = Carbon::parse($baseDeadline)->max(now())->addDays(3);
+
+            $applicant->update([
+                'document_extension_until' => $extensionUntil,
+                'document_extension_count' => 1,
+            ]);
+
+            $this->logAudit($actor->id, 'ppdb.document_deadline_extended', 'Applicant', $applicant->id, null, [
+                'document_deadline_at' => $applicant->document_deadline_at?->toIso8601String(),
+                'document_extension_until' => $extensionUntil->toIso8601String(),
+                'extension_count' => 1,
+            ], $request);
+
+            if ($applicant->user_id) {
+                Notification::create([
+                    'user_id' => $applicant->user_id,
+                    'notif_type' => 'ppdb_document_deadline_extended',
+                    'title' => 'Batas pengumpulan berkas diperpanjang',
+                    'body' => 'Batas pengumpulan berkas Anda diperpanjang sampai '.$extensionUntil->format('d/m/Y H:i').'.',
+                    'data' => ['applicant_id' => $applicant->id, 'deadline' => $extensionUntil->toIso8601String()],
+                ]);
+            }
+
+            $wa = self::dispatchWhatsAppHybrid(
+                $applicant->whatsapp_number,
+                "Halo {$applicant->full_name}, batas pengumpulan berkas SPMB Anda diperpanjang sampai "
+                    .$extensionUntil->format('d/m/Y H:i').". Silakan lengkapi berkas melalui dashboard calon murid."
+            );
+
+            return array_merge([
+                'applicant_id' => $applicant->id,
+                'document_deadline_at' => $applicant->document_deadline_at?->toIso8601String(),
+                'document_extension_until' => $extensionUntil->toIso8601String(),
+                'document_extension_count' => 1,
+            ], $wa);
+        });
+    }
+
+    /**
      * Tahap 3 (Calon Siswa): Simpan/kirim data lengkap 5 kategori + bukti pembayaran daftar ulang.
      */
     public function submitReRegistrationCompleteData(
@@ -864,6 +951,11 @@ class PPDBInitialFlowService
                 || in_array($applicant->status, ['selected', 're_registration_submitted'], true);
             if (! $eligible) {
                 throw new HttpException(422, 'Hanya calon siswa yang lulus seleksi yang dapat mengisi data daftar ulang.');
+            }
+
+            $effectiveDeadline = $applicant->document_extension_until ?? $applicant->document_deadline_at;
+            if ((string) $applicant->user_id === (string) $actor->id && $effectiveDeadline && now()->gt($effectiveDeadline)) {
+                throw new HttpException(422, 'Batas pengumpulan data dan berkas telah berakhir. Hubungi panitia SPMB untuk perpanjangan akses.');
             }
 
             $stepData = $applicant->step_data ?? [];

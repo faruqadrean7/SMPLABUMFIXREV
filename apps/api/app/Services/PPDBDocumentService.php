@@ -49,6 +49,11 @@ class PPDBDocumentService
             throw new HttpException(403, 'Anda tidak memiliki hak akses untuk mengunggah berkas pada pendaftaran ini');
         }
 
+        $effectiveDeadline = $applicant->document_extension_until ?? $applicant->document_deadline_at;
+        if ((string) $applicant->user_id === (string) $user->id && $effectiveDeadline && now()->gt($effectiveDeadline)) {
+            throw new HttpException(422, 'Batas pengumpulan berkas telah berakhir. Hubungi panitia SPMB untuk perpanjangan akses.');
+        }
+
         // Lock check: allow upload on draft, revision, or stage-3 re-registration (selected / passed)
         $canUpload = in_array($applicant->status, ['draft', 'revision', 'selected', 're_registration_submitted'], true)
             || ($applicant->selection_status === 'passed' && ! in_array($applicant->status, ['accepted_final', 'enrolled'], true));

@@ -62,7 +62,7 @@ export function ProgramDashboardHero({
     <section
       data-testid="program-dashboard-hero"
       data-program={theme.code}
-      className={`relative overflow-hidden rounded-2xl bg-gradient-to-br ${theme.heroGradientClass} p-6 sm:p-8 text-white shadow-lg spmb-fade-up`}
+      className={`spmb-applicant-hero relative overflow-hidden rounded-2xl bg-gradient-to-br ${theme.heroGradientClass} p-6 sm:p-8 text-white shadow-lg spmb-fade-up`}
     >
       {/* Dekorasi latar melayang lembut */}
       <div
@@ -192,7 +192,7 @@ export function ProgramPipelineStepper({
   return (
     <section
       aria-label="Tahapan Pendaftaran SPMB"
-      className="rounded-2xl border border-slate-200/90 bg-white p-5 shadow-xs space-y-4 spmb-fade-up spmb-delay-1"
+      className="spmb-applicant-steps rounded-2xl border border-slate-200/90 bg-white p-5 shadow-xs space-y-4 spmb-fade-up spmb-delay-1"
     >
       <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-4">
         {steps.map((step, idx) => (
@@ -253,7 +253,7 @@ export function ProgramSpecificInfoPanel({ theme }: { theme: ApplicantProgramThe
     <section
       data-testid="program-info-panel"
       aria-labelledby="program-info-heading"
-      className={`rounded-2xl border bg-white p-5 sm:p-6 shadow-xs spmb-fade-up spmb-delay-2 ${theme.accentCardBorderClass}`}
+      className={`spmb-applicant-program rounded-2xl border bg-white p-5 sm:p-6 shadow-xs spmb-fade-up spmb-delay-2 ${theme.accentCardBorderClass}`}
     >
       <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 border-b border-slate-100 pb-4">
         <div className="flex items-start gap-3">

@@ -134,6 +134,10 @@ interface ApplicantItem {
   score?: number | string | null;
   scored_at?: string | null;
   selection_notes?: string | null;
+  account_issued_at?: string | null;
+  document_deadline_at?: string | null;
+  document_extension_until?: string | null;
+  document_extension_count?: number;
   user_id?: string | null;
   student_id?: string | null;
   parents?: Array<{ id: string; parent_type: string; name: string }>;
@@ -473,6 +477,7 @@ export function PpdbAdminWorkspace({ mode = 'all' }: { mode?: WorkspaceMode }) {
   const [searchQuery, setSearchQuery] = useState('');
   const [busyId, setBusyId] = useState<string | null>(null);
   const [docBusyId, setDocBusyId] = useState<string | null>(null);
+  const [deadlineBusyId, setDeadlineBusyId] = useState<string | null>(null);
   const [globalSchedule, setGlobalSchedule] = useState<GlobalScheduleHint | null>(null);
 
   const [issuedInfo, setIssuedInfo] = useState<IssuedAccountInfo | null>(null);
@@ -502,6 +507,8 @@ export function PpdbAdminWorkspace({ mode = 'all' }: { mode?: WorkspaceMode }) {
   // Seleksi Massal & Impor Excel/CSV/Word/Google Sheet
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [bulkProgramChoice, setBulkProgramChoice] = useState<string>('');
+  const [bulkInterviewAt, setBulkInterviewAt] = useState('');
+  const [bulkInterviewLoc, setBulkInterviewLoc] = useState('');
   const [bulkBusy, setBulkBusy] = useState(false);
   const [bulkWaResults, setBulkWaResults] = useState<SelectionBulkUpdatedItem[] | null>(null);
   const [importModalOpen, setImportModalOpen] = useState(false);
@@ -669,6 +676,28 @@ export function PpdbAdminWorkspace({ mode = 'all' }: { mode?: WorkspaceMode }) {
     }
   }
 
+  async function handleExtendDocumentDeadline(item: ApplicantItem) {
+    if ((item.document_extension_count ?? 0) >= 1) return;
+    setDeadlineBusyId(item.id);
+    setError(null);
+    setFeedback(null);
+    try {
+      const res = await apiFetch(`/api/v1/ppdb/applications/${item.id}/document-deadline/extend`, {
+        method: 'PATCH',
+        credentials: 'include',
+        headers: { Accept: 'application/json' },
+      });
+      const json = await res.json();
+      if (!res.ok) throw new Error(json.message ?? 'Gagal memperpanjang batas berkas.');
+      setFeedback(json.message ?? 'Batas berkas berhasil diperpanjang.');
+      await fetchApplicants();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Gagal memperpanjang batas berkas.');
+    } finally {
+      setDeadlineBusyId(null);
+    }
+  }
+
   function openSelectionModal(item: ApplicantItem) {
     setEditing(item);
     setExamAt(toLocalDateTimeInput(item.exam_schedule_at));
@@ -769,8 +798,54 @@ export function PpdbAdminWorkspace({ mode = 'all' }: { mode?: WorkspaceMode }) {
     }
   }
 
+  async function handleExportReRegistration() {
+    setError(null);
+    try {
+      const res = await apiFetch('/api/v1/ppdb/re-registration/export', { credentials: 'include' });
+      if (!res.ok) throw new Error('Gagal mengunduh rekap daftar ulang.');
+      const blob = await res.blob();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `rekap-daftar-ulang-spmb-${new Date().toISOString().slice(0, 10)}.csv`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Gagal mengunduh rekap daftar ulang.');
+    }
+  }
+
+  async function handleExportStage(stage: Exclude<WorkspaceMode, 'all'>) {
+    const stageName = stage === 'payment' ? 'payment' : stage === 'selection' ? 'selection' : stage;
+    setError(null);
+    try {
+      const res = await apiFetch(`/api/v1/ppdb/exports/applications?stage=${stageName}`, { credentials: 'include' });
+      if (!res.ok) throw new Error('Gagal mengunduh rekap tahap SPMB.');
+      const blob = await res.blob();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `rekap-spmb-${stageName}-${new Date().toISOString().slice(0, 10)}.csv`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Gagal mengunduh rekap tahap SPMB.');
+    }
+  }
+
   async function submitBulkSelectionItems(
-    items: Array<{ applicant_id: string; selection_status: string; program_choice?: string | null; selection_notes?: string | null }>
+    items: Array<{
+      applicant_id: string;
+      selection_status: string;
+      program_choice?: string | null;
+      selection_notes?: string | null;
+      interview_schedule_at?: string | null;
+      interview_location?: string | null;
+    }>
   ) {
     setBulkBusy(true);
     setError(null);
@@ -812,6 +887,24 @@ export function PpdbAdminWorkspace({ mode = 'all' }: { mode?: WorkspaceMode }) {
         ...(bulkProgramChoice ? { program_choice: bulkProgramChoice } : {}),
       }))
     );
+  }
+
+  async function handleBulkInterviewSchedule() {
+    if (selectedIds.length === 0) return;
+    if (!bulkInterviewAt || !bulkInterviewLoc.trim()) {
+      setError('Isi waktu dan lokasi wawancara terlebih dahulu.');
+      return;
+    }
+    await submitBulkSelectionItems(
+      selectedIds.map((applicant_id) => ({
+        applicant_id,
+        selection_status: 'scheduled',
+        interview_schedule_at: fromLocalDateTimeInput(bulkInterviewAt),
+        interview_location: bulkInterviewLoc.trim(),
+      }))
+    );
+    setBulkInterviewAt('');
+    setBulkInterviewLoc('');
   }
 
   async function handlePreviewSelectionImport() {
@@ -1248,6 +1341,26 @@ export function PpdbAdminWorkspace({ mode = 'all' }: { mode?: WorkspaceMode }) {
             </>
           )}
 
+          {(mode === 're_registration' || mode === 'all') && (
+            <button
+              type="button"
+              onClick={handleExportReRegistration}
+              className="rounded-lg border border-emerald-300 bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-800 hover:bg-emerald-100"
+            >
+              Ekspor Rekap Daftar Ulang
+            </button>
+          )}
+
+          {mode !== 'all' && (
+            <button
+              type="button"
+              onClick={() => handleExportStage(mode)}
+              className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+            >
+              Ekspor Rekap Tahap Ini
+            </button>
+          )}
+
           <input
             type="search"
             value={searchQuery}
@@ -1409,6 +1522,29 @@ export function PpdbAdminWorkspace({ mode = 'all' }: { mode?: WorkspaceMode }) {
             {selectedIds.length} pendaftar dipilih untuk keputusan massal
           </div>
           <div className="flex flex-wrap items-center gap-2">
+            <input
+              type="datetime-local"
+              aria-label="Waktu wawancara massal"
+              value={bulkInterviewAt}
+              onChange={(e) => setBulkInterviewAt(e.target.value)}
+              className="rounded-lg border border-blue-200 bg-white px-2.5 py-1.5 text-xs text-slate-700"
+            />
+            <input
+              type="text"
+              aria-label="Lokasi wawancara massal"
+              placeholder="Lokasi wawancara"
+              value={bulkInterviewLoc}
+              onChange={(e) => setBulkInterviewLoc(e.target.value)}
+              className="w-40 rounded-lg border border-blue-200 bg-white px-2.5 py-1.5 text-xs text-slate-700"
+            />
+            <button
+              type="button"
+              disabled={bulkBusy}
+              onClick={handleBulkInterviewSchedule}
+              className="rounded-lg bg-blue-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-blue-700 disabled:opacity-50"
+            >
+              Jadwalkan Wawancara ({selectedIds.length})
+            </button>
             <select
               aria-label="Program Diterima Massal"
               value={bulkProgramChoice}
@@ -1592,6 +1728,18 @@ export function PpdbAdminWorkspace({ mode = 'all' }: { mode?: WorkspaceMode }) {
                         >
                           {isPaymentVerified ? '1. Lihat Bayar / Kirim Ulang Akun' : '1. Verifikasi Pembayaran'}
                         </button>
+                        )}
+
+                        {item.user_id && item.account_issued_at && !['accepted_final', 'enrolled'].includes(item.status) && (
+                          <button
+                            type="button"
+                            disabled={deadlineBusyId === item.id || (item.document_extension_count ?? 0) >= 1}
+                            onClick={() => handleExtendDocumentDeadline(item)}
+                            className="rounded-lg border border-amber-300 bg-amber-50 px-2.5 py-1.5 text-xs font-semibold text-amber-800 hover:bg-amber-100 disabled:cursor-not-allowed disabled:opacity-50"
+                            title={item.document_extension_until ? `Batas diperpanjang sampai ${formatScheduleDateTime(item.document_extension_until)}` : 'Perpanjang 3 x 24 jam'}
+                          >
+                            {(item.document_extension_count ?? 0) >= 1 ? 'Batas Sudah Diperpanjang' : 'Perpanjang Batas Berkas'}
+                          </button>
                         )}
 
                         {(mode === 'all' || mode === 'selection') && isPaymentVerified && (

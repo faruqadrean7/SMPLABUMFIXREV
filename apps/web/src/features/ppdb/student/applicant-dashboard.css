@@ -1,0 +1,145 @@
+@font-face {
+  font-family: "Campus Jakarta";
+  src: url("/fonts/plus-jakarta-sans-latin.woff2") format("woff2");
+  font-weight: 200 800;
+  font-display: swap;
+}
+
+/* Applicant workspace. The program color is a small wayfinding cue, while status stays readable. */
+@media screen {
+  .spmb-applicant {
+    --spmb-accent: #ad7a38;
+    --spmb-ink: #172a38;
+    --spmb-line: #d9dedf;
+    --spmb-paper: #fffdfa;
+    background: #f3f3f0;
+    color: var(--spmb-ink);
+    font-family: "Campus Jakarta", system-ui, sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  .spmb-applicant:has(.spmb-applicant-hero[data-program="icp"]) { --spmb-accent: #3b73a1; }
+  .spmb-applicant:has(.spmb-applicant-hero[data-program="tahfiz"]) { --spmb-accent: #37816f; }
+  .spmb-applicant:has(.spmb-applicant-hero[data-program="inklusi"]) { --spmb-accent: #9b725e; }
+  .spmb-applicant > div { max-width: 1240px; }
+  .spmb-applicant :is(h1, h2, h3) {
+    letter-spacing: -.035em;
+    line-height: 1.25;
+    overflow-wrap: anywhere;
+  }
+  .spmb-applicant :is(section, form, .grid > *) { min-width: 0; }
+  .spmb-applicant :where(section, div).bg-white.border:where(.rounded-2xl, .rounded-xl) {
+    background-color: var(--spmb-paper);
+    border-color: var(--spmb-line);
+    box-shadow: 0 2px 3px rgb(15 35 50 / 2%), 0 8px 24px rgb(15 35 50 / 3%);
+  }
+  .spmb-applicant .spmb-applicant-hero {
+    position: relative;
+    min-height: 300px;
+    padding: clamp(1.3rem, 3vw, 2.5rem);
+    background: #123348 url("/images/campus-skyline.svg") right -1rem bottom -1.5rem / min(46%, 450px) auto no-repeat;
+    border: 1px solid #244b60;
+    border-radius: 1rem;
+    box-shadow: 0 12px 28px rgb(14 45 61 / 12%);
+  }
+  .spmb-applicant .spmb-applicant-hero[data-program="icp"] { background-color: #153957; border-color: #2c5773; }
+  .spmb-applicant .spmb-applicant-hero[data-program="tahfiz"] { background-color: #154339; border-color: #2d6153; }
+  .spmb-applicant .spmb-applicant-hero[data-program="inklusi"] { background-color: #493c44; border-color: #6a5558; }
+  .spmb-applicant .spmb-applicant-hero > .pointer-events-none { display: none; }
+  .spmb-applicant .spmb-applicant-hero > div:last-child { max-width: 75%; gap: 1.6rem; }
+  .spmb-applicant .spmb-applicant-hero h1 {
+    font-size: clamp(1.8rem, 3.2vw, 2.8rem);
+    font-weight: 750;
+    letter-spacing: -.055em;
+    line-height: 1.15;
+    margin-block: .5rem;
+  }
+  .spmb-applicant .spmb-applicant-hero .spmb-float-slow { animation: none; }
+  .spmb-applicant .spmb-applicant-hero .rounded-full.bg-white\/10,
+  .spmb-applicant .spmb-applicant-hero .rounded-full.border {
+    border-radius: .45rem;
+  }
+  .spmb-applicant .spmb-applicant-hero .bg-black\/20 {
+    background: rgb(5 25 38 / 35%);
+    border-color: rgb(255 255 255 / 20%);
+    border-radius: .7rem;
+  }
+  .spmb-applicant .spmb-applicant-hero .bg-white\/95 {
+    border-radius: .75rem;
+    box-shadow: none;
+    --tw-ring-shadow: none;
+  }
+  .spmb-applicant .spmb-applicant-steps {
+    position: relative;
+    padding: clamp(1.15rem, 2vw, 1.7rem);
+    border-left: 4px solid var(--spmb-accent);
+    border-radius: .9rem;
+  }
+  .spmb-applicant .spmb-applicant-steps > .grid > div {
+    min-height: 4.5rem;
+    border-radius: .55rem;
+    box-shadow: none;
+    display: flex;
+    align-items: center;
+  }
+  .spmb-applicant .spmb-applicant-steps > .grid > div.text-slate-500 {
+    color: #4f6170;
+    background: #f5f6f4;
+  }
+  .spmb-applicant .spmb-applicant-steps .spmb-pulse-ring { animation: none; }
+  .spmb-applicant .spmb-applicant-program {
+    border-top: 3px solid var(--spmb-accent);
+    border-radius: .9rem;
+  }
+  .spmb-applicant .spmb-applicant-program [role="tablist"] {
+    padding: .3rem;
+    background: #f2f4f2;
+    border-radius: .65rem;
+    width: fit-content;
+    max-width: 100%;
+  }
+  .spmb-applicant .spmb-applicant-program [role="tab"] { border-radius: .45rem; }
+  .spmb-applicant :where(section, div).spmb-card-lift:hover {
+    transform: translateY(-1px);
+    box-shadow: 0 5px 15px rgb(21 46 58 / 8%);
+  }
+  .spmb-applicant :is(input, select, textarea).border {
+    border-color: #bfcbd0;
+    border-radius: .55rem;
+    background-color: white;
+    color: var(--spmb-ink);
+    max-width: 100%;
+  }
+  .spmb-applicant :is(input, select, textarea).border:focus-visible,
+  .spmb-applicant :is(button, a):focus-visible {
+    outline: 2px solid #32658c;
+    outline-offset: 2px;
+  }
+  .spmb-applicant form label { font-weight: 600; color: #314551; }
+  .spmb-applicant form button:disabled,
+  .spmb-applicant form input:disabled,
+  .spmb-applicant form select:disabled { cursor: not-allowed; opacity: .65; }
+  .spmb-applicant .spmb-fade-up { animation-duration: .25s; }
+  @media (max-width: 767px) {
+    .spmb-applicant { padding-block: 1rem 2rem; }
+    .spmb-applicant > div { padding-inline: 1rem; }
+    .spmb-applicant .spmb-applicant-hero {
+      min-height: 0;
+      background-image: none;
+    }
+    .spmb-applicant .spmb-applicant-hero > div:last-child { max-width: none; }
+    .spmb-applicant .spmb-applicant-hero h1 { font-size: clamp(1.6rem, 7vw, 2.25rem); }
+    .spmb-applicant .spmb-applicant-hero :is(a, span) { max-width: 100%; overflow-wrap: anywhere; }
+    .spmb-applicant .spmb-applicant-steps > .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .spmb-applicant form :is(input, select, textarea) { font-size: 1rem; }
+  }
+  @media (max-width: 420px) {
+    .spmb-applicant .spmb-applicant-steps > .grid { grid-template-columns: 1fr; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .spmb-applicant *, .spmb-applicant *::before, .spmb-applicant *::after {
+      animation-duration: .01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0s !important;
+    }
+  }
+}

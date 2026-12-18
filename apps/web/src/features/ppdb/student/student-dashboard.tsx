@@ -1,5 +1,7 @@
 'use client';
 
+import './applicant-dashboard.css';
+
 import { FormEvent, useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import {
@@ -143,10 +145,13 @@ interface SelectionDashboardData {
     notes?: string;
     is_published?: boolean;
   } | null;
+  login_expires_at?: string | null;
+  document_deadline_at?: string | null;
+  document_extension_until?: string | null;
+  document_extension_count?: number;
   step_data?: {
     personal?: Record<string, string | number | boolean | null | undefined>;
     origin_school?: Record<string, string | number | boolean | null | undefined>;
-    grades?: Record<string, string | number | null | undefined>;
   };
   parents?: Array<Partial<ParentFormRow>>;
   documents?: DocumentRow[];
@@ -246,7 +251,7 @@ function formatDateOnly(value?: string | null): string {
   return date.toLocaleDateString('id-ID', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
 }
 
-function formatDateTime(value: string | null): string {
+function formatDateTime(value: string | null | undefined): string {
   if (!value) return 'Belum dijadwalkan';
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return value;
@@ -260,8 +265,8 @@ export default function StudentPpdbDashboard() {
   const [feedback, setFeedback] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
 
-  // Form Tahap 3 (5 kategori + pembayaran daftar ulang)
-  const [activeTab, setActiveTab] = useState<'personal' | 'parents' | 'school' | 'grades' | 'docs'>('personal');
+  // Form Tahap 3 (data daftar ulang + pembayaran)
+  const [activeTab, setActiveTab] = useState<'personal' | 'parents' | 'school' | 'docs'>('personal');
   const [personal, setPersonal] = useState<Record<string, string>>({
     full_name: '',
     nickname: '',
@@ -352,13 +357,6 @@ export default function StudentPpdbDashboard() {
     transfer_letter_date: '',
     transfer_date: '',
     transfer_reason: '',
-  });
-  const [grades, setGrades] = useState<Record<string, string>>({
-    matematika: '',
-    bahasa_indonesia: '',
-    ipa: '',
-    bahasa_inggris: '',
-    rata_rata: '',
   });
   const [paymentAmount, setPaymentAmount] = useState('');
   const [paymentProof, setPaymentProof] = useState<File | null>(null);
@@ -531,16 +529,6 @@ export default function StudentPpdbDashboard() {
         transfer_reason: String(ss.transfer_reason ?? ''),
       }));
 
-      const sg = d.step_data?.grades ?? {};
-      setGrades((prev) => ({
-        ...prev,
-        matematika: String(sg.matematika ?? ''),
-        bahasa_indonesia: String(sg.bahasa_indonesia ?? ''),
-        ipa: String(sg.ipa ?? ''),
-        bahasa_inggris: String(sg.bahasa_inggris ?? ''),
-        rata_rata: String(sg.rata_rata ?? ''),
-      }));
-
       if (d.re_registration?.payment_amount) {
         setPaymentAmount(String(d.re_registration.payment_amount));
       }
@@ -697,8 +685,6 @@ export default function StudentPpdbDashboard() {
           transfer_date: originSchool.transfer_date || null,
         })
       );
-      fd.append('grades', JSON.stringify(grades));
-
       const res = await apiFetch(`/api/v1/ppdb/applications/${data.id}/re-registration-data`, {
         method: 'POST',
         credentials: 'include',
@@ -871,7 +857,7 @@ export default function StudentPpdbDashboard() {
                 : theme.stageGuidance.selectionPending;
 
   return (
-    <div className={`min-h-screen py-6 sm:py-8 transition-colors duration-300 ${theme.pageBgClass}`}>
+    <div className={`spmb-applicant min-h-screen py-6 sm:py-8 transition-colors duration-300 ${theme.pageBgClass}`}>
       <div className="mx-auto max-w-6xl space-y-6 px-4 sm:px-6">
         {/* Hero Header Berbasis Program Pilihan + Animasi */}
         <ProgramDashboardHero
@@ -894,6 +880,29 @@ export default function StudentPpdbDashboard() {
           steps={pipelineSteps}
           guidanceText={guidanceText}
         />
+
+        {(data.login_expires_at || data.document_deadline_at || data.document_extension_until) && (
+          <section className="grid gap-3 md:grid-cols-2" aria-label="Batas waktu akses SPMB">
+            {data.login_expires_at && (
+              <div className="rounded-2xl border border-blue-200 bg-blue-50/80 p-4 shadow-xs">
+                <p className="text-[11px] font-bold uppercase tracking-wide text-blue-700">Batas aktivasi akun</p>
+                <p className="mt-1 text-sm font-semibold text-blue-950">{formatDateTime(data.login_expires_at)}</p>
+                <p className="mt-1 text-xs text-blue-800">Login pertama perlu dilakukan sebelum batas ini.</p>
+              </div>
+            )}
+            {(data.document_deadline_at || data.document_extension_until) && (
+              <div className="rounded-2xl border border-amber-200 bg-amber-50/80 p-4 shadow-xs">
+                <p className="text-[11px] font-bold uppercase tracking-wide text-amber-700">Batas pengumpulan berkas</p>
+                <p className="mt-1 text-sm font-semibold text-amber-950">
+                  {formatDateTime(data.document_extension_until ?? data.document_deadline_at)}
+                </p>
+                <p className="mt-1 text-xs text-amber-800">
+                  {data.document_extension_until ? 'Batas sudah diperpanjang oleh panitia selama 3 × 24 jam.' : 'Batas awal adalah 3 × 24 jam sejak akun diterbitkan.'}
+                </p>
+              </div>
+            )}
+          </section>
+        )}
 
         {/* Panel Informatif Khusus Program (Tahfiz / Inklusi / ICP / Reguler) */}
         <ProgramSpecificInfoPanel theme={theme} />
@@ -1213,7 +1222,7 @@ export default function StudentPpdbDashboard() {
                 </span>
               </div>
               <p className="mt-1 text-sm text-slate-600">
-                Lengkapi seluruh 5 kategori data di bawah ini dan unggah bukti pembayaran daftar ulang agar data Anda dan orang tua masuk ke database sekolah.
+                Lengkapi data diri, orang tua, asal sekolah, serta berkas dan pembayaran daftar ulang agar data Anda dan orang tua masuk ke database sekolah.
               </p>
               {theme.code === 'inklusi' && (
                 <p className="mt-2 rounded-xl border border-emerald-200 bg-emerald-50/80 px-3.5 py-2 text-xs text-emerald-900">
@@ -1227,14 +1236,13 @@ export default function StudentPpdbDashboard() {
               )}
             </div>
 
-            {/* Navigasi 5 Kategori */}
+            {/* Navigasi data daftar ulang */}
             <div className="mt-4 flex flex-wrap gap-2">
               {[
-                { id: 'personal', label: '1. Data Diri Murid' },
-                { id: 'parents', label: '2. Data Orang Tua' },
+                { id: 'docs', label: '1. Berkas & Pembayaran' },
+                { id: 'personal', label: '2. Data Diri Murid' },
+                { id: 'parents', label: 'Data Orang Tua' },
                 { id: 'school', label: '3. Asal Sekolah' },
-                { id: 'grades', label: '4. Data Nilai' },
-                { id: 'docs', label: '5. Berkas & Bayar Daftar Ulang' },
               ].map((tab) => (
                 <button
                   key={tab.id}
@@ -2317,31 +2325,6 @@ export default function StudentPpdbDashboard() {
                   )}
                 </div>
               )}
-
-            {activeTab === 'grades' && (
-              <div className="grid gap-4 md:grid-cols-2">
-                <div>
-                  <label className="block text-xs font-medium text-slate-700">Nilai Matematika</label>
-                  <input type="number" step="0.1" value={grades.matematika} onChange={(e) => setGrades({ ...grades, matematika: e.target.value })} className="mt-1 w-full rounded-lg border px-3 py-2 text-sm" />
-                </div>
-                <div>
-                  <label className="block text-xs font-medium text-slate-700">Nilai Bahasa Indonesia</label>
-                  <input type="number" step="0.1" value={grades.bahasa_indonesia} onChange={(e) => setGrades({ ...grades, bahasa_indonesia: e.target.value })} className="mt-1 w-full rounded-lg border px-3 py-2 text-sm" />
-                </div>
-                <div>
-                  <label className="block text-xs font-medium text-slate-700">Nilai IPA</label>
-                  <input type="number" step="0.1" value={grades.ipa} onChange={(e) => setGrades({ ...grades, ipa: e.target.value })} className="mt-1 w-full rounded-lg border px-3 py-2 text-sm" />
-                </div>
-                <div>
-                  <label className="block text-xs font-medium text-slate-700">Nilai Bahasa Inggris</label>
-                  <input type="number" step="0.1" value={grades.bahasa_inggris} onChange={(e) => setGrades({ ...grades, bahasa_inggris: e.target.value })} className="mt-1 w-full rounded-lg border px-3 py-2 text-sm" />
-                </div>
-                <div>
-                  <label className="block text-xs font-medium text-slate-700">Nilai Rata-rata Rapor</label>
-                  <input type="number" step="0.1" value={grades.rata_rata} onChange={(e) => setGrades({ ...grades, rata_rata: e.target.value })} className="mt-1 w-full rounded-lg border px-3 py-2 text-sm" />
-                </div>
-              </div>
-            )}
 
             {activeTab === 'docs' && (
               <div className="space-y-5">

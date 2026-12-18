@@ -104,6 +104,19 @@ class PPDBInitialFlowController extends Controller
     }
 
     /**
+     * Tahap 1 (Admin): Perpanjang batas pengumpulan berkas satu kali selama 3 x 24 jam.
+     */
+    public function extendDocumentDeadline(Request $request, string $id): JsonResponse
+    {
+        $data = $this->service->extendApplicantDocumentDeadline($id, $request);
+
+        return response()->json([
+            'message' => 'Batas pengumpulan berkas diperpanjang selama 3 x 24 jam.',
+            'data' => $data,
+        ]);
+    }
+
+    /**
      * Tahap 2 (Admin): Atur jadwal ujian & wawancara, input nilai seleksi, serta tetapkan hasil seleksi.
      */
     public function adminUpdateSelection(Request $request, string $id): JsonResponse
@@ -153,6 +166,108 @@ class PPDBInitialFlowController extends Controller
     }
 
     /**
+     * BE-PPDB-FLOW-02: Ekspor rekap daftar ulang yang kompatibel dengan Excel.
+     */
+    public function exportReRegistration(Request $request): Response
+    {
+        $actor = $request->user();
+        $isSuperAdmin = $actor->hasRole('super_admin');
+        if (! $isSuperAdmin && empty($actor->school_id)) {
+            throw new HttpException(403, 'Akun belum terhubung dengan sekolah sehingga tidak dapat mengekspor data SPMB.');
+        }
+        $query = Applicant::with(['wave', 'reRegistration'])
+            ->whereNotNull('user_id')
+            ->whereIn('status', ['selected', 're_registration_submitted', 'revision', 'accepted_final', 'enrolled']);
+
+        if (! $isSuperAdmin) {
+            $query->whereHas('wave', fn ($q) => $q->where('school_id', $actor->school_id));
+        }
+
+        $headers = ['No. Pendaftaran', 'Nama', 'Asal Sekolah', 'Program', 'Status', 'Status DPP', 'Nominal DPP', 'Status Seragam', 'Nominal Seragam', 'Dikirim Pada'];
+        $stream = fopen('php://temp', 'r+');
+        fputcsv($stream, $headers);
+        $query->latest('created_at')->chunk(500, function ($applicants) use ($stream): void {
+            foreach ($applicants as $applicant) {
+                $reRegistration = $applicant->reRegistration;
+                fputcsv($stream, [
+                    $applicant->registration_no,
+                    $applicant->full_name,
+                    $applicant->origin_school,
+                    $applicant->program_choice,
+                    $applicant->status,
+                    $reRegistration?->dpp_status ?? 'belum_bayar',
+                    $reRegistration?->dpp_amount,
+                    $reRegistration?->uniform_status ?? 'belum_bayar',
+                    $reRegistration?->uniform_amount,
+                    $reRegistration?->confirmed_at?->toIso8601String(),
+                ]);
+            }
+        });
+        rewind($stream);
+        $content = stream_get_contents($stream) ?: '';
+        fclose($stream);
+
+        return response("\xEF\xBB\xBF".$content, 200, [
+            'Content-Type' => 'text/csv; charset=UTF-8',
+            'Content-Disposition' => 'attachment; filename="rekap-daftar-ulang-'.now()->format('Ymd-His').'.csv"',
+        ]);
+    }
+
+    /**
+     * Ekspor rekap pendaftar berdasarkan tahap pipeline untuk kebutuhan panitia.
+     */
+    public function exportStage(Request $request): Response
+    {
+        $stage = $request->validate(['stage' => ['required', 'in:payment,selection,re_registration,activation']])['stage'];
+        $actor = $request->user();
+        $isSuperAdmin = $actor->hasRole('super_admin');
+        if (! $isSuperAdmin && empty($actor->school_id)) {
+            throw new HttpException(403, 'Akun belum terhubung dengan sekolah sehingga tidak dapat mengekspor data SPMB.');
+        }
+        $query = Applicant::with(['wave', 'reRegistration'])->when(
+            ! $isSuperAdmin,
+            fn ($q) => $q->whereHas('wave', fn ($wave) => $wave->where('school_id', $actor->school_id))
+        );
+
+        match ($stage) {
+            'payment' => $query->where(function ($q) {
+                $q->where('payment_status', '!=', 'verified')->orWhereNull('payment_status');
+            }),
+            'selection' => $query->whereNotNull('user_id')->whereNotIn('status', ['selected', 're_registration_submitted', 'revision', 'accepted_final', 'enrolled', 'rejected']),
+            're_registration' => $query->whereNotNull('user_id')->whereIn('status', ['selected', 're_registration_submitted', 'revision']),
+            'activation' => $query->whereIn('status', ['accepted_final', 'enrolled']),
+        };
+
+        $stream = fopen('php://temp', 'r+');
+        fputcsv($stream, ['No. Pendaftaran', 'Nama', 'Asal Sekolah', 'Program', 'Status', 'Status Pembayaran', 'Status DPP', 'Status Seragam', 'Jadwal Ujian', 'Jadwal Wawancara', 'Lokasi Wawancara']);
+        $query->latest('created_at')->chunk(500, function ($applicants) use ($stream): void {
+            foreach ($applicants as $applicant) {
+                fputcsv($stream, [
+                    $applicant->registration_no,
+                    $applicant->full_name,
+                    $applicant->origin_school,
+                    $applicant->program_choice,
+                    $applicant->status,
+                    $applicant->payment_status,
+                    $applicant->reRegistration?->dpp_status ?? 'belum_bayar',
+                    $applicant->reRegistration?->uniform_status ?? 'belum_bayar',
+                    $applicant->exam_schedule_at?->toIso8601String(),
+                    $applicant->interview_schedule_at?->toIso8601String(),
+                    $applicant->interview_location,
+                ]);
+            }
+        });
+        rewind($stream);
+        $content = stream_get_contents($stream) ?: '';
+        fclose($stream);
+
+        return response("\xEF\xBB\xBF".$content, 200, [
+            'Content-Type' => 'text/csv; charset=UTF-8',
+            'Content-Disposition' => 'attachment; filename="rekap-spmb-'.$stage.'-'.now()->format('Ymd-His').'.csv"',
+        ]);
+    }
+
+    /**
      * Tahap 2 (Admin): Preview impor hasil seleksi dari berkas (.xlsx/.csv/.docx) atau link Google Sheet.
      */
     public function previewSelectionImport(Request $request): JsonResponse
@@ -189,6 +304,8 @@ class PPDBInitialFlowController extends Controller
             'items.*.selection_status' => ['required', 'in:pending,scheduled,passed,failed'],
             'items.*.program_choice' => ['nullable', 'in:reguler,tahfidz,icp,inklusi'],
             'items.*.selection_notes' => ['nullable', 'string', 'max:1000'],
+            'items.*.interview_schedule_at' => ['nullable', 'date'],
+            'items.*.interview_location' => ['nullable', 'string', 'max:200'],
         ], [
             'items.required' => 'Pilih minimal satu pendaftar untuk diperbarui.',
             'items.min' => 'Pilih minimal satu pendaftar untuk diperbarui.',
