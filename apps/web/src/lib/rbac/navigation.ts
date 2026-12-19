@@ -301,7 +301,7 @@ export const ADMIN_NAV_SECTIONS: NavSection[] = [
     ],
   },
   {
-    title: '10. PPDB',
+    title: '10. SPMB',
     items: [
       {
         title: 'Penerimaan Murid (SPMB)',
