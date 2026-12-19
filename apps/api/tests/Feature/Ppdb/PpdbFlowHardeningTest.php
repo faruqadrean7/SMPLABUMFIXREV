@@ -48,6 +48,16 @@ class PpdbFlowHardeningTest extends TestCase
             ->assertForbidden();
     }
 
+    public function test_ppdb_application_list_is_fail_closed_without_school_scope(): void
+    {
+        $user = $this->makeUser('list_no_school', null, ['ppdb.applicant.read']);
+
+        $this->actingAs($user, 'sanctum')
+            ->getJson('/api/v1/ppdb/applications?stage=selection')
+            ->assertOk()
+            ->assertJsonPath('data', []);
+    }
+
     public function test_ppdb_export_does_not_include_other_school_records(): void
     {
         $user = $this->makeUser('export_school_a', $this->schoolA->id, ['ppdb.applicant.read']);
@@ -69,7 +79,7 @@ class PpdbFlowHardeningTest extends TestCase
         $this->assertStringNotContainsString('Siswa Sekolah B', $content);
 
         $reRegistrationContent = $this->actingAs($user, 'sanctum')
-            ->get('/api/v1/ppdb/re-registration/export')
+            ->get('/api/v1/ppdb/re-registration/export?wave_id='.$this->waveA->id)
             ->assertOk()
             ->getContent();
         $this->assertIsString($reRegistrationContent);

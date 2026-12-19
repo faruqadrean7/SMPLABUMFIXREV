@@ -79,6 +79,11 @@ class SpmbDaftarUlangUniformAndPaymentTest extends TestCase
             'name' => 'Jalur Reguler',
             'quota' => 128,
         ]);
+
+        // Aktifkan modul seragam pada jadwal agar alur bukti & verifikasi seragam dapat diuji.
+        $this->actingAs($this->admin, 'sanctum')
+            ->putJson('/api/v1/ppdb/schedule', ['uniform_enabled' => true])
+            ->assertOk();
     }
 
     public function test_schedule_exposes_default_bni_va_and_persists_dpp_and_uniform_bank_configs(): void

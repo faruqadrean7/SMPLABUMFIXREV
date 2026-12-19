@@ -38,7 +38,11 @@ class PPDBApplicationService
                 ->get();
         }
 
-        if (! $user->hasRole('super_admin') && ! empty($user->school_id)) {
+        if (! $user->hasRole('super_admin')) {
+            if (empty($user->school_id)) {
+                // Fail closed: akun admin tanpa tenant sekolah tidak boleh melihat pendaftar.
+                return $query->whereRaw('1 = 0')->paginate(15);
+            }
             $query->whereHas('wave', fn ($q) => $q->where('school_id', $user->school_id));
         }
 

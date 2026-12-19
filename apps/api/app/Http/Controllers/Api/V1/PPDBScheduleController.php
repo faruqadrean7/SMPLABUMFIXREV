@@ -84,6 +84,7 @@ class PPDBScheduleController extends Controller
             'uniform_account_number' => ['nullable', 'string', 'max:60'],
             'uniform_account_name' => ['nullable', 'string', 'max:120'],
             'uniform_fee_note' => ['nullable', 'string', 'max:255'],
+            'uniform_enabled' => ['nullable', 'boolean'],
             'notes' => ['nullable', 'string', 'max:1000'],
             'is_published' => ['nullable', 'boolean'],
             'flow_title' => ['nullable', 'string', 'max:150'],

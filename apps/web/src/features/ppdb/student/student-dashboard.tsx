@@ -142,6 +142,7 @@ interface SelectionDashboardData {
     uniform_account_number?: string | null;
     uniform_account_name?: string | null;
     uniform_fee_note?: string | null;
+    uniform_enabled?: boolean;
     notes?: string;
     is_published?: boolean;
   } | null;
@@ -266,7 +267,7 @@ export default function StudentPpdbDashboard() {
   const [saving, setSaving] = useState(false);
 
   // Form Tahap 3 (data daftar ulang + pembayaran)
-  const [activeTab, setActiveTab] = useState<'personal' | 'parents' | 'school' | 'docs'>('personal');
+  const [activeTab, setActiveTab] = useState<'profile' | 'docs'>('profile');
   const [personal, setPersonal] = useState<Record<string, string>>({
     full_name: '',
     nickname: '',
@@ -636,8 +637,8 @@ export default function StudentPpdbDashboard() {
       if (paymentProof) fd.append('payment_proof', paymentProof);
       if (dppAmount) fd.append('dpp_amount', dppAmount);
       if (dppProof) fd.append('dpp_payment_proof', dppProof);
-      if (uniformAmount) fd.append('uniform_amount', uniformAmount);
-      if (uniformProof) fd.append('uniform_payment_proof', uniformProof);
+      if (data.schedule?.uniform_enabled === true && uniformAmount) fd.append('uniform_amount', uniformAmount);
+      if (data.schedule?.uniform_enabled === true && uniformProof) fd.append('uniform_payment_proof', uniformProof);
 
       const uniformPayload = Object.entries(uniformSelections)
         .filter(([, v]) => v.size.trim() !== '')
@@ -646,7 +647,7 @@ export default function StudentPpdbDashboard() {
           size: v.size,
           quantity: v.quantity || 1,
         }));
-      if (uniformPayload.length > 0) {
+      if (data.schedule?.uniform_enabled === true && uniformPayload.length > 0) {
         fd.append('uniform_selections', JSON.stringify(uniformPayload));
       }
 
@@ -1120,10 +1121,14 @@ export default function StudentPpdbDashboard() {
             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
               <div>
                 <h2 className="font-pub-heading text-base sm:text-lg font-bold text-slate-900">
-                  Bukti Pembayaran Digital &amp; Status Penyerahan Seragam
+                  {data.schedule?.uniform_enabled === true
+                    ? 'Bukti Pembayaran Digital & Status Penyerahan Seragam'
+                    : 'Bukti Pembayaran Digital DPP'}
                 </h2>
                 <p className="text-xs text-slate-500">
-                  Unduh kwitansi resmi pembayaran daftar ulang (DPP &amp; Seragam) yang telah diverifikasi panitia.
+                  {data.schedule?.uniform_enabled === true
+                    ? 'Unduh kwitansi resmi pembayaran daftar ulang (DPP & Seragam) yang telah diverifikasi panitia.'
+                    : 'Unduh kwitansi resmi pembayaran DPP yang telah diverifikasi panitia.'}
                 </p>
               </div>
             </div>
@@ -1156,6 +1161,7 @@ export default function StudentPpdbDashboard() {
                 )}
               </div>
 
+              {data.schedule?.uniform_enabled === true && (
               <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-4 flex flex-col justify-between gap-3">
                 <div>
                   <div className="flex items-center justify-between gap-2">
@@ -1182,9 +1188,10 @@ export default function StudentPpdbDashboard() {
                   </button>
                 )}
               </div>
+              )}
             </div>
 
-            {(data.uniforms?.length ?? 0) > 0 && (
+            {data.schedule?.uniform_enabled === true && (data.uniforms?.length ?? 0) > 0 && (
               <div className="rounded-xl border border-slate-200 bg-slate-50 p-4 space-y-2">
                 <div className="flex items-center gap-2 text-xs font-bold text-slate-800">
                   <PackageCheck className="h-4 w-4 text-emerald-700" />
@@ -1240,9 +1247,7 @@ export default function StudentPpdbDashboard() {
             <div className="mt-4 flex flex-wrap gap-2">
               {[
                 { id: 'docs', label: '1. Berkas & Pembayaran' },
-                { id: 'personal', label: '2. Data Diri Murid' },
-                { id: 'parents', label: 'Data Orang Tua' },
-                { id: 'school', label: '3. Asal Sekolah' },
+                { id: 'profile', label: '2. Data Diri & Orang Tua • 3. Asal Sekolah' },
               ].map((tab) => (
                 <button
                   key={tab.id}
@@ -1260,7 +1265,7 @@ export default function StudentPpdbDashboard() {
             </div>
 
             <form onSubmit={(e) => handleSubmitReRegistration(e, false)} className="mt-5 space-y-5 spmb-fade-up">
-            {activeTab === 'personal' && (
+            {activeTab === 'profile' && (
               <div className="grid gap-4 md:grid-cols-2">
                 <div>
                   <label className="block text-xs font-medium text-slate-700">Nama Lengkap</label>
@@ -1717,7 +1722,7 @@ export default function StudentPpdbDashboard() {
               </div>
             )}
 
-            {activeTab === 'parents' && (
+            {activeTab === 'profile' && (
               <div className="space-y-4">
                 <div className="rounded-xl border border-sky-200 bg-sky-50/70 p-3.5 flex flex-wrap items-center justify-between gap-3">
                   <p className="text-xs text-slate-700 leading-relaxed max-w-3xl">
@@ -2129,7 +2134,7 @@ export default function StudentPpdbDashboard() {
                 </div>
               )}
 
-              {activeTab === 'school' && (
+              {activeTab === 'profile' && (
                 <div className="space-y-5">
                   {/* D.1 Riwayat PAUD / Pra-Sekolah */}
                   <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-4 space-y-3">
@@ -2419,6 +2424,8 @@ export default function StudentPpdbDashboard() {
                   )}
                 </div>
 
+                {data.schedule?.uniform_enabled === true && (
+                <>
                 {/* 2. Pembayaran Seragam (Rekening Sekolah Seragam) */}
                 <div className="rounded-xl border border-teal-200 bg-teal-50/60 p-4 space-y-3">
                   <div className="flex flex-wrap items-center justify-between gap-2">
@@ -2564,6 +2571,8 @@ export default function StudentPpdbDashboard() {
                       })}
                     </div>
                   </div>
+                )}
+                </>
                 )}
 
                 <div className="space-y-2">

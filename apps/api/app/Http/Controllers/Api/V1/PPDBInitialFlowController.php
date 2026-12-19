@@ -11,8 +11,8 @@ use App\Services\PPDBSelectionImportService;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use Illuminate\Http\Response;
 use Illuminate\Support\Facades\Storage;
+use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 use Symfony\Component\HttpKernel\Exception\HttpException;
 
@@ -170,6 +170,7 @@ class PPDBInitialFlowController extends Controller
      */
     public function exportReRegistration(Request $request): Response
     {
+        $format = $request->validate(['format' => ['nullable', 'in:csv,xlsx']])['format'] ?? 'csv';
         $actor = $request->user();
         $isSuperAdmin = $actor->hasRole('super_admin');
         if (! $isSuperAdmin && empty($actor->school_id)) {
@@ -178,6 +179,10 @@ class PPDBInitialFlowController extends Controller
         $query = Applicant::with(['wave', 'reRegistration'])
             ->whereNotNull('user_id')
             ->whereIn('status', ['selected', 're_registration_submitted', 'revision', 'accepted_final', 'enrolled']);
+        $waveId = $request->query('wave_id');
+        if ($waveId) {
+            $query->where('wave_id', $waveId);
+        }
 
         if (! $isSuperAdmin) {
             $query->whereHas('wave', fn ($q) => $q->where('school_id', $actor->school_id));
@@ -185,11 +190,12 @@ class PPDBInitialFlowController extends Controller
 
         $headers = ['No. Pendaftaran', 'Nama', 'Asal Sekolah', 'Program', 'Status', 'Status DPP', 'Nominal DPP', 'Status Seragam', 'Nominal Seragam', 'Dikirim Pada'];
         $stream = fopen('php://temp', 'r+');
+        $rows = [];
         fputcsv($stream, $headers);
-        $query->latest('created_at')->chunk(500, function ($applicants) use ($stream): void {
+        $query->latest('created_at')->chunk(500, function ($applicants) use ($stream, $format, &$rows): void {
             foreach ($applicants as $applicant) {
                 $reRegistration = $applicant->reRegistration;
-                fputcsv($stream, [
+                $row = [
                     $applicant->registration_no,
                     $applicant->full_name,
                     $applicant->origin_school,
@@ -200,12 +206,20 @@ class PPDBInitialFlowController extends Controller
                     $reRegistration?->uniform_status ?? 'belum_bayar',
                     $reRegistration?->uniform_amount,
                     $reRegistration?->confirmed_at?->toIso8601String(),
-                ]);
+                ];
+                fputcsv($stream, $row);
+                if ($format === 'xlsx') {
+                    $rows[] = $row;
+                }
             }
         });
         rewind($stream);
         $content = stream_get_contents($stream) ?: '';
         fclose($stream);
+
+        if ($format === 'xlsx') {
+            return $this->xlsxDownload($headers, $rows, 'rekap-daftar-ulang-'.now()->format('Ymd-His').'.xlsx');
+        }
 
         return response("\xEF\xBB\xBF".$content, 200, [
             'Content-Type' => 'text/csv; charset=UTF-8',
@@ -219,6 +233,8 @@ class PPDBInitialFlowController extends Controller
     public function exportStage(Request $request): Response
     {
         $stage = $request->validate(['stage' => ['required', 'in:payment,selection,re_registration,activation']])['stage'];
+        $waveId = $request->validate(['wave_id' => ['nullable', 'uuid']])['wave_id'] ?? null;
+        $format = $request->validate(['format' => ['nullable', 'in:csv,xlsx']])['format'] ?? 'csv';
         $actor = $request->user();
         $isSuperAdmin = $actor->hasRole('super_admin');
         if (! $isSuperAdmin && empty($actor->school_id)) {
@@ -228,6 +244,9 @@ class PPDBInitialFlowController extends Controller
             ! $isSuperAdmin,
             fn ($q) => $q->whereHas('wave', fn ($wave) => $wave->where('school_id', $actor->school_id))
         );
+        if ($waveId) {
+            $query->where('wave_id', $waveId);
+        }
 
         match ($stage) {
             'payment' => $query->where(function ($q) {
@@ -238,11 +257,13 @@ class PPDBInitialFlowController extends Controller
             'activation' => $query->whereIn('status', ['accepted_final', 'enrolled']),
         };
 
+        $headers = ['No. Pendaftaran', 'Nama', 'Asal Sekolah', 'Program', 'Status', 'Status Pembayaran', 'Status DPP', 'Status Seragam', 'Jadwal Ujian', 'Jadwal Wawancara', 'Lokasi Wawancara'];
         $stream = fopen('php://temp', 'r+');
-        fputcsv($stream, ['No. Pendaftaran', 'Nama', 'Asal Sekolah', 'Program', 'Status', 'Status Pembayaran', 'Status DPP', 'Status Seragam', 'Jadwal Ujian', 'Jadwal Wawancara', 'Lokasi Wawancara']);
-        $query->latest('created_at')->chunk(500, function ($applicants) use ($stream): void {
+        $rows = [];
+        fputcsv($stream, $headers);
+        $query->latest('created_at')->chunk(500, function ($applicants) use ($stream, $format, &$rows): void {
             foreach ($applicants as $applicant) {
-                fputcsv($stream, [
+                $row = [
                     $applicant->registration_no,
                     $applicant->full_name,
                     $applicant->origin_school,
@@ -254,12 +275,20 @@ class PPDBInitialFlowController extends Controller
                     $applicant->exam_schedule_at?->toIso8601String(),
                     $applicant->interview_schedule_at?->toIso8601String(),
                     $applicant->interview_location,
-                ]);
+                ];
+                fputcsv($stream, $row);
+                if ($format === 'xlsx') {
+                    $rows[] = $row;
+                }
             }
         });
         rewind($stream);
         $content = stream_get_contents($stream) ?: '';
         fclose($stream);
+
+        if ($format === 'xlsx') {
+            return $this->xlsxDownload($headers, $rows, 'rekap-spmb-'.$stage.'-'.now()->format('Ymd-His').'.xlsx');
+        }
 
         return response("\xEF\xBB\xBF".$content, 200, [
             'Content-Type' => 'text/csv; charset=UTF-8',
@@ -666,5 +695,53 @@ class PPDBInitialFlowController extends Controller
         ]);
 
         return $pdf->stream("kwitansi-{$kind}-{$applicant->registration_no}.pdf");
+    }
+
+    /**
+     * Build a dependency-free XLSX workbook for operational exports.
+     * CSV remains the default streamed format; XLSX is opt-in for Excel users.
+     */
+    private function xlsxDownload(array $headers, array $rows, string $filename): Response
+    {
+        $tempPath = tempnam(sys_get_temp_dir(), 'spmb-xlsx-');
+        if ($tempPath === false) {
+            throw new HttpException(500, 'Gagal menyiapkan file Excel.');
+        }
+
+        $zip = new \ZipArchive();
+        if ($zip->open($tempPath, \ZipArchive::OVERWRITE) !== true) {
+            @unlink($tempPath);
+            throw new HttpException(500, 'Gagal membuat file Excel.');
+        }
+
+        $escape = static fn (mixed $value): string => htmlspecialchars((string) ($value ?? ''), ENT_XML1 | ENT_COMPAT, 'UTF-8');
+        $sheetRows = [$headers, ...$rows];
+        $sheetXml = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData>';
+        foreach ($sheetRows as $rowIndex => $row) {
+            $sheetXml .= '<row r="'.($rowIndex + 1).'">';
+            foreach ($row as $columnIndex => $value) {
+                $column = '';
+                $number = $columnIndex + 1;
+                while ($number > 0) {
+                    $remainder = ($number - 1) % 26;
+                    $column = chr(65 + $remainder).$column;
+                    $number = intdiv($number - 1, 26);
+                }
+                $sheetXml .= '<c r="'.$column.($rowIndex + 1).'" t="inlineStr"><is><t>'.$escape($value).'</t></is></c>';
+            }
+            $sheetXml .= '</row>';
+        }
+        $sheetXml .= '</sheetData></worksheet>';
+
+        $zip->addFromString('[Content_Types].xml', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/></Types>');
+        $zip->addFromString('_rels/.rels', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>');
+        $zip->addFromString('xl/workbook.xml', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="SPMB" sheetId="1" r:id="rId1"/></sheets></workbook>');
+        $zip->addFromString('xl/_rels/workbook.xml.rels', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/></Relationships>');
+        $zip->addFromString('xl/worksheets/sheet1.xml', $sheetXml);
+        $zip->close();
+
+        return response()->download($tempPath, $filename, [
+            'Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+        ])->deleteFileAfterSend(true);
     }
 }

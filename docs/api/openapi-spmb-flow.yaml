@@ -6,6 +6,32 @@ info:
 servers:
   - url: /
 paths:
+  /api/v1/ppdb/schedule:
+    put:
+      summary: Update the public SPMB timeline and operational flags
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                registration_start: { type: string, format: date, nullable: true }
+                registration_end: { type: string, format: date, nullable: true }
+                interview_date: { type: string, format: date, nullable: true }
+                re_registration_start: { type: string, format: date, nullable: true }
+                re_registration_end: { type: string, format: date, nullable: true }
+                is_published: { type: boolean }
+                uniform_enabled:
+                  type: boolean
+                  default: false
+                  description: Enable uniform payment workflow; keep false while uniforms are handled manually.
+      responses:
+        '200': { description: Timeline saved }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/ValidationError' }
   /api/v1/ppdb/applications/{id}/document-deadline/extend:
     patch:
       summary: Extend document submission deadline once
@@ -19,20 +45,26 @@ paths:
         '422': { $ref: '#/components/responses/ValidationError' }
   /api/v1/ppdb/re-registration/export:
     get:
-      summary: Export re-registration applicants as CSV
+      summary: Export re-registration applicants as CSV or XLSX
       security: [{ bearerAuth: [] }]
+      parameters:
+        - $ref: '#/components/parameters/ExportFormat'
+        - $ref: '#/components/parameters/WaveIdQuery'
       responses:
         '200':
-          description: CSV stream
+          description: CSV or XLSX download
           content:
             text/csv: { schema: { type: string, format: binary } }
+            application/vnd.openxmlformats-officedocument.spreadsheetml.sheet: { schema: { type: string, format: binary } }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
   /api/v1/ppdb/exports/applications:
     get:
-      summary: Export applicants for a SPMB stage as CSV
+      summary: Export applicants for a SPMB stage as CSV or XLSX
       security: [{ bearerAuth: [] }]
       parameters:
+        - $ref: '#/components/parameters/ExportFormat'
+        - $ref: '#/components/parameters/WaveIdQuery'
         - in: query
           name: stage
           required: true
@@ -41,9 +73,10 @@ paths:
             enum: [payment, selection, re_registration, activation]
       responses:
         '200':
-          description: CSV stream
+          description: CSV or XLSX download
           content:
             text/csv: { schema: { type: string, format: binary } }
+            application/vnd.openxmlformats-officedocument.spreadsheetml.sheet: { schema: { type: string, format: binary } }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '422': { $ref: '#/components/responses/ValidationError' }
@@ -88,6 +121,16 @@ components:
       name: id
       required: true
       schema: { type: string, format: uuid }
+    WaveIdQuery:
+      in: query
+      name: wave_id
+      required: false
+      schema: { type: string, format: uuid }
+    ExportFormat:
+      in: query
+      name: format
+      required: false
+      schema: { type: string, enum: [csv, xlsx], default: xlsx }
   responses:
     Unauthorized:
       description: Authentication required

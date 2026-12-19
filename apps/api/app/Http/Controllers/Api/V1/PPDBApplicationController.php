@@ -36,6 +36,10 @@ class PPDBApplicationController extends Controller
             }
 
             return $this->successResponse($applications);
+        } catch (HttpException $e) {
+            $code = $e->getStatusCode() === 403 ? 'FORBIDDEN' : 'BUSINESS_RULE_VIOLATION';
+
+            return $this->errorResponse($e->getMessage(), $code, $e->getStatusCode());
         } catch (Throwable $e) {
             report($e);
 

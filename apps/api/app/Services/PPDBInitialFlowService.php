@@ -212,6 +212,7 @@ class PPDBInitialFlowService
      */
     public function publicRegister(array $data, UploadedFile $paymentProof, Request $request): array
     {
+        $this->assertScheduleWindow('registration_start', 'registration_end', 'Pendaftaran SPMB');
         $wave = ! empty($data['wave_id'])
             ? PPDBWave::find($data['wave_id'])
             : PPDBWave::where('status', 'aktif')->first() ?? PPDBWave::first();
@@ -934,6 +935,13 @@ class PPDBInitialFlowService
         $actor = $request->user();
 
         return DB::transaction(function () use ($applicantId, $data, $paymentProof, $dppProof, $uniformProof, $actor, $request) {
+            // Seragam masih manual secara default. Jangan biarkan field seragam
+            // mengubah progres daftar ulang sebelum panitia mengaktifkannya.
+            $uniformEnabled = (bool) (app(PPDBScheduleService::class)->get()['uniform_enabled'] ?? false);
+            if (! $uniformEnabled) {
+                $uniformProof = null;
+                unset($data['uniform_amount'], $data['uniform_selections']);
+            }
             $applicant = Applicant::with(['wave', 'reRegistration'])->lockForUpdate()->findOrFail($applicantId);
 
             if ($applicant->user_id !== $actor->id && ! $actor->hasPermission('ppdb.applicant.verify')) {
@@ -956,6 +964,9 @@ class PPDBInitialFlowService
             $effectiveDeadline = $applicant->document_extension_until ?? $applicant->document_deadline_at;
             if ((string) $applicant->user_id === (string) $actor->id && $effectiveDeadline && now()->gt($effectiveDeadline)) {
                 throw new HttpException(422, 'Batas pengumpulan data dan berkas telah berakhir. Hubungi panitia SPMB untuk perpanjangan akses.');
+            }
+            if (! $actor->hasPermission('ppdb.applicant.verify')) {
+                $this->assertScheduleWindow('re_registration_start', 're_registration_end', 'Daftar ulang SPMB');
             }
 
             $stepData = $applicant->step_data ?? [];
@@ -1186,6 +1197,25 @@ class PPDBInitialFlowService
     }
 
     /**
+     * Enforce a configured operational window without blocking when the school
+     * has intentionally left the corresponding timeline field empty.
+     */
+    private function assertScheduleWindow(string $startKey, string $endKey, string $label): void
+    {
+        $schedule = app(PPDBScheduleService::class)->get();
+        $today = Carbon::today();
+        $start = ! empty($schedule[$startKey]) ? Carbon::parse($schedule[$startKey])->startOfDay() : null;
+        $end = ! empty($schedule[$endKey]) ? Carbon::parse($schedule[$endKey])->endOfDay() : null;
+
+        if ($start && $today->lt($start)) {
+            throw new HttpException(422, "{$label} belum dibuka. Silakan kembali sesuai jadwal panitia.");
+        }
+        if ($end && $today->gt($end)) {
+            throw new HttpException(422, "{$label} sudah ditutup sesuai jadwal panitia.");
+        }
+    }
+
+    /**
      * Tahap 3 (Admin): Verifikasi kelengkapan data, dokumen, dan pembayaran daftar ulang -> Diterima Resmi.
      */
     public function adminVerifyReRegistration(string $applicantId, array $data, Request $request): array
@@ -1195,6 +1225,9 @@ class PPDBInitialFlowService
         $decision = $data['decision']; // approve | revision
 
         return DB::transaction(function () use ($applicantId, $data, $actor, $decision, $request) {
+            if (! (bool) (app(PPDBScheduleService::class)->get()['uniform_enabled'] ?? false)) {
+                unset($data['uniform_paid_verified'], $data['reject_uniform'], $data['uniform_reject_reason']);
+            }
             $applicant = Applicant::with(['wave', 'reRegistration', 'documents'])->lockForUpdate()->findOrFail($applicantId);
             $this->assertSchoolScope($actor, $applicant);
 

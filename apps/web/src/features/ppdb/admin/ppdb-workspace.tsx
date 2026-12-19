@@ -140,6 +140,8 @@ interface ApplicantItem {
   document_extension_count?: number;
   user_id?: string | null;
   student_id?: string | null;
+  wave_id?: string | null;
+  wave?: { id: string; name?: string | null } | null;
   parents?: Array<{ id: string; parent_type: string; name: string }>;
   documents?: Array<{ id: string; document_type: string; status: string }>;
   re_registration?: ReRegistrationSummary | null;
@@ -236,6 +238,10 @@ interface SelectionBulkUpdatedItem {
 }
 
 type StageFilter = 'all' | 'stage1' | 'stage2' | 'stage3' | 'stage4';
+interface WaveOption {
+  id: string;
+  name: string;
+}
 
 export type WorkspaceMode = 'all' | 'payment' | 'selection' | 're_registration' | 'activation';
 
@@ -473,6 +479,8 @@ export function PpdbAdminWorkspace({ mode = 'all' }: { mode?: WorkspaceMode }) {
   const [feedback, setFeedback] = useState<string | null>(null);
   const [stageFilter, setStageFilter] = useState<StageFilter>(meta.stage);
   const [programFilter, setProgramFilter] = useState<string>('all');
+  const [waveFilter, setWaveFilter] = useState<string>('all');
+  const [waves, setWaves] = useState<WaveOption[]>([]);
   const [showHistoryInMode, setShowHistoryInMode] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [busyId, setBusyId] = useState<string | null>(null);
@@ -543,6 +551,7 @@ export function PpdbAdminWorkspace({ mode = 'all' }: { mode?: WorkspaceMode }) {
     try {
       const params = new URLSearchParams({ limit: '200' });
       if (meta.query) params.set('stage', meta.query);
+      if (waveFilter !== 'all') params.set('wave_id', waveFilter);
       if (mode === 'payment' && showHistoryInMode) params.set('include_verified', '1');
       if (mode === 'selection' && showHistoryInMode) params.set('include_rejected', '1');
       const res = await apiFetch(`/api/v1/ppdb/applications?${params.toString()}`, {
@@ -558,7 +567,7 @@ export function PpdbAdminWorkspace({ mode = 'all' }: { mode?: WorkspaceMode }) {
     } finally {
       setLoading(false);
     }
-  }, [meta.query, mode, showHistoryInMode]);
+  }, [meta.query, mode, showHistoryInMode, waveFilter]);
 
   useEffect(() => {
     fetchApplicants();
@@ -581,6 +590,27 @@ export function PpdbAdminWorkspace({ mode = 'all' }: { mode?: WorkspaceMode }) {
     };
   }, []);
 
+  useEffect(() => {
+    let active = true;
+    apiFetch('/api/v1/ppdb/waves?limit=100', { credentials: 'include', headers: { Accept: 'application/json' } })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((json) => {
+        if (!active) return;
+        const rows = Array.isArray(json?.data) ? json.data : json?.data?.data ?? [];
+        setWaves(
+          rows
+            .filter((wave: { id?: string; name?: string }) => wave.id)
+            .map((wave: { id: string; name?: string }) => ({ id: wave.id, name: wave.name || 'Gelombang tanpa nama' }))
+        );
+      })
+      .catch(() => {
+        if (active) setWaves([]);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
   const stageCounts = useMemo(() => {
     const stage1 = applicants.filter((i) => i.payment_status !== 'verified' && !i.user_id).length;
     const stage2 = applicants.filter(
@@ -596,6 +626,9 @@ export function PpdbAdminWorkspace({ mode = 'all' }: { mode?: WorkspaceMode }) {
   const filtered = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     return applicants.filter((item) => {
+      if (waveFilter !== 'all' && item.wave_id !== waveFilter && item.wave?.id !== waveFilter) {
+        return false;
+      }
       if (programFilter !== 'all' && (item.program_choice ?? 'reguler') !== programFilter) {
         return false;
       }
@@ -619,7 +652,7 @@ export function PpdbAdminWorkspace({ mode = 'all' }: { mode?: WorkspaceMode }) {
       }
       return true;
     });
-  }, [applicants, stageFilter, programFilter, searchQuery, focused]);
+  }, [applicants, stageFilter, programFilter, waveFilter, searchQuery, focused]);
 
   // Preview live nilai akhir seleksi saat admin mengisi nilai ujian/wawancara/tes program
   const computedAutoFinalScore = useMemo(() => {
@@ -801,13 +834,17 @@ export function PpdbAdminWorkspace({ mode = 'all' }: { mode?: WorkspaceMode }) {
   async function handleExportReRegistration() {
     setError(null);
     try {
-      const res = await apiFetch('/api/v1/ppdb/re-registration/export', { credentials: 'include' });
+      const params = new URLSearchParams();
+      params.set('format', 'xlsx');
+      if (waveFilter !== 'all') params.set('wave_id', waveFilter);
+      const query = params.toString();
+      const res = await apiFetch(`/api/v1/ppdb/re-registration/export${query ? `?${query}` : ''}`, { credentials: 'include' });
       if (!res.ok) throw new Error('Gagal mengunduh rekap daftar ulang.');
       const blob = await res.blob();
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
-      a.download = `rekap-daftar-ulang-spmb-${new Date().toISOString().slice(0, 10)}.csv`;
+      a.download = `rekap-daftar-ulang-spmb-${new Date().toISOString().slice(0, 10)}.xlsx`;
       document.body.appendChild(a);
       a.click();
       a.remove();
@@ -821,13 +858,16 @@ export function PpdbAdminWorkspace({ mode = 'all' }: { mode?: WorkspaceMode }) {
     const stageName = stage === 'payment' ? 'payment' : stage === 'selection' ? 'selection' : stage;
     setError(null);
     try {
-      const res = await apiFetch(`/api/v1/ppdb/exports/applications?stage=${stageName}`, { credentials: 'include' });
+      const params = new URLSearchParams({ stage: stageName });
+      params.set('format', 'xlsx');
+      if (waveFilter !== 'all') params.set('wave_id', waveFilter);
+      const res = await apiFetch(`/api/v1/ppdb/exports/applications?${params.toString()}`, { credentials: 'include' });
       if (!res.ok) throw new Error('Gagal mengunduh rekap tahap SPMB.');
       const blob = await res.blob();
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
-      a.download = `rekap-spmb-${stageName}-${new Date().toISOString().slice(0, 10)}.csv`;
+      a.download = `rekap-spmb-${stageName}-${new Date().toISOString().slice(0, 10)}.xlsx`;
       document.body.appendChild(a);
       a.click();
       a.remove();
@@ -1290,6 +1330,17 @@ export function PpdbAdminWorkspace({ mode = 'all' }: { mode?: WorkspaceMode }) {
         )}
 
         <div className="flex flex-wrap items-center gap-2">
+          <select
+            aria-label="Filter Gelombang SPMB"
+            value={waveFilter}
+            onChange={(e) => setWaveFilter(e.target.value)}
+            className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-medium text-slate-700"
+          >
+            <option value="all">Semua Gelombang</option>
+            {waves.map((wave) => (
+              <option key={wave.id} value={wave.id}>{wave.name}</option>
+            ))}
+          </select>
           <select
             aria-label="Filter Program SPMB"
             value={programFilter}

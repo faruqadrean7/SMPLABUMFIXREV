@@ -61,6 +61,7 @@ interface PpdbSchedule {
   uniform_account_number?: string | null;
   uniform_account_name?: string | null;
   uniform_fee_note?: string | null;
+  uniform_enabled: boolean;
   notes: string;
   is_published: boolean;
   flow_title: string;
@@ -100,6 +101,7 @@ const EMPTY: PpdbSchedule = {
   uniform_account_number: '',
   uniform_account_name: '',
   uniform_fee_note: '',
+  uniform_enabled: false,
   notes: '',
   is_published: true,
   flow_title: DEFAULT_FLOW_TITLE,
@@ -223,6 +225,7 @@ function PpdbScheduleForm() {
           uniform_account_number: form.uniform_account_number || null,
           uniform_account_name: form.uniform_account_name || null,
           uniform_fee_note: form.uniform_fee_note || null,
+          uniform_enabled: form.uniform_enabled,
           flow_steps: sanitizedSteps,
           track_cards: sanitizedTracks,
           program_quotas: form.program_quotas.map((p) => ({
@@ -524,6 +527,18 @@ function PpdbScheduleForm() {
                 <h3 className="text-xs font-bold uppercase tracking-wider text-teal-900">
                   Pengaturan Pembayaran Daftar Ulang: B. Pembayaran Seragam (Rekening Sekolah Khusus Seragam)
                 </h3>
+                <label className="flex items-start gap-3 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900">
+                  <input
+                    type="checkbox"
+                    checked={form.uniform_enabled}
+                    onChange={(e) => set('uniform_enabled', e.target.checked)}
+                    className="mt-0.5"
+                  />
+                  <span>
+                    <strong>Aktifkan modul seragam</strong><br />
+                    Nonaktifkan selama seragam masih dikelola manual agar tidak memengaruhi progres daftar ulang.
+                  </span>
+                </label>
                 <div className="grid gap-3 sm:grid-cols-2">
                   <label className="text-xs font-medium text-slate-700">
                     Nama Bank Seragam

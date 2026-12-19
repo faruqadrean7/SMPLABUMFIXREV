@@ -55,6 +55,8 @@ class PPDBScheduleService
         'uniform_account_number' => '',
         'uniform_account_name' => '',
         'uniform_fee_note' => '',
+        // Seragam masih dikelola manual sampai panitia mengaktifkannya secara eksplisit.
+        'uniform_enabled' => false,
         'notes' => '',
         'is_published' => false,
         'flow_title' => '',
@@ -100,6 +102,7 @@ class PPDBScheduleService
         $payload['uniform_account_number'] = trim((string) ($payload['uniform_account_number'] ?? ''));
         $payload['uniform_account_name'] = trim((string) ($payload['uniform_account_name'] ?? ''));
         $payload['uniform_fee_note'] = trim((string) ($payload['uniform_fee_note'] ?? ''));
+        $payload['uniform_enabled'] = (bool) ($data['uniform_enabled'] ?? false);
         $payload['flow_title'] = trim((string) ($payload['flow_title'] ?? ''));
         $payload['flow_subtitle'] = trim((string) ($payload['flow_subtitle'] ?? ''));
 

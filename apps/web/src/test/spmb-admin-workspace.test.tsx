@@ -36,6 +36,8 @@ const sampleApplicants = [
       payment_amount: 2500000,
     },
     documents: [{ id: 'doc-1', document_type: 'KTP_AYAH', status: 'menunggu' }],
+    wave_id: 'wave-a',
+    wave: { id: 'wave-a', name: 'Gelombang A' },
   },
 ];
 
@@ -69,6 +71,9 @@ describe('SPMB Admin Workspace Integration', () => {
       }
       if (url === '/api/v1/public/ppdb/schedule') {
         return new Response(JSON.stringify({ data: { exam_date: '2027-02-01', exam_time: '08:00', exam_location: 'Aula' } }), { status: 200 });
+      }
+      if (url === '/api/v1/ppdb/waves?limit=100') {
+        return new Response(JSON.stringify({ data: [{ id: 'wave-a', name: 'Gelombang A' }] }), { status: 200 });
       }
       if (url === '/api/v1/ppdb/applications/app-1' && (!opts || opts.method === undefined)) {
         return new Response(JSON.stringify({ data: sampleDetail }), { status: 200 });
@@ -148,6 +153,9 @@ describe('SPMB Admin Workspace Integration', () => {
           { status: 200 }
         );
       }
+      if (url === '/api/v1/ppdb/waves?limit=100') {
+        return new Response(JSON.stringify({ data: [{ id: 'wave-a', name: 'Gelombang A' }] }), { status: 200 });
+      }
       return new Response(JSON.stringify({ data: {} }), { status: 200 });
     });
 
@@ -159,6 +167,9 @@ describe('SPMB Admin Workspace Integration', () => {
 
     // Filter ke Reguler -> baris Tahfiz tersembunyi
     const selectProgram = screen.getByLabelText('Filter Program SPMB');
+    const selectWave = screen.getByLabelText('Filter Gelombang SPMB');
+    fireEvent.change(selectWave, { target: { value: 'wave-a' } });
+    await waitFor(() => expect(screen.getByText('FIKTIF HAFIDZ PUTRA')).toBeTruthy());
     fireEvent.change(selectProgram, { target: { value: 'reguler' } });
     expect(screen.queryByText('FIKTIF HAFIDZ PUTRA')).toBeNull();
 
