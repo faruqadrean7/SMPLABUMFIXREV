@@ -51,8 +51,10 @@ Route::middleware('auth:sanctum')->group(function () {
     // =====================================================================
     // BE-ACD-02: Jurnal Mengajar
     // =====================================================================
-    Route::get('/journals', [JournalController::class, 'index']);
-    Route::get('/journals/{id}', [JournalController::class, 'show']);
+    Route::get('/journals', [JournalController::class, 'index'])
+        ->middleware('permission:academic.journal.read');
+    Route::get('/journals/{id}', [JournalController::class, 'show'])
+        ->middleware('permission:academic.journal.read');
     Route::post('/journals', [JournalController::class, 'store'])
         ->middleware('permission:academic.journal.write');
     Route::put('/journals/{id}', [JournalController::class, 'update'])
@@ -64,19 +66,26 @@ Route::middleware('auth:sanctum')->group(function () {
     // BE-ACD-03: Presensi Siswa & Permohonan Izin
     // =====================================================================
     // Presensi Sesi & Gerbang
-    Route::get('/attendances', [AttendanceController::class, 'index']);
-    Route::get('/attendances/recap', [AttendanceController::class, 'recap']);
+    Route::get('/attendances', [AttendanceController::class, 'index'])
+        ->middleware('permission:academic.attendance.read');
+    Route::get('/attendances/recap', [AttendanceController::class, 'recap'])
+        ->middleware('permission:academic.attendance.read');
     Route::post('/attendances', [AttendanceController::class, 'storeSession'])
         ->middleware('permission:academic.attendance.write');
     Route::post('/attendances/daily', [AttendanceController::class, 'storeDaily'])
         ->middleware('permission:academic.attendance.write');
 
     // Permohonan Izin / Sakit (BE-ACD-04)
-    Route::get('/leave-requests', [LeaveRequestController::class, 'index']);
-    Route::post('/leave-requests', [LeaveRequestController::class, 'store']);
-    Route::get('/leave-requests/{id}', [LeaveRequestController::class, 'show']);
-    Route::patch('/leave-requests/{id}/status', [LeaveRequestController::class, 'updateStatus']);
-    Route::patch('/leave-requests/{id}/decision', [LeaveRequestController::class, 'decision']);
+    Route::get('/leave-requests', [LeaveRequestController::class, 'index'])
+        ->middleware('permission:academic.leave.read');
+    Route::post('/leave-requests', [LeaveRequestController::class, 'store'])
+        ->middleware('permission:academic.leave.create');
+    Route::get('/leave-requests/{id}', [LeaveRequestController::class, 'show'])
+        ->middleware('permission:academic.leave.read');
+    Route::patch('/leave-requests/{id}/status', [LeaveRequestController::class, 'updateStatus'])
+        ->middleware('permission:academic.leave.decide');
+    Route::patch('/leave-requests/{id}/decision', [LeaveRequestController::class, 'decision'])
+        ->middleware('permission:academic.leave.decide');
 
     // =====================================================================
     // BE-ACD-05: Presensi Guru & Staf

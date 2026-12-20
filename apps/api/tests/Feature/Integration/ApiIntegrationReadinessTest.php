@@ -22,6 +22,7 @@ use App\Models\QuestionOption;
 use App\Models\Role;
 use App\Models\Room;
 use App\Models\Schedule;
+use App\Models\School;
 use App\Models\SchoolClass;
 use App\Models\Semester;
 use App\Models\Student;
@@ -83,6 +84,7 @@ class ApiIntegrationReadinessTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
+        $school = School::create(['name' => 'Sekolah Fiktif', 'npsn' => '90009999']);
 
         // 1. Roles & Permissions
         $roleAdmin = Role::firstOrCreate(['code' => 'admin_kurikulum'], ['name' => 'Admin Kurikulum', 'is_system' => true]);
@@ -124,11 +126,12 @@ class ApiIntegrationReadinessTest extends TestCase
             $permLmsWrite->id,
         ]);
 
-        $roleStudent->permissions()->syncWithoutDetaching([]);
+        $roleStudent->permissions()->syncWithoutDetaching([$permAttendanceRead->id]);
         $roleGuardian->permissions()->syncWithoutDetaching([$permAttendanceRead->id]);
 
         // 2. Users
         $this->adminUser = User::create([
+            'school_id' => $school->id,
             'username' => 'admin_integ',
             'email' => 'admin_integ@labschool.sch.id',
             'password_hash' => Hash::make('AdminPass123!'),
@@ -137,6 +140,7 @@ class ApiIntegrationReadinessTest extends TestCase
         $this->adminUser->roles()->attach($roleAdmin->id);
 
         $this->teacher1User = User::create([
+            'school_id' => $school->id,
             'username' => 'teacher_budi',
             'email' => 'budi@labschool.sch.id',
             'password_hash' => Hash::make('TeacherPass123!'),
@@ -145,6 +149,7 @@ class ApiIntegrationReadinessTest extends TestCase
         $this->teacher1User->roles()->attach($roleTeacher->id);
 
         $this->teacher2User = User::create([
+            'school_id' => $school->id,
             'username' => 'teacher_siti',
             'email' => 'siti@labschool.sch.id',
             'password_hash' => Hash::make('TeacherPass123!'),
@@ -153,6 +158,7 @@ class ApiIntegrationReadinessTest extends TestCase
         $this->teacher2User->roles()->attach($roleTeacher->id);
 
         $this->student1User = User::create([
+            'school_id' => $school->id,
             'username' => 'student_ani',
             'email' => 'ani@labschool.sch.id',
             'password_hash' => Hash::make('StudentPass123!'),
@@ -161,6 +167,7 @@ class ApiIntegrationReadinessTest extends TestCase
         $this->student1User->roles()->attach($roleStudent->id);
 
         $this->student2User = User::create([
+            'school_id' => $school->id,
             'username' => 'student_bambang',
             'email' => 'bambang@labschool.sch.id',
             'password_hash' => Hash::make('StudentPass123!'),
@@ -169,6 +176,7 @@ class ApiIntegrationReadinessTest extends TestCase
         $this->student2User->roles()->attach($roleStudent->id);
 
         $this->guardian1User = User::create([
+            'school_id' => $school->id,
             'username' => 'guardian_joko',
             'email' => 'joko@keluarga.sch.id',
             'password_hash' => Hash::make('GuardianPass123!'),
@@ -178,6 +186,7 @@ class ApiIntegrationReadinessTest extends TestCase
 
         // 3. Profiles
         $this->teacher1 = Teacher::create([
+            'school_id' => $school->id,
             'user_id' => $this->teacher1User->id,
             'nip' => '198001012005011001',
             'full_name' => 'Budi Santoso, M.Pd.',
@@ -185,6 +194,7 @@ class ApiIntegrationReadinessTest extends TestCase
         ]);
 
         $this->teacher2 = Teacher::create([
+            'school_id' => $school->id,
             'user_id' => $this->teacher2User->id,
             'nip' => '198502022006022002',
             'full_name' => 'Siti Aminah, S.Pd.',
@@ -192,6 +202,7 @@ class ApiIntegrationReadinessTest extends TestCase
         ]);
 
         $this->student1 = Student::create([
+            'school_id' => $school->id,
             'user_id' => $this->student1User->id,
             'nis' => '10001',
             'nisn' => '0011223344',
@@ -205,6 +216,7 @@ class ApiIntegrationReadinessTest extends TestCase
         ]);
 
         $this->student2 = Student::create([
+            'school_id' => $school->id,
             'user_id' => $this->student2User->id,
             'nis' => '10002',
             'nisn' => '0011223355',
@@ -218,6 +230,7 @@ class ApiIntegrationReadinessTest extends TestCase
         ]);
 
         $this->guardian1 = Guardian::create([
+            'school_id' => $school->id,
             'user_id' => $this->guardian1User->id,
             'full_name' => 'Joko Lestari',
             'phone' => '081234567890',
@@ -232,6 +245,7 @@ class ApiIntegrationReadinessTest extends TestCase
 
         // 4. Academic Foundation
         $this->academicYear = AcademicYear::create([
+            'school_id' => $school->id,
             'name' => '2026/2027',
             'start_date' => '2026-07-15',
             'end_date' => '2027-06-20',
@@ -250,6 +264,7 @@ class ApiIntegrationReadinessTest extends TestCase
         $gradeLevel = GradeLevel::create(['name' => 'Kelas 7', 'sort_order' => 7]);
 
         $this->classA = SchoolClass::create([
+            'school_id' => $school->id,
             'name' => 'VII-A',
             'academic_year_id' => $this->academicYear->id,
             'grade_level_id' => $gradeLevel->id,
@@ -259,6 +274,7 @@ class ApiIntegrationReadinessTest extends TestCase
         ]);
 
         $this->classB = SchoolClass::create([
+            'school_id' => $school->id,
             'name' => 'VII-B',
             'academic_year_id' => $this->academicYear->id,
             'grade_level_id' => $gradeLevel->id,

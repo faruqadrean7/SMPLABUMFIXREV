@@ -44,6 +44,8 @@ class Phase4RouteHarmonizationTest extends TestCase
         // 2. Permissions
         $permCbtBankWrite = Permission::firstOrCreate(['code' => 'cbt.bank.write'], ['description' => 'Mengelola bank soal']);
         $permGradeWrite = Permission::firstOrCreate(['code' => 'academic.grade.write'], ['description' => 'Menginput nilai']);
+        $permAttendanceRead = Permission::firstOrCreate(['code' => 'academic.attendance.read'], ['description' => 'Melihat presensi']);
+        $permJournalRead = Permission::firstOrCreate(['code' => 'academic.journal.read'], ['description' => 'Melihat jurnal']);
 
         // 3. Academic Year & Semester
         $this->academicYear = AcademicYear::create([
@@ -69,6 +71,7 @@ class Phase4RouteHarmonizationTest extends TestCase
             'status' => 'active',
         ]);
         $this->teacherUser->roles()->attach($roleTeacher->id);
+        $roleTeacher->permissions()->syncWithoutDetaching([$permAttendanceRead->id, $permJournalRead->id]);
 
         $this->teacher = Teacher::create([
             'user_id' => $this->teacherUser->id,

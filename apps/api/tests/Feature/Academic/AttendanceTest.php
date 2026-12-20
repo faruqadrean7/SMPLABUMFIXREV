@@ -68,10 +68,13 @@ class AttendanceTest extends TestCase
         $permAttendanceRead = Permission::firstOrCreate(['code' => 'academic.attendance.read'], ['description' => 'Melihat presensi siswa']);
         $permAttendanceWrite = Permission::firstOrCreate(['code' => 'academic.attendance.write'], ['description' => 'Mencatat presensi siswa']);
         $permJournalWrite = Permission::firstOrCreate(['code' => 'academic.journal.write'], ['description' => 'Mengisi jurnal mengajar']);
+        $permLeaveRead = Permission::firstOrCreate(['code' => 'academic.leave.read'], ['description' => 'Melihat izin']);
+        $permLeaveCreate = Permission::firstOrCreate(['code' => 'academic.leave.create'], ['description' => 'Mengajukan izin']);
+        $permLeaveDecide = Permission::firstOrCreate(['code' => 'academic.leave.decide'], ['description' => 'Memutuskan izin']);
 
-        $roleAdmin->permissions()->syncWithoutDetaching([$permScheduleManage->id, $permAttendanceRead->id, $permAttendanceWrite->id, $permJournalWrite->id]);
-        $roleTeacher->permissions()->syncWithoutDetaching([$permAttendanceRead->id, $permAttendanceWrite->id, $permJournalWrite->id]);
-        $roleGuardian->permissions()->syncWithoutDetaching([$permAttendanceRead->id]);
+        $roleAdmin->permissions()->syncWithoutDetaching([$permScheduleManage->id, $permAttendanceRead->id, $permAttendanceWrite->id, $permJournalWrite->id, $permLeaveRead->id, $permLeaveDecide->id]);
+        $roleTeacher->permissions()->syncWithoutDetaching([$permAttendanceRead->id, $permAttendanceWrite->id, $permJournalWrite->id, $permLeaveRead->id, $permLeaveDecide->id]);
+        $roleGuardian->permissions()->syncWithoutDetaching([$permAttendanceRead->id, $permLeaveRead->id, $permLeaveCreate->id]);
 
         // 2. Users
         $this->adminUser = User::create([
@@ -422,9 +425,8 @@ class AttendanceTest extends TestCase
             'status' => 'disetujui',
         ]);
 
-        // Verifies automatic attendance synchronization on school weekdays
-        $this->assertTrue(Attendance::where('student_id', $this->student1->id)
-            ->where('status', 'sakit')
+        // Approval does not create or mutate gate attendance.
+        $this->assertFalse(Attendance::where('student_id', $this->student1->id)
             ->where('source', 'gerbang')
             ->whereDate('att_date', $weekday)
             ->exists());
@@ -447,7 +449,7 @@ class AttendanceTest extends TestCase
 
         $token = $this->teacher1User->createToken('test')->plainTextToken;
 
-        // Teacher marks student1 as 'hadir' in batch form, system overrides/sets to approved 'sakit'
+        // Teacher marks student1 as 'hadir' in batch form, system overrides to approved 'izin'
         $response = $this->withHeader('Authorization', "Bearer {$token}")
             ->postJson('/api/v1/attendances', [
                 'journal_id' => $this->journal->id,
@@ -464,7 +466,7 @@ class AttendanceTest extends TestCase
         $this->assertDatabaseHas('attendances', [
             'journal_id' => $this->journal->id,
             'student_id' => $this->student1->id,
-            'status' => 'sakit',
+            'status' => 'izin',
         ]);
     }
 

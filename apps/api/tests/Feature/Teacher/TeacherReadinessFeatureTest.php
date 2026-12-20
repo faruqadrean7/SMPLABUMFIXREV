@@ -251,7 +251,7 @@ class TeacherReadinessFeatureTest extends TestCase
             ->postJson('/api/v1/me/teacher/attendance/sessions', [
                 'class_id' => $this->class7A->id,
                 'subject_id' => $this->subjectMtk->id,
-                'session_date' => now()->toDateString(),
+                'session_date' => now()->addDay()->toDateString(),
                 'session_topic' => 'Kuis Harian Operasi Aljabar',
                 'attendees' => $attendees,
             ]);
@@ -290,7 +290,7 @@ class TeacherReadinessFeatureTest extends TestCase
             ->postJson('/api/v1/me/teacher/journals', [
                 'class_id' => $this->class7A->id,
                 'subject_id' => $this->subjectMtk->id,
-                'session_date' => now()->toDateString(),
+                'session_date' => now()->addDay()->toDateString(),
                 'topic' => 'Persamaan Linier Dua Variabel',
                 'competence_indicator' => 'Mampu menyelesaikan metode eliminasi',
                 'learning_obstacles' => 'Sebagian siswa butuh waktu lebih lama pada pecahan',
@@ -304,7 +304,8 @@ class TeacherReadinessFeatureTest extends TestCase
         $listRes = $this->actingAs($this->userMtk)
             ->getJson('/api/v1/me/teacher/journals');
 
-        $listRes->assertOk();
+        $listRes->assertOk()
+            ->assertJsonFragment(['topic' => 'Persamaan Linier Dua Variabel']);
         $this->assertGreaterThanOrEqual(1, count($listRes->json('data')));
     }
 

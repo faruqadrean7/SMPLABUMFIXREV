@@ -70,7 +70,7 @@ class TeacherJournalAttendanceFeatureTest extends TestCase
      */
     public function test_fix_guru_01_saving_journal_with_attendances_returns_accurate_summary_and_rate(): void
     {
-        $sessionDate = now()->toDateString();
+        $sessionDate = now()->addDays(10)->toDateString();
         $attendances = [
             ['student_id' => $this->students[0]->id, 'status' => 'hadir', 'note' => null],
             ['student_id' => $this->students[1]->id, 'status' => 'hadir', 'note' => null],
@@ -210,6 +210,33 @@ class TeacherJournalAttendanceFeatureTest extends TestCase
 
         $getResponse->assertOk();
         $this->assertEmpty($getResponse->json('data'));
+    }
+
+    public function test_fix_guru_01_repeated_same_schedule_date_is_idempotent(): void
+    {
+        $payload = [
+            'schedule_id' => $this->schedule7A->id,
+            'class_id' => $this->class7A->id,
+            'subject_id' => $this->subjectMtk->id,
+            'session_date' => now()->addDays(20)->toDateString(),
+            'topic' => 'Sesi Idempoten',
+            'method' => 'Tatap Muka',
+            'attendances' => [
+                ['student_id' => $this->students[0]->id, 'status' => 'hadir'],
+            ],
+        ];
+
+        $this->actingAs($this->userTeacherMtk, 'sanctum')
+            ->postJson('/api/v1/me/teacher/journals', $payload)
+            ->assertStatus(201);
+        $this->actingAs($this->userTeacherMtk, 'sanctum')
+            ->postJson('/api/v1/me/teacher/journals', $payload)
+            ->assertStatus(201);
+
+        $this->assertSame(1, Journal::where('teacher_id', $this->userTeacherMtk->teacher->id)
+            ->where('schedule_id', $this->schedule7A->id)
+            ->whereDate('session_date', $payload['session_date'])
+            ->count());
     }
 
     /**

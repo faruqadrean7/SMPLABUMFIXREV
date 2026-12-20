@@ -114,21 +114,21 @@ class GapFixesSixModulesVerificationTest extends TestCase
         $journal1 = Journal::create([
             'schedule_id' => $schedule->id,
             'teacher_id' => $this->teacherMtk->id,
-            'session_date' => now()->subDay()->toDateString(),
+            'session_date' => now()->subDays(3)->toDateString(),
             'topic' => 'Persamaan Linear 1',
             'method' => 'Diskusi',
         ]);
         $journal2 = Journal::create([
             'schedule_id' => $schedule->id,
             'teacher_id' => $this->teacherMtk->id,
-            'session_date' => now()->toDateString(),
+            'session_date' => now()->subDays(2)->toDateString(),
             'topic' => 'Persamaan Linear 2',
             'method' => 'Latihan',
         ]);
         Attendance::create([
             'journal_id' => $journal1->id,
             'student_id' => $this->student7A->id,
-            'att_date' => now()->subDay()->toDateString(),
+            'att_date' => now()->subDays(3)->toDateString(),
             'status' => 'hadir',
             'source' => 'manual',
             'recorded_by' => $this->userMtk->id,

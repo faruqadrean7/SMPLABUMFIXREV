@@ -214,7 +214,7 @@ class TeacherDashboardController extends Controller
                 'totalPoints' => (int) $totalPoints,
                 'programType' => $program['type'],
                 'programLabel' => $program['label'],
-                'status' => 'present',
+                'status' => $s->status,
                 'notes' => null,
             ];
         });

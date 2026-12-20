@@ -763,19 +763,9 @@ class ExecutiveApprovalTest extends TestCase
         $response->assertStatus(200)
             ->assertJsonPath('success', true);
 
-        // Verify Attendance created for both dates
+        // Approval does not fabricate gate attendance when no KBM journal exists.
         $attendances = Attendance::where('student_id', $student->id)->orderBy('att_date')->get();
-        $this->assertCount(2, $attendances);
-
-        $this->assertEquals($startDate->format('Y-m-d'), $attendances[0]->att_date->format('Y-m-d'));
-        $this->assertEquals('sakit', $attendances[0]->status);
-        $this->assertEquals('gerbang', $attendances[0]->source);
-        $this->assertEquals($this->principalUser->id, $attendances[0]->recorded_by);
-
-        $this->assertEquals($endDate->format('Y-m-d'), $attendances[1]->att_date->format('Y-m-d'));
-        $this->assertEquals('sakit', $attendances[1]->status);
-        $this->assertEquals('gerbang', $attendances[1]->source);
-        $this->assertEquals($this->principalUser->id, $attendances[1]->recorded_by);
+        $this->assertCount(0, $attendances);
 
         // Verify Notification sent to requester
         $this->assertDatabaseHas('notifications', [

@@ -95,12 +95,7 @@ class AcademicAttendanceService
                     ->first();
 
                 if ($approvedLeave) {
-                    $leaveStatus = match ($approvedLeave->leave_type) {
-                        'sakit' => 'sakit',
-                        'dispen' => 'izin',
-                        default => 'izin',
-                    };
-                    $status = $leaveStatus;
+                    $status = 'izin';
                     $note = $note ? "{$note} (Disetujui dari permohonan {$approvedLeave->leave_type})" : "Disetujui dari permohonan {$approvedLeave->leave_type}";
                 }
 
@@ -111,6 +106,7 @@ class AcademicAttendanceService
                     ],
                     [
                         'att_date' => $sessionDate,
+                        'class_id' => $journal->class_id ?? $journal->schedule?->class_id,
                         'status' => $status,
                         'source' => 'kelas',
                         'note' => $note,
@@ -300,7 +296,6 @@ class AcademicAttendanceService
         $teacher = Teacher::where('user_id', $currentUser->id)->first();
         $isAdmin = $currentUser->hasRole(['super_admin', 'principal'])
             || $currentUser->hasPermission('academic.schedule.manage')
-            || $currentUser->hasPermission('academic.attendance.read')
             || $currentUser->roles()->where('code', 'like', 'admin%')->exists();
 
         $leave = LeaveRequest::with(['student.classes', 'attachmentFile', 'requester', 'decisionMaker'])->findOrFail($id);
@@ -383,34 +378,9 @@ class AcademicAttendanceService
                 'decision_notes' => $decisionNotes,
             ]);
 
-            // Jika disetujui untuk siswa, sinkronisasikan entri presensi harian pada rentang tanggal izin
+            // Persetujuan izin hanya menyinkronkan presensi KBM yang sudah ada.
             if ($leave->student_id !== null && $data['status'] === 'disetujui') {
-                $startDate = Carbon::parse($leave->start_date);
-                $endDate = Carbon::parse($leave->end_date);
-                $attStatus = match ($leave->leave_type) {
-                    'sakit' => 'sakit',
-                    'dispen' => 'izin',
-                    default => 'izin',
-                };
-
-                for ($date = $startDate->copy(); $date->lte($endDate); $date->addDay()) {
-                    if ($date->isWeekend()) {
-                        continue;
-                    }
-
-                    Attendance::updateOrCreate(
-                        [
-                            'student_id' => $leave->student_id,
-                            'att_date' => $date->format('Y-m-d'),
-                            'source' => 'gerbang',
-                        ],
-                        [
-                            'status' => $attStatus,
-                            'note' => "Pengajuan {$leave->leave_type} disetujui: {$leave->reason}".($decisionNotes ? " (Catatan Walas: {$decisionNotes})" : ''),
-                            'recorded_by' => $currentUser->id,
-                        ]
-                    );
-                }
+                $this->synchronizeApprovedLeaveToKbm($leave, $currentUser, $request, $decisionNotes);
             } elseif ($leave->student_id !== null && $oldData['status'] === 'disetujui' && $data['status'] === 'ditolak') {
                 // Pembalikan / Revokasi: jika sebelumnya disetujui lalu dibatalkan menjadi ditolak
                 $startDate = Carbon::parse($leave->start_date);
@@ -458,6 +428,67 @@ class AcademicAttendanceService
     }
 
     /**
+     * Update existing KBM attendance rows only; never create or mutate gate rows.
+     *
+     * @return array{updated:int, unresolved:int}
+     */
+    public function synchronizeApprovedLeaveToKbm(LeaveRequest $leave, User $actor, Request $request, ?string $decisionNotes = null): array
+    {
+        if (! $leave->student_id) {
+            return ['updated' => 0, 'unresolved' => 0];
+        }
+
+        $classIds = ClassStudent::where('student_id', $leave->student_id)
+            ->whereNull('left_at')
+            ->pluck('class_id');
+        $updated = 0;
+        $unresolved = 0;
+        $startDate = Carbon::parse($leave->start_date);
+        $endDate = Carbon::parse($leave->end_date);
+
+        for ($date = $startDate->copy(); $date->lte($endDate); $date->addDay()) {
+            $journals = Journal::query()
+                ->whereIn('class_id', $classIds)
+                ->whereDate('session_date', $date->toDateString())
+                ->whereHas('schedule', fn ($query) => $query->whereIn('class_id', $classIds))
+                ->get();
+
+            foreach ($journals as $journal) {
+                $attendance = Attendance::where('journal_id', $journal->id)
+                    ->where('student_id', $leave->student_id)
+                    ->where('class_id', $journal->class_id)
+                    ->whereDate('att_date', $date->toDateString())
+                    ->where('source', '!=', 'gerbang')
+                    ->first();
+
+                if (! $attendance) {
+                    $unresolved++;
+                    continue;
+                }
+
+                $attendance->update([
+                    'status' => 'izin',
+                    'note' => 'Disinkronkan dari permohonan izin yang disetujui.' . ($decisionNotes ? " {$decisionNotes}" : ''),
+                    'recorded_by' => $actor->id,
+                ]);
+                $updated++;
+            }
+        }
+
+        $this->logAudit(
+            $actor->id,
+            'leave_request.kbm_sync',
+            'LeaveRequest',
+            $leave->id,
+            null,
+            ['updated' => $updated, 'unresolved' => $unresolved],
+            $request
+        );
+
+        return ['updated' => $updated, 'unresolved' => $unresolved];
+    }
+
+    /**
      * Alias for backward-compatibility with updateLeaveRequestStatus.
      */
     public function updateLeaveRequestStatus(string $id, array $data, Request $request): LeaveRequest
@@ -477,7 +508,6 @@ class AcademicAttendanceService
         $teacher = Teacher::where('user_id', $currentUser->id)->first();
         $isAdmin = $currentUser->hasRole(['super_admin', 'principal'])
             || $currentUser->hasPermission('academic.schedule.manage')
-            || $currentUser->hasPermission('academic.attendance.read')
             || $currentUser->roles()->where('code', 'like', 'admin%')->exists();
         $isHrmManager = $currentUser->hasRole('kepegawaian')
             || $currentUser->hasPermission('kepegawaian.manage');

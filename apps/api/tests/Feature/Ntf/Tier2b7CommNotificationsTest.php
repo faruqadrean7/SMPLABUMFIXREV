@@ -106,6 +106,7 @@ class Tier2b7CommNotificationsTest extends TestCase
         $rolePrincipal->permissions()->syncWithoutDetaching([$permApprove->id]);
         $roleCounselor->permissions()->syncWithoutDetaching([$permBk->id]);
         $roleSarpras->permissions()->syncWithoutDetaching([$permSarpras->id]);
+        $this->grantPermissionsToRoles([$roleGuardian], ['academic.leave.read', 'academic.leave.create']);
 
         $this->adminUser = $this->makeUser('t2b7_admin', $roleAdmin, $this->schoolA->id);
         $this->principalUser = $this->makeUser('t2b7_principal', $rolePrincipal, $this->schoolA->id);

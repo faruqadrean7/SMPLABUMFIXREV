@@ -15,6 +15,7 @@ class Journal extends Model
 
     protected $fillable = [
         'schedule_id',
+        'class_id',
         'teacher_id',
         'session_date',
         'topic',
@@ -34,6 +35,11 @@ class Journal extends Model
         return $this->belongsTo(Schedule::class);
     }
 
+    public function schoolClass(): BelongsTo
+    {
+        return $this->belongsTo(SchoolClass::class, 'class_id');
+    }
+
     public function teacher(): BelongsTo
     {
         return $this->belongsTo(Teacher::class);
@@ -42,5 +48,10 @@ class Journal extends Model
     public function attendances(): HasMany
     {
         return $this->hasMany(Attendance::class);
+    }
+
+    public function duplicateArchives(): HasMany
+    {
+        return $this->hasMany(JournalArchive::class, 'primary_journal_id');
     }
 }

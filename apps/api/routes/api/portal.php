@@ -44,6 +44,7 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::get('/{child}/character-notes', [MeChildController::class, 'characterNotes']);
         Route::get('/{child}/progress-reports', [MeChildController::class, 'progressReports']);
         Route::get('/{child}/points', [MeChildController::class, 'points']);
+        Route::get('/{child}/schedule', [MeChildController::class, 'schedule']);
         Route::get('/{child}/tahfidz', [MeChildController::class, 'tahfidz']);
         Route::get('/{child}/spmb-summary', [MeChildController::class, 'spmbSummary']);
         Route::get('/{child}/invoices', [MeFinanceController::class, 'childInvoices']);
@@ -124,10 +125,14 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::get('/profile', [TeacherWorkspaceController::class, 'profile']);
 
         // Sub-domain 2: Presensi & Jurnal KBM
-        Route::get('/attendance/sessions', [TeacherAttendanceController::class, 'attendanceSessions']);
-        Route::post('/attendance/sessions', [TeacherAttendanceController::class, 'recordAttendanceSession']);
-        Route::get('/journals', [TeacherAttendanceController::class, 'journals']);
-        Route::post('/journals', [TeacherAttendanceController::class, 'storeJournal']);
+        Route::get('/attendance/sessions', [TeacherAttendanceController::class, 'attendanceSessions'])
+            ->middleware('permission:academic.attendance.read');
+        Route::post('/attendance/sessions', [TeacherAttendanceController::class, 'recordAttendanceSession'])
+            ->middleware('permission:academic.attendance.write');
+        Route::get('/journals', [TeacherAttendanceController::class, 'journals'])
+            ->middleware('permission:academic.journal.read');
+        Route::post('/journals', [TeacherAttendanceController::class, 'storeJournal'])
+            ->middleware('permission:academic.journal.write');
 
         // Sub-domain 3: Buku Nilai & Penguncian Ledger
         Route::get('/grade-components', [TeacherGradingController::class, 'gradeComponents']);
@@ -187,8 +192,10 @@ Route::middleware('auth:sanctum')->group(function () {
 
         // Sub-domain 7: Wali Kelas, Poin, Konseling, Sarpras & Tiket
         Route::get('/homeroom', [TeacherHomeroomController::class, 'homeroom']);
-        Route::get('/homeroom/leave-requests', [TeacherHomeroomController::class, 'homeroomLeaveRequests']);
-        Route::patch('/homeroom/leave-requests/{id}/decision', [TeacherHomeroomController::class, 'decideHomeroomLeaveRequest']);
+        Route::get('/homeroom/leave-requests', [TeacherHomeroomController::class, 'homeroomLeaveRequests'])
+            ->middleware('permission:academic.leave.read');
+        Route::patch('/homeroom/leave-requests/{id}/decision', [TeacherHomeroomController::class, 'decideHomeroomLeaveRequest'])
+            ->middleware('permission:academic.leave.decide');
         Route::get('/student-points', [TeacherHomeroomController::class, 'studentPoints']);
         Route::post('/student-points', [TeacherHomeroomController::class, 'storeStudentPoint']);
         Route::get('/counseling-referrals', [TeacherHomeroomController::class, 'counselingReferrals']);

@@ -58,6 +58,10 @@ class MeTeacherJournalApiTest extends TestCase
 
         $teacherRole = Role::firstOrCreate(['code' => 'teacher'], ['name' => 'Guru', 'is_system' => true]);
         $studentRole = Role::firstOrCreate(['code' => 'student'], ['name' => 'Siswa', 'is_system' => true]);
+        $this->grantPermissionsToRoles([$teacherRole], [
+            'academic.journal.read', 'academic.journal.write',
+            'academic.attendance.read', 'academic.attendance.write',
+        ]);
 
         $this->academicYear = AcademicYear::create([
             'name' => '2026/2027',

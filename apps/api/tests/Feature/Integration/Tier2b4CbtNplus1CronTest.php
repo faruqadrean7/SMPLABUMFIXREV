@@ -928,10 +928,11 @@ class Tier2b4CbtNplus1CronTest extends TestCase
             'decision_notes' => 'Lekas sembuh',
         ], $reqWalas);
 
-        $this->assertTrue(Attendance::where('student_id', $student->id)->where('source', 'gerbang')->whereDate('att_date', $friday->format('Y-m-d'))->exists());
+        // Approval must not create gate attendance; gate and KBM remain separate sources.
+        $this->assertFalse(Attendance::where('student_id', $student->id)->where('source', 'gerbang')->whereDate('att_date', $friday->format('Y-m-d'))->exists());
         $this->assertFalse(Attendance::where('student_id', $student->id)->where('source', 'gerbang')->whereDate('att_date', $saturday->format('Y-m-d'))->exists());
         $this->assertFalse(Attendance::where('student_id', $student->id)->where('source', 'gerbang')->whereDate('att_date', $sunday->format('Y-m-d'))->exists());
-        $this->assertTrue(Attendance::where('student_id', $student->id)->where('source', 'gerbang')->whereDate('att_date', $monday->format('Y-m-d'))->exists());
+        $this->assertFalse(Attendance::where('student_id', $student->id)->where('source', 'gerbang')->whereDate('att_date', $monday->format('Y-m-d'))->exists());
 
         // Uji jalur ApprovalService (executive review)
         $student2 = Student::create([
@@ -964,9 +965,9 @@ class Tier2b4CbtNplus1CronTest extends TestCase
             'notes' => 'Disetujui pimpinan',
         ], $reqExec);
 
-        $this->assertTrue(Attendance::where('student_id', $student2->id)->where('source', 'gerbang')->whereDate('att_date', $friday->format('Y-m-d'))->exists());
+        $this->assertFalse(Attendance::where('student_id', $student2->id)->where('source', 'gerbang')->whereDate('att_date', $friday->format('Y-m-d'))->exists());
         $this->assertFalse(Attendance::where('student_id', $student2->id)->where('source', 'gerbang')->whereDate('att_date', $saturday->format('Y-m-d'))->exists());
         $this->assertFalse(Attendance::where('student_id', $student2->id)->where('source', 'gerbang')->whereDate('att_date', $sunday->format('Y-m-d'))->exists());
-        $this->assertTrue(Attendance::where('student_id', $student2->id)->where('source', 'gerbang')->whereDate('att_date', $monday->format('Y-m-d'))->exists());
+        $this->assertFalse(Attendance::where('student_id', $student2->id)->where('source', 'gerbang')->whereDate('att_date', $monday->format('Y-m-d'))->exists());
     }
 }

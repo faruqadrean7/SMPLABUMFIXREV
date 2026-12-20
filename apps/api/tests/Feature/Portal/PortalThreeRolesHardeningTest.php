@@ -42,6 +42,11 @@ class PortalThreeRolesHardeningTest extends TestCase
     {
         $school = School::create(['name' => 'SMP LAB Malang', 'npsn' => '20533001']);
         $role = Role::ensureSystemRole('teacher', 'Guru');
+        $this->grantPermissionsToRoles([$role], [
+            'academic.journal.read', 'academic.journal.write',
+            'academic.attendance.read', 'academic.attendance.write',
+            'academic.leave.read', 'academic.leave.create', 'academic.leave.decide',
+        ]);
         $user = User::create([
             'school_id' => $school->id,
             'username' => 'guru_portal_guard',
@@ -119,6 +124,11 @@ class PortalThreeRolesHardeningTest extends TestCase
         ]);
         $gl = GradeLevel::create(['school_id' => $school->id, 'name' => 'Kelas VII', 'sort_order' => 7]);
         $roleTeacher = Role::ensureSystemRole('teacher', 'Guru');
+        $this->grantPermissionsToRoles([$roleTeacher], [
+            'academic.journal.read', 'academic.journal.write',
+            'academic.attendance.read', 'academic.attendance.write',
+            'academic.leave.read', 'academic.leave.create', 'academic.leave.decide',
+        ]);
         $teacherUser = User::create([
             'school_id' => $school->id,
             'username' => 'guru_jurnal_real',

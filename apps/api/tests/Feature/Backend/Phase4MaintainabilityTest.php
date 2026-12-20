@@ -50,6 +50,10 @@ class Phase4MaintainabilityTest extends TestCase
         $permBankWrite = Permission::firstOrCreate(['code' => 'cbt.bank.write'], ['description' => 'Mengelola bank soal']);
         $roleAdmin->permissions()->syncWithoutDetaching([$permBankWrite->id]);
         $roleTeacher->permissions()->syncWithoutDetaching([$permBankWrite->id]);
+        $this->grantPermissionsToRoles([$roleTeacher], [
+            'academic.journal.read', 'academic.journal.write',
+            'academic.attendance.read', 'academic.attendance.write',
+        ]);
 
         $this->adminUser = User::create([
             'username' => 'admin_phase4',

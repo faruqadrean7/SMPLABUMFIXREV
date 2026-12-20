@@ -2,7 +2,6 @@
 
 namespace App\Services\Rpt;
 
-use App\Models\Attendance;
 use App\Models\AuditLog;
 use App\Models\Booking;
 use App\Models\ClassStudent;
@@ -13,6 +12,7 @@ use App\Models\ReportCard;
 use App\Models\School;
 use App\Models\SchoolClass;
 use App\Models\User;
+use App\Services\AcademicAttendanceService;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
@@ -234,34 +234,10 @@ class ApprovalService
                     'decision_notes' => $notes ?? ($isApprove ? 'Disetujui oleh Kepala Sekolah / Pimpinan' : 'Ditolak'),
                 ]);
 
-                // SEC-APPR-05: Synchronize daily attendance records for approved student leave
+                // SEC-APPR-05: Synchronize existing KBM attendance only; gate records are independent.
                 if ($isApprove && ! empty($leave->student_id)) {
-                    $startDate = Carbon::parse($leave->start_date);
-                    $endDate = Carbon::parse($leave->end_date);
-                    $attStatus = match ($leave->leave_type) {
-                        'sakit' => 'sakit',
-                        'dispen' => 'izin',
-                        default => 'izin',
-                    };
-
-                    for ($date = $startDate->copy(); $date->lte($endDate); $date->addDay()) {
-                        if ($date->isWeekend()) {
-                            continue;
-                        }
-
-                        Attendance::updateOrCreate(
-                            [
-                                'student_id' => $leave->student_id,
-                                'att_date' => $date->format('Y-m-d'),
-                                'source' => 'gerbang',
-                            ],
-                            [
-                                'status' => $attStatus,
-                                'note' => "Pengajuan {$leave->leave_type} disetujui: {$leave->reason}".($notes ? " (Catatan Pimpinan: {$notes})" : ''),
-                                'recorded_by' => $user->id,
-                            ]
-                        );
-                    }
+                    app(AcademicAttendanceService::class)
+                        ->synchronizeApprovedLeaveToKbm($leave, $user, $request, $notes);
                 }
 
                 // SEC-APPR-05: In-app notification to requester

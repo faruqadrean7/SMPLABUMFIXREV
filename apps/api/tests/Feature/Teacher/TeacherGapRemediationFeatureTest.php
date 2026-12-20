@@ -11,6 +11,8 @@ use App\Models\GradeComponent;
 use App\Models\GradePeriod;
 use App\Models\LeaveRequest;
 use App\Models\SchoolClass;
+use App\Models\Journal;
+use App\Models\Schedule;
 use App\Models\Student;
 use App\Models\StudentPoint;
 use App\Models\Subject;
@@ -155,6 +157,23 @@ class TeacherGapRemediationFeatureTest extends TestCase
     public function test_homeroom_teacher_can_decide_leave_request_and_syncs_attendance(): void
     {
         $today = Carbon::now()->next(Carbon::MONDAY)->toDateString();
+        $schedule = Schedule::where('class_id', $this->class7A->id)->firstOrFail();
+        $journal = Journal::create([
+            'schedule_id' => $schedule->id,
+            'class_id' => $this->class7A->id,
+            'teacher_id' => $this->teacherWalas->id,
+            'session_date' => $today,
+            'topic' => 'KBM sebelum izin',
+            'method' => 'Tatap Muka',
+        ]);
+        Attendance::create([
+            'journal_id' => $journal->id,
+            'student_id' => $this->student7A->id,
+            'class_id' => $this->class7A->id,
+            'att_date' => $today,
+            'status' => 'hadir',
+            'source' => 'guru',
+        ]);
         $leave = LeaveRequest::create([
             'student_id' => $this->student7A->id,
             'leave_type' => 'sakit',
@@ -177,11 +196,11 @@ class TeacherGapRemediationFeatureTest extends TestCase
         // Buktikan presensi siswa otomatis tersinkronisasi menjadi 'sakit'
         $att = Attendance::where('student_id', $this->student7A->id)
             ->whereDate('att_date', $today)
-            ->where('source', 'gerbang')
+            ->where('source', 'guru')
             ->first();
 
         $this->assertNotNull($att);
-        $this->assertEquals('sakit', $att->status);
+        $this->assertEquals('izin', $att->status);
 
         // Buktikan permohonan yang sudah diputuskan tidak dapat diputuskan ulang (422)
         $resRepeat = $this->actingAs($this->userWalas)

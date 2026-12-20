@@ -83,6 +83,7 @@ class MeStudentGuardianStaffPortalApiTest extends TestCase
         $roleStudent = Role::firstOrCreate(['code' => 'student'], ['name' => 'Siswa', 'is_system' => true]);
         $roleTeacher = Role::firstOrCreate(['code' => 'teacher'], ['name' => 'Guru', 'is_system' => true]);
         $roleStaff = Role::firstOrCreate(['code' => 'admin_tu'], ['name' => 'Staf Tata Usaha', 'is_system' => true]);
+        $this->grantPermissionsToRoles([$roleGuardian], ['academic.leave.read', 'academic.leave.create']);
 
         // Academic Year & Semester
         $this->academicYear = AcademicYear::create([
@@ -602,6 +603,33 @@ class MeStudentGuardianStaffPortalApiTest extends TestCase
 
         $resForbidden->assertForbidden()
             ->assertJsonPath('error.code', 'FORBIDDEN');
+    }
+
+    public function test_be_pres_01_empty_attendance_is_not_reported_as_full_attendance_and_schedule_is_scoped(): void
+    {
+        $attendance = $this->actingAs($this->guardianUser1, 'sanctum')
+            ->getJson("/api/v1/me/children/{$this->student1->id}/attendance");
+
+        $attendance->assertOk()
+            ->assertJsonPath('data.summary.totalDays', 0)
+            ->assertJsonPath('data.summary.attendance_percentage', null);
+
+        Schedule::create([
+            'semester_id' => $this->semester->id,
+            'class_id' => $this->classA->id,
+            'subject_id' => $this->subjectMath->id,
+            'teacher_id' => $this->teacher1->id,
+            'time_slot_id' => $this->timeSlot->id,
+            'day_of_week' => 1,
+        ]);
+
+        $schedule = $this->actingAs($this->guardianUser1, 'sanctum')
+            ->getJson("/api/v1/me/children/{$this->student1->id}/schedule");
+
+        $schedule->assertOk()
+            ->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.subjectName', 'Matematika VII')
+            ->assertJsonPath('data.0.startTime', '07:00');
     }
 
     /**

@@ -379,10 +379,15 @@ class TeacherHomeroomController extends Controller
 
         if (! $pointTypeId) {
             $kind = $validated['type'] ?? ($validated['kind'] ?? 'pelanggaran');
-            $pointType = PointType::where('kind', $kind)->first();
+            $pointType = PointType::where('school_id', $request->user()->school_id)
+                ->where('kind', $kind)
+                ->first();
             if (! $pointType) {
+                if (! $request->user()->school_id) {
+                    return $this->errorResponse('Sekolah pengguna tidak ditemukan.', 'FORBIDDEN', 403);
+                }
                 $pointType = PointType::create([
-                    'school_id' => $request->user()->school_id ?? '00000000-0000-0000-0000-000000000001',
+                    'school_id' => $request->user()->school_id,
                     'kind' => $kind,
                     'name' => $validated['category'] ?? ($kind === 'prestasi' ? 'Prestasi Siswa' : 'Pelanggaran Disiplin'),
                     'points' => $validated['points'] ?? ($kind === 'prestasi' ? 10 : 5),

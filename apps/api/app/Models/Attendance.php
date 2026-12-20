@@ -14,6 +14,7 @@ class Attendance extends Model
     protected $fillable = [
         'journal_id',
         'student_id',
+        'class_id',
         'att_date',
         'status',
         'source',

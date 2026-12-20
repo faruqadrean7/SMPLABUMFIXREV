@@ -108,6 +108,9 @@ class DatabaseSeeder extends Seeder
             ['code' => 'academic.journal.write', 'description' => 'Mengisi jurnal mengajar'],
             ['code' => 'academic.attendance.read', 'description' => 'Melihat presensi siswa'],
             ['code' => 'academic.attendance.write', 'description' => 'Mencatat presensi siswa'],
+            ['code' => 'academic.leave.read', 'description' => 'Melihat permohonan izin siswa dalam cakupan yang diizinkan'],
+            ['code' => 'academic.leave.create', 'description' => 'Mengajukan permohonan izin siswa sendiri'],
+            ['code' => 'academic.leave.decide', 'description' => 'Memutuskan permohonan izin siswa dalam cakupan kelas'],
             ['code' => 'academic.grade.read', 'description' => 'Melihat nilai'],
             ['code' => 'academic.grade.write', 'description' => 'Menginput nilai'],
             ['code' => 'academic.report.generate', 'description' => 'Mencetak rapor'],
@@ -218,6 +221,8 @@ class DatabaseSeeder extends Seeder
             'academic.grade.read',
             'academic.report.generate',
             'academic.attendance.read',
+            'academic.leave.read',
+            'academic.leave.decide',
             'academic.schedule.read',
             'academic.journal.read',
             'cbt.exam.manage',
@@ -250,6 +255,8 @@ class DatabaseSeeder extends Seeder
             'academic.schedule.manage',
             'academic.attendance.read',
             'academic.attendance.write',
+            'academic.leave.read',
+            'academic.leave.decide',
             'academic.report.generate',
             'guest.book.read',
             'guest.book.manage',
@@ -264,6 +271,8 @@ class DatabaseSeeder extends Seeder
             'kepegawaian.manage',
             'master.teacher.manage',
             'academic.schedule.read',
+            'academic.leave.read',
+            'academic.leave.decide',
         ]);
 
         // 2c. Admin Akademik & Kurikulum (admin_kurikulum)
@@ -276,6 +285,8 @@ class DatabaseSeeder extends Seeder
             'academic.schedule.read',
             'academic.journal.read',
             'academic.journal.write',
+            'academic.leave.read',
+            'academic.leave.decide',
             'academic.grade.read',
             'academic.grade.write',
             'academic.report.generate',
@@ -288,6 +299,8 @@ class DatabaseSeeder extends Seeder
             'academic.journal.write',
             'academic.attendance.read',
             'academic.attendance.write',
+            'academic.leave.read',
+            'academic.leave.decide',
             'academic.grade.read',
             'academic.grade.write',
             'cbt.bank.write',
@@ -304,6 +317,8 @@ class DatabaseSeeder extends Seeder
             'academic.journal.read',
             'academic.journal.write',
             'academic.attendance.read',
+            'academic.leave.read',
+            'academic.leave.decide',
             'academic.attendance.write',
             'academic.grade.read',
             'academic.grade.write',
@@ -318,6 +333,8 @@ class DatabaseSeeder extends Seeder
             'academic.journal.read',
             'academic.journal.write',
             'academic.attendance.read',
+            'academic.leave.read',
+            'academic.leave.decide',
             'academic.attendance.write',
             'academic.grade.read',
             'academic.grade.write',
@@ -425,6 +442,9 @@ class DatabaseSeeder extends Seeder
             'cbt.exam.take',
             'cbt.exam.review',
             'academic.schedule.read',
+            'academic.attendance.read',
+            'academic.leave.read',
+            'academic.leave.create',
             'student.point.read',
             'academic.grade.read',
         ]);
@@ -432,6 +452,8 @@ class DatabaseSeeder extends Seeder
         // 12. Orang Tua / Wali Murid (guardian)
         $assignRolePermissions('guardian', [
             'academic.attendance.read',
+            'academic.leave.read',
+            'academic.leave.create',
             'academic.grade.read',
             'student.point.read',
         ]);
@@ -476,15 +498,24 @@ class DatabaseSeeder extends Seeder
         }
 
         // 3. Initial Super Admin User
-        $superAdmin = User::firstOrCreate(
-            ['username' => 'superadmin'],
-            [
+        $superAdmin = User::where('username', 'superadmin')->first();
+        if (! $superAdmin) {
+            $password = app()->runningUnitTests() ? bin2hex(random_bytes(24)) : getenv('INITIAL_ADMIN_PASSWORD');
+            if (! $password && $this->command && defined('STDIN') && stream_isatty(STDIN)) {
+                $password = $this->command->secret('Kata sandi awal superadmin');
+            }
+            if (! is_string($password) || strlen(trim($password)) < 8) {
+                throw new \RuntimeException('Tentukan INITIAL_ADMIN_PASSWORD minimal 8 karakter untuk instalasi awal.');
+            }
+            $superAdmin = User::create([
+                'school_id' => $school->id,
+                'username' => 'superadmin',
                 'email' => 'admin@labschool.sch.id',
-                'password_hash' => Hash::make('Admin123!@#'),
+                'password_hash' => Hash::make($password),
                 'status' => 'active',
-                'must_change_password' => false,
-            ]
-        );
+                'must_change_password' => true,
+            ]);
+        }
 
         if (! $superAdmin->roles()->where('role_id', $roleModels['super_admin']->id)->exists()) {
             $superAdmin->roles()->attach($roleModels['super_admin']->id);

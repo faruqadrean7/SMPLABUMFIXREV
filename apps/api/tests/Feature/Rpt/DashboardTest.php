@@ -602,6 +602,7 @@ class DashboardTest extends TestCase
         $rolePrincipal = Role::firstOrCreate(['code' => 'principal'], ['name' => 'Kepala Sekolah', 'is_system' => true]);
         $perm = Permission::firstOrCreate(['code' => 'academic.attendance.read'], ['description' => 'Melihat presensi']);
         $rolePrincipal->permissions()->syncWithoutDetaching([$perm->id]);
+        $this->grantPermissionsToRoles([$rolePrincipal], ['academic.leave.read']);
 
         $principal = User::create([
             'username' => 'kepsek_att_read',

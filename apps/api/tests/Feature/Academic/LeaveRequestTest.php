@@ -68,9 +68,14 @@ class LeaveRequestTest extends TestCase
 
         $permAttendanceRead = Permission::firstOrCreate(['code' => 'academic.attendance.read'], ['description' => 'Melihat presensi']);
         $permAttendanceWrite = Permission::firstOrCreate(['code' => 'academic.attendance.write'], ['description' => 'Mencatat presensi']);
+        $permLeaveRead = Permission::firstOrCreate(['code' => 'academic.leave.read'], ['description' => 'Melihat izin']);
+        $permLeaveCreate = Permission::firstOrCreate(['code' => 'academic.leave.create'], ['description' => 'Mengajukan izin']);
+        $permLeaveDecide = Permission::firstOrCreate(['code' => 'academic.leave.decide'], ['description' => 'Memutuskan izin']);
 
-        $roleAdmin->permissions()->syncWithoutDetaching([$permAttendanceRead->id, $permAttendanceWrite->id]);
-        $roleTeacher->permissions()->syncWithoutDetaching([$permAttendanceRead->id, $permAttendanceWrite->id]);
+        $roleAdmin->permissions()->syncWithoutDetaching([$permAttendanceRead->id, $permAttendanceWrite->id, $permLeaveRead->id, $permLeaveDecide->id]);
+        $roleTeacher->permissions()->syncWithoutDetaching([$permAttendanceRead->id, $permAttendanceWrite->id, $permLeaveRead->id, $permLeaveDecide->id]);
+        $roleGuardian->permissions()->syncWithoutDetaching([$permLeaveRead->id, $permLeaveCreate->id]);
+        $roleStudent->permissions()->syncWithoutDetaching([$permLeaveRead->id, $permLeaveCreate->id]);
 
         // Users
         $this->adminUser = User::create([
@@ -315,7 +320,7 @@ class LeaveRequestTest extends TestCase
             ->assertJsonPath('error.code', 'FORBIDDEN');
     }
 
-    public function test_be_acd_04_homeroom_teacher_can_decide_approval_and_auto_fills_attendances(): void
+    public function test_be_acd_04_homeroom_teacher_approves_without_creating_gate_attendances(): void
     {
         $monday = Carbon::now()->next(Carbon::MONDAY);
         $day1 = $monday->format('Y-m-d');
@@ -350,16 +355,88 @@ class LeaveRequestTest extends TestCase
             'decision_notes' => 'Semoga lekas sembuh, jangan lupa beristirahat cukup.',
         ]);
 
-        // Verifies auto-filled attendance for day 1 and day 2
-        $this->assertTrue(Attendance::where('student_id', $this->student1->id)
-            ->where('status', 'sakit')
+        $this->assertFalse(Attendance::where('student_id', $this->student1->id)
             ->whereDate('att_date', $day1)
+            ->where('source', 'gerbang')
             ->exists());
-
-        $this->assertTrue(Attendance::where('student_id', $this->student1->id)
-            ->where('status', 'sakit')
+        $this->assertFalse(Attendance::where('student_id', $this->student1->id)
             ->whereDate('att_date', $day2)
+            ->where('source', 'gerbang')
             ->exists());
+    }
+
+    public function test_be_acd_04_approval_updates_existing_kbm_attendance_without_touching_gate(): void
+    {
+        $monday = Carbon::now()->next(Carbon::MONDAY);
+        $day = $monday->toDateString();
+        $semester = \App\Models\Semester::create([
+            'academic_year_id' => \App\Models\AcademicYear::firstOrFail()->id,
+            'name' => 'Semester KBM Test',
+            'start_date' => $monday->copy()->subMonth()->toDateString(),
+            'end_date' => $monday->copy()->addMonth()->toDateString(),
+            'is_active' => true,
+        ]);
+        $subject = \App\Models\Subject::create([
+            'code' => 'SYNC-IZIN',
+            'name' => 'Sinkronisasi Izin',
+            'subject_group' => 'umum',
+        ]);
+        $slot = \App\Models\TimeSlot::create([
+            'name' => 'Sesi Sinkronisasi',
+            'start_time' => '07:00',
+            'end_time' => '08:00',
+        ]);
+        $schedule = \App\Models\Schedule::create([
+            'semester_id' => $semester->id,
+            'class_id' => $this->classA->id,
+            'subject_id' => $subject->id,
+            'teacher_id' => $this->walas->id,
+            'time_slot_id' => $slot->id,
+            'day_of_week' => 1,
+        ]);
+        $journal = \App\Models\Journal::create([
+            'schedule_id' => $schedule->id,
+            'class_id' => $this->classA->id,
+            'teacher_id' => $this->walas->id,
+            'session_date' => $day,
+            'topic' => 'KBM sebelum izin',
+            'method' => 'Tatap Muka',
+        ]);
+        $kbmAttendance = Attendance::create([
+            'journal_id' => $journal->id,
+            'student_id' => $this->student1->id,
+            'class_id' => $this->classA->id,
+            'att_date' => $day,
+            'status' => 'hadir',
+            'source' => 'guru',
+        ]);
+        Attendance::create([
+            'student_id' => $this->student1->id,
+            'att_date' => $day,
+            'status' => 'hadir',
+            'source' => 'gerbang',
+        ]);
+        $leave = LeaveRequest::create([
+            'student_id' => $this->student1->id,
+            'requested_by' => $this->guardianUser->id,
+            'leave_type' => 'sakit',
+            'start_date' => $day,
+            'end_date' => $day,
+            'reason' => 'Izin untuk sinkronisasi KBM',
+            'status' => 'menunggu',
+        ]);
+
+        $this->withHeader('Authorization', 'Bearer '.$this->walasUser->createToken('sync')->plainTextToken)
+            ->patchJson("/api/v1/leave-requests/{$leave->id}/decision", ['status' => 'disetujui'])
+            ->assertOk();
+
+        $this->assertSame('izin', $kbmAttendance->refresh()->status);
+        $this->assertDatabaseHas('attendances', [
+            'student_id' => $this->student1->id,
+            'att_date' => $day,
+            'source' => 'gerbang',
+            'status' => 'hadir',
+        ]);
     }
 
     public function test_be_acd_04_homeroom_teacher_can_decide_rejection_with_decision_notes(): void
@@ -524,7 +601,7 @@ class LeaveRequestTest extends TestCase
             ->assertJsonPath('error.code', 'BUSINESS_RULE_VIOLATION');
     }
 
-    public function test_be_acd_04_admin_can_redecide_and_revokes_attendance_on_rejection(): void
+    public function test_be_acd_04_admin_can_redecide_without_mutating_gate_attendance(): void
     {
         $today = Carbon::now()->next(Carbon::MONDAY)->format('Y-m-d');
 
@@ -545,8 +622,7 @@ class LeaveRequestTest extends TestCase
                 'status' => 'disetujui',
             ])->assertStatus(200);
 
-        $this->assertTrue(Attendance::where('student_id', $this->student1->id)
-            ->where('status', 'sakit')
+        $this->assertFalse(Attendance::where('student_id', $this->student1->id)
             ->whereDate('att_date', $today)
             ->where('source', 'gerbang')
             ->exists());
@@ -565,9 +641,7 @@ class LeaveRequestTest extends TestCase
         $response->assertStatus(200)
             ->assertJsonPath('data.status', 'ditolak');
 
-        // Attendance entry should be cleaned up
         $this->assertFalse(Attendance::where('student_id', $this->student1->id)
-            ->where('status', 'sakit')
             ->whereDate('att_date', $today)
             ->where('source', 'gerbang')
             ->exists());

@@ -21,6 +21,7 @@ use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Schema;
 use Tests\TestCase;
 
 class JournalTest extends TestCase
@@ -256,7 +257,7 @@ class JournalTest extends TestCase
 
         $token = $this->teacher1User->createToken('test')->plainTextToken;
 
-        // Second journal for same schedule and date fails
+        // Repeating the same schedule/date is idempotent and reuses the journal.
         $response = $this->withHeader('Authorization', "Bearer {$token}")
             ->postJson('/api/v1/journals', [
                 'schedule_id' => $this->schedule1->id,
@@ -265,8 +266,10 @@ class JournalTest extends TestCase
                 'method' => 'Ceramah',
             ]);
 
-        $response->assertStatus(422)
-            ->assertJsonPath('error.code', 'UNPROCESSABLE_ENTITY');
+        $response->assertStatus(201);
+        $this->assertSame(1, Journal::where('schedule_id', $this->schedule1->id)
+            ->whereDate('session_date', $today)
+            ->count());
     }
 
     public function test_be_acd_02_teacher_can_update_journal_within_allowed_days(): void
@@ -549,5 +552,12 @@ class JournalTest extends TestCase
         $this->withHeader('Authorization', "Bearer {$guardianToken}")
             ->getJson("/api/v1/journals/{$journal->id}")
             ->assertStatus(403);
+    }
+
+    public function test_be_acd_02_journal_archive_schema_and_identity_columns_exist(): void
+    {
+        $this->assertTrue(Schema::hasTable('journal_archives'));
+        $this->assertTrue(Schema::hasColumns('journals', ['class_id', 'archived_at']));
+        $this->assertTrue(Schema::hasColumns('attendances', ['class_id']));
     }
 }

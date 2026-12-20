@@ -10,7 +10,9 @@ use App\Models\CharacterNote;
 use App\Models\Grade;
 use App\Models\PPDBUniformItem;
 use App\Models\ProgressReport;
+use App\Models\PointThreshold;
 use App\Models\ReportCard;
+use App\Models\Schedule;
 use App\Models\Semester;
 use App\Models\Student;
 use App\Models\StudentPoint;
@@ -155,7 +157,7 @@ class MeChildController extends Controller
 
         $percentage = $totalDays > 0
             ? round(($presentCount / $totalDays) * 100, 1)
-            : 100.0;
+            : null;
 
         $history = $attendances->map(function ($att) {
             $mappedStatus = match ($att->status) {
@@ -469,9 +471,9 @@ class MeChildController extends Controller
                 'title' => $ach->title,
                 'category' => $ach->rank_level ?: 'Prestasi & Kompetisi',
                 'point_date' => $dateStr,
-                'points' => (int) ($ach->points_awarded ?: 25),
-                'note' => $ach->notes ?: 'Diverifikasi oleh tim kesiswaan SMP Labschool UM.',
-                'recorder_name' => 'Tim Kesiswaan',
+                'points' => (int) ($ach->points_awarded ?? 0),
+                'note' => $ach->notes,
+                'recorder_name' => $ach->verifiedBy?->name,
             ]);
         }
 
@@ -482,12 +484,12 @@ class MeChildController extends Controller
                 'id' => 'pt-'.$sp->id,
                 'student_id' => $student->id,
                 'kind' => $isViolation ? 'pelanggaran' : 'prestasi',
-                'title' => $sp->pointType?->name ?: ($isViolation ? 'Pelanggaran Kedisiplinan' : 'Apresiasi Karakter'),
-                'category' => ucfirst($sp->pointType?->severity ?: 'Disiplin'),
+                'title' => $sp->pointType?->name,
+                'category' => $sp->pointType?->severity,
                 'point_date' => $dateStr,
                 'points' => (int) ($sp->pointType?->points ?: 0),
-                'note' => $sp->notes ?: 'Tercatat dalam buku pembiasaan siswa.',
-                'recorder_name' => $sp->recorder?->name ?: 'Guru Piket / Kesiswaan',
+                'note' => $sp->notes,
+                'recorder_name' => $sp->recorder?->name,
             ]);
         }
 
@@ -495,12 +497,11 @@ class MeChildController extends Controller
         $totalPelanggaran = $items->where('kind', 'pelanggaran')->sum('points');
         $balancePoints = $totalPrestasi - $totalPelanggaran;
 
-        $statusDisiplin = match (true) {
-            $totalPelanggaran >= 75 => 'SP3 - Konferensi Kasus',
-            $totalPelanggaran >= 50 => 'SP2 - Peringatan 2',
-            $totalPelanggaran >= 25 => 'SP1 - Peringatan 1',
-            default => 'AMAN',
-        };
+        $statusDisiplin = PointThreshold::query()
+            ->where('school_id', $student->school_id)
+            ->where('min_points', '<=', $totalPelanggaran)
+            ->orderByDesc('min_points')
+            ->value('action');
 
         return $this->successResponse([
             'totalPrestasi' => $totalPrestasi,
@@ -510,6 +511,39 @@ class MeChildController extends Controller
             'achievementsCount' => $achievements->count(),
             'items' => $items->values()->all(),
         ]);
+    }
+
+    /** GET /api/v1/me/children/{child}/schedule */
+    public function schedule(Request $request, string $child): JsonResponse
+    {
+        if ($err = $this->verifyAccess($request, $child)) {
+            return $err;
+        }
+
+        $student = Student::with('activeClasses')->find($child);
+        $classId = $student?->activeClasses->first()?->id;
+        if (! $student || ! $classId) {
+            return $this->successResponse([]);
+        }
+
+        $schedules = Schedule::with(['subject', 'teacher', 'room', 'timeSlot'])
+            ->where('class_id', $classId)
+            ->orderBy('day_of_week')
+            ->orderBy('time_slot_id')
+            ->get();
+
+        return $this->successResponse($schedules->map(fn (Schedule $schedule) => [
+            'id' => $schedule->id,
+            'dayOfWeek' => $schedule->day_of_week,
+            'dayName' => $schedule->day_of_week
+                ? [1 => 'Senin', 2 => 'Selasa', 3 => 'Rabu', 4 => 'Kamis', 5 => 'Jumat', 6 => 'Sabtu', 7 => 'Minggu'][$schedule->day_of_week] ?? null
+                : null,
+            'startTime' => $schedule->timeSlot?->start_time ? substr($schedule->timeSlot->start_time, 0, 5) : null,
+            'endTime' => $schedule->timeSlot?->end_time ? substr($schedule->timeSlot->end_time, 0, 5) : null,
+            'subjectName' => $schedule->subject?->name,
+            'teacherName' => $schedule->teacher?->full_name,
+            'roomName' => $schedule->room?->name,
+        ])->values());
     }
 
     /**

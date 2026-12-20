@@ -22,6 +22,7 @@ class HrmTest extends TestCase
         $role = Role::ensureSystemRole('kepegawaian', 'Staf Kepegawaian');
         $perm = Permission::firstOrCreate(['code' => 'kepegawaian.manage'], ['description' => 'Manage HRM']);
         $role->permissions()->syncWithoutDetaching([$perm->id]);
+        $this->grantPermissionsToRoles([$role], ['academic.leave.read', 'academic.leave.decide']);
 
         $user = User::create([
             'school_id' => $school->id,

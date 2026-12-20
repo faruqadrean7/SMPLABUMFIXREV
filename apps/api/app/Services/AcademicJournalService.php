@@ -152,26 +152,22 @@ class AcademicJournalService
             throw new HttpException(403, 'Hanya guru penugas jadwal ini yang berhak mengisi jurnal mengajar.');
         }
 
-        // 2. Cegah duplikasi sesi untuk jadwal dan tanggal yang sama
-        $duplicateExists = Journal::where('schedule_id', $schedule->id)
-            ->whereDate('session_date', $data['session_date'])
-            ->exists();
-
-        if ($duplicateExists) {
-            throw new HttpException(422, 'Jurnal mengajar untuk jadwal ini pada tanggal tersebut sudah dibuat.');
-        }
-
         $teacherId = $teacher ? $teacher->id : $schedule->teacher_id;
 
         return DB::transaction(function () use ($data, $schedule, $teacherId, $request) {
-            $journal = Journal::create([
-                'schedule_id' => $schedule->id,
-                'teacher_id' => $teacherId,
-                'session_date' => $data['session_date'],
-                'topic' => trim($data['topic']),
-                'method' => trim($data['method']),
-                'notes' => isset($data['notes']) ? trim($data['notes']) : null,
-            ]);
+            $journal = Journal::firstOrCreate(
+                [
+                    'teacher_id' => $teacherId,
+                    'schedule_id' => $schedule->id,
+                    'session_date' => $data['session_date'],
+                ],
+                [
+                    'class_id' => $schedule->class_id,
+                    'topic' => trim($data['topic']),
+                    'method' => trim($data['method']),
+                    'notes' => isset($data['notes']) ? trim($data['notes']) : null,
+                ]
+            );
 
             $this->logAudit(
                 $request->user()?->id,

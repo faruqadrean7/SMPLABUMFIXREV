@@ -97,11 +97,7 @@ class TeacherAttendanceController extends Controller
             }
 
             if (! $schedule) {
-                $schedule = Schedule::where('teacher_id', $teacher->id)->first();
-            }
-
-            if (! $schedule) {
-                return $this->errorResponse('Jadwal kelas tidak ditemukan.', 'NOT_FOUND', 404);
+                return $this->errorResponse('Jadwal kelas dan mata pelajaran wajib dipilih.', 'VALIDATION_ERROR', 422);
             }
         }
 
@@ -131,13 +127,18 @@ class TeacherAttendanceController extends Controller
         }
 
         DB::transaction(function () use ($teacher, $schedule, $sessionDate, $sessionTopic, $normalizedAttendees, $request) {
-            $journal = Journal::create([
-                'schedule_id' => $schedule->id,
-                'teacher_id' => $teacher->id,
-                'session_date' => $sessionDate,
-                'topic' => $sessionTopic ?: 'Pembelajaran Tatap Muka',
-                'method' => 'Tatap Muka',
-            ]);
+            $journal = Journal::firstOrCreate(
+                [
+                    'teacher_id' => $teacher->id,
+                    'schedule_id' => $schedule->id,
+                    'session_date' => $sessionDate,
+                ],
+                [
+                    'class_id' => $schedule->class_id,
+                    'topic' => $sessionTopic ?: 'Pembelajaran Tatap Muka',
+                    'method' => 'Tatap Muka',
+                ]
+            );
 
             foreach ($normalizedAttendees as $att) {
                 Attendance::updateOrCreate(
@@ -147,6 +148,7 @@ class TeacherAttendanceController extends Controller
                     ],
                     [
                         'att_date' => $sessionDate,
+                        'class_id' => $schedule->class_id,
                         'status' => $att['status'],
                         'source' => 'guru',
                         'note' => $att['notes'],
@@ -296,11 +298,7 @@ class TeacherAttendanceController extends Controller
             }
 
             if (! $schedule) {
-                $schedule = Schedule::where('teacher_id', $teacher->id)->first();
-            }
-
-            if (! $schedule) {
-                return $this->errorResponse('Jadwal pembelajaran tidak ditemukan atau belum disiapkan.', 'NOT_FOUND', 404);
+                return $this->errorResponse('Jadwal pembelajaran dan mata pelajaran wajib dipilih.', 'VALIDATION_ERROR', 422);
             }
         }
 
@@ -311,14 +309,19 @@ class TeacherAttendanceController extends Controller
         );
 
         $journal = DB::transaction(function () use ($teacher, $schedule, $sessionDate, $topic, $method, $notes, $normalizedAttendees, $request) {
-            $journal = Journal::create([
-                'teacher_id' => $teacher->id,
-                'schedule_id' => $schedule->id,
-                'session_date' => $sessionDate,
-                'topic' => $topic ?: 'Topik KBM',
-                'method' => $method ?: 'Tatap Muka',
-                'notes' => $notes ?: null,
-            ]);
+            $journal = Journal::firstOrCreate(
+                [
+                    'teacher_id' => $teacher->id,
+                    'schedule_id' => $schedule->id,
+                    'session_date' => $sessionDate,
+                ],
+                [
+                    'class_id' => $schedule->class_id,
+                    'topic' => $topic ?: 'Topik KBM',
+                    'method' => $method ?: 'Tatap Muka',
+                    'notes' => $notes ?: null,
+                ]
+            );
 
             foreach ($normalizedAttendees as $att) {
                 Attendance::updateOrCreate(
@@ -328,6 +331,7 @@ class TeacherAttendanceController extends Controller
                     ],
                     [
                         'att_date' => $sessionDate,
+                        'class_id' => $schedule->class_id,
                         'status' => $att['status'],
                         'source' => 'guru',
                         'note' => $att['notes'],

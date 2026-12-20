@@ -7,6 +7,21 @@ use Illuminate\Support\Carbon;
 
 abstract class TestCase extends BaseTestCase
 {
+    /** @param array<int, \App\Models\Role> $roles @param array<int, string> $permissionCodes */
+    protected function grantPermissionsToRoles(array $roles, array $permissionCodes): void
+    {
+        $permissionIds = collect($permissionCodes)->map(function (string $code): string {
+            return (string) \App\Models\Permission::firstOrCreate(
+                ['code' => $code],
+                ['description' => $code]
+            )->id;
+        })->all();
+
+        foreach ($roles as $role) {
+            $role->permissions()->syncWithoutDetaching($permissionIds);
+        }
+    }
+
     /**
      * Bersihkan state global antar test.
      *
