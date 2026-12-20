@@ -613,9 +613,40 @@ export default function StudentPpdbDashboard() {
         body: fd,
       });
       const json = await res.json();
-      if (!res.ok) throw new Error(json.message ?? 'Gagal mengunggah berkas.');
+      if (!res.ok) throw new Error(json.error?.message ?? json.message ?? 'Gagal mengunggah berkas.');
       setFeedback(`Berkas ${docType} berhasil diunggah.`);
-      await loadDashboard();
+
+      const uploaded = json.data as DocumentRow | undefined;
+      if (uploaded) {
+        setData((prev) => {
+          if (!prev) return prev;
+          const nextDoc: DocumentRow = {
+            id: uploaded.id,
+            document_type: uploaded.document_type ?? docType,
+            status: uploaded.status ?? 'menunggu',
+            reject_reason: uploaded.reject_reason ?? null,
+            original_name: uploaded.original_name ?? file.name,
+          };
+          const currentDocs = prev.documents ?? [];
+          const exists = currentDocs.some((doc) => doc.document_type === nextDoc.document_type);
+          const documents = exists
+            ? currentDocs.map((doc) => (doc.document_type === nextDoc.document_type ? nextDoc : doc))
+            : [...currentDocs, nextDoc];
+          return { ...prev, documents };
+        });
+      }
+
+      // Sinkronkan metadata dashboard (progres/status) tanpa memicu loading spinner atau menimpa state form yang sedang diisi
+      const dashRes = await apiFetch('/api/v1/ppdb/student/selection-dashboard', {
+        credentials: 'include',
+        headers: { Accept: 'application/json' },
+      });
+      if (dashRes.ok) {
+        const dashJson = await dashRes.json();
+        if (dashJson?.data) {
+          setData(dashJson.data);
+        }
+      }
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Gagal mengunggah berkas.');
     } finally {
