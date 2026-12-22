@@ -7,8 +7,8 @@ Type=simple
 WorkingDirectory=/var/www/sistlabum/current/apps/web
 EnvironmentFile=/var/www/sistlabum/shared/web.env
 Environment=NODE_ENV=production
-Environment=PORT=3002
-ExecStart=/usr/bin/npm run start -- --port 3002
+Environment=PORT=3101
+ExecStart=/usr/bin/npm run start -- --port 3101
 Restart=always
 RestartSec=3
 TimeoutStopSec=15

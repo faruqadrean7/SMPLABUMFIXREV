@@ -99,6 +99,9 @@ return [
 
     'key' => env('APP_KEY'),
 
+    // Kunci HMAC opsional untuk blind index NIK (default: APP_KEY).
+    'nik_hash_key' => env('NIK_HASH_KEY'),
+
     'previous_keys' => [
         ...array_filter(
             explode(',', (string) env('APP_PREVIOUS_KEYS', ''))

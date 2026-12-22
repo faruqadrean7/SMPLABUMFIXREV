@@ -15,7 +15,7 @@ class TrustedDeviceService
      */
     public function trustDays(): int
     {
-        $days = (int) env('ADMIN_TRUSTED_DEVICE_DAYS', 30);
+        $days = (int) config('auth.admin_trusted_device_days', 30);
 
         return $days > 0 ? $days : 30;
     }

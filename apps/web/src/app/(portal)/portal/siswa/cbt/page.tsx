@@ -28,6 +28,7 @@ import { ExamListSkeleton } from '@/components/ui/student-skeletons';
 import { EmptyState } from '@/components/ui/empty-state';
 import { StudentError } from '@/features/portal/mascot/student-states';
 import { toast } from '@/components/ui/toast';
+import { CbtStudentMotivationCard } from '@/components/cbt';
 
 export default function StudentCBTListPage() {
   const router = useRouter();
@@ -420,6 +421,12 @@ export default function StudentCBTListPage() {
           {summaryCards}
         </div>
       )}
+
+      <CbtStudentMotivationCard
+        completedExams={pastExams.length}
+        averageScore={averageScore ? Number(averageScore) : null}
+        nextExamTitle={upcomingExams[0]?.title || activeExamToday?.title || null}
+      />
 
       {/* ─── 3. DUA KOLOM UTAMA: DAFTAR UJIAN vs PROTOKOL & BANTUAN PENGAWAS ─── */}
       <div className="xl:flex-1 xl:min-h-0 grid grid-cols-1 lg:grid-cols-12 gap-3.5">

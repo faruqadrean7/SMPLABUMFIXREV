@@ -23,6 +23,7 @@ import {
   Layers,
   ChevronRight,
   Loader2,
+  CreditCard,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -35,6 +36,7 @@ import { academicApi } from '@/features/academic/academic-api';
 import { ExamItem, ExamType, ExamStatus, ExamResultItem, EssaySubmissionItem, ExamRoomItem, QuestionBankItem, QuestionItem } from '@/types/cbt';
 import { SubjectItem, SchoolClassItem } from '@/types/master';
 import { GradeComponentItem, GradePeriodItem } from '@/types/academic';
+import { CbtPreparationStepper } from '@/components/cbt';
 
 export default function ExamsAdminPage() {
   const [exams, setExams] = useState<ExamItem[]>([]);
@@ -488,6 +490,17 @@ export default function ExamsAdminPage() {
         </div>
       )}
 
+      <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-card">
+        <div className="mb-3 flex items-center justify-between gap-3">
+          <div>
+            <p className="text-xs font-bold uppercase tracking-wide text-slate-500">Alur persiapan ujian</p>
+            <p className="mt-0.5 text-xs text-slate-500">Selesaikan setiap langkah sebelum kartu peserta dibagikan.</p>
+          </div>
+          <span className="hidden text-xs font-semibold text-brand-blue sm:inline">Langkah 1 dari 4</span>
+        </div>
+        <CbtPreparationStepper activeStep={1} />
+      </div>
+
       {/* Filter Tabs & Search */}
       <div className="flex flex-col md:flex-row items-center justify-between gap-4">
         <div className="flex items-center gap-1 overflow-x-auto w-full md:w-auto pb-1 md:pb-0">
@@ -660,6 +673,15 @@ export default function ExamsAdminPage() {
                               <Users className="h-3 w-3 mr-1" />
                               Peserta
                             </Button>
+
+                            <Link
+                              href={`/admin/cbt/exams/${exam.id}/kartu`}
+                              className="inline-flex h-7 items-center gap-1 rounded-md border border-indigo-200 bg-indigo-50 px-2 text-xs font-medium text-indigo-700 hover:bg-indigo-100"
+                              title="Cetak kartu peserta dan daftar token"
+                            >
+                              <CreditCard className="h-3 w-3" />
+                              Kartu
+                            </Link>
 
                             <Button
                               size="sm"

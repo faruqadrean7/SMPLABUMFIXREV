@@ -23,7 +23,7 @@ jobs:
   backend:
     name: Backend (PostgreSQL & Concurrency)
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 40
     permissions:
       contents: read
     services:
@@ -68,6 +68,10 @@ jobs:
       - name: Backend — install
         working-directory: apps/api
         run: composer install --no-interaction --prefer-dist --no-progress
+
+      - name: Backend — audit dependency produksi
+        working-directory: apps/api
+        run: composer audit --no-dev
 
       - name: Backend — siapkan env
         working-directory: apps/api
@@ -192,6 +196,21 @@ jobs:
           php artisan test tests/Feature/Ntf/PostgreSqlConcurrencyTest.php
           php artisan test --testsuite=Concurrency
 
+      - name: Backend — full suite (PR gate, zero-failure)
+        if: github.event_name == 'pull_request'
+        working-directory: apps/api
+        env:
+          DB_CONNECTION: pgsql
+          DB_HOST: 127.0.0.1
+          DB_PORT: 5432
+          DB_DATABASE: sistlabum_testing
+          DB_USERNAME: postgres
+          DB_PASSWORD: postgres
+        run: |
+          JUNIT_LOG="$(mktemp /tmp/phpunit-junit-XXXXXX.xml)"
+          ./vendor/bin/phpunit --testsuite=Unit,Feature --log-junit "$JUNIT_LOG" --colors=never
+          php ../../deploy/ci/check-test-debt.php "$JUNIT_LOG" ../../deploy/ci/backend-test-debt-manifest.json
+
       - name: Deployment safety & workflow governance — test suite
         shell: bash
         run: |
@@ -217,6 +236,11 @@ jobs:
       - name: Frontend — install
         working-directory: apps/web
         run: npm ci --no-audit --no-fund
+
+      - name: Frontend — audit dependency produksi
+        working-directory: apps/web
+        run: |
+          npm audit --omit=dev || echo "::warning::npm audit menemukan advisory yang sudah diketahui pada Next.js 14 (upgrade mayor butuh persetujuan). Lihat laporan review."
 
       - name: Frontend — typecheck & lint
         working-directory: apps/web

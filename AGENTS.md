@@ -120,6 +120,7 @@ flowchart TD
 
 Catatan: aturan lama melarang push ke `develop`, tetapi dalam praktik pemilik repo dan agen
 memang push ke sana. Aturan disesuaikan agar konsisten dan tidak memblokir kolaborator.
+Deploy produksi hanya dipicu dari branch `develop` (`.github/workflows/deploy.yml`); `main` tidak men-deploy.
 Alur lengkap: `docs/ALUR_GIT_KOLABORATOR.md`.
 
 

@@ -27,7 +27,7 @@ trait HasNikBlindIndex
 
     public static function hashNik(string $nik): string
     {
-        $key = (string) (env('NIK_HASH_KEY') ?: config('app.key'));
+        $key = (string) (config('app.nik_hash_key') ?: config('app.key'));
 
         return hash_hmac('sha256', trim($nik), $key);
     }

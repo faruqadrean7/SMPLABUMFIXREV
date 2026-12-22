@@ -137,6 +137,12 @@ write_pair("neg_no_if_activated", copy.deepcopy(ci_orig), d10)
 d11 = copy.deepcopy(deploy_orig)
 d11["jobs"]["deploy"]["timeout-minutes"] = True
 write_pair("neg_bool_timeout", copy.deepcopy(ci_orig), d11)
+
+# Neg-10: main tidak boleh menjadi sumber deploy (satu jalur produksi: develop)
+d12 = copy.deepcopy(deploy_orig)
+on_key12 = "on" if "on" in d12 else True
+d12[on_key12]["workflow_run"]["branches"] = ["develop", "main"]
+write_pair("neg_main_branch", copy.deepcopy(ci_orig), d12)
 PY
 pass "synthetic positive workflow fixture passes semantic validator"
 
@@ -152,6 +158,7 @@ expect_validator_fail "neg-8 rejects bypass push trigger on deploy.yml" "$TMP_DI
 expect_validator_fail "neg-9a rejects weakened REQUIRE_STACK_SERVICES" "$TMP_DIR/neg_no_strict_svc_ci.yml" "$TMP_DIR/neg_no_strict_svc_deploy.yml"
 expect_validator_fail "neg-9b rejects rollback without --if-activated" "$TMP_DIR/neg_no_if_activated_ci.yml" "$TMP_DIR/neg_no_if_activated_deploy.yml"
 expect_validator_fail "neg-9c rejects boolean timeout-minutes" "$TMP_DIR/neg_bool_timeout_ci.yml" "$TMP_DIR/neg_bool_timeout_deploy.yml"
+expect_validator_fail "neg-10 rejects main as deploy source" "$TMP_DIR/neg_main_branch_ci.yml" "$TMP_DIR/neg_main_branch_deploy.yml"
 
 # 4. Positive + Negative tests for check-test-debt.php (Low-3 hardened gate)
 cat > "$TMP_DIR/manifest_valid.json" <<'JSON'

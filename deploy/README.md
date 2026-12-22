@@ -19,12 +19,13 @@ symlink `current`. Tidak ada downtime, dan rollback cuma satu perintah.
 
 ## Alur satu deploy (Batch 5A + 5B)
 
-1. Push/PR ke `develop` atau `main` memicu workflow **CI** (`.github/workflows/ci.yml`):
+1. Push/PR ke `develop` memicu workflow **CI** (`.github/workflows/ci.yml`):
    backend required tests, PostgreSQL concurrency tests, `deploy/tests/test_deployment_safety.sh`,
-   serta frontend `typecheck`, `lint`, dan `build`.
+   serta frontend `typecheck`, `lint`, dan `build`. PR ke `develop`/`main` juga menjalankan suite backend penuh.
 2. Workflow **Deploy** (`.github/workflows/deploy.yml`) hanya berjalan setelah **CI** lulus pada
    commit SHA yang **identik** (`workflow_run` + job `ci_gate`, serta `concurrency.group: deploy-production`
-   global agar `develop` dan `main` tidak deploy paralel).
+   global agar dua run deploy tidak pernah paralel). Satu-satunya branch sumber deploy produksi adalah `develop`;
+   `main` tidak pernah men-deploy.
 3. Job **Test (Self-Hosted Parity & Debt Gate)** berjalan di `self-hosted` runner memakai DB
    terisolasi per `GITHUB_RUN_ID`, memeriksa gerbang wajib + transisi No-New-Failure Gate
    (`deploy/ci/check-test-debt.php` + `deploy/ci/backend-test-debt-manifest.json`), dan build frontend.
@@ -59,7 +60,7 @@ Yang dilakukan:
 - `shared/api.env` & `shared/web.env` dari `.env.example` → **wajib diedit**
 - kit deploy ke `/home/deploy/deploy`
 - systemd *user unit* `sistlabum-web` + `loginctl enable-linger` (restart tanpa sudo)
-- vhost Apache `sistlabum-web` (proxy ke :3002) dan `sistlabum-api` (PHP-FPM)
+- vhost Apache `sistlabum-web` (proxy ke :3101) dan `sistlabum-api` (PHP-FPM)
 
 Setelah itu:
 

@@ -2,6 +2,7 @@
 
 import React, { useEffect, useState, useRef } from 'react';
 import Link from 'next/link';
+import { usePathname } from 'next/navigation';
 import {
   Activity,
   RefreshCw,
@@ -28,8 +29,14 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/com
 import { Input } from '@/components/ui/input';
 import { cbtApi } from '@/features/cbt/cbt-api';
 import { ExamItem, ExamMonitorResponse, ExamMonitorSessionItem } from '@/types/cbt';
+import { useAuth } from '@/providers/auth-provider';
+import { canManageProctorSessions } from '@/lib/cbt/proctor-access';
 
 export default function LiveCbtMonitorPage() {
+  const pathname = usePathname();
+  const { user } = useAuth();
+  const standalone = pathname === '/pengawas';
+  const canManageSessions = !standalone || canManageProctorSessions(user);
   const [exams, setExams] = useState<ExamItem[]>([]);
   const [selectedExamId, setSelectedExamId] = useState<string>('');
   const [monitorData, setMonitorData] = useState<ExamMonitorResponse | null>(null);
@@ -171,15 +178,17 @@ export default function LiveCbtMonitorPage() {
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
           <div className="flex items-center gap-2 mb-1">
-            <Link href="/admin/cbt" className="text-slate-500 hover:text-slate-800 text-xs flex items-center gap-1">
+            <Link href={standalone ? "/portal" : "/admin/cbt"} className="text-slate-500 hover:text-slate-800 text-xs flex items-center gap-1">
               <ArrowLeft className="h-3 w-3" /> Kembali ke CBT Hub
             </Link>
           </div>
           <h1 className="text-xl font-bold tracking-tight text-slate-900">
-            Live Monitor Lab Ujian CBT 🖥️
+            {standalone ? 'Ruang Pengawas CBT' : 'Live Monitor Lab Ujian CBT 🖥️'}
           </h1>
           <p className="text-xs text-slate-500 mt-0.5">
-            Pengawasan real-time layar komputer siswa di laboratorium: pantau pengerjaan, sisa waktu, dan deteksi anomali perpindahan tab.
+            {standalone
+              ? 'Pantau ruang yang ditugaskan, tangani kendala siswa, dan periksa peringatan ujian dari satu layar.'
+              : 'Pengawasan real-time layar komputer siswa di laboratorium: pantau pengerjaan, sisa waktu, dan deteksi anomali perpindahan tab.'}
           </p>
         </div>
 
@@ -434,7 +443,7 @@ export default function LiveCbtMonitorPage() {
                   <div className="pt-3 mt-3 border-t border-slate-100 flex items-center justify-between gap-1">
                     {!session.session_id ? (
                       <span className="text-[10px] text-slate-400 italic">Menunggu siswa memulai sesi</span>
-                    ) : isBlocked ? (
+                    ) : isBlocked && canManageSessions ? (
                       <Button
                         size="sm"
                         onClick={() => {
@@ -445,7 +454,7 @@ export default function LiveCbtMonitorPage() {
                       >
                         <Unlock className="h-3 w-3" /> Buka Kunci
                       </Button>
-                    ) : (
+                    ) : canManageSessions ? (
                       <>
                         <Button
                           size="sm"
@@ -484,6 +493,8 @@ export default function LiveCbtMonitorPage() {
                           Reset
                         </Button>
                       </>
+                    ) : (
+                      <span className="text-[10px] text-slate-400 italic">Mode pantau saja</span>
                     )}
                   </div>
                 </div>

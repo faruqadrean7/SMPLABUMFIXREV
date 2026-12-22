@@ -41,10 +41,10 @@ x-api-environment: &api-environment
 
 services:
   # ============================================================================
-  # PostgreSQL Database (v16)
+  # PostgreSQL Database (v17)
   # ============================================================================
   postgres:
-    image: postgres:16-alpine
+    image: postgres:17-alpine
     container_name: sistlabum-postgres
     restart: unless-stopped
     environment:

@@ -4,7 +4,7 @@ on:
   workflow_run:
     workflows: ["CI"]
     types: [completed]
-    branches: [develop, main]
+    branches: [develop]
   workflow_dispatch:
     inputs:
       expected_sha:
@@ -15,7 +15,7 @@ on:
 permissions:
   contents: read
 
-# Kunci global per environment production agar develop dan main tidak pernah deploy paralel.
+# Kunci global per environment production agar dua run deploy tidak pernah paralel.
 concurrency:
   group: deploy-production
   cancel-in-progress: false
@@ -40,9 +40,9 @@ jobs:
       (github.event_name == 'workflow_run'
        && github.event.workflow_run.event == 'push'
        && github.event.workflow_run.conclusion == 'success'
-       && (github.event.workflow_run.head_branch == 'develop' || github.event.workflow_run.head_branch == 'main'))
+       && github.event.workflow_run.head_branch == 'develop')
       || (github.event_name == 'workflow_dispatch'
-          && (github.ref == 'refs/heads/develop' || github.ref == 'refs/heads/main'))
+          && github.ref == 'refs/heads/develop')
     outputs:
       target_sha: ${{ steps.verify.outputs.target_sha }}
       target_branch: ${{ steps.verify.outputs.target_branch }}
@@ -95,7 +95,7 @@ jobs:
                   sys.exit(f"Invalid workflow_run head_sha: {target_sha}")
               if os.environ["WF_EVENT"] != "push" or os.environ["WF_CONCLUSION"] != "success":
                   sys.exit("workflow_run event must be push with conclusion=success")
-              if target_branch not in {"develop", "main"}:
+              if target_branch != "develop":
                   sys.exit(f"Disallowed target branch: {target_branch}")
               run_id = os.environ["WF_RUN_ID"]
               if not re.fullmatch(r"[0-9]+", run_id):
@@ -109,7 +109,7 @@ jobs:
                   sys.exit("CI run verification mismatch on workflow path, head_sha, or conclusion")
           elif event_name == "workflow_dispatch":
               target_branch = os.environ["DISPATCH_REF"].removeprefix("refs/heads/")
-              if target_branch not in {"develop", "main"}:
+              if target_branch != "develop":
                   sys.exit(f"Disallowed dispatch branch: {target_branch}")
               target_sha = os.environ["DISPATCH_SHA"]
               input_sha = os.environ.get("INPUT_SHA", "").strip()
@@ -316,7 +316,7 @@ jobs:
   deploy:
     name: Deploy
     needs: [ci_gate, test]
-    if: needs.ci_gate.outputs.target_branch == 'develop' || needs.ci_gate.outputs.target_branch == 'main'
+    if: needs.ci_gate.outputs.target_branch == 'develop'
     runs-on: self-hosted
     timeout-minutes: 15
     permissions:

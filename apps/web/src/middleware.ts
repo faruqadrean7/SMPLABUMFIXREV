@@ -14,7 +14,7 @@ export async function middleware(request: NextRequest) {
   // Rewrite internal harus lewat HTTP lokal: di belakang Cloudflare/tunnel,
   // request.url ber-skema https padahal server ini melayani HTTP biasa (EPROTO).
   const internalOrigin =
-    process.env.INTERNAL_ORIGIN || `http://127.0.0.1:${process.env.PORT || '3100'}`;
+    process.env.INTERNAL_ORIGIN || `http://127.0.0.1:${process.env.PORT || '3101'}`;
 
   // 1. Pintu Masuk Rahasia Admin: Rewrite URL yang dikonfigurasi ke gateway internal
   if (configuredAdminPath && pathname === configuredAdminPath) {

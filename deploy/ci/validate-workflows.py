@@ -99,6 +99,7 @@ def validate_ci(ci: dict[str, Any]) -> None:
         "Batch4SecurityHardeningTest.php",
         "Batch3SecurityHardeningTest.php",
         "Batch2MultiSchoolIsolationTest.php",
+        "check-test-debt.php",
         "deploy/tests/test_deployment_safety.sh",
         "deploy/tests/test_workflow_governance.sh",
     ):
@@ -124,8 +125,8 @@ def validate_deploy(deploy: dict[str, Any]) -> None:
     if wf_run.get("types") != ["completed"]:
         fail(f"deploy.yml: workflow_run.types must be ['completed'], got {wf_run.get('types')!r}")
     branches = wf_run.get("branches")
-    if not isinstance(branches, list) or not set(branches).issubset({"develop", "main"}) or not branches:
-        fail(f"deploy.yml: workflow_run.branches restricted to develop/main only, got {branches!r}")
+    if not isinstance(branches, list) or branches != ["develop"]:
+        fail(f"deploy.yml: workflow_run.branches must be exactly ['develop'] (satu jalur produksi), got {branches!r}")
 
     conc = deploy.get("concurrency")
     if not isinstance(conc, dict):
@@ -143,7 +144,9 @@ def validate_deploy(deploy: dict[str, Any]) -> None:
     gate_job = jobs["ci_gate"]
     gate_if = str(gate_job.get("if", ""))
     if "conclusion == 'success'" not in gate_if or "event == 'push'" not in gate_if or "refs/heads/develop" not in gate_if:
-        fail("deploy.yml: ci_gate job `if` must verify workflow_run event=='push', conclusion=='success', and develop/main branches")
+        fail("deploy.yml: ci_gate job `if` must verify workflow_run event=='push', conclusion=='success', and the develop branch")
+    if "main" in gate_if:
+        fail("deploy.yml: ci_gate job `if` must not accept main as a deploy source")
     gate_script = "\n".join(str(s.get("run", "")) for s in gate_job["steps"])
     for needle in (
         "r\"[0-9a-f]{40}\"",

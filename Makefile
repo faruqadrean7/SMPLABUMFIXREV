@@ -49,8 +49,8 @@ cache:
 
 test:
 	cd $(API) && php artisan config:clear
-	cd $(API) && DB_CONNECTION=pgsql DB_HOST=127.0.0.1 DB_PORT=5433 \
-	  DB_DATABASE=sistlabum_testing DB_USERNAME=postgres DB_PASSWORD= \
+	cd $(API) && DB_CONNECTION=pgsql DB_HOST=127.0.0.1 DB_PORT=5432 \
+	  DB_DATABASE=sistlabum_testing DB_USERNAME=postgres DB_PASSWORD=postgres \
 	  vendor/bin/phpunit --colors=never
 
 deploy-check:
