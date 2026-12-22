@@ -116,9 +116,7 @@ export default function StudentCBTListPage() {
   const selectedExam = allExams.find(ex => ex.id === selectedExamId) || null;
 
   const handleStartExam = (examId: string) => {
-    setSelectedExamId(examId);
-    setTokenInput('');
-    setTokenError(null);
+    router.push(`/portal/siswa/cbt/masuk?exam=${encodeURIComponent(examId)}`);
   };
 
   const handleVerifyTokenAndProceed = async (e: React.FormEvent) => {
@@ -140,6 +138,7 @@ export default function StudentCBTListPage() {
       const deviceFingerprint = cbtSessionLock.getDeviceFingerprint();
       const res = await cbtApi.startStudentSession(exam.id, {
         token: trimmedToken,
+        student_number: studentDash?.nis || undefined,
         device_fingerprint: deviceFingerprint,
       });
 

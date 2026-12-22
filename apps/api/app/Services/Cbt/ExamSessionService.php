@@ -55,6 +55,12 @@ class ExamSessionService
             throw new HttpException(403, 'Anda tidak terdaftar sebagai peserta pada ujian ini.');
         }
 
+        $studentNumberInput = trim((string) ($data['student_number'] ?? ''));
+        $studentNumber = trim((string) ($student->nis ?? ''));
+        if ($studentNumberInput !== '' && ($studentNumber === '' || ! hash_equals($studentNumber, $studentNumberInput))) {
+            throw new HttpException(403, 'Nomor peserta ujian tidak cocok dengan akun siswa ini.');
+        }
+
         // Verifikasi token ruang ujian
         $tokenInput = trim(strtoupper($data['token'] ?? ''));
         $examRoom = null;

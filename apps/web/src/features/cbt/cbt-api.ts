@@ -374,7 +374,7 @@ export const cbtApi = {
   // =========================================================================
   startStudentSession: async (
     id: string,
-    payload: { token: string; device_fingerprint?: string }
+    payload: { token: string; student_number?: string; device_fingerprint?: string }
   ): Promise<ApiResponse<StudentSessionData>> => {
     const res = await apiClient.post<ApiResponse<StudentSessionData>>(`/exams/${id}/start-session`, payload);
     return res.data;

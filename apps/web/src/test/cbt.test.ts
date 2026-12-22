@@ -290,6 +290,26 @@ describe('ADM-CBT-01 to ADM-CBT-08 & SIS-CBT-01: Asesmen Ujian Komputer (CBT)', 
       expect(res.data.session_id).toBe('sess-1');
     });
 
+    it('starts student exam session with participant number and proctor token', async () => {
+      vi.spyOn(apiClient, 'post').mockResolvedValueOnce({
+        data: {
+          data: {
+            session_id: 'sess-numbered-1',
+            exam: { id: 'exam-1', title: 'UH Matematika' },
+          },
+        },
+      } as any);
+
+      await cbtApi.startStudentSession('exam-1', {
+        student_number: '2026001',
+        token: 'LAB2026',
+      });
+      expect(apiClient.post).toHaveBeenCalledWith('/exams/exam-1/start-session', {
+        student_number: '2026001',
+        token: 'LAB2026',
+      });
+    });
+
     it('autosaves student answer per question', async () => {
       const answerPayload = {
         question_id: 'q-1',

@@ -15,6 +15,7 @@ class StartExamSessionRequest extends FormRequest
     {
         return [
             'token' => ['required', 'string', 'max:20'],
+            'student_number' => ['nullable', 'string', 'max:40'],
             'device_fingerprint' => ['nullable', 'string', 'max:100'],
             'session_lock_token' => ['nullable', 'string', 'max:64'],
         ];
@@ -26,6 +27,8 @@ class StartExamSessionRequest extends FormRequest
             'token.required' => 'Token ruang ujian wajib diisi untuk memulai ujian.',
             'token.string' => 'Format token ruang ujian tidak valid.',
             'token.max' => 'Panjang token maksimal 20 karakter.',
+            'student_number.string' => 'Format nomor peserta ujian tidak valid.',
+            'student_number.max' => 'Nomor peserta ujian terlalu panjang.',
         ];
     }
 }
