@@ -43,7 +43,10 @@ class PPDBEnrollmentService
             if (! $currentUser->hasPermission('ppdb.applicant.verify')) {
                 throw new HttpException(403, 'Anda tidak memiliki hak akses untuk mengonfirmasi daftar ulang pendaftaran ini');
             }
-            if (! $currentUser->hasRole('super_admin') && ! empty($currentUser->school_id) && ! empty($applicant->wave?->school_id) && (string) $applicant->wave->school_id !== (string) $currentUser->school_id) {
+            if (! $currentUser->hasRole('super_admin') && ! empty($applicant->wave?->school_id) && (
+                empty($currentUser->school_id)
+                || (string) $applicant->wave->school_id !== (string) $currentUser->school_id
+            )) {
                 throw new HttpException(403, 'Akses ditolak: Pendaftar berada di luar sekolah penugasan Anda.');
             }
         }
@@ -146,7 +149,10 @@ class PPDBEnrollmentService
                 ->findOrFail($applicantId);
 
             // P1-25: Isolasi school_id pada enrollment oleh staf/panitia non-super_admin
-            if ($currentUser && ! $currentUser->hasRole('super_admin') && ! empty($currentUser->school_id) && ! empty($applicant->wave?->school_id) && (string) $applicant->wave->school_id !== (string) $currentUser->school_id) {
+            if ($currentUser && ! $currentUser->hasRole('super_admin') && ! empty($applicant->wave?->school_id) && (
+                empty($currentUser->school_id)
+                || (string) $applicant->wave->school_id !== (string) $currentUser->school_id
+            )) {
                 throw new HttpException(403, 'Akses ditolak: Pendaftar berada di luar sekolah penugasan Anda.');
             }
 
@@ -161,6 +167,8 @@ class PPDBEnrollmentService
                         'applicant' => $applicant->fresh(['statusHistory', 'reRegistration']),
                     ];
                 }
+
+                throw new HttpException(409, 'Data pendaftar sudah berstatus terdaftar tetapi data siswa tidak ditemukan. Periksa integritas data sebelum mengulangi aktivasi.');
             }
 
             // 2. Acceptance Verification (mendukung alur lama 'selected' dan alur baru 4 tahap 'accepted_final' / 're_registration_submitted')
@@ -215,10 +223,13 @@ class PPDBEnrollmentService
             }
 
             $nisn = $data['nisn'] ?? ($applicant->step_data['personal']['nisn'] ?? ($applicant->step_data['nisn'] ?? $applicant->nisn));
-            if (! $nisn || Student::where('nisn', $nisn)->exists()) {
+            if ($nisn && Student::withTrashed()->where('nisn', $nisn)->exists()) {
+                throw new HttpException(422, 'NISN sudah digunakan oleh data siswa lain. Aktivasi dihentikan agar NISN yang diisi tidak diganti otomatis.');
+            }
+            if (! $nisn) {
                 $seqNisn = random_int(10000000, 99999999);
                 $nisn = '00'.$seqNisn;
-                while (Student::where('nisn', $nisn)->exists()) {
+                while (Student::withTrashed()->where('nisn', $nisn)->exists()) {
                     $seqNisn = random_int(10000000, 99999999);
                     $nisn = '00'.$seqNisn;
                 }
@@ -669,12 +680,15 @@ class PPDBEnrollmentService
                 'actor_id' => $currentUser->id,
             ]);
 
-            // I2. Non-blocking cross-module lifecycle sync (UKS & Perpustakaan) tanpa mengubah kolom students
+            // I2. Cross-module lifecycle sync (UKS & Perpustakaan). Enrollment harus
+            // rollback bila integrasi internal gagal, agar admin tidak melihat siswa aktif
+            // yang belum memiliki data modul wajib.
             try {
                 app(StudentLifecycleSyncService::class)
                     ->syncAfterStudentEnrolled($student, $currentUser);
             } catch (\Throwable $e) {
                 report($e);
+                throw new HttpException(503, 'Integrasi data siswa ke modul sekolah gagal. Aktivasi dibatalkan dan dapat diulangi setelah layanan siap.');
             }
 
             // J. Dispatch Hybrid WhatsApp Notifications for Official Student & Primary Parent Accounts
@@ -757,7 +771,10 @@ class PPDBEnrollmentService
                 ->lockForUpdate()
                 ->findOrFail($applicantId);
 
-            if ($currentUser && ! $currentUser->hasRole('super_admin') && ! empty($currentUser->school_id) && ! empty($applicant->wave?->school_id) && (string) $applicant->wave->school_id !== (string) $currentUser->school_id) {
+            if ($currentUser && ! $currentUser->hasRole('super_admin') && ! empty($applicant->wave?->school_id) && (
+                empty($currentUser->school_id)
+                || (string) $applicant->wave->school_id !== (string) $currentUser->school_id
+            )) {
                 throw new HttpException(403, 'Akses ditolak: Pendaftar berada di luar sekolah penugasan Anda.');
             }
 

@@ -974,14 +974,16 @@ class PPDBInitialFlowService
             $existingOrigin = is_array($stepData['origin_school'] ?? null) ? $stepData['origin_school'] : [];
             $existingGrades = is_array($stepData['grades'] ?? null) ? $stepData['grades'] : [];
 
+            // Daftar ulang dapat dikirim bertahap dari koneksi/perangkat berbeda.
+            // Nilai kosong dari request baru tidak boleh menghapus nilai yang sudah tersimpan.
             $personal = isset($data['personal']) && is_array($data['personal'])
-                ? array_replace($existingPersonal, $data['personal'])
+                ? $this->mergeNonDestructive($existingPersonal, $data['personal'])
                 : $existingPersonal;
             $originSchool = isset($data['origin_school']) && is_array($data['origin_school'])
-                ? array_replace($existingOrigin, $data['origin_school'])
+                ? $this->mergeNonDestructive($existingOrigin, $data['origin_school'])
                 : $existingOrigin;
             $grades = isset($data['grades']) && is_array($data['grades'])
-                ? array_replace($existingGrades, $data['grades'])
+                ? $this->mergeNonDestructive($existingGrades, $data['grades'])
                 : $existingGrades;
 
             // P0-22: Jangan simpan NIK plaintext ke JSONB step_data (NIK tersimpan di nik_enc).
@@ -1015,46 +1017,88 @@ class PPDBInitialFlowService
                 $applicantUpdates['origin_school'] = trim((string) $originSchool['school_name']);
             }
 
-            // Simpan data orang tua lengkap (Ayah, Ibu, Wali) ke applicant_parents
+            // Simpan data orang tua lengkap (Ayah, Ibu, Wali) tanpa menghapus baris
+            // yang tidak ikut terkirim pada penyimpanan parsial.
             if (! empty($data['parents']) && is_array($data['parents'])) {
-                $stepData['parents'] = array_map(function ($row) {
-                    if (is_array($row)) {
-                        unset($row['nik']);
-                    }
-
-                    return $row;
-                }, $data['parents']);
+                $existingParentSnapshots = is_array($stepData['parents'] ?? null) ? $stepData['parents'] : [];
+                if ($existingParentSnapshots === []) {
+                    $existingParentSnapshots = $applicant->parents->map(static fn (ApplicantParent $parent): array => [
+                        'parent_type' => $parent->parent_type,
+                        'name' => $parent->name,
+                        'gender' => $parent->gender,
+                        'birth_place' => $parent->birth_place,
+                        'birth_date' => $parent->birth_date?->toDateString(),
+                        'education' => $parent->education,
+                        'occupation' => $parent->occupation,
+                        'income_range' => $parent->income_range,
+                        'phone' => $parent->phone,
+                        'whatsapp_number' => $parent->whatsapp_number,
+                        'email' => $parent->email,
+                        'address' => $parent->address,
+                        'work_address' => $parent->work_address,
+                        'is_alive' => $parent->is_alive,
+                        'is_primary_contact' => $parent->is_primary_contact,
+                    ])->values()->all();
+                }
+                $mergedParentSnapshots = $existingParentSnapshots;
                 $applicantUpdates['step_data'] = $stepData;
-
-                ApplicantParent::where('applicant_id', $applicant->id)->delete();
                 $hasPrimary = collect($data['parents'])->contains(fn ($p) => ! empty($p['is_primary_contact']));
 
-                foreach ($data['parents'] as $idx => $parentData) {
-                    if (empty($parentData['name'])) {
+                foreach ($data['parents'] as $parentIndex => $parentData) {
+                    if (! is_array($parentData) || empty($parentData['name'])) {
                         continue;
                     }
-                    ApplicantParent::create([
-                        'applicant_id' => $applicant->id,
-                        'parent_type' => in_array($parentData['parent_type'] ?? '', ['ayah', 'ibu', 'wali'], true)
-                            ? $parentData['parent_type']
-                            : 'wali',
-                        'name' => trim((string) $parentData['name']),
-                        'nik_enc' => ! empty($parentData['nik']) ? (string) $parentData['nik'] : null,
-                        'gender' => $parentData['gender'] ?? (($parentData['parent_type'] ?? '') === 'ibu' ? 'P' : 'L'),
-                        'birth_place' => $parentData['birth_place'] ?? null,
-                        'birth_date' => $parentData['birth_date'] ?? null,
-                        'education' => $parentData['education'] ?? null,
-                        'occupation' => $parentData['occupation'] ?? null,
-                        'income_range' => $parentData['income_range'] ?? null,
-                        'phone' => $parentData['phone'] ?? ($parentData['whatsapp_number'] ?? null),
-                        'whatsapp_number' => $parentData['whatsapp_number'] ?? ($parentData['phone'] ?? null),
-                        'email' => $parentData['email'] ?? null,
-                        'address' => $parentData['address'] ?? ($personal['address'] ?? null),
-                        'work_address' => $parentData['work_address'] ?? null,
-                        'is_alive' => array_key_exists('is_alive', $parentData) ? (bool) $parentData['is_alive'] : true,
-                        'is_primary_contact' => $hasPrimary ? (bool) ($parentData['is_primary_contact'] ?? false) : ($idx === 0),
-                    ]);
+
+                    $parentType = in_array($parentData['parent_type'] ?? '', ['ayah', 'ibu', 'wali'], true)
+                        ? $parentData['parent_type']
+                        : 'wali';
+                    $snapshotIndex = collect($mergedParentSnapshots)->search(
+                        fn ($row) => is_array($row) && ($row['parent_type'] ?? null) === $parentType
+                    );
+                    $oldSnapshot = $snapshotIndex !== false && is_array($mergedParentSnapshots[$snapshotIndex] ?? null)
+                        ? $mergedParentSnapshots[$snapshotIndex]
+                        : [];
+                    $mergedSnapshot = $this->mergeNonDestructive($oldSnapshot, $parentData);
+                    unset($mergedSnapshot['nik']);
+                    $mergedSnapshot['parent_type'] = $parentType;
+                    if ($snapshotIndex === false) {
+                        $mergedParentSnapshots[] = $mergedSnapshot;
+                    } else {
+                        $mergedParentSnapshots[$snapshotIndex] = $mergedSnapshot;
+                    }
+
+                    $parent = ApplicantParent::where('applicant_id', $applicant->id)
+                        ->where('parent_type', $parentType)
+                        ->first();
+                    $parentAttributes = [
+                        'parent_type' => $parentType,
+                        'name' => trim((string) ($parentData['name'] ?? $parent?->name)),
+                    ];
+                    foreach ([
+                        'gender', 'birth_place', 'birth_date', 'education', 'occupation', 'income_range',
+                        'phone', 'whatsapp_number', 'email', 'address', 'work_address', 'is_alive',
+                    ] as $column) {
+                        if (array_key_exists($column, $parentData) && ($parentData[$column] !== null && $parentData[$column] !== '')) {
+                            $parentAttributes[$column] = $parentData[$column];
+                        }
+                    }
+                    if (! empty($parentData['nik'])) {
+                        $parentAttributes['nik_enc'] = (string) $parentData['nik'];
+                    }
+                    $parentAttributes['is_primary_contact'] = $hasPrimary
+                        ? (bool) ($parentData['is_primary_contact'] ?? false)
+                        : ($parent?->is_primary_contact ?? ($parent === null && $parentIndex === 0));
+
+                    if ($parent) {
+                        $parent->update($parentAttributes);
+                    } else {
+                        ApplicantParent::create(array_merge(['applicant_id' => $applicant->id], $parentAttributes));
+                    }
                 }
+
+                $stepData['parents'] = array_values($mergedParentSnapshots);
+                $applicantUpdates['step_data'] = $stepData;
+
             }
 
             $reRegPayload = [
@@ -1598,6 +1642,27 @@ class PPDBInitialFlowService
         if (! empty($entitySchoolId) && (empty($actor->school_id) || (string) $entitySchoolId !== (string) $actor->school_id)) {
             throw new HttpException(403, 'Akses ditolak: Pendaftar berada di luar sekolah penugasan Anda.');
         }
+    }
+
+    /**
+     * Merge a partial form without allowing null/blank fields to erase data already saved.
+     * Boolean false and numeric zero are valid values and are therefore retained.
+     */
+    protected function mergeNonDestructive(array $existing, array $incoming): array
+    {
+        foreach ($incoming as $key => $value) {
+            if (is_array($value)) {
+                $existingValue = is_array($existing[$key] ?? null) ? $existing[$key] : [];
+                $existing[$key] = $this->mergeNonDestructive($existingValue, $value);
+                continue;
+            }
+
+            if ($value !== null && $value !== '') {
+                $existing[$key] = $value;
+            }
+        }
+
+        return $existing;
     }
 
     protected function logAudit(
