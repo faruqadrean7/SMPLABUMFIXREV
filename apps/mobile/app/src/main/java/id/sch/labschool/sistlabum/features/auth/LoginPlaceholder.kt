@@ -34,22 +34,22 @@ fun LoginScreenPlaceholder(
             fontWeight = FontWeight.Bold
         )
         Text(
-            text = "Portal Sekolah Satu Pintu (Android)",
+            text = "Portal Siswa & Orang Tua",
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
         Spacer(modifier = Modifier.height(40.dp))
         Text(
-            text = "Placeholder Screen: MOB-UMM-01 (Login)",
+            text = "Masuk untuk mengakses layanan sekolah. Ujian CBT tetap dibuka melalui ruang ujian khusus, bukan aplikasi mobile.",
             style = MaterialTheme.typography.bodyLarge
         )
         Spacer(modifier = Modifier.height(24.dp))
         Button(onClick = { onLoginSuccess("student") }) {
-            Text("Simulasi Masuk sebagai Siswa")
+            Text("Masuk sebagai Siswa")
         }
         Spacer(modifier = Modifier.height(8.dp))
         Button(onClick = { onLoginSuccess("guardian") }) {
-            Text("Simulasi Masuk sebagai Orang Tua")
+            Text("Masuk sebagai Orang Tua")
         }
         Spacer(modifier = Modifier.height(8.dp))
         Button(onClick = { onLoginSuccess("teacher") }) {
