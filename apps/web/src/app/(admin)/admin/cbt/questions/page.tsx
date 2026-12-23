@@ -685,7 +685,7 @@ export default function QuestionBanksPage() {
                   required
                 />
               </div>
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <label className="text-xs font-semibold text-slate-700">Kode Paket *</label>
                   <Input
@@ -967,7 +967,7 @@ export default function QuestionBanksPage() {
             </div>
 
             <form onSubmit={handleSaveQuestion} className="space-y-4">
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <label className="text-xs font-semibold text-slate-700">Format Model Soal *</label>
                   <select
@@ -1176,7 +1176,7 @@ export default function QuestionBanksPage() {
 
                 {/* Benar / Salah Options */}
                 {questionForm.question_type === 'bs' && (
-                  <div className="grid grid-cols-2 gap-3">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     {questionForm.options.map((opt, i) => (
                       <label
                         key={i}

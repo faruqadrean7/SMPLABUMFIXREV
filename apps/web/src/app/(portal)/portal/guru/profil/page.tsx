@@ -20,7 +20,7 @@ import {
   useTeacherSessions,
 } from '@/features/portal/guru/teacher-lms-portal-api';
 import { useRevokeAuthSession } from '@/features/student-portal/student-portal-api';
-import { apiClient } from '@/lib/api-client';
+import { apiClient } from '@/lib/api/api-client';
 
 type ProfileTab = 'pribadi' | 'mengajar' | 'kepegawaian' | 'kinerja' | 'keamanan';
 

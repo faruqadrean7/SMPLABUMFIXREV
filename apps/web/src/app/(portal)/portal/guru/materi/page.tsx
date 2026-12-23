@@ -16,7 +16,7 @@ import {
   Video,
   CheckCircle2,
 } from 'lucide-react';
-import { lmsApi } from '@/lib/api-client';
+import { lmsApi } from '@/lib/lms-api';
 import { MaterialCategory } from '@/types/lms';
 import { useTeacherClasses, useTeacherSubjects } from '@/lib/use-teacher-data';
 import {

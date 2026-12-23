@@ -42,6 +42,43 @@ Route::get('/health', function () {
     ]);
 });
 
+Route::get('/health/cbt', function () {
+    $checks = [
+        'database' => 'ok',
+        'redis' => 'ok',
+    ];
+
+    try {
+        DB::connection()->getPdo();
+    } catch (Throwable $e) {
+        report($e);
+        $checks['database'] = 'unreachable';
+    }
+
+    try {
+        Redis::connection(config('cache.stores.redis.connection', 'cache'))->ping();
+    } catch (Throwable $e) {
+        report($e);
+        $checks['redis'] = 'unreachable';
+    }
+
+    $ready = ! in_array('unreachable', $checks, true)
+        && config('cache.default') === 'redis'
+        && config('session.driver') === 'redis'
+        && config('queue.default') === 'redis';
+
+    return response()->json([
+        'status' => $ready ? 'ready' : 'not_ready',
+        'services' => $checks,
+        'runtime' => [
+            'cache' => config('cache.default'),
+            'session' => config('session.driver'),
+            'queue' => config('queue.default'),
+        ],
+        'timestamp' => now()->toIso8601String(),
+    ], $ready ? 200 : 503);
+});
+
 // BE-GRD-03 & P1-25: Verifikasi Dokumen & Bukti PPDB Publik via Token QR
 Route::get('/public/verify/{token}', [PublicVerificationController::class, 'verify'])->middleware('throttle:30,1');
 

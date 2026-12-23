@@ -4,7 +4,7 @@ import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import * as StudentDataHooks from '@/lib/use-student-data';
 import StudentTugasPage from '@/app/(portal)/portal/siswa/tugas/page';
 import { lmsApi } from '@/lib/lms-api';
-import { apiClient } from '@/lib/api-client';
+import { apiClient } from '@/lib/api/api-client';
 
 vi.mock('@/components/ui/toast', () => ({
   toast: { info: vi.fn(), success: vi.fn(), error: vi.fn() },

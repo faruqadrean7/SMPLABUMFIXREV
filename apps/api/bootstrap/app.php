@@ -1,6 +1,8 @@
 <?php
 
 use App\Http\Middleware\BypassThrottle;
+use App\Http\Middleware\CbtThrottle;
+use App\Http\Middleware\DeprecatedRoute;
 use App\Http\Middleware\RequirePermission;
 use App\Http\Middleware\SecurityHeadersMiddleware;
 use Illuminate\Auth\Access\AuthorizationException;
@@ -39,6 +41,8 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->redirectGuestsTo(fn () => null);
         $aliases = [
             'permission' => RequirePermission::class,
+            'cbt.throttle' => CbtThrottle::class,
+            'deprecated.route' => DeprecatedRoute::class,
         ];
         if (
             env('APP_ENV') === 'testing'

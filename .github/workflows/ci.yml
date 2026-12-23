@@ -73,6 +73,9 @@ jobs:
         working-directory: apps/api
         run: composer audit --no-dev
 
+      - name: Backend — migration timestamp collision guard
+        run: php deploy/ci/check-migration-collisions.php apps/api/database/migrations
+
       - name: Backend — siapkan env
         working-directory: apps/api
         run: |
@@ -247,6 +250,9 @@ jobs:
         run: |
           npm run typecheck
           npm run lint
+
+      - name: Frontend — canonical API client import guard
+        run: bash deploy/ci/check-frontend-api-imports.sh
 
       - name: Frontend — unit tests
         working-directory: apps/web

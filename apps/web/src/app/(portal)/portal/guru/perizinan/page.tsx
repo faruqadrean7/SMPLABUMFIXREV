@@ -24,7 +24,7 @@ import {
   ChevronRight
 } from 'lucide-react';
 import { toast } from 'sonner';
-import { lmsApi } from '@/lib/api-client';
+import { lmsApi } from '@/lib/lms-api';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 
 interface LeaveRequestItem {

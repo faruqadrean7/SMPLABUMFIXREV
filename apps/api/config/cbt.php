@@ -1,6 +1,23 @@
 <?php
 
 return [
+    'question_cache_ttl' => (int) env('CBT_QUESTION_CACHE_TTL', 600),
+    /*
+    |--------------------------------------------------------------------------
+    | Standalone CBT frontend
+    |--------------------------------------------------------------------------
+    |
+    | Optional origin/domain for the standalone CBT web. It remains empty by
+    | default so a deployment cannot accidentally trust an unapproved origin.
+    |
+    */
+    'frontend_url' => trim((string) env('CBT_FRONTEND_URL', '')),
+
+    'stateful_domains' => array_values(array_unique(array_filter(array_map(
+        static fn (string $domain): string => trim($domain),
+        explode(',', (string) env('CBT_STATEFUL_DOMAINS', ''))
+    )))),
+
     /*
     |--------------------------------------------------------------------------
     | CBT Exam Timing & Grace Period Configurations

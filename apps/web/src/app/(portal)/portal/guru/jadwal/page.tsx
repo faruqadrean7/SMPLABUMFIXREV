@@ -16,7 +16,7 @@ import {
   X,
 } from 'lucide-react';
 import { useTeacherSchedules } from '@/lib/use-teacher-data';
-import { apiClient } from '@/lib/api-client';
+import { apiClient } from '@/lib/api/api-client';
 import { toast } from 'sonner';
 
 interface ScheduleSlot {

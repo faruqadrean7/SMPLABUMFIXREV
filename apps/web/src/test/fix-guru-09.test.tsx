@@ -3,7 +3,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import DirektoriSiswaPage from '@/app/(portal)/portal/guru/siswa/page';
-import { lmsApi } from '@/lib/api-client';
+import { lmsApi } from '@/lib/lms-api';
 import { toast } from 'sonner';
 
 vi.mock('sonner', () => ({

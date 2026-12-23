@@ -16,7 +16,8 @@
     "test:e2e:report": "cd apps/web && npx playwright show-report"
   },
   "workspaces": [
-    "apps/web"
+    "apps/web",
+    "apps/cbt"
   ],
   "engines": {
     "node": ">=20"

@@ -8,7 +8,7 @@ import {
   useStudentDocuments,
 } from '@/features/student-portal/student-portal-api';
 import { academicApi } from '@/features/academic/academic-api';
-import { apiClient } from '@/lib/api-client';
+import { apiClient } from '@/lib/api/api-client';
 import { StudentLoading, StudentError, StudentEmpty } from '@/features/portal/mascot/student-states';
 import { toast } from '@/components/ui/toast';
 

@@ -316,7 +316,7 @@ export default function StudentCBTListPage() {
   }
 
   return (
-    <div className="flex flex-col gap-3.5 max-w-full xl:h-[calc(100vh-112px)] xl:overflow-hidden text-slate-900 font-sans">
+    <div className="flex flex-col gap-3.5 max-w-full text-slate-900 font-sans">
       {/* ─── 1. INTEGRATED CBT HERO BANNER (DATA-DRIVEN) ─── */}
       <div className="bg-white border border-slate-200/90 rounded-xl p-3 px-4 shadow-xs shrink-0">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">

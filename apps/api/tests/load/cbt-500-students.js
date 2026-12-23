@@ -61,7 +61,8 @@ export default function () {
   const iteration = __ITER;
   
   // 1. Autentikasi Siswa Sintetis (Berdasarkan pool 500 akun siswa unik 1:1)
-  const studentIndex = ((vuId - 1) % 500) + 1;
+  const studentPoolSize = Number(__ENV.CBT_STUDENT_POOL_SIZE || 500);
+  const studentIndex = ((vuId - 1) % studentPoolSize) + 1;
   const studentEmail = `student${studentIndex}@labschool.sch.id`;
   const loginPayload = JSON.stringify({
     identifier: studentEmail,

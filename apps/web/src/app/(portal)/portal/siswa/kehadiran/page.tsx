@@ -3,7 +3,7 @@
 import React, { useState } from 'react';
 import { CalendarDays, Plus, X } from 'lucide-react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { apiClient } from '@/lib/api-client';
+import { apiClient } from '@/lib/api/api-client';
 import { useStudentDashboard } from '@/lib/use-student-data';
 import { useStudentAttendance } from '@/features/student-portal/student-portal-api';
 import { StudentLoading, StudentError, StudentEmpty } from '@/features/portal/mascot/student-states';

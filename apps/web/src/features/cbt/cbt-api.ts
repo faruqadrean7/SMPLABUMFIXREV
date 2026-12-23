@@ -278,6 +278,11 @@ export const cbtApi = {
     return res.data;
   },
 
+  getExamAnomalies: async (id: string, type?: string): Promise<ApiResponse<any[]>> => {
+    const res = await apiClient.get<ApiResponse<any[]>>(`/exams/${id}/anomalies`, { params: type ? { type } : undefined });
+    return res.data;
+  },
+
   manageSession: async (
     sessionId: string,
     action: 'unlock' | 'force_submit' | 'extra_time' | 'reset',

@@ -18,6 +18,7 @@ class CbtSyncLog extends Model
         'school_id',
         'exam_id',
         'node_id',
+        'sync_batch_id',
         'sync_type',
         'package_hash',
         'records_count',

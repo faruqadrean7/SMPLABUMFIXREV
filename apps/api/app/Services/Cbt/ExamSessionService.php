@@ -20,6 +20,7 @@ use Carbon\Carbon;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Str;
 use Symfony\Component\HttpKernel\Exception\HttpException;
 
@@ -276,17 +277,24 @@ class ExamSessionService
         $packageCode = $participant?->package_code;
 
         // Ambil butir soal ujian
-        $examQuestionsQuery = ExamQuestion::with(['question.options'])
-            ->where('exam_id', $exam->id);
+        $questionCacheKey = 'cbt:exam-questions:'.$exam->id.':'.($packageCode ?: 'default');
+        $examQuestions = Cache::remember(
+            $questionCacheKey,
+            now()->addSeconds((int) config('cbt.question_cache_ttl', 600)),
+            function () use ($exam, $packageCode) {
+                $examQuestionsQuery = ExamQuestion::with(['question.options'])
+                    ->where('exam_id', $exam->id);
 
-        if ($packageCode) {
-            $examQuestionsQuery->where(function ($q) use ($packageCode) {
-                $q->where('package_code', $packageCode)
-                    ->orWhereNull('package_code');
-            });
-        }
+                if ($packageCode) {
+                    $examQuestionsQuery->where(function ($q) use ($packageCode) {
+                        $q->where('package_code', $packageCode)
+                            ->orWhereNull('package_code');
+                    });
+                }
 
-        $examQuestions = $examQuestionsQuery->orderBy('sort_order', 'asc')->get();
+                return $examQuestionsQuery->orderBy('sort_order', 'asc')->get();
+            }
+        );
 
         // Ambil jawaban yang telah tersimpan untuk sesi ini
         $savedAnswers = ExamAnswer::where('session_id', $session->id)

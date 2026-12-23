@@ -19,7 +19,7 @@ import {
   BookmarkCheck,
   FileSpreadsheet
 } from 'lucide-react';
-import { lmsApi } from '@/lib/api-client';
+import { lmsApi } from '@/lib/lms-api';
 import { AssignmentSubmission } from '@/types/lms';
 import { toast } from 'sonner';
 

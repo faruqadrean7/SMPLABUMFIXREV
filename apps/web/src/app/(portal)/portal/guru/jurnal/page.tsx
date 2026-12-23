@@ -24,7 +24,7 @@ import {
   RefreshCw
 } from 'lucide-react';
 import { toast } from 'sonner';
-import { lmsApi } from '@/lib/api-client';
+import { lmsApi } from '@/lib/lms-api';
 import { useTeacherClasses } from '@/lib/use-teacher-data';
 import { AttendanceStatus, StudentRosterItem, TeachingJournal } from '@/types/lms';
 

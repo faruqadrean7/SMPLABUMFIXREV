@@ -2,7 +2,7 @@
 
 import React, { useEffect, useState, useRef } from 'react';
 import Link from 'next/link';
-import { usePathname } from 'next/navigation';
+import { usePathname, useSearchParams } from 'next/navigation';
 import {
   Activity,
   RefreshCw,
@@ -34,6 +34,7 @@ import { canManageProctorSessions } from '@/lib/cbt/proctor-access';
 
 export default function LiveCbtMonitorPage() {
   const pathname = usePathname();
+  const searchParams = useSearchParams();
   const { user } = useAuth();
   const standalone = pathname === '/pengawas';
   const canManageSessions = !standalone || canManageProctorSessions(user);
@@ -65,8 +66,14 @@ export default function LiveCbtMonitorPage() {
       created_at?: string | null;
     }>
   >([]);
+  const [anomalies, setAnomalies] = useState<any[]>([]);
 
   const autoRefreshIntervalRef = useRef<NodeJS.Timeout | null>(null);
+
+  useEffect(() => {
+    const requestedExamId = searchParams.get('exam_id');
+    if (requestedExamId) setSelectedExamId(requestedExamId);
+  }, [searchParams]);
 
   const fetchActiveExams = async () => {
     setIsLoading(true);
@@ -98,6 +105,8 @@ export default function LiveCbtMonitorPage() {
       ]);
       setMonitorData(res.data);
       setQuestionReports(repRes.data || []);
+      const anomalyRes = await cbtApi.getExamAnomalies(examId).catch(() => ({ data: [] }));
+      setAnomalies(anomalyRes.data || []);
     } catch (err: any) {
       if (!background) {
         setFeedbackMsg({ type: 'error', text: err?.message || 'Gagal memuat live monitoring.' });
@@ -216,6 +225,21 @@ export default function LiveCbtMonitorPage() {
         </div>
       </div>
 
+      <Card className="border-amber-200">
+        <CardHeader className="pb-2">
+          <CardTitle className="text-sm font-bold flex items-center gap-2"><ShieldAlert className="h-4 w-4 text-amber-600" /> Radar Anomali Perangkat &amp; Koneksi</CardTitle>
+          <CardDescription className="text-xs">Perpindahan perangkat/IP, jeda koneksi, dan login ganda dari endpoint keamanan sesi.</CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-2 text-xs">
+          {anomalies.length === 0 ? <p className="text-slate-500">Belum ada anomali tercatat pada ujian ini.</p> : anomalies.slice(0, 20).map((anomaly, index) => (
+            <div key={anomaly.id || `${anomaly.session_id}-${index}`} className="flex flex-col gap-1 rounded-lg border border-amber-100 bg-amber-50/60 p-2.5 sm:flex-row sm:items-center sm:justify-between">
+              <span className="font-semibold text-slate-900">{anomaly.student_name || anomaly.student_nis || 'Peserta'}</span>
+              <span className="text-amber-800">{anomaly.type || anomaly.anomaly_type || 'Anomali sesi'}{anomaly.message ? `: ${anomaly.message}` : ''}</span>
+            </div>
+          ))}
+        </CardContent>
+      </Card>
+
       {feedbackMsg && (
         <div
           className={`p-3 rounded-lg text-xs flex items-center justify-between ${
@@ -225,7 +249,7 @@ export default function LiveCbtMonitorPage() {
           }`}
         >
           <span>{feedbackMsg.text}</span>
-          <button onClick={() => setFeedbackMsg(null)} className="text-slate-400 hover:text-slate-600">
+          <button aria-label="Tutup pesan monitoring" onClick={() => setFeedbackMsg(null)} className="text-slate-400 hover:text-slate-600">
             ✕
           </button>
         </div>

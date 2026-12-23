@@ -52,6 +52,9 @@ class Exam extends Model
         'status',
         'max_remedial_score',
         'sync_node_token',
+        'gradebook_synced_at',
+        'gradebook_component_id',
+        'gradebook_period_id',
     ];
 
     protected $hidden = [
@@ -67,6 +70,7 @@ class Exam extends Model
             'max_remedial_score' => 'decimal:2',
             'shuffle_questions' => 'boolean',
             'shuffle_options' => 'boolean',
+            'gradebook_synced_at' => 'datetime',
         ];
     }
 

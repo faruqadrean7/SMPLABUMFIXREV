@@ -10,7 +10,7 @@ import {
   resolveFeeSummary,
 } from '@/lib/guardian-fees';
 import type { ChildInvoice } from '@/lib/use-guardian-data';
-import { apiClient } from '@/lib/api-client';
+import { apiClient } from '@/lib/api/api-client';
 
 describe('FE-ORTU-BIAYA-01: Pemetaan Tagihan Nyata Portal Ortu', () => {
   beforeEach(() => {

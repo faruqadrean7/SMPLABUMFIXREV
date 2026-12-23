@@ -426,7 +426,7 @@ export default function TeacherExamsPage() {
                     </span>
                     {ex.isProctor && (
                       <Link
-                        href={`/admin/cbt/monitor?exam_id=${ex.id}`}
+                        href={`/pengawas?exam_id=${ex.id}`}
                         className="inline-flex items-center rounded-md bg-brand-blue text-white font-bold text-[11px] py-1 px-3 hover:bg-brand-blue/90 transition-colors"
                       >
                         Buka Ruang Pengawas
@@ -709,7 +709,7 @@ export default function TeacherExamsPage() {
 
       {/* Modal Bank Soal Baru */}
       {isBankModalOpen && (
-        <div className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
+        <div className="fixed inset-0 z-50 overflow-y-auto bg-slate-900/50 backdrop-blur-xs p-4">
           <div className="bg-white rounded-2xl p-6 max-w-md w-full space-y-4 shadow-xl border border-slate-100">
             <div className="flex items-center justify-between border-b border-slate-100 pb-3">
               <h3 className="text-base font-bold text-slate-900 flex items-center gap-2">
@@ -771,18 +771,23 @@ export default function TeacherExamsPage() {
       {/* Modal Tambah Soal */}
       {isQuestionModalOpen && (
         <div className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl p-6 max-w-lg w-full space-y-4 shadow-xl border border-slate-100">
+          <div className="bg-white rounded-2xl p-6 max-w-lg w-full max-h-[90vh] overflow-y-auto space-y-4 shadow-xl border border-slate-100">
             <div className="flex items-center justify-between border-b border-slate-100 pb-3">
               <h3 className="text-base font-bold text-slate-900 flex items-center gap-2">
                 <FileQuestion className="h-5 w-5 text-brand-blue" />
                 <span>Tambah Butir Soal Evaluasi</span>
               </h3>
-              <button onClick={() => setIsQuestionModalOpen(false)} className="text-slate-400 hover:text-slate-600">
+              <button aria-label="Tutup modal tambah soal" onClick={() => setIsQuestionModalOpen(false)} className="text-slate-400 hover:text-slate-600">
                 <X className="h-5 w-5" />
               </button>
             </div>
             <form onSubmit={handleCreateQuestion} className="space-y-4 text-xs">
-              <div className="grid grid-cols-3 gap-2">
+              {errorMsg && (
+                <div role="alert" className="p-3 rounded-xl bg-red-50 border border-red-200 text-status-danger font-semibold">
+                  {errorMsg}
+                </div>
+              )}
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
                 <div>
                   <label className="block font-bold text-slate-700 mb-1">Tipe Soal</label>
                   <select

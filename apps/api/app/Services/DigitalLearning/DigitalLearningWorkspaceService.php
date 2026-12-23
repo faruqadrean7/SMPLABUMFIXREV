@@ -2,6 +2,7 @@
 
 namespace App\Services\DigitalLearning;
 
+use App\Services\Concerns\ScopesBySchool;
 use App\Models\Assignment;
 use App\Models\AuditLog;
 use App\Models\Exam;
@@ -12,13 +13,11 @@ use App\Models\TeachingMaterial;
 use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Symfony\Component\HttpKernel\Exception\HttpException;
 
 class DigitalLearningWorkspaceService
 {
-    private function schoolScope(User $user): ?string
-    {
-        return $user->hasRole('super_admin') ? null : $user->school_id;
-    }
+    use ScopesBySchool;
 
     public function listVideos(User $user)
     {

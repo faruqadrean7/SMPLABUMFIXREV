@@ -3,6 +3,7 @@
 use App\Http\Controllers\Api\V1\Cbt\ExamGradingController;
 use App\Http\Controllers\Api\V1\Cbt\ExamParticipantCardController;
 use App\Http\Controllers\Api\V1\Cbt\ExamReportController;
+use App\Http\Controllers\Api\V1\Cbt\ExamResultsSummaryController;
 use App\Http\Controllers\Api\V1\Cbt\ExamRoomTokenController;
 use App\Http\Controllers\Api\V1\Cbt\ExamSessionController;
 use App\Http\Controllers\Api\V1\Cbt\ExamSyncController;
@@ -13,6 +14,9 @@ use App\Http\Controllers\Api\V1\QuestionController;
 use Illuminate\Support\Facades\Route;
 
 Route::middleware('auth:sanctum')->group(function () {
+    // Read-only result summary for the main web application.
+    Route::get('/cbt/results-summary', [ExamResultsSummaryController::class, 'index']);
+
     // =====================================================================
     // BE-CBT-01: Bank Soal CBT
     // =====================================================================
@@ -30,15 +34,15 @@ Route::middleware('auth:sanctum')->group(function () {
 
     // Alias paket soal sesuai PRD /question-packages dengan permission & method yang sama
     Route::get('/question-packages', [QuestionBankController::class, 'index'])
-        ->middleware('permission:cbt.bank.write');
+        ->middleware(['permission:cbt.bank.write', 'deprecated.route:2027-06-30']);
     Route::post('/question-packages', [QuestionBankController::class, 'store'])
-        ->middleware('permission:cbt.bank.write');
+        ->middleware(['permission:cbt.bank.write', 'deprecated.route:2027-06-30']);
     Route::get('/question-packages/{id}', [QuestionBankController::class, 'show'])
-        ->middleware('permission:cbt.bank.write');
+        ->middleware(['permission:cbt.bank.write', 'deprecated.route:2027-06-30']);
     Route::put('/question-packages/{id}', [QuestionBankController::class, 'update'])
-        ->middleware('permission:cbt.bank.write');
+        ->middleware(['permission:cbt.bank.write', 'deprecated.route:2027-06-30']);
     Route::delete('/question-packages/{id}', [QuestionBankController::class, 'destroy'])
-        ->middleware('permission:cbt.bank.write');
+        ->middleware(['permission:cbt.bank.write', 'deprecated.route:2027-06-30']);
 
     // Butir Soal & Import Massal
     Route::get('/questions', [QuestionController::class, 'index'])
@@ -128,11 +132,11 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::get('/exams/{id}/session-questions', [ExamSessionController::class, 'questions'])
         ->middleware('throttle:60,1');
     Route::post('/exams/{id}/save-answer', [ExamSessionController::class, 'saveAnswer'])
-        ->middleware('throttle:300,1');
+        ->middleware('cbt.throttle:300,60');
     Route::post('/exams/{id}/log-violation', [ExamSessionController::class, 'logViolation'])
-        ->middleware('throttle:60,1');
+        ->middleware(['cbt.throttle:60,60', 'deprecated.route:2027-06-30']);
     Route::post('/exams/{id}/violations', [ExamSessionController::class, 'logViolation'])
-        ->middleware('throttle:60,1');
+        ->middleware('cbt.throttle:60,60');
     Route::post('/exams/{id}/finish-session', [ExamSessionController::class, 'finish'])
         ->middleware('throttle:60,1');
     Route::post('/exams/{id}/questions/{questionId}/report', [ExamSessionController::class, 'reportQuestion'])
@@ -154,7 +158,7 @@ Route::middleware('auth:sanctum')->group(function () {
     // BE-CBT-12: Heartbeat Sesi & Deteksi Anomali Perangkat/IP
     // =====================================================================
     Route::post('/exam-sessions/{sessionId}/heartbeat', [ExamSessionController::class, 'heartbeat'])
-        ->middleware('throttle:30,1');
+        ->middleware('cbt.throttle:60,60');
     Route::get('/exams/{id}/anomalies', [ExamSessionController::class, 'anomalies']);
 
     // =====================================================================

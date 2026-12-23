@@ -98,4 +98,16 @@ class DigitalLearningWorkspaceTest extends TestCase
 
         $this->assertTrue(AuditLog::where('action', 'lms.video.created')->exists());
     }
+
+    public function test_non_super_admin_without_school_is_rejected_fail_closed(): void
+    {
+        $school = School::create(['name' => 'SMP LAB Malang', 'npsn' => '20533001']);
+        $admin = $this->createDigitalLearningAdmin($school, true);
+        $admin->school_id = null;
+        $admin->save();
+
+        $this->actingAs($admin)
+            ->getJson('/api/v1/digital-learning/videos')
+            ->assertStatus(403);
+    }
 }

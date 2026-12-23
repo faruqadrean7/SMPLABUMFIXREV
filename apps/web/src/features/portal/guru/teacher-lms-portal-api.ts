@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { apiClient } from '@/lib/api-client';
+import { apiClient } from '@/lib/api/api-client';
 import { ApiResponse } from '@/types/auth';
 import { AuthSessionItem } from '@/features/student-portal/student-portal-api';
 

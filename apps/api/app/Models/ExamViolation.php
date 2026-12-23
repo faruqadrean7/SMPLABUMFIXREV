@@ -17,6 +17,7 @@ class ExamViolation extends Model
 
     protected $fillable = [
         'session_id',
+        'client_event_id',
         'violation_type',
         'meta',
         'occurred_at',

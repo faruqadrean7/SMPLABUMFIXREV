@@ -232,10 +232,15 @@ class QuestionBankService
         }
 
         return DB::transaction(function () use ($data, $request) {
+            $body = $data['body'];
+            if (! empty($data['answer_key'])) {
+                $body['answer_key'] = $data['answer_key'];
+            }
+
             $question = Question::create([
                 'bank_id' => $data['bank_id'],
                 'question_type' => $data['question_type'],
-                'body' => $data['body'],
+                'body' => $body,
                 'cp_code' => $data['cp_code'] ?? null,
                 'cognitive_level' => $data['cognitive_level'] ?? 'MOTS',
                 'difficulty' => $data['difficulty'] ?? 3,
@@ -247,10 +252,15 @@ class QuestionBankService
 
             if (! empty($data['options']) && is_array($data['options'])) {
                 foreach ($data['options'] as $opt) {
+                    $optionBody = $opt['body'] ?? ($opt['text'] ?? null);
+                    if (is_string($optionBody)) {
+                        $optionBody = ['text' => $optionBody];
+                    }
+
                     QuestionOption::create([
                         'question_id' => $question->id,
                         'label' => $opt['label'],
-                        'body' => $opt['body'],
+                        'body' => $optionBody,
                         'is_correct' => (bool) ($opt['is_correct'] ?? false),
                         'match_key' => $opt['match_key'] ?? null,
                     ]);

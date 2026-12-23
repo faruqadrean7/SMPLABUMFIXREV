@@ -32,7 +32,8 @@ import { toast } from '@/components/ui/toast';
 import { MathText } from '@/components/cbt/math-text';
 import { Confetti } from '@/features/portal/mascot/confetti';
 import { Labi } from '@/features/portal/mascot/labi';
-import { apiClient } from '@/lib/api-client';
+import { apiClient } from '@/lib/api/api-client';
+import { storageApi } from '@/features/storage/storage-api';
 
 export default function StudentCbtPlayerPage() {
   const params = useParams();
@@ -1117,7 +1118,7 @@ export default function StudentCbtPlayerPage() {
 
         {/* Center: Autosave Indicator & Timer */}
         <div className="flex items-center gap-4">
-          <div className="hidden sm:flex items-center gap-1.5 text-xs text-slate-300" aria-live="polite">
+          <div className="flex items-center gap-1.5 text-[10px] sm:text-xs text-slate-300" aria-live="polite">
             {autosaveStatus === 'saving' ? (
               <span className="flex items-center gap-1 text-amber-300">
                 <span className="h-2 w-2 rounded-full bg-amber-400 animate-ping" /> Menyimpan...
@@ -1150,7 +1151,7 @@ export default function StudentCbtPlayerPage() {
         {/* User Meta & Actions */}
         <div className="flex items-center gap-2.5">
           {/* Kontrol Ukuran Teks (Aksesibilitas Inklusi) */}
-          <div className="hidden md:flex items-center bg-slate-800 rounded-lg border border-slate-700 p-0.5" role="group" aria-label="Ukuran huruf soal">
+          <div className="flex items-center bg-slate-800 rounded-lg border border-slate-700 p-0.5" role="group" aria-label="Ukuran huruf soal">
             {(['sm', 'base', 'lg'] as const).map((sz) => (
               <button
                 key={sz}
@@ -1513,20 +1514,35 @@ export default function StudentCbtPlayerPage() {
                         <input
                           type="file"
                           accept="image/*,.pdf"
-                          onChange={(e) => {
+                          onChange={async (e) => {
                             const f = e.target.files?.[0];
                             if (!f) return;
-                            handleAnswerChange(currentQ.question_id, {
-                              file_name: f.name,
-                              size_bytes: f.size,
-                              mime_type: f.type,
-                            });
+                            setAutosaveStatus('saving');
+                            try {
+                              const uploaded = await storageApi.uploadFileDirect({
+                                file: f,
+                                visibility: 'privat',
+                                purpose: 'cbt-answer',
+                              });
+                              handleAnswerChange(currentQ.question_id, {
+                                file_id: uploaded.id,
+                                file_name: f.name,
+                                size_bytes: f.size,
+                                mime_type: f.type,
+                              });
+                              toast.success('Berkas jawaban berhasil diunggah.');
+                            } catch (error) {
+                              setAutosaveStatus('error');
+                              toast.error(error instanceof Error ? error.message : 'Berkas jawaban gagal diunggah.');
+                            } finally {
+                              e.target.value = '';
+                            }
                           }}
                           className="text-xs text-slate-700 cursor-pointer"
                         />
                         {answers[currentQ.question_id]?.file_name && (
                           <p className="text-xs font-bold text-emerald-700">
-                            Terpilih: {answers[currentQ.question_id].file_name}
+                            Terunggah: {answers[currentQ.question_id].file_name}
                           </p>
                         )}
                       </div>

@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { lmsApi } from '@/lib/lms-api';
-import { apiClient } from '@/lib/api-client';
+import { apiClient } from '@/lib/api/api-client';
 
 describe('FIX-INPUT-01: Form Input and Submission Fixes', () => {
   beforeEach(() => {

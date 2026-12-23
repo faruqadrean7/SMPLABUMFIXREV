@@ -27,7 +27,7 @@ import {
   Clock,
   X
 } from 'lucide-react';
-import { lmsApi } from '@/lib/api-client';
+import { lmsApi } from '@/lib/lms-api';
 import { academicApi } from '@/features/academic/academic-api';
 import { StudentGradeRow } from '@/types/lms';
 import {

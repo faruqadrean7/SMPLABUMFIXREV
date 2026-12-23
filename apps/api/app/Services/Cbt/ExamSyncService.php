@@ -12,6 +12,7 @@ use App\Models\ExamSession;
 use App\Models\ExamViolation;
 use App\Models\User;
 use App\Services\Concerns\GuardsExamOwnership;
+use App\Services\Cbt\ExamGradingService;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -31,6 +32,7 @@ class ExamSyncService
         $examId = $data['exam_id'];
         $nodeId = $data['node_id'];
         $syncToken = $data['sync_token'] ?? null;
+        $syncBatchId = $data['sync_batch_id'] ?? null;
         $roomId = $data['room_id'] ?? null;
 
         $exam = Exam::with(['subject', 'questions.question.options', 'rooms.room'])->findOrFail($examId);
@@ -96,6 +98,7 @@ class ExamSyncService
             'school_id' => $exam->school_id,
             'exam_id' => $exam->id,
             'node_id' => $nodeId,
+            'sync_batch_id' => $syncBatchId,
             'sync_type' => 'pull',
             'package_hash' => $packageHash,
             'records_count' => count($participantsPayload),
@@ -147,6 +150,7 @@ class ExamSyncService
         $examId = $data['exam_id'];
         $nodeId = $data['node_id'];
         $syncToken = $data['sync_token'] ?? null;
+        $syncBatchId = $data['sync_batch_id'] ?? null;
         $sessionsData = $data['sessions'] ?? [];
 
         $exam = Exam::findOrFail($examId);
@@ -179,8 +183,9 @@ class ExamSyncService
         $processedSessions = 0;
         $processedAnswers = 0;
         $conflictCount = 0;
+        $processedSessionIds = [];
 
-        DB::transaction(function () use ($exam, $sessionsData, &$processedSessions, &$processedAnswers, &$conflictCount) {
+        DB::transaction(function () use ($exam, $sessionsData, &$processedSessions, &$processedAnswers, &$conflictCount, &$processedSessionIds) {
             foreach ($sessionsData as $item) {
                 $studentId = $item['student_id'];
                 $session = ExamSession::where('exam_id', $exam->id)
@@ -206,6 +211,10 @@ class ExamSyncService
                     // Idempotency: Jika sesi sudah berstatus selesai di server pusat, lewati penimpaan jawaban & pelanggaran
                     if ($session->status === 'selesai' && $session->score !== null) {
                         $conflictCount++;
+                        // Count the record as accepted/idempotently handled in
+                        // the response, while leaving the authoritative score
+                        // and answers untouched.
+                        $processedSessions++;
 
                         continue;
                     } else {
@@ -218,6 +227,7 @@ class ExamSyncService
                 }
 
                 $processedSessions++;
+                $processedSessionIds[] = $session->id;
 
                 // Sinkronkan lembar jawaban
                 if (! empty($item['answers']) && is_array($item['answers'])) {
@@ -243,17 +253,49 @@ class ExamSyncService
 
                 // Sinkronkan rekaman pelanggaran jika ada
                 if (! empty($item['violations']) && is_array($item['violations'])) {
+                    $knownFingerprints = ExamViolation::where('session_id', $session->id)
+                        ->get(['client_event_id', 'violation_type', 'meta', 'occurred_at'])
+                        ->mapWithKeys(fn (ExamViolation $existing): array => [
+                            $existing->client_event_id ?: $this->violationFingerprint(
+                                $existing->violation_type,
+                                $existing->meta,
+                                $existing->occurred_at?->toIso8601String()
+                            ) => true,
+                        ])
+                        ->all();
+
                     foreach ($item['violations'] as $viol) {
+                        $violationType = $viol['violation_type'] ?? 'offline_event';
+                        $meta = $viol['meta'] ?? null;
+                        $occurredAt = ! empty($viol['occurred_at'])
+                            ? Carbon::parse($viol['occurred_at'])
+                            : Carbon::now();
+                        $fingerprint = $viol['client_event_id'] ?? $this->violationFingerprint($violationType, $meta, $occurredAt->toIso8601String());
+
+                        if (isset($knownFingerprints[$fingerprint])) {
+                            continue;
+                        }
+
                         ExamViolation::create([
                             'session_id' => $session->id,
-                            'violation_type' => $viol['violation_type'] ?? 'offline_event',
-                            'meta' => $viol['meta'] ?? null,
-                            'occurred_at' => ! empty($viol['occurred_at']) ? Carbon::parse($viol['occurred_at']) : Carbon::now(),
+                            'client_event_id' => $viol['client_event_id'] ?? null,
+                            'violation_type' => $violationType,
+                            'meta' => $meta,
+                            'occurred_at' => $occurredAt,
                         ]);
+                        $knownFingerprints[$fingerprint] = true;
                     }
                 }
             }
         });
+
+        // Offline sessions must receive the same objective grading as online
+        // submissions before the sync response is considered complete.
+        foreach (array_unique($processedSessionIds) as $sessionId) {
+            app(ExamGradingService::class)->gradeSessionObjectiveAnswers(
+                ExamSession::findOrFail($sessionId)
+            );
+        }
 
         $packageHash = hash('sha256', $nodeId.$examId.count($sessionsData).Carbon::now()->timestamp);
 
@@ -262,6 +304,7 @@ class ExamSyncService
             'school_id' => $exam->school_id,
             'exam_id' => $exam->id,
             'node_id' => $nodeId,
+            'sync_batch_id' => $syncBatchId,
             'sync_type' => 'push',
             'package_hash' => $packageHash,
             'records_count' => $processedSessions,
@@ -292,6 +335,19 @@ class ExamSyncService
             'conflicts' => $conflictCount,
             'synced_at' => Carbon::now()->toIso8601String(),
         ];
+    }
+
+    protected function violationFingerprint(string $type, ?array $meta, ?string $occurredAt): string
+    {
+        if (is_array($meta)) {
+            ksort($meta);
+        }
+
+        return hash('sha256', json_encode([
+            'type' => $type,
+            'meta' => $meta,
+            'occurred_at' => $occurredAt,
+        ], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));
     }
 
     protected function authorizeSyncNodeOrAdmin(Exam $exam, ?string $syncToken, ?User $user): void

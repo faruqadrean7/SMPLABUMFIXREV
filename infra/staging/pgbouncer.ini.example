@@ -1,0 +1,19 @@
+[databases]
+; Ganti host/port sesuai PostgreSQL staging. Jangan memakai kredensial produksi.
+sistlabum_db = host=127.0.0.1 port=5432 dbname=sistlabum_db
+
+[pgbouncer]
+listen_addr = 0.0.0.0
+listen_port = 6432
+auth_type = scram-sha-256
+auth_file = /etc/pgbouncer/userlist.txt
+pool_mode = transaction
+max_client_conn = 300
+default_pool_size = 35
+reserve_pool_size = 10
+reserve_pool_timeout = 5
+server_reset_query = DISCARD ALL
+ignore_startup_parameters = extra_float_digits
+log_connections = 0
+log_disconnections = 0
+admin_users = postgres

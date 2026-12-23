@@ -19,12 +19,16 @@ return [
 
     'allowed_methods' => ['*'],
 
-    'allowed_origins' => array_values(array_unique(array_filter(array_map('trim', explode(',', env('CORS_ALLOWED_ORIGINS', implode(',', [
-        env('FRONTEND_URL', 'http://localhost:3000'),
-        env('ADMIN_URL', 'http://localhost:3001'),
-        'http://localhost:3000',
-        'http://localhost:3001',
-    ]))))))),
+    'allowed_origins' => array_values(array_unique(array_filter(array_map(
+        'trim',
+        explode(',', env('CORS_ALLOWED_ORIGINS', implode(',', array_filter([
+            env('FRONTEND_URL', 'http://localhost:3000'),
+            env('ADMIN_URL', 'http://localhost:3001'),
+            config('cbt.frontend_url'),
+            'http://localhost:3000',
+            'http://localhost:3001',
+        ]))))
+    )))),
 
     'allowed_origins_patterns' => [],
 

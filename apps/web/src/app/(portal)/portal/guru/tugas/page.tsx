@@ -20,7 +20,7 @@ import {
   SlidersHorizontal,
   BookmarkCheck
 } from 'lucide-react';
-import { lmsApi } from '@/lib/api-client';
+import { lmsApi } from '@/lib/lms-api';
 import { Assignment } from '@/types/lms';
 import { useTeacherClasses, useTeacherSubjects } from '@/lib/use-teacher-data';
 import { toast } from 'sonner';

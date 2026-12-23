@@ -1,7 +1,7 @@
 'use client';
 
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { apiClient } from './api-client';
+import { apiClient } from './api/api-client';
 import { ApiResponse } from '@/types/auth';
 import { useAuth } from '@/lib/auth-context';
 import { StudentPointsData, StudentExtracurricularsData } from '@/types/student';

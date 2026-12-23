@@ -5,7 +5,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import * as StudentDataHooks from '@/lib/use-student-data';
 import StudentTugasPage from '@/app/(portal)/portal/siswa/tugas/page';
 import { lmsApi } from '@/lib/lms-api';
-import { apiClient } from '@/lib/api-client';
+import { apiClient } from '@/lib/api/api-client';
 import { academicApi } from '@/features/academic/academic-api';
 
 vi.mock('@/components/ui/toast', () => ({

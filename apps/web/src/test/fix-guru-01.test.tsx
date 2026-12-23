@@ -3,7 +3,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import JurnalPresensiPage from '@/app/(portal)/portal/guru/jurnal/page';
-import { lmsApi } from '@/lib/api-client';
+import { lmsApi } from '@/lib/lms-api';
 import * as useTeacherData from '@/lib/use-teacher-data';
 
 function createTestQueryClient() {

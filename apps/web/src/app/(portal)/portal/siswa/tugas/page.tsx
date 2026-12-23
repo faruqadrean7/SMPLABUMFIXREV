@@ -26,7 +26,7 @@ import {
   useTeachingMaterials,
   TeachingMaterialItem,
 } from '@/lib/use-student-data';
-import { apiClient } from '@/lib/api-client';
+import { apiClient } from '@/lib/api/api-client';
 import { academicApi } from '@/features/academic/academic-api';
 import { TaskListSkeleton } from '@/components/ui/student-skeletons';
 import { EmptyState } from '@/components/ui/empty-state';

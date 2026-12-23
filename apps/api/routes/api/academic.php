@@ -168,7 +168,7 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::patch('/grade-periods/{id}/lock', [GradePeriodController::class, 'lock'])
         ->middleware('permission:academic.grade.write');
     Route::patch('/grade-periods/{id}/lock-period', [GradePeriodController::class, 'lock'])
-        ->middleware('permission:academic.grade.write');
+        ->middleware(['permission:academic.grade.write', 'deprecated.route:2027-06-30']);
 
     // Buku Nilai & Input Nilai (Satuan, Spreadsheet Matrix & Massal)
     Route::get('/grades', [GradeController::class, 'index']);
@@ -178,7 +178,7 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::post('/grades/bulk', [GradeController::class, 'bulk'])
         ->middleware('permission:academic.grade.write');
     Route::post('/grades/batch', [GradeController::class, 'bulk'])
-        ->middleware('permission:academic.grade.write');
+        ->middleware(['permission:academic.grade.write', 'deprecated.route:2027-06-30']);
     Route::delete('/grades/{id}', [GradeController::class, 'destroy'])
         ->middleware('permission:academic.grade.write');
 

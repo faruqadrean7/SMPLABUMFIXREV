@@ -29,6 +29,7 @@ class ExamSyncController extends Controller
             'exam_id' => ['required', 'uuid'],
             'node_id' => ['required', 'string', 'max:100'],
             'sync_token' => ['nullable', 'string', 'max:100'],
+            'sync_batch_id' => ['nullable', 'string', 'max:120'],
             'room_id' => ['nullable', 'uuid'],
         ]);
 
@@ -63,14 +64,19 @@ class ExamSyncController extends Controller
             'exam_id' => ['required', 'uuid'],
             'node_id' => ['required', 'string', 'max:100'],
             'sync_token' => ['nullable', 'string', 'max:100'],
-            'sessions' => ['required', 'array', 'min:1'],
+            'sync_batch_id' => ['nullable', 'string', 'max:120'],
+            'sessions' => ['required', 'array', 'min:1', 'max:500'],
             'sessions.*.student_id' => ['required', 'uuid'],
             'sessions.*.started_at' => ['nullable', 'date'],
             'sessions.*.submitted_at' => ['nullable', 'date'],
-            'sessions.*.answers' => ['nullable', 'array'],
+            'sessions.*.answers' => ['nullable', 'array', 'max:500'],
             'sessions.*.answers.*.question_id' => ['required', 'uuid'],
             'sessions.*.answers.*.answer' => ['nullable'],
-            'sessions.*.violations' => ['nullable', 'array'],
+            'sessions.*.violations' => ['nullable', 'array', 'max:200'],
+            'sessions.*.violations.*.violation_type' => ['nullable', 'string', 'max:100'],
+            'sessions.*.violations.*.occurred_at' => ['nullable', 'date'],
+            'sessions.*.violations.*.meta' => ['nullable', 'array'],
+            'sessions.*.violations.*.client_event_id' => ['nullable', 'string', 'max:120'],
         ]);
 
         try {

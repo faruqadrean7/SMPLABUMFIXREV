@@ -379,45 +379,21 @@ class TeacherExamController extends Controller
             }
         }
 
-        $question = DB::transaction(function () use ($bank, $validated, $options, $answerKey) {
-            $body = $validated['body'];
-            $correctOption = collect($options)->first(fn ($o) => ! empty($o['is_correct']));
-            if ($correctOption && isset($correctOption['label'])) {
-                $body['answer_key'] = $correctOption['label'];
-            } elseif ($answerKey) {
-                $body['answer_key'] = $answerKey;
-            }
+        $correctOption = collect($options)->first(fn ($o) => ! empty($o['is_correct']));
+        $resolvedAnswerKey = $answerKey ?: ($correctOption['label'] ?? null);
 
-            $q = Question::create([
-                'bank_id' => $bank->id,
-                'question_type' => $validated['question_type'],
-                'body' => $body,
-                'cognitive_level' => $validated['cognitive_level'] ?? 'C2',
-                'difficulty' => $validated['difficulty'] ?? 2,
-                'weight' => $validated['weight'] ?? 1.0,
-                'explanation' => $validated['explanation'] ?? null,
-                'version' => 1,
-                'status' => 'draft',
-            ]);
-
-            if (! empty($options) && is_array($options)) {
-                foreach ($options as $opt) {
-                    $optBody = $opt['body'] ?? ($opt['text'] ?? null);
-                    if (is_string($optBody)) {
-                        $optBody = ['text' => $optBody];
-                    }
-                    QuestionOption::create([
-                        'question_id' => $q->id,
-                        'label' => $opt['label'] ?? null,
-                        'body' => $optBody,
-                        'is_correct' => (bool) ($opt['is_correct'] ?? false),
-                        'match_key' => $opt['match_key'] ?? null,
-                    ]);
-                }
-            }
-
-            return $q->load('options');
-        });
+        $question = $this->questionBankService->createQuestion([
+            'bank_id' => $bank->id,
+            'question_type' => $validated['question_type'],
+            'body' => $validated['body'],
+            'answer_key' => $resolvedAnswerKey,
+            'cognitive_level' => $validated['cognitive_level'] ?? 'C2',
+            'difficulty' => $validated['difficulty'] ?? 2,
+            'weight' => $validated['weight'] ?? 1.0,
+            'explanation' => $validated['explanation'] ?? null,
+            'options' => $options,
+            'status' => 'draft',
+        ], $request);
 
         if ($idempotencyKey) {
             Cache::put($cacheKey, ['question_id' => $question->id, 'payload_hash' => $payloadHash], 86400);
@@ -985,44 +961,21 @@ class TeacherExamController extends Controller
             }
         }
 
-        $question = DB::transaction(function () use ($bank, $questionType, $body, $validated, $difficulty, $weight, $options, $answerKey) {
-            $correctOption = collect($options)->first(fn ($o) => ! empty($o['is_correct']));
-            if ($correctOption && isset($correctOption['label'])) {
-                $body['answer_key'] = $correctOption['label'];
-            } elseif ($answerKey) {
-                $body['answer_key'] = $answerKey;
-            }
+        $correctOption = collect($options)->first(fn ($o) => ! empty($o['is_correct']));
+        $resolvedAnswerKey = $answerKey ?: ($correctOption['label'] ?? null);
 
-            $q = Question::create([
-                'bank_id' => $bank->id,
-                'question_type' => $questionType,
-                'body' => $body,
-                'cognitive_level' => $validated['cognitive_level'] ?? 'MOTS',
-                'difficulty' => $difficulty,
-                'weight' => $weight,
-                'explanation' => $validated['explanation'] ?? null,
-                'version' => 1,
-                'status' => 'draft',
-            ]);
-
-            if (! empty($options) && is_array($options)) {
-                foreach ($options as $opt) {
-                    $optBody = $opt['body'] ?? ($opt['text'] ?? null);
-                    if (is_string($optBody)) {
-                        $optBody = ['text' => $optBody];
-                    }
-                    QuestionOption::create([
-                        'question_id' => $q->id,
-                        'label' => $opt['label'] ?? null,
-                        'body' => $optBody,
-                        'is_correct' => (bool) ($opt['is_correct'] ?? false),
-                        'match_key' => $opt['match_key'] ?? null,
-                    ]);
-                }
-            }
-
-            return $q->load('options');
-        });
+        $question = $this->questionBankService->createQuestion([
+            'bank_id' => $bank->id,
+            'question_type' => $questionType,
+            'body' => $body,
+            'answer_key' => $resolvedAnswerKey,
+            'cognitive_level' => $validated['cognitive_level'] ?? 'MOTS',
+            'difficulty' => $difficulty,
+            'weight' => $weight,
+            'explanation' => $validated['explanation'] ?? null,
+            'options' => $options,
+            'status' => 'draft',
+        ], $request);
 
         if ($idempotencyKey) {
             Cache::put($cacheKey, ['question_id' => $question->id, 'payload_hash' => $payloadHash], 86400);

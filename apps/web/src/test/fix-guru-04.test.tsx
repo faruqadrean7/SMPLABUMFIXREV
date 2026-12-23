@@ -7,7 +7,7 @@ import {
   getAssignmentStatus, 
   getDefaultDueDate 
 } from '@/lib/tugas-utils';
-import { lmsApi } from '@/lib/api-client';
+import { lmsApi } from '@/lib/lms-api';
 
 // Mock Sonner Toast
 vi.mock('sonner', () => ({
