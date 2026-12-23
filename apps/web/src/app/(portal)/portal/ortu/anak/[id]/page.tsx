@@ -129,7 +129,7 @@ export default function ChildDetailPage() {
               <p className="text-xs text-slate-500 mt-1 space-x-2">
                 <span>NISN: {child.nisn}</span>
                 {child.nis && <span>• NIS: {child.nis}</span>}
-                <span>• TA: {child.academicYear || '2024/2025'}</span>
+                <span>• TA: {child.academicYear || 'Belum tersedia'}</span>
               </p>
             </div>
           </div>
@@ -138,7 +138,7 @@ export default function ChildDetailPage() {
             <div className="px-3 py-2 bg-slate-50 rounded-xl border border-slate-100 text-right">
               <span className="text-[10px] text-slate-400 font-medium block">Presensi Semester</span>
               <span className="text-sm font-black text-brand-blue">
-                {attendance?.percentage || 96}% Hadir
+                {attendance?.percentage != null ? `${attendance.percentage}% Hadir` : 'Belum ada rekap'}
               </span>
             </div>
           </div>

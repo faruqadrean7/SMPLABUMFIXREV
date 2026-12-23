@@ -52,7 +52,7 @@ export default function StaffPortalDashboardPage() {
   return (
     <div className="space-y-6">
       {/* Header Banner */}
-      <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4 bg-gradient-to-r from-white via-slate-50 to-amber-50/40 p-6 rounded-2xl border border-slate-200 shadow-2xs">
+      <div className="campus-staff flex flex-col md:flex-row md:items-center md:justify-between gap-4 bg-gradient-to-r from-white via-slate-50 to-amber-50/40 p-6 rounded-2xl border border-slate-200 shadow-2xs">
         <div className="flex items-center gap-4">
           <Avatar
             src={(user?.profile?.photo_url as string) || (user?.profile?.avatarUrl as string)}

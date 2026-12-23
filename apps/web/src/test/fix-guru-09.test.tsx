@@ -4,6 +4,7 @@ import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import DirektoriSiswaPage from '@/app/(portal)/portal/guru/siswa/page';
 import { lmsApi } from '@/lib/lms-api';
+import { pointsApi } from '@/features/student-affairs/points-api';
 import { toast } from 'sonner';
 
 vi.mock('sonner', () => ({
@@ -63,6 +64,10 @@ describe('FIX-GURU-09: Pencatatan Poin Siswa & Persistensi Backend', () => {
     vi.clearAllMocks();
     vi.spyOn(lmsApi, 'getStudentRoster').mockResolvedValue(mockRoster as any);
     vi.spyOn(lmsApi, 'getStudentPoints').mockResolvedValue(mockPointsData as any);
+    vi.spyOn(lmsApi, 'getCounselingReferrals').mockResolvedValue({ data: [] } as any);
+    vi.spyOn(pointsApi, 'getPointTypes').mockResolvedValue({
+      data: [{ id: 'type-1', name: 'Prestasi Sains', kind: 'prestasi', points: 25 }],
+    } as any);
   });
 
   it('AC1: merender daftar catatan poin dari API dan menampilkan badge poin yang sesuai', async () => {

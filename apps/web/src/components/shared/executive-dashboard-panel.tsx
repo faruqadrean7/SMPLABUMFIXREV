@@ -72,7 +72,7 @@ export function ExecutiveDashboardPanel({
   return (
     <div className="space-y-6">
       {/* Banner Identitas Pimpinan */}
-      <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4 bg-gradient-to-r from-slate-900 via-indigo-950 to-slate-900 text-white p-6 rounded-2xl shadow-sm">
+      <div className="campus-leader flex flex-col md:flex-row md:items-center md:justify-between gap-4 bg-gradient-to-r from-slate-900 via-indigo-950 to-slate-900 text-white p-6 rounded-2xl shadow-sm">
         <div>
           <div className="inline-flex items-center gap-1.5 px-3 py-1 bg-white/10 text-amber-300 rounded-full text-xs font-bold mb-2 backdrop-blur-xs">
             <Sparkles className="h-3.5 w-3.5" />

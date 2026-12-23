@@ -93,6 +93,9 @@ class StudentMasterOptimizationTest extends TestCase
             'status' => 'active',
         ]);
 
+        $this->actingAs($admin)->putJson("/api/v1/students/{$s1->id}", ['nik' => '3573010101130002'])->assertConflict();
+        $this->assertSame($s1->nik_hash, $s1->fresh()->nik_hash);
+
         // Filter birth_month=12 + status=aktif
         $this->actingAs($admin)->getJson('/api/v1/students?birth_month=12&status=aktif')
             ->assertStatus(200)
@@ -174,6 +177,14 @@ class StudentMasterOptimizationTest extends TestCase
             ->assertJsonPath('data.created_students', 2)
             ->assertJsonPath('data.created_guardians', 1);
 
+        $credentials = $batch->json('data.credentials');
+        $this->assertCount(3, array_unique(array_column($credentials, 'default_password')));
+        foreach ($credentials as $credential) {
+            $account = User::where('username', $credential['username'])->firstOrFail();
+            $this->assertTrue(Hash::check($credential['default_password'], $account->password_hash));
+            $this->assertTrue((bool) $account->must_change_password);
+        }
+
         // Calling batch-accounts again must skip existing without conflict
         $batch2 = $this->actingAs($admin)->postJson('/api/v1/students/batch-accounts', [
             'include_guardians' => true,
@@ -202,9 +213,9 @@ class StudentMasterOptimizationTest extends TestCase
             'is_active' => true,
         ]);
 
-        // Format Excel Indonesia: titik koma (;), tanggal DD-MM-YYYY, tanpa NIK & tanggal masuk, kelas 9B belum ada di DB
-        $csv = "NIS;Nama Lengkap;Jenis Kelamin;Tanggal Lahir;Kelas;Nama Ayah;HP Ayah\n"
-            ."202409055;Rafi Ahmad Fiktif;Laki-laki;15-12-2011;9B;Pak Hendra;+6281234567899\n";
+        // Format Excel Indonesia: titik koma (;), tanggal DD-MM-YYYY, kelas 9B belum ada di DB
+        $csv = "NIS;Nama Lengkap;Jenis Kelamin;Tanggal Lahir;Kelas;Nama Ayah;HP Ayah;NISN;NIK;Tempat Lahir;Tanggal Masuk\n"
+            ."202409055;Rafi Ahmad Fiktif;Laki-laki;15-12-2011;9B;Pak Hendra;+6281234567899;0000000055;0000000000000055;Uji;2026-07-10\n";
 
         $file = UploadedFile::fake()->createWithContent('excel_indo.csv', $csv);
 
@@ -239,8 +250,8 @@ class StudentMasterOptimizationTest extends TestCase
         ]);
 
         // 1. Format tab Dapodik (header berisi prefiks "Daftar Peserta Didik..." & "Pengunduh: ... NIPD")
-        $dapodikCsv = "\"Daftar Peserta Didik SMP LAB No\",\"Nama \",\"Pengunduh: Admin NIPD \",\"JK \",\"NISN \",\"Tempat Lahir \",\"Tanggal Lahir \",\"NIK \",\"Rombel Saat Ini \",\"Data Ayah Nama\"\n"
-            ."\"1\",\"Siswa Dapodik Fiktif\",\"261408099\",\"P\",\"0146409999\",\"Malang\",\"2014-07-07\",\"3573010101140099\",\"7E\",\"Ayah Dapodik\"\n";
+        $dapodikCsv = "\"Daftar Peserta Didik SMP LAB No\",\"Nama \",\"Pengunduh: Admin NIPD \",\"JK \",\"NISN \",\"Tempat Lahir \",\"Tanggal Lahir \",\"NIK \",\"Rombel Saat Ini \",\"Data Ayah Nama\",\"Tanggal Masuk\"\n"
+            ."\"1\",\"Siswa Dapodik Fiktif\",\"261408099\",\"P\",\"0146409999\",\"Malang\",\"2014-07-07\",\"3573010101140099\",\"7E\",\"Ayah Dapodik\",\"2026-07-10\"\n";
 
         $dapodikResp = $this->actingAs($admin)->post('/api/v1/students/import', [
             'file' => UploadedFile::fake()->createWithContent('dapodik.csv', $dapodikCsv),
@@ -256,9 +267,9 @@ class StudentMasterOptimizationTest extends TestCase
         $this->assertDatabaseHas('classes', ['name' => '7E']);
 
         // 2. Format tab Master_Siswa (baris 1 angka 1,2,3..., baris 2 header ber-nomor)
-        $masterCsv = "1,2,3,4,5,6,7\n"
-            ."1,KLS,1a. Nama Lengkap,2. Jenis Kelamin,3.a NISN,4. Tempat Lahir,5. NIK (Nomor Induk Kependudukan)\n"
-            ."1,8C,Siswa Master Fiktif,Laki-laki,0130008888,Surabaya,3578010101130088\n";
+        $masterCsv = "1,2,3,4,5,6,7,8,9,10\n"
+            ."1,KLS,1a. Nama Lengkap,2. Jenis Kelamin,3.a NISN,4. Tempat Lahir,5. NIK (Nomor Induk Kependudukan),NIS,Tanggal Lahir,Tanggal Masuk\n"
+            ."1,8C,Siswa Master Fiktif,Laki-laki,0130008888,Surabaya,3578010101130088,20260088,2013-01-03,2026-07-10\n";
 
         $masterResp = $this->actingAs($admin)->post('/api/v1/students/import', [
             'file' => UploadedFile::fake()->createWithContent('master_siswa.csv', $masterCsv),
@@ -271,5 +282,88 @@ class StudentMasterOptimizationTest extends TestCase
 
         $this->assertDatabaseHas('students', ['nisn' => '0130008888', 'gender' => 'L']);
         $this->assertDatabaseHas('classes', ['name' => '8C']);
+    }
+
+    public function test_be_mst_02_school_isolation_for_student_and_guardian_workflows(): void
+    {
+        $home = School::create(['name' => 'Sekolah Uji A', 'npsn' => '90000001']);
+        $away = School::create(['name' => 'Sekolah Uji B', 'npsn' => '90000002']);
+        $admin = $this->createMasterAdmin($home);
+        $student = Student::create([
+            'school_id' => $away->id, 'nik_enc' => '0000000000000002', 'religion' => 'Islam', 'address' => 'Uji', 'nis' => 'TEST02', 'nisn' => '0000000002',
+            'full_name' => 'Siswa Fiktif', 'gender' => 'P', 'birth_place' => 'Uji',
+            'birth_date' => '2013-05-10', 'entry_date' => '2026-07-15', 'status' => 'aktif',
+        ]);
+        $guardian = Guardian::create(['school_id' => $away->id, 'full_name' => 'Wali Fiktif', 'phone' => '0000000000']);
+        $student->guardians()->attach($guardian->id, ['relationship' => 'wali', 'is_primary' => true]);
+        $s = "/api/v1/students/{$student->id}";
+        $g = "/api/v1/guardians/{$guardian->id}";
+        $link = "$s/guardians/{$guardian->id}";
+        $this->getJson($s)->assertUnauthorized();
+        $this->actingAs($admin);
+        $this->getJson('/api/v1/students')->assertOk()->assertJsonCount(0, 'data');
+        $this->getJson($s)->assertForbidden();
+        $this->getJson("$s/guardians")->assertForbidden();
+        foreach ([$s, $g] as $url) {
+            $this->postJson("$url/account", ['password' => bin2hex(random_bytes(12))])->assertForbidden();
+            $this->putJson($url, ['full_name' => 'Perubahan Uji'])->assertForbidden();
+            $this->deleteJson($url)->assertForbidden();
+        }
+        $this->putJson($link, ['is_primary' => false])->assertForbidden();
+        $this->deleteJson($link)->assertForbidden();
+        $this->assertTrue($student->fresh()->guardians()->wherePivot('is_primary', true)->exists());
+        $admin->update(['school_id' => $away->id]);
+        $this->getJson($s)->assertOk();
+        $this->putJson($s, ['full_name' => 'Siswa Uji Diperbarui'])->assertOk();
+        $this->assertSame($student->nik_enc, $student->fresh()->nik_enc);
+        $this->assertSame($student->nik_hash, $student->fresh()->nik_hash);
+        $this->postJson("$g/account", ['password' => 'abc'])->assertUnprocessable();
+        $this->postJson("$g/account", ['password' => bin2hex(random_bytes(12))])->assertOk();
+        $this->assertTrue((bool) $guardian->fresh()->user->must_change_password);
+        $admin->update(['school_id' => null]);
+        $this->getJson($s)->assertForbidden();
+        $this->deleteJson($link)->assertForbidden();
+    }
+
+    public function test_be_mst_02_incomplete_or_conflicting_import_is_atomic(): void
+    {
+        $school = School::create(['name' => 'Sekolah Uji', 'npsn' => '90000009']);
+        $this->actingAs($this->createMasterAdmin($school));
+        $header = "nis,nisn,nik,full_name,gender,birth_place,birth_date,entry_date\n";
+        $valid = "001,0000000001,0000000000000001,Siswa Uji,P,Uji,2013-01-01,2026-07-01\n";
+        foreach ([
+            '002,0000000002,,Uji,L,Uji,2014-02-28,2026-07-01',
+            '002,0000000002,0000000000000002,Uji,L,Uji,2014-02-31,2026-07-01',
+            '002,0000000002,0000000000000001,Uji,L,Uji,2014-02-28,2026-07-01',
+        ] as $invalid) {
+            $this->post('/api/v1/students/import', [
+                'mode' => 'upsert',
+                'file' => UploadedFile::fake()->createWithContent('uji.csv', $header.$valid.$invalid),
+            ])->assertStatus(400);
+            $this->assertDatabaseCount('students', 0);
+        }
+    }
+
+    public function test_be_mst_05_cannot_enroll_a_student_from_another_school(): void
+    {
+        $school = School::create(['name' => 'Sekolah A', 'npsn' => '90000051']);
+        $other = School::create(['name' => 'Sekolah B', 'npsn' => '90000052']);
+        $admin = $this->createMasterAdmin($school);
+        $manage = Permission::firstOrCreate(['code' => 'master.class.manage'], ['description' => 'Kelola kelas']);
+        $admin->roles()->first()->permissions()->attach($manage);
+        $year = AcademicYear::create(['school_id' => $school->id, 'name' => '2026/2027', 'start_date' => '2026-07-01', 'end_date' => '2027-06-30', 'is_active' => true]);
+        $grade = GradeLevel::create(['school_id' => $school->id, 'name' => 'Kelas 7', 'sort_order' => 7]);
+        $class = SchoolClass::create(['school_id' => $school->id, 'academic_year_id' => $year->id, 'grade_level_id' => $grade->id, 'name' => '7A', 'capacity' => 1]);
+        $student = Student::create([
+            'school_id' => $other->id, 'nis' => '052', 'nisn' => '0000000052', 'nik_enc' => '0000000000000052',
+            'full_name' => 'Siswa Uji', 'gender' => 'L', 'birth_place' => 'Uji',
+            'birth_date' => '2013-01-10', 'entry_date' => '2026-07-10', 'status' => 'aktif',
+        ]);
+        $url = "/api/v1/classes/{$class->id}/students";
+        $this->actingAs($admin)->postJson($url, ['student_id' => $student->id])->assertForbidden();
+        $this->assertDatabaseCount('class_students', 0);
+        $student->update(['school_id' => $school->id]);
+        $this->postJson($url, ['student_id' => $student->id])->assertSuccessful();
+        $this->assertDatabaseCount('class_students', 1);
     }
 }

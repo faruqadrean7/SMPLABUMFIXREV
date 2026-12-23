@@ -119,7 +119,7 @@ export function DataTable<T>({
   };
 
   return (
-    <div className="w-full space-y-4">
+    <div className="campus-table w-full space-y-4">
       {/* Header Tabel: Pencarian & Tombol Aksi */}
       {(searchable || actions) && (
         <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">

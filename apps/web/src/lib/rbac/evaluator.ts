@@ -174,7 +174,7 @@ export function resolveUserDestination(roles: unknown): PortalDestination {
     return 'portal';
   }
 
-  // 8. Calon Siswa PPDB -> Dashboard Pendaftar PPDB
+  // 8. Calon Siswa SPMB -> Dashboard Pendaftar SPMB
   if (safeRoles.includes('applicant')) {
     return 'ppdb';
   }
@@ -443,7 +443,7 @@ export function getPortalRoleOptions(roles: unknown): Array<{
       portal: 'admin',
       label: 'Panel Admin & Manajemen',
       href: '/admin',
-      description: 'Pengaturan sekolah, master data, PPDB, dan laporan analitik',
+      description: 'Pengaturan sekolah, master data, SPMB, dan laporan analitik',
       iconName: 'Shield',
     });
   }

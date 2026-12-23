@@ -49,9 +49,7 @@ cache:
 
 test:
 	cd $(API) && php artisan config:clear
-	cd $(API) && DB_CONNECTION=pgsql DB_HOST=127.0.0.1 DB_PORT=5432 \
-	  DB_DATABASE=sistlabum_testing DB_USERNAME=postgres DB_PASSWORD=postgres \
-	  vendor/bin/phpunit --colors=never
+	cd $(API) && vendor/bin/phpunit --colors=never
 
 deploy-check:
 	@readlink -f /var/www/sistlabum/current 2>/dev/null || echo "(belum ada release di /var/www)"

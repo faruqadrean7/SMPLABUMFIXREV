@@ -511,14 +511,14 @@ export default function FacilitiesAndBookingsPage() {
 
       {/* Ringkasan Eksekutif */}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <Card className="border-l-4 border-l-blue-600 shadow-sm">
+        <Card className="rounded-lg border-slate-200 shadow-none">
           <CardHeader className="pb-2">
-            <CardDescription className="text-xs uppercase font-semibold text-slate-500">
+            <CardDescription className="text-xs font-medium text-slate-500">
               Total Fasilitas Aktif
             </CardDescription>
-            <CardTitle className="text-2xl font-bold text-slate-900 flex items-center justify-between">
+            <CardTitle className="text-2xl font-semibold text-slate-900 flex items-center justify-between">
               {summary ? summary.active_facilities : facilities.filter((f) => f.is_active).length}
-              <Building2 className="h-5 w-5 text-blue-600" />
+              <Building2 className="h-4 w-4 text-slate-400" />
             </CardTitle>
           </CardHeader>
           <CardContent>
@@ -528,14 +528,14 @@ export default function FacilitiesAndBookingsPage() {
           </CardContent>
         </Card>
 
-        <Card className="border-l-4 border-l-amber-500 shadow-sm">
+        <Card className="rounded-lg border-slate-200 shadow-none">
           <CardHeader className="pb-2">
-            <CardDescription className="text-xs uppercase font-semibold text-slate-500">
+            <CardDescription className="text-xs font-medium text-slate-500">
               Menunggu Persetujuan
             </CardDescription>
-            <CardTitle className="text-2xl font-bold text-amber-600 flex items-center justify-between">
+            <CardTitle className="text-2xl font-semibold text-amber-700 flex items-center justify-between">
               {summary ? summary.pending_bookings : bookings.filter((b) => b.status === 'diajukan').length}
-              <Clock className="h-5 w-5 text-amber-500" />
+              <Clock className="h-4 w-4 text-slate-400" />
             </CardTitle>
           </CardHeader>
           <CardContent>
@@ -543,14 +543,14 @@ export default function FacilitiesAndBookingsPage() {
           </CardContent>
         </Card>
 
-        <Card className="border-l-4 border-l-emerald-600 shadow-sm">
+        <Card className="rounded-lg border-slate-200 shadow-none">
           <CardHeader className="pb-2">
-            <CardDescription className="text-xs uppercase font-semibold text-slate-500">
+            <CardDescription className="text-xs font-medium text-slate-500">
               Peminjaman Hari Ini
             </CardDescription>
-            <CardTitle className="text-2xl font-bold text-emerald-600 flex items-center justify-between">
+            <CardTitle className="text-2xl font-semibold text-emerald-700 flex items-center justify-between">
               {summary ? summary.today_bookings : 0}
-              <CalendarDays className="h-5 w-5 text-emerald-600" />
+              <CalendarDays className="h-4 w-4 text-slate-400" />
             </CardTitle>
           </CardHeader>
           <CardContent>
@@ -558,14 +558,14 @@ export default function FacilitiesAndBookingsPage() {
           </CardContent>
         </Card>
 
-        <Card className="border-l-4 border-l-indigo-600 shadow-sm">
+        <Card className="rounded-lg border-slate-200 shadow-none">
           <CardHeader className="pb-2">
-            <CardDescription className="text-xs uppercase font-semibold text-slate-500">
+            <CardDescription className="text-xs font-medium text-slate-500">
               Disetujui / Selesai
             </CardDescription>
-            <CardTitle className="text-2xl font-bold text-indigo-600 flex items-center justify-between">
+            <CardTitle className="text-2xl font-semibold text-slate-900 flex items-center justify-between">
               {(summary?.approved_bookings || 0) + (summary?.completed_bookings || 0)}
-              <CheckCircle2 className="h-5 w-5 text-indigo-600" />
+              <CheckCircle2 className="h-4 w-4 text-slate-400" />
             </CardTitle>
           </CardHeader>
           <CardContent>

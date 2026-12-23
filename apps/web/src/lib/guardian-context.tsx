@@ -14,6 +14,8 @@ import {
   ChildCharacterNoteData,
   ChildProgressReportItem,
   useChildInvoices,
+  useChildPoints,
+  useChildSchedule,
 } from './use-guardian-data';
 import type { 
   GuardianChildProfile, 
@@ -129,6 +131,8 @@ export function GuardianProvider({ children }: { children: React.ReactNode }) {
   const { data: characterNotesData, refetch: refetchNotes } = useChildCharacterNotes(activeChildId);
   const { data: progressReportsData, refetch: refetchProgress } = useChildProgressReports(activeChildId);
   const { data: invoicesData, isLoading: isInvoicesLoading, isError: isInvoicesError, refetch: refetchInvoices } = useChildInvoices(activeChildId);
+  const { data: pointsData, isLoading: isPointsLoading, isError: isPointsError, refetch: refetchPoints } = useChildPoints(activeChildId);
+  const { data: scheduleData, isLoading: isScheduleLoading, isError: isScheduleError, refetch: refetchSchedule } = useChildSchedule(activeChildId);
 
   // Active Fees (Admin & SPP) - FE-ORTU-BIAYA-01: data nyata dari backend GET /me/children/{child}/invoices
   const activeFees = useMemo<SchoolFeeItem[]>(() => {
@@ -144,6 +148,8 @@ export function GuardianProvider({ children }: { children: React.ReactNode }) {
     refetchNotes();
     refetchProgress();
     refetchInvoices();
+    refetchPoints();
+    refetchSchedule();
   };
 
   // Construct active child profile
@@ -215,13 +221,13 @@ export function GuardianProvider({ children }: { children: React.ReactNode }) {
       },
       attendance_recap: attendanceRecap,
       grade_average: avgScore,
-      points_balance: 0,
-      points_prestasi: 0,
-      points_pelanggaran: 0,
+      points_balance: pointsData?.balancePoints ?? 0,
+      points_prestasi: pointsData?.totalPrestasi ?? 0,
+      points_pelanggaran: pointsData?.totalPelanggaran ?? 0,
       admin_fee_status: resolveAdminFeeStatus(activeFees),
       fee_summary: resolveFeeSummary(activeFees),
     };
-  }, [childrenData, activeChildId, childDetail, attendanceData, gradesData, reportCardData, activeFees]);
+  }, [childrenData, activeChildId, childDetail, attendanceData, gradesData, reportCardData, activeFees, pointsData]);
 
   // Construct guardian profile (FE-ORTU-FABRIKASI-01: data riil akun, tanpa profil karangan)
   const guardian = useMemo<GuardianProfile>(() => {
@@ -267,9 +273,9 @@ export function GuardianProvider({ children }: { children: React.ReactNode }) {
         // Rekap nyata hanya untuk anak aktif (endpoint presensi per-anak); non-aktif 0, bukan karangan.
         attendance_recap: buildAttendanceRecap(isCur ? (attendanceData?.summary as Record<string, unknown> | undefined) : undefined),
         grade_average: isCur && (gradesData as any)?.average_score ? (gradesData as any).average_score : 0,
-        points_balance: 0,
-        points_prestasi: 0,
-        points_pelanggaran: 0,
+        points_balance: isCur ? (pointsData?.balancePoints ?? 0) : 0,
+        points_prestasi: isCur ? (pointsData?.totalPrestasi ?? 0) : 0,
+        points_pelanggaran: isCur ? (pointsData?.totalPelanggaran ?? 0) : 0,
         admin_fee_status: isCur ? resolveAdminFeeStatus(activeFees) : 'Lunas / Bebas Tanggungan',
         fee_summary: isCur
           ? resolveFeeSummary(activeFees)
@@ -295,7 +301,7 @@ export function GuardianProvider({ children }: { children: React.ReactNode }) {
       occupation: (user?.profile as any)?.occupation || '-',
       children: mappedChildren.length > 0 ? mappedChildren : [DEFAULT_CHILD],
     };
-  }, [user, childrenData, activeChildId, childDetail, attendanceData, gradesData, activeFees]);
+  }, [user, childrenData, activeChildId, childDetail, attendanceData, gradesData, activeFees, pointsData]);
 
   // Active Grades from live API — pemetaan jujur (tanpa rekayasa) di buildChildSubjectGrades.
   const activeGrades = useMemo<ChildSubjectGrade[]>(
@@ -314,18 +320,37 @@ export function GuardianProvider({ children }: { children: React.ReactNode }) {
   // FE-ORTU-FABRIKASI-01: Backend belum menyediakan endpoint poin untuk akun ortu.
   // Kembalikan [] secara jujur agar antarmuka menampilkan EmptyState jujur (tanpa poin/tanggal rekayasa).
   const activePoints = useMemo<ChildPointItem[]>(() => {
-    return [];
-  }, []);
+    return (pointsData?.items ?? []).map((item) => ({
+      id: item.id,
+      student_id: item.student_id,
+      point_date: item.point_date,
+      kind: item.kind,
+      title: item.title ?? '',
+      category: item.category ?? '',
+      points: item.points,
+      recorder_name: item.recorder_name ?? '',
+      note: item.note ?? '',
+    }));
+  }, [pointsData]);
 
   // Active Schedule
   // FE-ORTU-FABRIKASI-01: Endpoint jadwal untuk ortu belum ada di backend.
   // Kembalikan [] secara jujur (tanpa jadwal hardcoded atau guru fiktif).
   const activeSchedule = useMemo<ChildScheduleItem[]>(() => {
-    return [];
-  }, []);
+    return (scheduleData ?? []).map((item) => ({
+      id: item.id,
+      timeRange: item.startTime && item.endTime ? `${item.startTime}–${item.endTime}` : '',
+      subject: item.subjectName ?? '',
+      teacher: item.teacherName ?? '',
+      room: item.roomName ?? '',
+      status: 'upcoming',
+      statusLabel: '',
+      topic: '',
+    }));
+  }, [scheduleData]);
 
-  const isLoading = isChildrenLoading || isAttLoading || isGradesLoading || isInvoicesLoading;
-  const isError = isChildrenError || isInvoicesError;
+  const isLoading = isChildrenLoading || isAttLoading || isGradesLoading || isInvoicesLoading || isPointsLoading || isScheduleLoading;
+  const isError = isChildrenError || isInvoicesError || isPointsError || isScheduleError;
 
   return (
     <GuardianContext.Provider

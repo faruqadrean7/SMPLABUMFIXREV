@@ -1,5 +1,5 @@
 import axios, { AxiosError, AxiosInstance, InternalAxiosRequestConfig } from 'axios';
-import { ApiClientError } from './errors';
+import { ApiClientError, normalizeApiErrorDetails } from './errors';
 import { tokenStorage } from '../auth/token-storage';
 import { isReadOnlyRole } from '@/lib/rbac/evaluator';
 import { ApiErrorPayload, ApiResponse } from '@/types/api';
@@ -156,8 +156,13 @@ apiClient.interceptors.response.use(
     }
 
     const { status, data } = error.response;
-    const backendPayload = data as { error?: ApiErrorPayload; message?: string } | undefined;
+    const backendPayload = data as {
+      error?: ApiErrorPayload;
+      message?: string;
+      errors?: Record<string, string[] | string>;
+    } | undefined;
     const backendError = backendPayload?.error;
+    const legacyDetails = normalizeApiErrorDetails(backendPayload?.errors);
 
     // Tangani refresh token pada 401 UNAUTHENTICATED via cookie HttpOnly (P1-01)
     const requestUrl = originalRequest.url || '';
@@ -248,7 +253,7 @@ apiClient.interceptors.response.use(
       getDefaultStatusMessage(status);
 
     const code = backendError?.code || getDefaultErrorCode(status);
-    const details = backendError?.details || [];
+    const details = backendError?.details?.length ? backendError.details : legacyDetails;
     const requestId = backendError?.requestId || (error.response.headers['x-request-id'] as string | undefined);
 
     return Promise.reject(new ApiClientError(message, code, status, details, requestId));

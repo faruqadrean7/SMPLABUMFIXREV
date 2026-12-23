@@ -5,7 +5,7 @@ Keputusan di bawah **mengikat** untuk AI agent dan developer. Mengubahnya harus 
 ## 1. Ringkasan Stack
 | Lapisan | Pilihan | Alasan |
 |---|---|---|
-| Backend API | **Laravel 11 (PHP 8.2)** *(Implementasi Aktual)* / NestJS *(Desain Awal)* | Ekosistem matang, Eloquent ORM, Sanctum, modular, validasi ketat & OpenAPI |
+| Backend API | **Laravel 13.17 (PHP 8.3+)** *(Implementasi Aktual)* / NestJS *(Desain Awal)* | Ekosistem matang, Eloquent ORM, Sanctum, modular, validasi ketat & OpenAPI |
 | Database | **PostgreSQL 16** | Relasional kuat, JSONB, full-text search |
 | ORM | **Eloquent ORM** (Laravel) / Prisma (NestJS) | Relasi kaya, migrasi terstruktur, model scoped |
 | Cache/Queue | **Redis 7 + Laravel Queue / BullMQ** | Sesi CBT, antrean PDF/notifikasi |
@@ -30,7 +30,7 @@ Keputusan di bawah **mengikat** untuk AI agent dan developer. Mengubahnya harus 
 | Reverse proxy | **Nginx / Caddy** + HTTPS (Let's Encrypt) | |
 | Observability | **Monolog/Pino** log, **Sentry** error, **Prometheus/Grafana** (P1), Uptime check | |
 
-> **Catatan Implementasi Aktual**: Repositori backend `apps/api` secara resmi diimplementasikan menggunakan **Laravel 11 (PHP 8.2)** dengan database **PostgreSQL 16**, cache **Redis 7**, dan otentikasi token **Laravel Sanctum**. Seluruh konvensi nama tabel, route URL, ID fitur, dan skema respons API tetap mengikat sesuai PRD.
+> **Catatan Implementasi Aktual**: Repositori backend `apps/api` secara resmi diimplementasikan menggunakan **Laravel 13.17 (PHP 8.3+)** dengan database **PostgreSQL 16+**, cache **Redis 7**, dan otentikasi token **Laravel Sanctum**. Seluruh konvensi nama tabel, route URL, ID fitur, dan skema respons API tetap mengikat sesuai PRD.
 
 ## 2. Struktur Repository
 Dua pendekatan; pilih **A** (rekomendasi).
@@ -39,7 +39,7 @@ Dua pendekatan; pilih **A** (rekomendasi).
 ```
 school-portal/                  # monorepo (pnpm + turborepo / unified workspace)
 ├─ apps/
-│  ├─ api/                      # Backend REST API (Laravel 11 / PHP 8.2)
+│  ├─ api/                      # Backend REST API (Laravel 13.17 / PHP 8.3+)
 │  ├─ web/                      # Next.js Web Portal Terpadu (Publik, PPDB, Admin, Guru, Siswa, Ortu)
 │  └─ mobile/                   # Android Native (Kotlin 2.x + Jetpack Compose)
 ├─ packages/
@@ -55,7 +55,7 @@ school-portal/                  # monorepo (pnpm + turborepo / unified workspace
 ### B. Repo terpisah penuh (api, web, admin, mobile)
 Dipakai bila tim berbeda dan rilis tidak boleh saling terkait. Kontrak tetap lewat OpenAPI.
 
-## 3. Struktur Backend (Laravel 11 — Implementasi Aktual)
+## 3. Struktur Backend (Laravel 13.17 — Implementasi Aktual)
 ```
 apps/api/
 ├─ app/
@@ -150,7 +150,7 @@ Setiap keputusan teknis penting dicatat di `docs/adr/NNNN-judul.md` dengan forma
 
 | ADR | Keputusan | Status |
 |---|---|---|
-| 0001 | Backend Laravel 11 (PHP 8.2) + PostgreSQL 16 (menggantikan draf awal NestJS) | Diterima |
+| 0001 | Backend Laravel 13.17 (PHP 8.3+) + PostgreSQL 16+ (menggantikan draf awal NestJS) | Diterima |
 | 0002 | API REST + OpenAPI sebagai kontrak | Diterima |
 | 0003 | Monorepo web/admin/api, mobile terpisah | Diterima |
 | 0004 | CBT memakai Redis untuk jawaban sementara | Diterima |
@@ -158,5 +158,5 @@ Setiap keputusan teknis penting dicatat di `docs/adr/NNNN-judul.md` dengan forma
 
 ## Changelog
 - 1.2 (2026-11-04): Sinkronisasi tata kelola (Fase 5 GOV-01), penegasan migrasi basis data berbasis Laravel Database Migrations (`apps/api`), dan penyelarasan standar stack backend.
-- 1.1 (2026-10-27): Sinkronisasi stack backend resmi ke Laravel 11 (PHP 8.2) + PostgreSQL 16 + Redis 7 sesuai implementasi aktual repositori `apps/api` (Fase 5 GOV-01).
+- 1.1 (2026-10-27): Sinkronisasi stack backend resmi ke Laravel 13.17 (PHP 8.3+) + PostgreSQL 16+ + Redis 7 sesuai implementasi aktual repositori `apps/api` (Fase 5 GOV-01).
 - 1.0: Draf awal.

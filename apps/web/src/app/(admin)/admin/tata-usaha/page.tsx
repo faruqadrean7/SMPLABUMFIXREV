@@ -115,13 +115,13 @@ export default function TataUsahaDashboardPage() {
       )}
 
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <Card className="border-l-4 border-l-blue-500">
+        <Card className="rounded-lg border-slate-200 shadow-none">
           <CardHeader className="flex flex-row items-center justify-between pb-2">
-            <CardTitle className="text-xs font-medium text-slate-500 uppercase">Surat Masuk / Keluar</CardTitle>
-            <Mail className="h-4 w-4 text-blue-600" />
+            <CardTitle className="text-xs font-medium text-slate-500">Surat Masuk / Keluar</CardTitle>
+            <Mail className="h-4 w-4 text-slate-400" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold text-slate-900">
+            <div className="text-2xl font-semibold text-slate-900">
               {loading ? '...' : `${summary?.letters_in_count ?? 0} / ${summary?.letters_out_count ?? 0}`}
             </div>
             <p className="mt-1 text-xs text-slate-500">
@@ -130,13 +130,13 @@ export default function TataUsahaDashboardPage() {
           </CardContent>
         </Card>
 
-        <Card className="border-l-4 border-l-emerald-500">
+        <Card className="rounded-lg border-slate-200 shadow-none">
           <CardHeader className="flex flex-row items-center justify-between pb-2">
-            <CardTitle className="text-xs font-medium text-slate-500 uppercase">Arsip &amp; Dokumen</CardTitle>
-            <Archive className="h-4 w-4 text-emerald-600" />
+            <CardTitle className="text-xs font-medium text-slate-500">Arsip &amp; Dokumen</CardTitle>
+            <Archive className="h-4 w-4 text-slate-400" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold text-slate-900">
+            <div className="text-2xl font-semibold text-slate-900">
               {loading ? '...' : summary?.documents_count ?? 0}
             </div>
             <p className="mt-1 text-xs text-slate-500">
@@ -147,13 +147,13 @@ export default function TataUsahaDashboardPage() {
           </CardContent>
         </Card>
 
-        <Card className="border-l-4 border-l-amber-500">
+        <Card className="rounded-lg border-slate-200 shadow-none">
           <CardHeader className="flex flex-row items-center justify-between pb-2">
-            <CardTitle className="text-xs font-medium text-slate-500 uppercase">Layanan TU Pending</CardTitle>
-            <CheckSquare className="h-4 w-4 text-amber-600" />
+            <CardTitle className="text-xs font-medium text-slate-500">Layanan TU Pending</CardTitle>
+            <CheckSquare className="h-4 w-4 text-slate-400" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold text-slate-900">
+            <div className="text-2xl font-semibold text-slate-900">
               {loading ? '...' : summary?.service_requests_pending ?? 0}
             </div>
             <p className="mt-1 text-xs text-slate-500">
@@ -162,13 +162,13 @@ export default function TataUsahaDashboardPage() {
           </CardContent>
         </Card>
 
-        <Card className="border-l-4 border-l-indigo-500">
+        <Card className="rounded-lg border-slate-200 shadow-none">
           <CardHeader className="flex flex-row items-center justify-between pb-2">
-            <CardTitle className="text-xs font-medium text-slate-500 uppercase">Agenda Terjadwal</CardTitle>
-            <Calendar className="h-4 w-4 text-indigo-600" />
+            <CardTitle className="text-xs font-medium text-slate-500">Agenda Terjadwal</CardTitle>
+            <Calendar className="h-4 w-4 text-slate-400" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold text-slate-900">
+            <div className="text-2xl font-semibold text-slate-900">
               {loading ? '...' : summary?.upcoming_agendas_count ?? 0}
             </div>
             <p className="mt-1 text-xs text-slate-500">Kegiatan dinas mendatang</p>

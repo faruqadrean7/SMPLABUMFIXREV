@@ -307,41 +307,26 @@ export default function GuruTugasPage() {
       </div>
 
       {/* ─── 3 SUMMARY METRIC CARDS (SOLID HIGHLIGHTS WITH BORDER-L-4) ─── */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-2.5 sm:gap-3 shrink-0">
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-3 shrink-0">
         {/* Metric 1 */}
-        <div className="bg-white border border-slate-200/90 rounded-xl p-3 flex items-center justify-between border-l-4 border-l-blue-900 shadow-xs">
-          <div>
-            <p className="text-[10px] font-bold text-slate-500 uppercase tracking-wider">Tugas Aktif Berjalan</p>
-            <p className="text-xl sm:text-2xl font-black text-slate-900 mt-0.5">{totalActive} <span className="text-xs font-bold text-slate-500">Tugas</span></p>
-            <p className="text-[10px] text-slate-500 font-medium mt-0.5">Semester Ganjil 2026/2027</p>
-          </div>
-          <div className="w-9 h-9 rounded-lg bg-blue-900 text-white flex items-center justify-center shadow-xs">
-            <FileText className="w-4 h-4" />
-          </div>
+        <div className="bg-white border border-slate-200 rounded-lg p-4">
+          <p className="text-xs font-medium text-slate-500">Tugas Aktif Berjalan</p>
+          <p className="text-2xl font-semibold text-slate-900 mt-1">{totalActive} <span className="text-xs font-normal text-slate-500">Tugas</span></p>
+          <p className="text-xs text-slate-500 mt-1">Semester Ganjil 2026/2027</p>
         </div>
 
         {/* Metric 2 */}
-        <div className="bg-white border border-slate-200/90 rounded-xl p-3 flex items-center justify-between border-l-4 border-l-emerald-700 shadow-xs">
-          <div>
-            <p className="text-[10px] font-bold text-emerald-800 uppercase tracking-wider">Tingkat Kepatuhan</p>
-            <p className="text-xl sm:text-2xl font-black text-slate-900 mt-0.5">{complianceRate}%</p>
-            <p className="text-[10px] text-slate-500 font-medium mt-0.5">{totalSubmissions} dari {totalExpected} tugas terkumpul</p>
-          </div>
-          <div className="w-9 h-9 rounded-lg bg-emerald-800 text-white flex items-center justify-center shadow-xs">
-            <CheckCircle2 className="w-4 h-4" />
-          </div>
+        <div className="bg-white border border-slate-200 rounded-lg p-4">
+          <p className="text-xs font-medium text-slate-500">Tingkat Kepatuhan</p>
+          <p className="text-2xl font-semibold text-emerald-700 mt-1">{complianceRate}%</p>
+          <p className="text-xs text-slate-500 mt-1">{totalSubmissions} dari {totalExpected} tugas terkumpul</p>
         </div>
 
         {/* Metric 3 */}
-        <div className="bg-white border border-slate-200/90 rounded-xl p-3 flex items-center justify-between border-l-4 border-l-amber-600 shadow-xs">
-          <div>
-            <p className="text-[10px] font-bold text-amber-700 uppercase tracking-wider">Menunggu Penilaian Guru</p>
-            <p className="text-xl sm:text-2xl font-black text-slate-900 mt-0.5">{needsGrading} <span className="text-xs font-bold text-slate-500">Berkas</span></p>
-            <p className="text-[10px] text-slate-500 font-medium mt-0.5">Siap dikoreksi di Meja Penilaian</p>
-          </div>
-          <div className="w-9 h-9 rounded-lg bg-amber-600 text-white flex items-center justify-center shadow-xs">
-            <Clock className="w-4 h-4" />
-          </div>
+        <div className="bg-white border border-slate-200 rounded-lg p-4">
+          <p className="text-xs font-medium text-slate-500">Menunggu Penilaian Guru</p>
+          <p className="text-2xl font-semibold text-amber-700 mt-1">{needsGrading} <span className="text-xs font-normal text-slate-500">Berkas</span></p>
+          <p className="text-xs text-slate-500 mt-1">Siap dikoreksi di Meja Penilaian</p>
         </div>
       </div>
 

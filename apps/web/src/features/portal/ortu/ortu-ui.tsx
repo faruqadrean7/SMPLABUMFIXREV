@@ -60,7 +60,7 @@ export function OrtuPageHeader({
   right?: React.ReactNode;
 }) {
   return (
-    <div className="flex flex-col justify-between gap-3 rounded-2xl bg-white p-4 shadow-sm shadow-slate-900/5 ring-1 ring-slate-900/5 sm:flex-row sm:items-center">
+    <div className="guardian-page-header flex flex-col justify-between gap-3 rounded-2xl bg-white p-4 shadow-sm shadow-slate-900/5 ring-1 ring-slate-900/5 sm:flex-row sm:items-center">
       <div className="flex min-w-0 items-center gap-3">
         {icon ? (
           <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-emerald-600 text-white">
@@ -136,7 +136,7 @@ export function OrtuPanel({
 
   return (
     <section
-      className={`overflow-hidden rounded-2xl bg-white shadow-sm shadow-slate-900/5 ring-1 ring-slate-900/5 ${className}`}
+      className={`guardian-panel overflow-hidden rounded-2xl bg-white shadow-sm shadow-slate-900/5 ring-1 ring-slate-900/5 ${className}`}
     >
       {title ? (
         <header

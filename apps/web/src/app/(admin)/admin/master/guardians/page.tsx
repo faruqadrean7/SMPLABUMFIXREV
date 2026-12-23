@@ -49,7 +49,7 @@ export default function GuardiansMasterPage() {
 
   // State Manajemen Akun Login Wali
   const [accountModalGuardian, setAccountModalGuardian] = useState<GuardianItem | null>(null);
-  const [accountForm, setAccountForm] = useState({ username: '', password: 'Password123!', email: '' });
+  const [accountForm, setAccountForm] = useState({ username: '', password: '', email: '' });
   const [isProvisioning, setIsProvisioning] = useState(false);
   const [accountFeedback, setAccountFeedback] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
 
@@ -118,7 +118,7 @@ export default function GuardiansMasterPage() {
     setAccountFeedback(null);
     setAccountForm({
       username: item.user?.username || `ortu_${item.full_name.toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 12)}`,
-      password: 'Password123!',
+      password: '',
       email: item.user?.email || '',
     });
   };
@@ -130,6 +130,7 @@ export default function GuardiansMasterPage() {
     setAccountFeedback(null);
     try {
       await guardiansApi.provisionAccount(accountModalGuardian.id, accountForm);
+      setAccountForm({ username: '', password: '', email: '' });
       setAccountFeedback({ type: 'success', text: 'Akun login portal berhasil disimpan & siap digunakan!' });
       queryClient.invalidateQueries({ queryKey: ['guardians'] });
       setTimeout(() => {
@@ -528,7 +529,7 @@ export default function GuardiansMasterPage() {
                 <Input
                   value={accountForm.password}
                   onChange={(e) => setAccountForm({ ...accountForm, password: e.target.value })}
-                  placeholder="Password123!"
+                  type="password" autoComplete="new-password" minLength={8} maxLength={128} placeholder="Minimal 8 karakter"
                   className="h-8 text-xs font-mono"
                   required
                 />

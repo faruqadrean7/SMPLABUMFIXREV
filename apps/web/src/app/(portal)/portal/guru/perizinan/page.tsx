@@ -246,28 +246,28 @@ export default function PerizinanSiswaPage() {
           <p className="text-[11px] text-slate-500 mt-0.5 font-medium">Periode berjalan kelas binaan</p>
         </div>
 
-        <div className="bg-white border border-slate-200/90 rounded-xl p-3 shadow-xs border-l-4 border-l-amber-600">
-          <span className="text-[11px] font-bold text-slate-500 uppercase tracking-wider block">Menunggu Konfirmasi</span>
-          <div className="text-xl sm:text-2xl font-extrabold text-amber-700 mt-0.5">
-            {pendingCount} <span className="text-xs font-bold text-slate-500">Berkas</span>
+        <div className="bg-white border border-slate-200 rounded-lg p-3.5">
+          <span className="text-xs font-medium text-slate-500 block">Menunggu Konfirmasi</span>
+          <div className="text-xl sm:text-2xl font-semibold text-amber-700 mt-0.5">
+            {pendingCount} <span className="text-xs font-normal text-slate-500">Berkas</span>
           </div>
-          <p className="text-[11px] text-amber-800 mt-0.5 font-semibold">Perlu keputusan Walas</p>
+          <p className="text-xs text-slate-500 mt-0.5">Perlu keputusan Walas</p>
         </div>
 
-        <div className="bg-white border border-slate-200/90 rounded-xl p-3 shadow-xs border-l-4 border-l-emerald-800">
-          <span className="text-[11px] font-bold text-slate-500 uppercase tracking-wider block">Telah Disetujui</span>
-          <div className="text-xl sm:text-2xl font-extrabold text-emerald-800 mt-0.5">
-            {approvedCount} <span className="text-xs font-bold text-slate-500">Surat</span>
+        <div className="bg-white border border-slate-200 rounded-lg p-3.5">
+          <span className="text-xs font-medium text-slate-500 block">Telah Disetujui</span>
+          <div className="text-xl sm:text-2xl font-semibold text-emerald-700 mt-0.5">
+            {approvedCount} <span className="text-xs font-normal text-slate-500">Surat</span>
           </div>
-          <p className="text-[11px] text-emerald-800 mt-0.5 font-semibold">Tersinkron ke Jurnal KBM</p>
+          <p className="text-xs text-slate-500 mt-0.5">Tersinkron ke Jurnal KBM</p>
         </div>
 
-        <div className="bg-white border border-slate-200/90 rounded-xl p-3 shadow-xs border-l-4 border-l-rose-700">
-          <span className="text-[11px] font-bold text-slate-500 uppercase tracking-wider block">Ditolak / Dibatalkan</span>
-          <div className="text-xl sm:text-2xl font-extrabold text-slate-900 mt-0.5">
-            {rejectedCount} <span className="text-xs font-bold text-slate-500">Surat</span>
+        <div className="bg-white border border-slate-200 rounded-lg p-3.5">
+          <span className="text-xs font-medium text-slate-500 block">Ditolak / Dibatalkan</span>
+          <div className="text-xl sm:text-2xl font-semibold text-rose-700 mt-0.5">
+            {rejectedCount} <span className="text-xs font-normal text-slate-500">Surat</span>
           </div>
-          <p className="text-[11px] text-slate-500 mt-0.5 font-medium">Bukti tidak valid</p>
+          <p className="text-xs text-slate-500 mt-0.5">Bukti tidak valid</p>
         </div>
       </div>
 

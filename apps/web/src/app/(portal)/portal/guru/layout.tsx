@@ -202,7 +202,7 @@ export default function TeacherLayout({ children }: { children: React.ReactNode 
       deniedTitle="Akses Portal Guru Ditolak"
       deniedDescription="Halaman ini hanya dapat diakses oleh dewan guru, wali kelas, dan administrator SMP Laboratorium UM."
     >
-      <div className="portal-guru guru-bg flex min-h-screen text-slate-900 font-sans">
+      <div className="school-ui portal-guru guru-bg flex min-h-screen text-slate-900 font-sans">
         {/* ─── OVERLAY DRAWER (mobile) ─── */}
         {isSidebarOpen && (
           <div

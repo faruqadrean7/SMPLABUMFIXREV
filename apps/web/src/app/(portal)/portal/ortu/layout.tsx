@@ -1,9 +1,11 @@
 'use client';
 
+import './guardian-mobile.css';
 import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import {
+  BookOpen,
   LayoutDashboard,
   CalendarCheck,
   FileSpreadsheet,
@@ -26,6 +28,7 @@ import { SchoolLogo } from '@/components/brand/school-logo';
 import { RoleSwitcher } from '@/components/shell/shared/role-switcher';
 import { MobileBottomNav } from '@/components/shell/shared/mobile-bottom-nav';
 import { NotificationBell } from '@/components/notifications/notification-bell';
+import { GuardianMobileChildSelector } from '@/features/portal/ortu/guardian-mobile-ui';
 import { useActiveAcademicYearLabel } from '@/lib/use-active-academic-year';
 
 function normalizeOrtuPath(pathname: string): string {
@@ -124,7 +127,7 @@ function GuardianShell({ children }: { children: React.ReactNode }) {
     },
     {
       name: 'Notifikasi',
-      href: '/portal/notifikasi',
+      href: '/portal/ortu/notifikasi',
       icon: Bell,
     },
   ];
@@ -158,7 +161,7 @@ function GuardianShell({ children }: { children: React.ReactNode }) {
   ];
 
   return (
-    <div className="portal-ortu ortu-bg flex min-h-screen text-slate-900 font-sans">
+    <div className="school-ui portal-ortu guardian-app ortu-bg flex min-h-screen text-slate-900 font-sans">
       {/* ─── OVERLAY DRAWER (mobile) ─── */}
       {isSidebarOpen && (
         <div
@@ -354,9 +357,9 @@ function GuardianShell({ children }: { children: React.ReactNode }) {
             >
               <Menu className="w-5 h-5" />
             </button>
-            <div className="flex sm:hidden items-center gap-1.5 min-w-0">
-              <span className="font-bold text-xs text-slate-900 truncate max-w-[8.5rem]">{activeChild.name}</span>
-              <span className="px-1.5 py-0.5 rounded-md text-[10px] font-bold bg-emerald-50 text-emerald-800 border border-emerald-200 shrink-0">
+            <div className="guardian-mobile-brand flex sm:hidden items-center gap-1.5 min-w-0"><BookOpen className="h-6 w-6" aria-hidden="true" /><strong>SISTLABUM</strong>
+              <span className="hidden font-bold text-xs text-slate-900 truncate max-w-[8.5rem]">{activeChild.name}</span>
+              <span className="hidden px-1.5 py-0.5 rounded-md text-[10px] font-bold bg-emerald-50 text-emerald-800 border border-emerald-200 shrink-0">
                 {activeChild.class_name}
               </span>
             </div>
@@ -399,12 +402,15 @@ function GuardianShell({ children }: { children: React.ReactNode }) {
           </div>
         </header>
 
+        <GuardianMobileChildSelector />
         {/* Fluid Page Body Container */}
         <main className="flex-1 w-full min-w-0 px-3 sm:px-6 xl:px-8 py-3 sm:py-4 xl:py-5 pb-20 lg:pb-5">{children}</main>
       </div>
 
       <MobileBottomNav
         theme="ortu"
+        menuHref="/portal/ortu/menu"
+        menuActive={!mobileNavItems.some((item) => item.isActive)}
         items={mobileNavItems}
         onOpenMenu={() => setIsSidebarOpen(true)}
         menuOpen={isSidebarOpen}

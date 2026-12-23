@@ -223,6 +223,18 @@ export interface CreateLeaveRequestPayload {
   end_date: string;
   reason: string;
   attachment_file_id?: string;
+  attachment_file?: File;
+}
+
+export interface ChildScheduleData {
+  id: string;
+  dayOfWeek: number | null;
+  dayName: string | null;
+  startTime: string | null;
+  endTime: string | null;
+  subjectName: string | null;
+  teacherName: string | null;
+  roomName: string | null;
 }
 
 export interface CounselingRequestItem {
@@ -377,6 +389,18 @@ export function useCreateLeaveRequest() {
 
   return useMutation({
     mutationFn: async (payload: CreateLeaveRequestPayload) => {
+      if (payload.attachment_file) {
+        const formData = new FormData();
+        Object.entries(payload).forEach(([key, value]) => {
+          if (value !== undefined && value !== null) {
+            formData.append(key, value instanceof File ? value : String(value));
+          }
+        });
+        const res = await apiClient.post('/leave-requests', formData, {
+          headers: { 'Content-Type': 'multipart/form-data' },
+        });
+        return res.data;
+      }
       const res = await apiClient.post('/leave-requests', payload);
       return res.data;
     },
@@ -384,6 +408,19 @@ export function useCreateLeaveRequest() {
       queryClient.invalidateQueries({ queryKey: ['leave-requests'] });
       queryClient.invalidateQueries({ queryKey: ['child-attendance'] });
     },
+  });
+}
+
+export function useChildSchedule(childId: string | undefined | null) {
+  return useQuery({
+    queryKey: ['child-schedule', childId],
+    queryFn: async () => {
+      if (!childId) return [];
+      const res = await apiClient.get<ApiResponse<ChildScheduleData[]>>(`/me/children/${childId}/schedule`);
+      return res.data.data;
+    },
+    enabled: !!childId,
+    staleTime: 1000 * 60 * 5,
   });
 }
 

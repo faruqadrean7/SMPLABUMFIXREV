@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
+import { masterError } from './master-error';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
@@ -13,17 +14,17 @@ import { ProfilePhotoUploader } from '@/components/ui/profile-photo-uploader';
 const optStr = z.string().nullable().optional();
 
 export const studentSchema = z.object({
-  nis: z.string().min(1, 'NIS wajib diisi').max(30, 'Maksimal 30 karakter'),
-  nisn: z.string().min(1, 'NISN wajib diisi').max(30, 'Maksimal 30 karakter'),
+  nis: z.string().trim().min(1, 'NIS wajib diisi').max(30, 'Maksimal 30 karakter'),
+  nisn: z.string().trim().min(1, 'NISN wajib diisi').max(30, 'Maksimal 30 karakter'),
   nik: z.string().regex(/^[0-9]{16}$/, 'NIK harus berupa 16 digit angka'),
-  kk_number: optStr,
+  kk_number: z.string().regex(/^([0-9]{16})?$/, 'Nomor KK harus 16 digit angka').nullable().optional(),
   akta_reg_no: optStr,
-  full_name: z.string().min(1, 'Nama lengkap siswa wajib diisi').max(200, 'Maksimal 200 karakter'),
+  full_name: z.string().trim().min(1, 'Nama lengkap siswa wajib diisi').max(200, 'Maksimal 200 karakter'),
   nickname: optStr,
   gender: z.enum(['L', 'P'], { required_error: 'Pilih jenis kelamin' }),
-  birth_place: z.string().min(1, 'Tempat lahir wajib diisi').max(100, 'Maksimal 100 karakter'),
-  birth_date: z.string().min(1, 'Tanggal lahir wajib diisi').refine(
-    (val) => new Date(val) < new Date(),
+  birth_place: z.string().trim().min(1, 'Tempat lahir wajib diisi').max(100, 'Maksimal 100 karakter'),
+  birth_date: z.string().trim().min(1, 'Tanggal lahir wajib diisi').refine(
+    (val) => new Date(val + 'T00:00:00').getTime() < new Date().setHours(0, 0, 0, 0),
     'Tanggal lahir harus sebelum hari ini'
   ),
   religion: z.string().optional(),
@@ -31,7 +32,7 @@ export const studentSchema = z.object({
   special_needs: optStr,
   whatsapp_number: optStr,
   phone: optStr,
-  email: optStr,
+  email: z.string().email('Alamat email tidak valid').or(z.literal('')).nullable().optional(),
   child_order: z.union([z.number(), z.string()]).nullable().optional(),
   siblings_count: z.union([z.number(), z.string()]).nullable().optional(),
   siblings_step_count: z.union([z.number(), z.string()]).nullable().optional(),
@@ -90,16 +91,20 @@ export const studentSchema = z.object({
   transfer_from_city: optStr,
   transfer_from_province: optStr,
   transfer_reason: optStr,
-  entry_date: z.string().min(1, 'Tanggal masuk wajib diisi'),
+  entry_date: z.string().trim().min(1, 'Tanggal masuk wajib diisi'),
   status: z.enum(['aktif', 'lulus', 'pindah', 'keluar']).optional(),
   program_type: z.enum(['reguler', 'tahfidz', 'icp', 'inklusi']).optional(),
   photo_file_id: z.string().nullable().optional(),
 });
 
+export const editStudentSchema = studentSchema.extend({
+  nik: studentSchema.shape.nik.or(z.literal('')),
+});
+
 export interface StudentDialogProps {
   isOpen: boolean;
   onClose: () => void;
-  onSubmit: (data: StudentFormValues) => Promise<void>;
+  onSubmit: (data: StudentFormValues, changes: Partial<StudentFormValues>) => Promise<void>;
   initialData?: StudentItem | null;
   isLoading?: boolean;
 }
@@ -221,9 +226,10 @@ export function StudentDialog({
     reset,
     setValue,
     watch,
-    formState: { errors, isSubmitting },
+    setError,
+    formState: { errors, isSubmitting, dirtyFields },
   } = useForm<StudentFormValues>({
-    resolver: zodResolver(studentSchema),
+    resolver: zodResolver(isEditing ? editStudentSchema : studentSchema),
     defaultValues: emptyDefaults(),
   });
 
@@ -233,8 +239,8 @@ export function StudentDialog({
       reset({
         nis: initialData.nis || '',
         nisn: initialData.nisn || '',
-        nik: initialData.nik || '1234567890123456',
-        kk_number: initialData.kk_number || '',
+        nik: '',
+        kk_number: '',
         akta_reg_no: initialData.akta_reg_no || '',
         full_name: initialData.full_name || '',
         nickname: initialData.nickname || '',
@@ -306,7 +312,7 @@ export function StudentDialog({
         transfer_from_province: initialData.transfer_from_province || '',
         transfer_reason: initialData.transfer_reason || '',
         entry_date: initialData.entry_date ? initialData.entry_date.split('T')[0] : '',
-        status: initialData.status === 'mutasi_keluar' ? 'pindah' : initialData.status || 'aktif',
+        status: undefined,
         program_type: initialData.program_type || 'reguler',
         photo_file_id: initialData.photo_file_id || null,
       });
@@ -384,7 +390,14 @@ export function StudentDialog({
       transfer_from_province: toNullStr(raw.transfer_from_province),
       transfer_reason: toNullStr(raw.transfer_reason),
     };
-    await onSubmit(cleaned);
+    try {
+      const changes = Object.fromEntries(
+        Object.entries(cleaned).filter(([field]) => dirtyFields[field as keyof StudentFormValues])
+      );
+      await onSubmit(cleaned, changes);
+    } catch (error) {
+      setError('root', { message: masterError(error) });
+    }
   };
 
   if (!isOpen) return null;
@@ -395,7 +408,7 @@ export function StudentDialog({
       role="dialog"
       aria-modal="true"
     >
-      <div className="relative w-full max-w-3xl rounded-xl bg-white p-6 shadow-elevated border border-slate-200 my-8 max-h-[92vh] overflow-y-auto">
+      <div className="campus-profile relative w-full max-w-3xl rounded-xl bg-white p-6 shadow-elevated border border-slate-200 my-8 max-h-[92vh] overflow-y-auto">
         <div className="flex items-center justify-between pb-4 border-b border-slate-100">
           <div className="flex items-center gap-2">
             <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-blue-50 text-brand-blue">
@@ -415,13 +428,14 @@ export function StudentDialog({
           <button
             type="button"
             onClick={onClose}
+            aria-label="Tutup formulir siswa"
             className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-600 transition-colors"
           >
             <X className="h-5 w-5" />
           </button>
         </div>
 
-        <div className="mt-4 flex flex-wrap gap-1.5 border-b border-slate-200 pb-3">
+        <div className="campus-tabs mt-4 flex flex-wrap gap-1.5 border-b border-slate-200 pb-3">
           {[
             { id: 'identity', label: '1. Identitas & Fisik' },
             { id: 'address', label: '2. Alamat & Mobilitas' },
@@ -443,7 +457,15 @@ export function StudentDialog({
           ))}
         </div>
 
-        <form onSubmit={handleSubmit(submitForm)} className="mt-4 space-y-4">
+        <form noValidate onSubmit={handleSubmit(submitForm, (fields) => {
+          const first = Object.keys(fields)[0];
+          setActiveTab(first === 'entry_date' ? 'interests' : 'identity');
+        })} className="mt-4 space-y-4">
+          {Object.keys(errors).length > 0 && (
+            <div role="alert" className="whitespace-pre-line rounded-lg bg-red-50 p-3 text-sm text-red-800">
+              {Object.values(errors).map((error) => error?.message).filter(Boolean).join('\n')}
+            </div>
+          )}
           {activeTab === 'identity' && (
             <div className="space-y-4">
               <ProfilePhotoUploader
@@ -473,9 +495,9 @@ export function StudentDialog({
                 </div>
                 <div>
                   <label className="block text-xs font-semibold text-slate-700 mb-1">
-                    NIK (16 Digit) <span className="text-status-danger">*</span>
+                    NIK (16 digit) {!isEditing && <span className="text-status-danger">*</span>}
                   </label>
-                  <Input {...register('nik')} placeholder="3507xxxxxxxxxxxx" maxLength={16} className="h-9 text-xs font-mono" disabled={isLoading || isSubmitting} />
+                  <Input {...register('nik')} aria-label="NIK" inputMode="numeric" autoComplete="off" placeholder={isEditing ? "Kosongkan jika tidak berubah" : "16 digit angka"} maxLength={16} className="h-9 text-xs font-mono" disabled={isLoading || isSubmitting} />
                   {errors.nik && <p className="mt-1 text-[11px] text-status-danger">{errors.nik.message}</p>}
                 </div>
               </div>
@@ -497,7 +519,7 @@ export function StudentDialog({
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <div>
                   <label className="block text-xs font-semibold text-slate-700 mb-1">Nomor KK</label>
-                  <Input {...register('kk_number')} placeholder="16 digit No. KK" className="h-9 text-xs font-mono" disabled={isLoading || isSubmitting} />
+                  <Input {...register('kk_number')} inputMode="numeric" autoComplete="off" placeholder={isEditing ? "Kosongkan jika tidak berubah" : "16 digit No. KK"} className="h-9 text-xs font-mono" disabled={isLoading || isSubmitting} />
                 </div>
                 <div>
                   <label className="block text-xs font-semibold text-slate-700 mb-1">No. Reg. Akta Lahir</label>
@@ -508,7 +530,7 @@ export function StudentDialog({
                     Jenis Kelamin <span className="text-status-danger">*</span>
                   </label>
                   <select
-                    {...register('gender')}
+                    {...register('gender')} aria-label="Jenis kelamin"
                     className="w-full h-9 px-3 rounded-md border border-slate-300 bg-white text-xs text-slate-900"
                     disabled={isLoading || isSubmitting}
                   >
@@ -530,12 +552,12 @@ export function StudentDialog({
                   <label className="block text-xs font-semibold text-slate-700 mb-1">
                     Tanggal Lahir <span className="text-status-danger">*</span>
                   </label>
-                  <Input {...register('birth_date')} type="date" className="h-9 text-xs" disabled={isLoading || isSubmitting} />
+                  <Input {...register('birth_date')} aria-label="Tanggal lahir" type="date" className="h-9 text-xs" disabled={isLoading || isSubmitting} />
                   {errors.birth_date && <p className="mt-1 text-[11px] text-status-danger">{errors.birth_date.message}</p>}
                 </div>
                 <div>
                   <label className="block text-xs font-semibold text-slate-700 mb-1">Agama</label>
-                  <select {...register('religion')} className="w-full h-9 px-3 rounded-md border border-slate-300 bg-white text-xs text-slate-900" disabled={isLoading || isSubmitting}>
+                  <select {...register('religion')} aria-label="Agama" className="w-full h-9 px-3 rounded-md border border-slate-300 bg-white text-xs text-slate-900" disabled={isLoading || isSubmitting}>
                     <option value="">Pilih Agama</option>
                     <option value="Islam">Islam</option>
                     <option value="Kristen Protestan">Kristen Protestan</option>
@@ -569,19 +591,19 @@ export function StudentDialog({
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 rounded-lg border border-slate-200 bg-slate-50 p-3">
                 <div>
                   <label className="block text-[11px] font-semibold text-slate-700 mb-1">Anak Ke-</label>
-                  <Input {...register('child_order')} type="number" min="1" className="h-8 text-xs bg-white" disabled={isLoading || isSubmitting} />
+                  <Input {...register('child_order')} aria-label="Anak ke" type="number" min="1" className="h-8 text-xs bg-white" disabled={isLoading || isSubmitting} />
                 </div>
                 <div>
                   <label className="block text-[11px] font-semibold text-slate-700 mb-1">Jml. Saudara Kandung</label>
-                  <Input {...register('siblings_count')} type="number" min="0" className="h-8 text-xs bg-white" disabled={isLoading || isSubmitting} />
+                  <Input {...register('siblings_count')} aria-label="Jumlah saudara kandung" type="number" min="0" className="h-8 text-xs bg-white" disabled={isLoading || isSubmitting} />
                 </div>
                 <div>
                   <label className="block text-[11px] font-semibold text-slate-700 mb-1">Jml. Saudara Tiri</label>
-                  <Input {...register('siblings_step_count')} type="number" min="0" className="h-8 text-xs bg-white" disabled={isLoading || isSubmitting} />
+                  <Input {...register('siblings_step_count')} aria-label="Jumlah saudara tiri" type="number" min="0" className="h-8 text-xs bg-white" disabled={isLoading || isSubmitting} />
                 </div>
                 <div>
                   <label className="block text-[11px] font-semibold text-slate-700 mb-1">Jml. Saudara Angkat</label>
-                  <Input {...register('siblings_foster_count')} type="number" min="0" className="h-8 text-xs bg-white" disabled={isLoading || isSubmitting} />
+                  <Input {...register('siblings_foster_count')} aria-label="Jumlah saudara angkat" type="number" min="0" className="h-8 text-xs bg-white" disabled={isLoading || isSubmitting} />
                 </div>
               </div>
 
@@ -592,7 +614,7 @@ export function StudentDialog({
                 </div>
                 <div>
                   <label className="block text-xs font-semibold text-slate-700 mb-1">Golongan Darah</label>
-                  <select {...register('blood_type')} className="w-full h-9 px-3 rounded-md border border-slate-300 bg-white text-xs text-slate-900" disabled={isLoading || isSubmitting}>
+                  <select {...register('blood_type')} aria-label="Golongan darah" className="w-full h-9 px-3 rounded-md border border-slate-300 bg-white text-xs text-slate-900" disabled={isLoading || isSubmitting}>
                     <option value="">Belum Diketahui</option>
                     <option value="A">A</option>
                     <option value="B">B</option>
@@ -602,7 +624,7 @@ export function StudentDialog({
                 </div>
                 <div>
                   <label className="block text-xs font-semibold text-slate-700 mb-1">Status Yatim / Piatu</label>
-                  <select {...register('orphan_status')} className="w-full h-9 px-3 rounded-md border border-slate-300 bg-white text-xs text-slate-900" disabled={isLoading || isSubmitting}>
+                  <select {...register('orphan_status')} aria-label="Status yatim atau piatu" className="w-full h-9 px-3 rounded-md border border-slate-300 bg-white text-xs text-slate-900" disabled={isLoading || isSubmitting}>
                     <option value="Tidak">Tidak</option>
                     <option value="Yatim">Yatim</option>
                     <option value="Piatu">Piatu</option>
@@ -614,15 +636,15 @@ export function StudentDialog({
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 rounded-lg border border-slate-200 bg-slate-50 p-3">
                 <div>
                   <label className="block text-[11px] font-semibold text-slate-700 mb-1">Tinggi Badan (cm)</label>
-                  <Input {...register('height_cm')} type="number" className="h-8 text-xs bg-white" disabled={isLoading || isSubmitting} />
+                  <Input {...register('height_cm')} aria-label="Tinggi badan dalam sentimeter" type="number" className="h-8 text-xs bg-white" disabled={isLoading || isSubmitting} />
                 </div>
                 <div>
                   <label className="block text-[11px] font-semibold text-slate-700 mb-1">Berat Badan (kg)</label>
-                  <Input {...register('weight_kg')} type="number" className="h-8 text-xs bg-white" disabled={isLoading || isSubmitting} />
+                  <Input {...register('weight_kg')} aria-label="Berat badan dalam kilogram" type="number" className="h-8 text-xs bg-white" disabled={isLoading || isSubmitting} />
                 </div>
                 <div>
                   <label className="block text-[11px] font-semibold text-slate-700 mb-1">Lingkar Kepala (cm)</label>
-                  <Input {...register('head_circumference_cm')} type="number" className="h-8 text-xs bg-white" disabled={isLoading || isSubmitting} />
+                  <Input {...register('head_circumference_cm')} aria-label="Lingkar kepala dalam sentimeter" type="number" className="h-8 text-xs bg-white" disabled={isLoading || isSubmitting} />
                 </div>
                 <div className="sm:col-span-2">
                   <label className="block text-[11px] font-semibold text-slate-700 mb-1">Riwayat Penyakit</label>
@@ -824,7 +846,7 @@ export function StudentDialog({
             </div>
           )}
 
-          <div className="flex items-center justify-end gap-2.5 pt-4 border-t border-slate-100">
+          <div className="campus-actions flex items-center justify-end gap-2.5 pt-4 border-t border-slate-100">
             <Button
               type="button"
               variant="outline"
@@ -839,7 +861,7 @@ export function StudentDialog({
               variant="default"
               size="sm"
               isLoading={isLoading || isSubmitting}
-              disabled={isLoading || isSubmitting}
+              disabled={isLoading || isSubmitting || (isEditing && !Object.keys(dirtyFields).length)}
             >
               {isEditing ? 'Simpan Perubahan' : 'Daftarkan Siswa'}
             </Button>

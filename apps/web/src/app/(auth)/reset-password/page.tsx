@@ -1,5 +1,6 @@
 'use client';
 
+import '@/app/school-ui.css';
 import React, { useState, useEffect, Suspense } from 'react';
 import { useSearchParams, useRouter } from 'next/navigation';
 import Link from 'next/link';
@@ -150,7 +151,7 @@ function ResetPasswordForm() {
 
 export default function ResetPasswordPage() {
   return (
-    <div className="min-h-screen bg-slate-50 flex flex-col justify-center py-12 sm:px-6 lg:px-8">
+    <div className="school-ui campus-login min-h-screen bg-slate-50 flex flex-col justify-center py-12 sm:px-6 lg:px-8">
       <div className="sm:mx-auto sm:w-full sm:max-w-md text-center">
         <div className="inline-flex h-14 w-14 items-center justify-center rounded-xl bg-brand-blue text-white shadow-md mb-4">
           <School className="h-8 w-8" />

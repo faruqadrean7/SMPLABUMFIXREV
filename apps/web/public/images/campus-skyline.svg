@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 500 220" fill="none">
+  <defs>
+    <linearGradient id="haze" x2="0" y2="1">
+      <stop stop-color="#d2fbff" stop-opacity=".26"/>
+      <stop offset="1" stop-color="#6fa9ff" stop-opacity=".04"/>
+    </linearGradient>
+    <g id="wing">
+      <path d="M0 215V134h118v81M0 174h118M0 177h118M0 140h118"/>
+      <path fill="url(#haze)" d="M-6 134l19-23h105v23zm3 0v-3h121"/>
+      <g id="windows">
+        <path id="pane" d="M11 166v-18h12v18zm6-18v18m-6-12h12"/>
+        <use href="#pane" x="23"/><use href="#pane" x="46"/><use href="#pane" x="69"/><use href="#pane" x="92"/>
+      </g>
+      <use href="#windows" y="37"/>
+    </g>
+    <g id="tree">
+      <path fill="url(#haze)" d="M0 0c-30 0-12-65 0-65S30 0 0 0Z"/>
+      <path d="M0 14v-60m0 33 9-11M0-26l-7-8"/>
+    </g>
+  </defs>
+  <circle cx="303" cy="162" r="139" fill="url(#haze)"/>
+  <circle cx="303" cy="162" r="151" stroke="#fff" stroke-opacity=".18" stroke-dasharray="3 6"/>
+  <path fill="url(#haze)" d="M0 213 127 102l29 17 61-52 89 76 115-82 79 56v103H0Z"/>
+  <g stroke="#d4f5ff" stroke-opacity=".7" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round">
+    <path d="M85 86h81m-66 0c0-8 6-13 13-12 7-24 36-17 35 2 7-1 11 4 11 10m210-30h84m-67 0a10 10 0 0 1 11-9c3-18 28-18 31 0a10 10 0 0 1 11 9M188 53q6-2 11 5 2-8 10-9m8-11q5-2 8 4 2-6 7-7m113 42q7-2 10 5 3-8 10-8"/>
+    <use href="#wing" x="138"/>
+    <use href="#wing" transform="translate(468) scale(-1 1)"/>
+    <path d="M303 84V27m0 3c13-8 21 6 37-1v20c-14 7-24-7-37 1" fill="url(#haze)"/>
+    <path d="M303 40c13-8 21 6 37-1"/>
+    <path fill="url(#haze)" d="M239 128l64-46 64 46zm10-5h108m-104 5v7h100v-7"/>
+    <circle cx="303" cy="107" r="11"/><path d="M303 100v7l5 3"/>
+    <path id="column" d="M254 135v5h3v63h-3v5h14v-5h-3v-63h3v-5m-11 5h8m0 63h-8"/>
+    <use href="#column" x="20"/><use href="#column" x="64"/><use href="#column" x="84"/>
+    <path d="M268 173h6m14 0h30m14 0h6m-46 35v-15a11 11 0 0 1 22 0v15m-11-15v15m-11-15h22m-22-26v-12a11 11 0 0 1 22 0v12zm11-23v23m-11-12h22M249 212v-4h108v4m-113 3v-3h118v3M56 215h444"/>
+    <use href="#tree" x="131" y="201"/><use href="#tree" transform="translate(104 205) scale(.7)"/>
+    <use href="#tree" transform="translate(466 198) scale(1.2)"/><use href="#tree" transform="translate(491 204) scale(.8)"/>
+  </g>
+</svg>

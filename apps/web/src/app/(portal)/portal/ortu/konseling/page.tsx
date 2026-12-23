@@ -1,5 +1,6 @@
 'use client';
 
+import { GuardianFormDialog } from '@/features/portal/ortu/guardian-form-dialog';
 import React, { useState } from 'react';
 import Image from 'next/image';
 import { 
@@ -449,14 +450,13 @@ export default function GuardianKonselingPage() {
 
       {/* ─── MODAL PENGAJUAN JANJI TEMU BARU ─── */}
       {isModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-4">
-          <div className="bg-white rounded-2xl border border-slate-200 shadow-2xl max-w-lg w-full overflow-hidden animate-in fade-in zoom-in-95 duration-150">
+        <GuardianFormDialog labelledBy="guardian-counseling-title" onClose={() => setIsModalOpen(false)}>
             {/* Modal Header */}
             <div className="px-6 py-4 bg-emerald-800 text-white flex items-center justify-between">
               <div className="flex items-center gap-2">
                 <HeartHandshake className="w-5 h-5 text-emerald-200" />
                 <div>
-                  <h3 className="text-sm font-bold text-white">
+                  <h3 id="guardian-counseling-title" className="text-sm font-bold text-white">
                     Permohonan Janji Temu Konseling
                   </h3>
                   <p className="text-xs text-emerald-100 font-normal">
@@ -464,7 +464,7 @@ export default function GuardianKonselingPage() {
                   </p>
                 </div>
               </div>
-              <button 
+              <button type="button" aria-label="Tutup formulir konseling"
                 onClick={() => setIsModalOpen(false)}
                 className="p-1.5 rounded-lg text-emerald-100 hover:text-white hover:bg-emerald-700 transition-colors"
               >
@@ -576,8 +576,7 @@ export default function GuardianKonselingPage() {
                 </button>
               </div>
             </form>
-          </div>
-        </div>
+        </GuardianFormDialog>
       )}
     </div>
   );

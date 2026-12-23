@@ -1,0 +1,441 @@
+/* Shared by the authenticated shells and their entry screens. Keep printed reports independent. */
+@font-face {
+  font-family: "Campus Jakarta";
+  src: url("/fonts/plus-jakarta-sans-latin.woff2") format("woff2");
+  font-weight: 200 800;
+  font-display: swap;
+}
+
+@media screen {
+  .school-ui, .campus-exam {
+    font-family: "Campus Jakarta", system-ui, sans-serif;
+  }
+
+  .school-ui {
+    --ink: #0f1e3d;
+    --accent: #2563eb;
+    --accent-hover: #1d4ed8;
+    --line: #dfe6f0;
+    --muted: #536783;
+    --surface: 0 2px 4px rgb(25 45 85 / 3%), 0 6px 18px rgb(25 45 85 / 3%);
+    --rail: linear-gradient(165deg, #132954, #0f1e3d 50%, #0b1833);
+    background: #f5f7fa;
+    color: var(--ink);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .school-ui.portal-siswa, .school-ui.portal-guru {
+    --accent: #4f46e5;
+    --accent-hover: #4338ca;
+    --rail: linear-gradient(155deg, #1d2959, #101c3b 60%, #141d42);
+    background: #f5f6fc;
+  }
+
+  .school-ui.portal-ortu {
+    --accent: #08796e;
+    --accent-hover: #09665e;
+    --rail: linear-gradient(160deg, #0d4149, #092d37 70%, #10283b);
+    background: #f3f8f8;
+  }
+
+  .school-ui.campus-portal:has(.campus-leader) {
+    --accent: #047857;
+    --accent-hover: #065f46;
+    background: #f4f8f7;
+  }
+
+  .school-ui :where(main, form, fieldset, .grid > *) { min-width: 0; }
+  .school-ui :where(main, [role="dialog"]) :is(h1, h2, h3) {
+    letter-spacing: -.025em;
+    overflow-wrap: anywhere;
+  }
+  .school-ui main h1:is(.text-xl, .text-2xl) {
+    font-size: clamp(1.28rem, 2vw, 1.7rem);
+    line-height: 1.28;
+    letter-spacing: -.035em;
+  }
+  .school-ui :where(main, [role="dialog"]) .text-slate-500 { color: var(--muted); }
+  .school-ui :where(main, [role="dialog"]) .font-black { font-weight: 800; }
+  .school-ui :where(main, [role="dialog"]) p.text-xs { line-height: 1.55; }
+  .school-ui main :where(section, article, div):where(.rounded-lg, .rounded-xl, .rounded-2xl).bg-white.border:where(.border-slate-200):not(:where(.absolute, .fixed, .relative[role="dialog"])),
+  .school-ui :is(a, button):has(> .campus-kpi),
+  .school-ui .portal-card,
+  .school-ui .campus-table > .overflow-hidden {
+    border-color: var(--line);
+    border-radius: 1rem;
+    box-shadow: var(--surface);
+  }
+
+  /* Navigation */
+  .school-ui > aside {
+    background: var(--rail);
+    border-color: transparent;
+    box-shadow: 5px 0 24px rgb(15 30 61 / 6%);
+  }
+  .school-ui > aside :is(nav, .overflow-y-auto) {
+    scrollbar-width: thin;
+    scrollbar-color: #43557a transparent;
+  }
+  .school-ui > aside > div:first-child {
+    min-height: 4.25rem;
+    border-color: rgb(255 255 255 / 11%);
+  }
+  .school-ui > aside :is(nav, .overflow-y-auto) .uppercase {
+    color: #a2b5d9;
+    letter-spacing: .12em;
+    font-size: .64rem;
+    font-weight: 650;
+  }
+  .school-ui > aside :is(nav, .overflow-y-auto) :is(a, button) {
+    border-radius: .65rem;
+    font-size: .8125rem;
+    min-height: 2.42rem;
+  }
+  .school-ui > aside :is(nav, .overflow-y-auto) :is(a, button):hover {
+    background-color: rgb(255 255 255 / 10%);
+    color: white;
+  }
+  .campus-admin > aside .overflow-y-auto a.text-slate-400 {
+    color: #b4c5e2;
+    font-size: .78rem;
+    min-height: 2.15rem;
+  }
+  .school-ui.portal-siswa > aside > div:first-child h1 { color: white; }
+  .school-ui.portal-siswa > aside > div:first-child :is(p, button) { color: #c7d4f8; }
+  .school-ui.portal-siswa > aside > div:first-child button:hover { background: #ffffff20; }
+  .school-ui.portal-siswa > aside nav a { color: #dce5ff; font-weight: 550; }
+  .school-ui.portal-siswa > aside nav a svg { color: #a6b7ef; }
+  .school-ui.portal-siswa > aside nav a.text-indigo-700 svg { color: white; }
+  .campus-admin > aside .overflow-y-auto a.bg-brand-blue,
+  .school-ui.portal-siswa > aside nav a.text-indigo-700,
+  .school-ui > aside nav a.text-white {
+    background: var(--accent);
+    border-color: transparent;
+    color: white;
+    font-weight: 650;
+    box-shadow: inset 0 1px rgb(255 255 255 / 16%), 0 4px 12px rgb(3 9 34 / 15%);
+  }
+  .school-ui > div > header.sticky, .school-ui > header.sticky {
+    border-color: var(--line);
+    background: rgb(255 255 255 / 97%);
+    box-shadow: 0 2px 10px rgb(15 30 61 / 3%);
+  }
+  .school-ui > div > nav.fixed, .school-ui > nav.fixed {
+    box-shadow: 0 -4px 18px rgb(15 30 61 / 7%);
+    border-color: var(--line);
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+
+  /* Dashboard artwork sits behind the content and cannot intercept input. */
+  .school-ui .campus-welcome {
+    background: url("/images/campus-skyline.svg") right bottom / 41% auto no-repeat,
+      linear-gradient(110deg, #102965, #1e4bb6 57%, #3274ee);
+    border-radius: 1.125rem;
+    box-shadow: 0 6px 16px rgb(22 64 140 / 12%);
+    padding: clamp(1.2rem, 2.1vw, 2rem);
+  }
+  .school-ui .campus-welcome > div {
+    max-width: 61%;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 1rem;
+    overflow-wrap: anywhere;
+  }
+  .school-ui .campus-welcome > div > * { flex-wrap: wrap; align-self: flex-start; }
+  .school-ui .campus-welcome h1 { margin: .7rem 0 .35rem; color: white; }
+  .school-ui .campus-welcome .text-blue-200 { color: #d4e6ff; }
+  .school-ui .campus-welcome .bg-brand-teal {
+    background: rgb(5 42 78 / 45%);
+    color: #c2ffec;
+    box-shadow: inset 0 0 0 1px #9ff4de57;
+    border-radius: 2rem;
+  }
+  .school-ui .campus-kpi { gap: .5rem; }
+  .school-ui .campus-kpi .uppercase {
+    font-size: .8125rem;
+    text-transform: none;
+    letter-spacing: 0;
+    line-height: 1.4;
+  }
+  .school-ui .campus-kpi .tabular-nums {
+    font-size: 1.7rem;
+    letter-spacing: -.045em;
+    overflow-wrap: anywhere;
+  }
+  .school-ui .campus-symbol {
+    display: grid;
+    place-items: center;
+    flex: none;
+    width: 2.25rem;
+    height: 2.25rem;
+    color: #2358d7;
+    background: #ebf2ff;
+    border-radius: .75rem;
+  }
+  .school-ui :nth-child(4n+2) > .campus-kpi .campus-symbol { color: #087868; background: #ddf8ee; }
+  .school-ui :nth-child(4n+3) > .campus-kpi .campus-symbol { color: #6945c9; background: #f1ecff; }
+  .school-ui :nth-child(4n) > .campus-kpi .campus-symbol { color: #a9590a; background: #fff3dc; }
+
+  .school-ui.portal-siswa .siswa-hero {
+    background: url("/images/campus-flight.svg") right center / auto 100% no-repeat,
+      linear-gradient(115deg, #222f80, #4338ca 56%, #6446dc);
+    box-shadow: 0 6px 18px rgb(49 46 129 / 14%);
+  }
+  .school-ui.portal-siswa .siswa-hero > div:last-child { max-width: 100%; }
+  .school-ui.portal-siswa .siswa-hero > div:last-child > div:first-child {
+    background: rgb(23 25 102 / 48%);
+    line-height: 1.6;
+  }
+  .school-ui.portal-siswa .snap-x > .portal-card {
+    min-height: 4.5rem;
+    border-radius: .9rem;
+  }
+  .school-ui.portal-guru .guru-hero {
+    background: radial-gradient(ellipse at 95% 10%, #6366f175, transparent 50%),
+      linear-gradient(110deg, #132957, #303699);
+  }
+  .school-ui.portal-ortu .ortu-hero {
+    background: radial-gradient(ellipse at 80% 100%, #117f76, transparent 58%),
+      linear-gradient(110deg, #093c4a, #065959);
+  }
+  .campus-portal .campus-leader {
+    background: radial-gradient(circle at 85% 0%, #15a37e59, transparent 46%),
+      linear-gradient(120deg, #0f2840, #064e44);
+  }
+  .campus-portal .campus-staff {
+    background: linear-gradient(110deg, white 24%, #edf4ff);
+    border-color: #d5e2f8;
+  }
+
+  /* Forms, validation and actions */
+  .school-ui :is(input, select, textarea).border:where(:not([type="radio"], [type="checkbox"], [type="range"], [type="color"], .rounded-full)) {
+    border-radius: .625rem;
+    max-width: 100%;
+    transition: border-color 160ms, box-shadow 160ms;
+  }
+  .school-ui :is(input, select, textarea).border:where(.border-slate-200, .border-slate-300):not(:focus) {
+    border-color: #cbd6e6;
+  }
+  .school-ui :is(input, select, textarea):where(.border-slate-200, .border-slate-300):focus {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 14%, transparent);
+  }
+  .school-ui input:is([type="radio"], [type="checkbox"]) { accent-color: var(--accent); }
+  .school-ui :where(main, form) :is(select, input, textarea).text-xs { font-size: .8125rem; }
+  .school-ui form label.text-xs { font-weight: 600; }
+  .school-ui :is(button, a).inline-flex:where(.rounded-sm, .rounded-md, .rounded-lg) {
+    border-radius: .6rem;
+    font-weight: 600;
+    transition: background-color 160ms, color 160ms, border-color 160ms, box-shadow 160ms;
+  }
+  .school-ui :where(main, form) :is(button, a).bg-brand-blue.text-white {
+    background-color: var(--accent);
+    box-shadow: 0 2px 4px rgb(35 72 164 / 16%), inset 0 1px rgb(255 255 255 / 12%);
+  }
+  .school-ui :where(main, form) :is(button, a).bg-brand-blue.text-white:hover {
+    background-color: var(--accent-hover);
+  }
+  .school-ui :is(button, a, [tabindex]):focus-visible {
+    outline: 3px solid var(--accent);
+    outline-offset: 2px;
+  }
+  .school-ui > aside :is(a, button):focus-visible { outline-color: #7dd3fc; }
+  .school-ui :is([role="dialog"], .fixed.inset-0) > .bg-white:where(.rounded-xl, .rounded-lg, .rounded-2xl) {
+    border-radius: 1.125rem;
+    box-shadow: 0 20px 70px rgb(11 25 57 / 22%);
+  }
+  .school-ui .campus-profile {
+    --pad: clamp(1rem, 2vw, 1.5rem);
+    padding: var(--pad);
+    scroll-padding-block: 1rem 5.5rem;
+    overscroll-behavior: contain;
+  }
+  .school-ui .campus-profile h2 { font-size: 1.125rem; }
+  .school-ui .campus-tabs {
+    padding: .375rem;
+    background: #f1f5fa;
+    border: 1px solid #e2e8f0;
+    border-radius: .875rem;
+  }
+  .school-ui .campus-tabs button { min-height: 2.25rem; flex: auto; }
+  .school-ui .campus-tabs .bg-slate-900 {
+    color: #174bce;
+    background: white;
+    box-shadow: 0 1px 5px #12284d21;
+  }
+  .school-ui .campus-profile :is(input, select).h-9 { height: 2.5rem; }
+  .school-ui .campus-profile .campus-actions {
+    position: sticky;
+    bottom: calc(-1 * var(--pad));
+    margin-inline: calc(-1 * var(--pad));
+    margin-bottom: calc(-1 * var(--pad));
+    padding: 1rem var(--pad);
+    background: white;
+    border-color: var(--line);
+    z-index: 1;
+    flex-wrap: wrap;
+  }
+
+  .school-ui.portal-siswa main .text-slate-400 {
+    color: #536783;
+  }
+  .school-ui.portal-siswa main .text-amber-600 {
+    color: #92400e;
+  }
+
+  /* Student list and shared paginated tables */
+  .school-ui .campus-heading { flex-wrap: wrap; }
+  .school-ui .campus-heading > div:first-child { flex: 1 1 auto; }
+  .school-ui .campus-heading > div:last-child { max-width: 100%; }
+  .school-ui .campus-heading button { min-height: 2.44rem; }
+  .school-ui .campus-heading .border.bg-white:not(:hover) {
+    color: #354664;
+    border-color: #d4deec;
+    box-shadow: 0 1px 2px #11294c09;
+  }
+  .school-ui .campus-heading .border.bg-white svg { color: var(--accent); }
+  .school-ui .campus-status > div {
+    max-width: 100%;
+    flex-wrap: wrap;
+    padding-bottom: 0;
+  }
+  .school-ui .campus-status button {
+    min-height: 2rem;
+    font-weight: 600;
+    white-space: nowrap;
+  }
+  .school-ui .campus-status button.bg-slate-100 {
+    background: white;
+    box-shadow: inset 0 0 0 1px var(--line);
+  }
+  .school-ui .campus-status button.bg-slate-100:hover { background: #e7efff; }
+  .school-ui .campus-filters label { color: var(--muted); font-size: .75rem; font-weight: 600; }
+  .school-ui .campus-filters select { min-height: 2.375rem; }
+  .school-ui main table {
+    font-variant-numeric: tabular-nums;
+    border-collapse: separate;
+    border-spacing: 0;
+  }
+  .school-ui main table thead {
+    background-color: #f1f5fa;
+    color: #485e7c;
+  }
+  .school-ui main table th {
+    font-weight: 700;
+    letter-spacing: .025em;
+  }
+  .school-ui main table tbody tr {
+    transition: background-color 160ms;
+  }
+  .school-ui main table tbody tr:hover {
+    background-color: #f5f8ff;
+  }
+  .school-ui .campus-table table { font-size: .8125rem; }
+  .school-ui .campus-table thead {
+    background: #f1f5fa;
+    letter-spacing: .055em;
+    color: #485e7c;
+    font-weight: 700;
+  }
+  .school-ui .campus-table :is(th, td) { padding-block: .875rem; }
+  .school-ui .campus-table tbody tr:hover { background-color: #f5f8ff; }
+  .school-ui .campus-table .overflow-x-auto { scrollbar-color: #bdcce1 #f1f5fa; }
+  .school-ui .campus-table input.h-9 { height: 2.5rem; }
+
+  /* Shared feedback states across admin and all portal roles. */
+  .school-ui :where(main, [role="dialog"]) :is([role="status"], [role="alert"]) {
+    line-height: 1.55;
+    overflow-wrap: anywhere;
+  }
+  .school-ui :where(main, [role="dialog"]) [role="alert"].bg-red-50,
+  .school-ui :where(main, [role="dialog"]) [role="alert"].bg-rose-50 {
+    border-radius: .875rem;
+    border-width: 1px;
+  }
+  .school-ui :where(main, [role="dialog"]) .animate-pulse {
+    border-radius: .625rem;
+  }
+  .school-ui :is(button, input, select, textarea):disabled {
+    cursor: not-allowed;
+  }
+  .school-ui :is(button, input, select, textarea):disabled:where(:not([aria-busy="true"])) {
+    opacity: .65;
+  }
+  .school-ui :is(button, a)[aria-disabled="true"] {
+    opacity: .65;
+    cursor: not-allowed;
+  }
+
+  /* Sign-in, recovery, activation and first password */
+  .school-ui.campus-login {
+    background: url("/images/campus-skyline.svg") right bottom / min(42vw, 680px) auto no-repeat,
+      radial-gradient(ellipse at top, white 5%, transparent 70%), linear-gradient(125deg, #e4ebff, #eef6ff 60%, #b4cefa);
+  }
+  .school-ui.campus-login.bg-slate-900 {
+    background: url("/images/campus-skyline.svg") right bottom / min(40vw, 640px) auto no-repeat,
+      radial-gradient(ellipse at top, #1d4489, transparent 70%), #0d1c39;
+  }
+  .campus-login.bg-slate-900 > .text-center p { color: #c6d8f7; }
+  .school-ui.campus-login :is(.shadow-elevated, .shadow-2xl, form).bg-white {
+    border: 1px solid white;
+    border-radius: 1.375rem;
+    box-shadow: 0 16px 50px rgb(18 45 91 / 12%), 0 2px 6px rgb(18 45 91 / 5%);
+  }
+  .campus-login h1 { letter-spacing: -.035em; }
+  .school-ui.campus-login input.h-10 { height: 2.8rem; }
+  .school-ui.campus-login button[type="submit"] { min-height: 2.8rem; border-radius: .75rem; }
+
+  @media (min-width: 1024px) {
+    .school-ui > div > main { padding-top: 1.65rem; }
+    .school-ui:is(.portal-guru, .portal-ortu) main { max-width: 1440px; margin-inline: auto; }
+    .campus-admin > div > header.sticky { padding-inline: 2rem; }
+    .school-ui .campus-table input.h-9 { min-width: 18rem; }
+  }
+
+  @media (max-width: 767px), (min-width: 1024px) and (max-width: 1150px) {
+    .school-ui .campus-welcome {
+      background-size: 13rem auto, cover;
+      background-position: right -2.25rem bottom -1rem, center;
+      background-image: linear-gradient(110deg, #102965, #2456c4);
+      background-size: cover;
+    }
+    .school-ui .campus-welcome > div { max-width: none; }
+    .school-ui.portal-siswa .siswa-hero { background-size: 78% auto, cover; background-position: right bottom, center; }
+    .school-ui .campus-filters .grid { grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr)); }
+  }
+  @media (max-width: 639px) {
+    .school-ui .campus-heading > div:last-child {
+      display: grid;
+      width: 100%;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .school-ui .campus-heading button { width: 100%; height: auto; min-height: 2.65rem; padding: .5rem; }
+    .school-ui .campus-heading button:last-child:nth-child(odd) { grid-column: 1 / -1; }
+    .school-ui .campus-tabs button { flex: 1 1 45%; padding: .4rem; }
+    .school-ui .campus-profile { max-height: 90dvh; margin-block: 0; }
+    .school-ui .campus-actions > button { min-height: 2.6rem; }
+    .school-ui .campus-table :is(th, td) { padding-block: .75rem; }
+    .school-ui :where(main, form) :is(input, select, textarea).border:where(.h-9, .h-10, .text-sm, .text-xs) {
+      font-size: 1rem;
+    }
+    .school-ui .campus-status button { padding-inline: .65rem; }
+    .school-ui .campus-welcome > div > div:first-child > div { flex-wrap: wrap; }
+  }
+  @media (max-height: 510px) {
+    .school-ui .campus-profile .campus-actions { position: static; }
+  }
+  @media (hover: hover) and (prefers-reduced-motion: no-preference) {
+    .school-ui .portal-card-hover:hover,
+    .school-ui :is(a, button):has(> .campus-kpi):hover {
+      box-shadow: 0 6px 18px rgb(26 55 114 / 10%);
+      border-color: #bfd0f4;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .school-ui *, .school-ui *::before, .school-ui *::after {
+      transition-duration: 0s !important;
+      animation-duration: .01ms !important;
+      animation-iteration-count: 1 !important;
+    }
+  }
+}

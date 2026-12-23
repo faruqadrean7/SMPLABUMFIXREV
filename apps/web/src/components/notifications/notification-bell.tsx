@@ -47,7 +47,7 @@ export function NotificationBell({ portal }: NotificationBellProps) {
   const popoverRef = useRef<HTMLDivElement>(null);
   const buttonRef = useRef<HTMLButtonElement>(null);
 
-  const inboxHref = portal === 'admin' ? '/admin/notifications' : '/portal/notifikasi';
+  const inboxHref = portal === 'admin' ? '/admin/notifications' : portal === 'siswa' ? '/portal/siswa/notifikasi' : portal === 'ortu' ? '/portal/ortu/notifikasi' : '/portal/notifikasi';
 
   const fetchLatestNotifications = useCallback(async (silent = false) => {
     if (!silent) {

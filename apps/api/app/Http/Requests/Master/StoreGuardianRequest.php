@@ -27,7 +27,10 @@ class StoreGuardianRequest extends BaseApiRequest
             'create_user_account' => ['nullable', 'boolean'],
             'username' => ['nullable', 'string', 'max:50', Rule::unique('users', 'username')->whereNull('deleted_at')],
             'email' => ['nullable', 'email', 'max:100', Rule::unique('users', 'email')->whereNull('deleted_at')],
-            'password' => ['nullable', 'string', 'min:6'],
+            'password' => [
+                Rule::requiredIf(fn () => ! $this->filled('user_id') && $this->boolean('create_user_account', $this->filled('username'))),
+                'nullable', 'string', 'min:8', 'max:128',
+            ],
         ];
     }
 
@@ -39,7 +42,8 @@ class StoreGuardianRequest extends BaseApiRequest
             'user_id.unique' => 'Akun user sudah terhubung dengan data orang tua/wali lain',
             'username.unique' => 'Username ini sudah digunakan akun lain',
             'email.unique' => 'Email ini sudah digunakan akun lain',
-            'password.min' => 'Kata sandi minimal 6 karakter',
+            'password.required' => 'Kata sandi wajib diisi untuk membuat akun.',
+            'password.min' => 'Kata sandi minimal 8 karakter',
         ];
     }
 }

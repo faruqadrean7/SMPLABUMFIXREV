@@ -1,6 +1,8 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
+import './student-mobile.css';
+import './student-fresh-theme.css';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import {
@@ -11,7 +13,7 @@ import {
   LayoutDashboard,
   BookOpen,
   CheckSquare,
-  MonitorPlay,
+  FileSpreadsheet,
   Search,
   ShieldAlert,
   UserCheck,
@@ -88,7 +90,7 @@ export default function StudentLayout({ children }: { children: React.ReactNode 
         deniedTitle="Akses Ujian Siswa Ditolak"
         deniedDescription="Halaman ini hanya dapat diakses oleh akun Siswa aktif SMP-SMA Laboratorium UM."
       >
-        <div className="min-h-screen bg-slate-100 font-sans text-slate-900">{children}</div>
+        <div className="campus-exam min-h-screen bg-slate-100 font-sans text-slate-900">{children}</div>
       </RoleGuard>
     );
   }
@@ -145,10 +147,10 @@ export default function StudentLayout({ children }: { children: React.ReactNode 
       isActive: normalizedPathname === '/portal/siswa/tugas' || normalizedPathname.startsWith('/portal/siswa/tugas/'),
     },
     {
-      label: 'Ujian',
-      href: '/portal/siswa/cbt',
-      icon: MonitorPlay,
-      isActive: normalizedPathname === '/portal/siswa/cbt' || normalizedPathname.startsWith('/portal/siswa/cbt/'),
+      label: 'Nilai',
+      href: '/portal/siswa/nilai',
+      icon: FileSpreadsheet,
+      isActive: normalizedPathname === '/portal/siswa/nilai',
     },
   ];
 
@@ -177,7 +179,8 @@ export default function StudentLayout({ children }: { children: React.ReactNode 
       deniedTitle="Akses Portal Siswa Ditolak"
       deniedDescription="Halaman ini hanya dapat diakses oleh akun Siswa aktif dan administrator SMP Laboratorium UM."
     >
-      <div className="portal-siswa siswa-bg flex min-h-screen text-slate-900 font-sans">
+      <div className="school-ui portal-siswa student-app siswa-bg flex min-h-screen text-slate-900 font-sans">
+        <a href="#student-content" className="student-skip-link">Langsung ke konten</a>
         {/* Overlay Drawer Mobile */}
         {isSidebarOpen && (
           <div
@@ -312,31 +315,31 @@ export default function StudentLayout({ children }: { children: React.ReactNode 
 
           {/* Footer Sidebar: Shortcut Profil, Lapor Aman, RoleSwitcher & Logout */}
           <div className="p-3 border-t border-slate-200/80 bg-slate-50/90 space-y-2">
-            <div className="flex items-center gap-2">
+            <div className="grid grid-cols-2 gap-2">
               <Link
                 href="/portal/siswa/profil"
-                className="flex-1 inline-flex items-center justify-center gap-1.5 px-2.5 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-100 text-xs font-bold text-slate-700 transition-colors"
+                className="inline-flex items-center justify-center gap-1.5 px-2.5 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-100 text-xs font-bold text-slate-700 transition-colors"
               >
                 <UserCheck className="w-3.5 h-3.5 text-indigo-600" />
                 <span>Profil</span>
               </Link>
               <Link
                 href="/lapor"
-                className="flex-1 inline-flex items-center justify-center gap-1.5 px-2.5 py-2 rounded-xl border border-rose-200 bg-rose-50 hover:bg-rose-100 text-xs font-bold text-rose-700 transition-colors"
+                className="inline-flex items-center justify-center gap-1.5 px-2.5 py-2 rounded-xl border border-rose-200 bg-rose-50 hover:bg-rose-100 text-xs font-bold text-rose-700 transition-colors"
               >
                 <ShieldAlert className="w-3.5 h-3.5 text-rose-600" />
                 <span>Lapor Aman</span>
               </Link>
             </div>
 
-            <div className="flex items-center justify-between gap-2 pt-1">
-              <div className="flex-1 min-w-0">
+            <div className="flex items-center gap-2">
+              <div className="flex-1 min-w-0 empty:hidden">
                 <RoleSwitcher />
               </div>
               <button
                 type="button"
                 onClick={() => logout()}
-                className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl border border-rose-200 bg-white text-rose-600 hover:bg-rose-50 text-xs font-bold transition-colors shrink-0 cursor-pointer"
+                className="flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl border border-rose-200 bg-white text-rose-600 hover:bg-rose-50 text-xs font-bold transition-colors cursor-pointer"
                 aria-label="Keluar Akun Siswa"
                 title="Keluar Akun Siswa"
               >
@@ -354,9 +357,9 @@ export default function StudentLayout({ children }: { children: React.ReactNode 
             <div className="flex items-center gap-2.5 flex-1 min-w-0">
               <button
                 type="button"
-                onClick={() => setIsSidebarOpen(true)}
+                onClick={() => router.push('/portal/siswa/menu')}
                 className="lg:hidden p-2 -ml-1 rounded-xl border border-slate-200 bg-white text-slate-700 hover:bg-slate-100 transition-colors shrink-0"
-                aria-label="Buka menu navigasi"
+                aria-label="Buka semua menu siswa"
                 aria-expanded={isSidebarOpen}
               >
                 <Menu className="w-5 h-5" />
@@ -375,8 +378,8 @@ export default function StudentLayout({ children }: { children: React.ReactNode 
               </form>
 
               <div className="flex sm:hidden items-center gap-1.5 min-w-0">
-                <span className="font-bold text-xs text-slate-900 truncate max-w-[8rem]">{studentName}</span>
-                <span className="px-1.5 py-0.5 rounded-md text-[10px] font-bold bg-indigo-50 text-indigo-800 border border-indigo-200 shrink-0">
+                <BookOpen className="h-6 w-6 shrink-0 text-indigo-600" aria-hidden="true" /><span className="font-bold text-sm text-indigo-900">SISTLABUM</span>
+                <span className="hidden px-1.5 py-0.5 rounded-md text-[10px] font-bold bg-indigo-50 text-indigo-800 border border-indigo-200 shrink-0">
                   {studentClass}
                 </span>
               </div>
@@ -419,13 +422,15 @@ export default function StudentLayout({ children }: { children: React.ReactNode 
             </div>
           </header>
 
-          <main className="flex-1 w-full min-w-0 max-w-[1440px] mx-auto px-3 sm:px-6 py-4 sm:py-5 pb-24 lg:pb-6">
+          <main id="student-content" className="flex-1 w-full min-w-0 max-w-[1440px] mx-auto px-3 sm:px-6 py-4 sm:py-5 pb-24 lg:pb-6">
             {children}
           </main>
         </div>
 
         <MobileBottomNav
           theme="siswa"
+          menuHref="/portal/siswa/menu"
+          menuActive={!mobileNavItems.some((item) => item.isActive)}
           items={mobileNavItems}
           onOpenMenu={() => setIsSidebarOpen(true)}
           menuOpen={isSidebarOpen}

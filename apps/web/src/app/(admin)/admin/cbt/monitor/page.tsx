@@ -301,37 +301,37 @@ export default function LiveCbtMonitorPage() {
 
       {/* Stats Summary */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
-        <Card className="border-l-4 border-l-blue-500">
+        <Card className="rounded-lg border-slate-200 shadow-none">
           <CardContent className="p-4">
-            <div className="text-[11px] font-semibold text-slate-500 uppercase">Total Peserta</div>
-            <div className="text-2xl font-bold text-slate-900 mt-1">
+            <div className="text-xs font-medium text-slate-500">Total Peserta</div>
+            <div className="text-2xl font-semibold text-slate-900 mt-1">
               {totalParticipants} Siswa
             </div>
           </CardContent>
         </Card>
 
-        <Card className="border-l-4 border-l-emerald-500">
+        <Card className="rounded-lg border-slate-200 shadow-none">
           <CardContent className="p-4">
-            <div className="text-[11px] font-semibold text-slate-500 uppercase">Sedang Mengerjakan</div>
-            <div className="text-2xl font-bold text-emerald-600 mt-1">
+            <div className="text-xs font-medium text-slate-500">Sedang Mengerjakan</div>
+            <div className="text-2xl font-semibold text-emerald-700 mt-1">
               {activeCount} Sesi
             </div>
           </CardContent>
         </Card>
 
-        <Card className="border-l-4 border-l-indigo-500">
+        <Card className="rounded-lg border-slate-200 shadow-none">
           <CardContent className="p-4">
-            <div className="text-[11px] font-semibold text-slate-500 uppercase">Telah Dikumpulkan</div>
-            <div className="text-2xl font-bold text-indigo-600 mt-1">
+            <div className="text-xs font-medium text-slate-500">Telah Dikumpulkan</div>
+            <div className="text-2xl font-semibold text-slate-900 mt-1">
               {submittedCount} Selesai
             </div>
           </CardContent>
         </Card>
 
-        <Card className="border-l-4 border-l-rose-500">
+        <Card className="rounded-lg border-slate-200 shadow-none">
           <CardContent className="p-4">
-            <div className="text-[11px] font-semibold text-slate-500 uppercase">Terkunci / Pelanggaran</div>
-            <div className="text-2xl font-bold text-rose-600 mt-1">
+            <div className="text-xs font-medium text-slate-500">Terkunci / Pelanggaran</div>
+            <div className="text-2xl font-semibold text-rose-700 mt-1">
               {blockedCount} Terkunci
             </div>
           </CardContent>

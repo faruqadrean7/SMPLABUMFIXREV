@@ -1,5 +1,6 @@
 'use client';
 
+import { GuardianFormDialog } from '@/features/portal/ortu/guardian-form-dialog';
 import React, { useState, useMemo } from 'react';
 import { 
   CalendarCheck, 
@@ -39,7 +40,7 @@ export default function GuardianPresensiPage() {
   const [tableFilter, setTableFilter] = useState<'all' | 'hadir' | 'sakit-izin' | 'terlambat' | 'libur'>('all');
 
   // Selected calendar day for detail viewing
-  const [selectedDayNumber, setSelectedDayNumber] = useState<number>(14); // Default to today (14 Okt)
+  const [selectedDayNumber, setSelectedDayNumber] = useState<number | null>(null);
 
   // Modal state
   const [isModalOpen, setIsModalOpen] = useState(false);
@@ -48,6 +49,7 @@ export default function GuardianPresensiPage() {
   const [endDate, setEndDate] = useState('');
   const [reason, setReason] = useState('');
   const [uploadedFileName, setUploadedFileName] = useState('');
+  const [uploadedFile, setUploadedFile] = useState<File | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   // Filter leave requests for active child
@@ -65,41 +67,17 @@ export default function GuardianPresensiPage() {
           start_date: startStr,
           end_date: endStr,
           reason: req.reason,
-          attachment_name: req.attachment_file_id ? 'Lampiran_Dokter.pdf' : (req.leave_type === 'sakit' ? 'Surat_Keterangan_Dokter.pdf' : undefined),
+          attachment_name: req.attachment_file_id ? 'Lampiran tersedia' : undefined,
           status: req.status,
           submitted_at: createdStr,
-          approval_note: req.decision_notes || (req.status === 'disetujui' ? 'Disetujui oleh wali kelas.' : 'Menunggu peninjauan oleh wali kelas.'),
+          approval_note: req.decision_notes || undefined,
           approved_by: req.decided_by ? 'Wali Kelas' : undefined,
         };
       });
   }, [rawLeaveRequests, activeChild.id]);
 
-  // Generate full 31 days of October 2026 for the calendar matrix
-  // Oct 1, 2026 is Kamis (Thursday). Days of week: Sen(1), Sel(2), Rab(3), Kam(4), Jum(5), Sab(6), Min(7)
-  const fullOctoberDays: AttendanceCalendarDay[] = Array.from({ length: 31 }, (_, i) => {
-    const dayNum = i + 1;
-    const existing = activeAttendance.find(d => d.day_number === dayNum);
-    if (existing) return existing;
-
-    // Projected future days in October 2026
-    const dayOfWeek = (dayNum + 2) % 7; // Oct 1 = Thursday (index 4 in 1-based, or dayOfWeek logic)
-    // Oct 1: Kamis, 2: Jum, 3: Sab, 4: Min, 5: Sen, etc.
-    const dayNames = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
-    const dateObj = new Date(2026, 9, dayNum);
-    const dayName = dayNames[dateObj.getDay()];
-    const isWeekend = dayName === 'Sabtu' || dayName === 'Minggu';
-
-    return {
-      date: `2026-10-${dayNum < 10 ? '0' + dayNum : dayNum}`,
-      day_number: dayNum,
-      day_name: dayName,
-      status: isWeekend ? 'libur' : 'hadir',
-      tap_in: isWeekend ? undefined : 'Jadwal KBM',
-      tap_out: isWeekend ? undefined : '15:15 WIB',
-      note: isWeekend ? 'Libur Akhir Pekan' : 'Jadwal Reguler Semester Gasal',
-    };
-  });
-
+  /* Attendance calendar contains only records returned by the backend. */
+  const attendanceDays: AttendanceCalendarDay[] = activeAttendance;
   // Filtered attendance for table view
   const filteredAttendance = activeAttendance.filter((day) => {
     if (tableFilter === 'all') return true;
@@ -110,7 +88,9 @@ export default function GuardianPresensiPage() {
     return true;
   });
 
-  const selectedDayData = fullOctoberDays.find(d => d.day_number === selectedDayNumber) || fullOctoberDays[13];
+  const selectedDayData = selectedDayNumber === null
+    ? undefined
+    : attendanceDays.find(d => d.day_number === selectedDayNumber);
 
   const handleSubmitLeaveRequest = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -127,6 +107,7 @@ export default function GuardianPresensiPage() {
         start_date: startDate,
         end_date: endDate,
         reason: reason,
+        attachment_file: uploadedFile ?? undefined,
       });
 
       setIsSubmitting(false);
@@ -135,11 +116,12 @@ export default function GuardianPresensiPage() {
       setEndDate('');
       setReason('');
       setUploadedFileName('');
+      setUploadedFile(null);
 
       toast.success('Surat permohonan izin berhasil dikirim ke Wali Kelas!');
-    } catch (err: any) {
+    } catch (err: unknown) {
       setIsSubmitting(false);
-      toast.error(err?.response?.data?.message || 'Gagal mengirim permohonan izin. Silakan coba lagi.');
+      toast.error(err instanceof Error ? err.message : 'Gagal mengirim permohonan izin. Silakan coba lagi.');
     }
   };
 
@@ -148,9 +130,9 @@ export default function GuardianPresensiPage() {
       {/* ─── 1. HEADER BAR (DESKTOP MAXIMIZED & WELL-PROPORTIONED) ─── */}
       <div className="flex shrink-0 flex-col justify-between gap-3 rounded-2xl bg-white p-4 shadow-sm shadow-slate-900/5 ring-1 ring-slate-900/5 sm:flex-row sm:items-center">
         <div>
-          <div className="flex items-center gap-2.5">
+          <div className="guardian-attendance-heading flex items-center gap-2.5">
             <h1 className="text-xl font-extrabold text-slate-900 tracking-tight">
-              Presensi & Log Gerbang RFID ({activeChild.name.split(' ')[0]})
+              <span className="lg:hidden">Kehadiran anak</span><span className="hidden lg:inline">Presensi &amp; Log Gerbang RFID ({activeChild.name.split(' ')[0]})</span>
             </h1>
             <span className="px-2.5 py-0.5 rounded-lg bg-emerald-800 text-white text-xs font-bold shadow-2xs">
               Kelas {activeChild.class_name.replace('Kelas ', '')}
@@ -160,7 +142,7 @@ export default function GuardianPresensiPage() {
             </span>
           </div>
           <p className="text-xs text-slate-600 mt-1 font-normal">
-            Monitoring tap mesin gerbang sekolah, kalender absensi harian kelas, dan pengelolaan surat izin wali murid.
+            Pantau kehadiran, lihat riwayat kedatangan, dan ajukan izin anak.
           </p>
         </div>
 
@@ -365,10 +347,10 @@ export default function GuardianPresensiPage() {
             <div>
               <div className="flex items-center gap-2">
                 <h2 className="text-sm font-bold text-slate-900 tracking-tight">
-                  Log Kehadiran Bulan Oktober 2026 ({activeChild.name.split(' ')[0]})
+                  Riwayat Kehadiran ({activeChild.name.split(' ')[0]})
                 </h2>
                 <span className="px-2 py-0.5 rounded-full bg-slate-800 text-white text-xs font-bold">
-                  Oktober 2026
+                  Riwayat Presensi
                 </span>
               </div>
               <p className="text-xs text-slate-500 font-normal mt-0.5">
@@ -419,27 +401,11 @@ export default function GuardianPresensiPage() {
                 ))}
               </div>
 
-              {/* 31 Days Grid (5 Rows x 7 Columns) */}
-              {/* Oct 1, 2026 is Thursday (Kamis), so 3 empty cells at start: Mon, Tue, Wed */}
+                {/* Recorded attendance days */}
               <div className="grid grid-cols-7 gap-1.5 flex-1 min-h-0">
-                {/* 3 Empty Cells for Sept 28, 29, 30 */}
-                <div className="rounded-xl border border-dashed border-slate-200/60 bg-slate-50/40 p-1.5 opacity-40 flex flex-col justify-between text-slate-400">
-                  <span className="text-xs font-semibold font-mono">28</span>
-                  <span className="text-[10px] truncate">Sept</span>
-                </div>
-                <div className="rounded-xl border border-dashed border-slate-200/60 bg-slate-50/40 p-1.5 opacity-40 flex flex-col justify-between text-slate-400">
-                  <span className="text-xs font-semibold font-mono">29</span>
-                  <span className="text-[10px] truncate">Sept</span>
-                </div>
-                <div className="rounded-xl border border-dashed border-slate-200/60 bg-slate-50/40 p-1.5 opacity-40 flex flex-col justify-between text-slate-400">
-                  <span className="text-xs font-semibold font-mono">30</span>
-                  <span className="text-[10px] truncate">Sept</span>
-                </div>
-
-                {/* 31 Days of October */}
-                {fullOctoberDays.map((day) => {
+                {attendanceDays.map((day) => {
                   const isSelected = day.day_number === selectedDayNumber;
-                  const isToday = day.day_number === 14;
+                  const isToday = day.date === new Date().toISOString().slice(0, 10);
 
                   let badgeBg = 'bg-emerald-800 text-white';
                   let statusText = 'Hadir';
@@ -499,35 +465,30 @@ export default function GuardianPresensiPage() {
                   );
                 })}
 
-                {/* 1 Empty cell at end for Nov 1 to complete the 35-cell grid (5 rows x 7 cols) */}
-                <div className="rounded-xl border border-dashed border-slate-200/60 bg-slate-50/40 p-1.5 opacity-40 flex flex-col justify-between text-slate-400">
-                  <span className="text-xs font-semibold font-mono">1</span>
-                  <span className="text-[10px] truncate">Nov</span>
-                </div>
               </div>
 
               {/* Selected Date Detail Banner (Fills bottom cleanly, zero dead space) */}
               <div className="mt-2.5 p-3 rounded-xl bg-slate-50 border border-slate-200/90 flex shrink-0 flex-col justify-between gap-3 rounded-2xl bg-white p-4 shadow-sm shadow-slate-900/5 ring-1 ring-slate-900/5 sm:flex-row sm:items-center">
                 <div className="flex items-center gap-3">
                   <div className="w-9 h-9 rounded-xl bg-white border border-slate-200 flex items-center justify-center font-bold text-slate-800 shrink-0 text-sm shadow-2xs">
-                    {selectedDayData.day_number}
+                    {selectedDayData?.day_number ?? '-'}
                   </div>
                   <div>
                     <div className="flex items-center gap-2">
                       <p className="text-xs font-bold text-slate-900">
-                        {selectedDayData.day_name}, {selectedDayData.day_number} Oktober 2026
+                        {selectedDayData ? `${selectedDayData.day_name}, ${selectedDayData.date}` : 'Belum ada tanggal dipilih'}
                       </p>
                       <span className={`px-2 py-0.5 rounded text-xs font-bold uppercase ${
-                        selectedDayData.status === 'hadir' ? 'bg-emerald-800 text-white' :
-                        selectedDayData.status === 'sakit' ? 'bg-amber-600 text-white' :
-                        selectedDayData.status === 'izin' ? 'bg-emerald-700 text-white' :
-                        selectedDayData.status === 'terlambat' ? 'bg-rose-700 text-white' : 'bg-slate-600 text-white'
+                        selectedDayData?.status === 'hadir' ? 'bg-emerald-800 text-white' :
+                        selectedDayData?.status === 'sakit' ? 'bg-amber-600 text-white' :
+                        selectedDayData?.status === 'izin' ? 'bg-emerald-700 text-white' :
+                        selectedDayData?.status === 'terlambat' ? 'bg-rose-700 text-white' : 'bg-slate-600 text-white'
                       }`}>
-                        {selectedDayData.status}
+                        {selectedDayData?.status ?? '-'}
                       </span>
                     </div>
                     <p className="text-xs text-slate-600 mt-0.5 font-normal">
-                      {selectedDayData.note || 'Aktivitas belajar mengajar berjalan tertib di ruang kelas.'}
+                      {selectedDayData?.note || 'Tidak ada catatan presensi.'}
                     </p>
                   </div>
                 </div>
@@ -535,11 +496,11 @@ export default function GuardianPresensiPage() {
                 <div className="flex items-center gap-4 text-xs font-mono text-slate-700 bg-white px-3 py-1.5 rounded-lg border border-slate-200 shrink-0">
                   <div>
                     <span className="text-slate-400 text-[10px] uppercase block font-sans font-semibold">Tap Masuk</span>
-                    <span className="font-bold">{selectedDayData.tap_in || '-'}</span>
+                    <span className="font-bold">{selectedDayData?.tap_in || '-'}</span>
                   </div>
                   <div className="border-l border-slate-200 pl-3">
                     <span className="text-slate-400 text-[10px] uppercase block font-sans font-semibold">Tap Pulang</span>
-                    <span className="font-bold">{selectedDayData.tap_out || '-'}</span>
+                    <span className="font-bold">{selectedDayData?.tap_out || '-'}</span>
                   </div>
                 </div>
               </div>
@@ -763,14 +724,13 @@ export default function GuardianPresensiPage() {
 
       {/* ─── MODAL: PENGAJUAN SURAT IZIN / SAKIT BARU ─── */}
       {isModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-4">
-          <div className="bg-white rounded-2xl border border-slate-200 shadow-2xl max-w-lg w-full overflow-hidden animate-in fade-in zoom-in-95 duration-150">
+        <GuardianFormDialog labelledBy="guardian-leave-title" onClose={() => setIsModalOpen(false)}>
             {/* Modal Header */}
             <div className="px-6 py-4 bg-emerald-800 text-white flex items-center justify-between">
               <div className="flex items-center gap-2.5">
                 <FileUp className="w-5 h-5 text-emerald-200" />
                 <div>
-                  <h3 className="text-sm font-bold text-white">
+                  <h3 id="guardian-leave-title" className="text-sm font-bold text-white">
                     Pengajuan Surat Izin / Sakit Online
                   </h3>
                   <p className="text-xs text-emerald-100 font-normal">
@@ -778,7 +738,7 @@ export default function GuardianPresensiPage() {
                   </p>
                 </div>
               </div>
-              <button 
+              <button type="button" aria-label="Tutup formulir izin"
                 onClick={() => setIsModalOpen(false)}
                 className="p-1 rounded-lg text-emerald-100 hover:text-white hover:bg-emerald-700 transition-colors"
               >
@@ -880,13 +840,14 @@ export default function GuardianPresensiPage() {
                     {uploadedFileName || 'Klik atau geser file surat ke sini'}
                   </p>
                   <p className="text-xs text-slate-500 mt-0.5 font-normal">
-                    Maksimal ukuran file 2 MB
+                    Maksimal ukuran file 5 MB
                   </p>
                   <input
                     type="file"
                     accept=".pdf,.jpg,.jpeg,.png"
                     onChange={(e) => {
                       if (e.target.files && e.target.files[0]) {
+                        setUploadedFile(e.target.files[0]);
                         setUploadedFileName(e.target.files[0].name);
                       }
                     }}
@@ -914,8 +875,7 @@ export default function GuardianPresensiPage() {
                 </button>
               </div>
             </form>
-          </div>
-        </div>
+        </GuardianFormDialog>
       )}
     </div>
   );

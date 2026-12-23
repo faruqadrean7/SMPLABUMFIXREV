@@ -377,7 +377,7 @@ describe('FE-CBT-UJIAN-01: Integrasi Pengerjaan Ujian Siswa ke Sesi Nyata CBT', 
 
       expect(content).not.toContain('CBT_ACTIVE_EXAM_QUESTIONS');
       expect(content).not.toContain('CBTQuestionDetail');
-      expect(content).toContain('router.replace(`/portal/siswa/ujian/${examId}`)');
+      expect(content).toContain('router.push(`/portal/siswa/ujian/${exam.id}`)');
     });
   });
 });

@@ -92,7 +92,7 @@ export function PortalShell({ children }: PortalShellProps) {
     'Pengguna Portal';
 
   return (
-    <div className="min-h-screen bg-slate-50 flex flex-col selection:bg-brand-blue selection:text-white">
+    <div className="school-ui campus-portal min-h-screen bg-slate-50 flex flex-col selection:bg-brand-blue selection:text-white">
       {/* Top Header Navbar */}
       <header className="sticky top-0 z-30 border-b border-slate-200 bg-white/95 backdrop-blur shadow-sm">
         <div className="mx-auto flex h-16 max-w-7xl items-center justify-between px-4 sm:px-6 lg:px-8">

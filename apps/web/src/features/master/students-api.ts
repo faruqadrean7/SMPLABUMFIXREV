@@ -109,7 +109,9 @@ export const studentsApi = {
    * Perbarui profil data siswa
    */
   async update(id: string, data: Partial<StudentFormValues>): Promise<StudentItem> {
-    const res = await apiClient.put<ApiResponse<StudentItem>>(`/students/${id}`, data);
+    const payload = { ...data };
+    if (!payload.nik) delete payload.nik;
+    const res = await apiClient.put<ApiResponse<StudentItem>>(`/students/${id}`, payload);
     return res.data.data;
   },
 

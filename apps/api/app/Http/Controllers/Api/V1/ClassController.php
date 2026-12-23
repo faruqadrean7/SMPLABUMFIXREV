@@ -33,6 +33,8 @@ class ClassController extends Controller
             $classes = $this->classService->listClasses($request);
 
             return $this->paginatedResponse($classes);
+        } catch (HttpException $e) {
+            return $this->errorResponse($e->getMessage(), 'FORBIDDEN', $e->getStatusCode());
         } catch (Throwable $e) {
             report($e);
 
@@ -77,6 +79,8 @@ class ClassController extends Controller
             return $this->successResponse($class);
         } catch (ModelNotFoundException $e) {
             return $this->errorResponse('Kelas tidak ditemukan', 'NOT_FOUND', 404);
+        } catch (HttpException $e) {
+            return $this->errorResponse($e->getMessage(), 'FORBIDDEN', $e->getStatusCode());
         } catch (Throwable $e) {
             report($e);
 
@@ -154,6 +158,8 @@ class ClassController extends Controller
             return $this->successResponse($students);
         } catch (ModelNotFoundException $e) {
             return $this->errorResponse('Kelas tidak ditemukan', 'NOT_FOUND', 404);
+        } catch (HttpException $e) {
+            return $this->errorResponse($e->getMessage(), 'FORBIDDEN', $e->getStatusCode());
         } catch (Throwable $e) {
             report($e);
 
@@ -254,6 +260,8 @@ class ClassController extends Controller
             $grades = $this->classService->listGradeLevels();
 
             return $this->successResponse($grades);
+        } catch (HttpException $e) {
+            return $this->errorResponse($e->getMessage(), 'FORBIDDEN', $e->getStatusCode());
         } catch (Throwable $e) {
             report($e);
 
@@ -270,6 +278,8 @@ class ClassController extends Controller
             $majors = $this->classService->listMajors();
 
             return $this->successResponse($majors);
+        } catch (HttpException $e) {
+            return $this->errorResponse($e->getMessage(), 'FORBIDDEN', $e->getStatusCode());
         } catch (Throwable $e) {
             report($e);
 

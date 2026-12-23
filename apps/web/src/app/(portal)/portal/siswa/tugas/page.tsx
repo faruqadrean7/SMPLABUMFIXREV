@@ -2,6 +2,7 @@
 
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
+  ArrowLeft,
   CheckSquare,
   BookOpen,
   Clock,
@@ -75,6 +76,15 @@ export default function StudentTugasPage() {
   const [statusFilter, setStatusFilter] = useState<TaskStatusFilter>('all');
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedTaskId, setSelectedTaskId] = useState<string | null>(null);
+  const [mobileDetailOpen, setMobileDetailOpen] = useState(false);
+  const mobileDetailRef = useRef<HTMLDivElement>(null);
+  const taskListRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (mobileDetailOpen && window.matchMedia('(max-width: 1023px)').matches) {
+      mobileDetailRef.current?.focus();
+    }
+  }, [mobileDetailOpen]);
 
   const [method, setMethod] = useState<SubmissionMethod>('file');
   const [textAnswer, setTextAnswer] = useState('');
@@ -107,7 +117,7 @@ export default function StudentTugasPage() {
     const q = sp.get('q');
     if (tab === 'modul' || tab === 'tugas') setActiveTab(tab);
     if (status && STATUS_FILTERS.some((f) => f.id === status)) setStatusFilter(status);
-    if (task) setSelectedTaskId(task);
+    if (task) { setSelectedTaskId(task); setMobileDetailOpen(true); }
     if (q) setSearchQuery(q);
   }, []);
 
@@ -274,27 +284,27 @@ export default function StudentTugasPage() {
   );
 
   return (
-    <div className="space-y-4 text-slate-900 portal-fade-up">
+    <div data-mobile-detail={mobileDetailOpen} className="student-task-page space-y-4 text-slate-900 portal-fade-up">
       <Confetti show={showConfetti} />
 
       {/* Header & Tab Switcher */}
-      <div className="portal-card p-4 sm:p-5 flex flex-col md:flex-row md:items-center justify-between gap-4">
+      <div className="student-task-header portal-card p-4 sm:p-5 flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
-          <div className="flex items-center gap-2 mb-1">
+          <div className="hidden lg:flex items-center gap-2 mb-1">
             <span className="text-[10px] font-black uppercase tracking-wider px-2 py-0.5 rounded bg-indigo-600 text-white">
               LMS Portal Siswa
             </span>
             <span className="text-xs text-slate-500 font-semibold">&middot; Tugas &amp; Modul Ajar</span>
           </div>
           <h1 className="text-xl sm:text-2xl font-extrabold tracking-tight">
-            Tugas Saya &amp; Repositori Modul Ajar
+            <span className="lg:hidden">{mobileDetailOpen ? 'Detail tugas' : 'Tugas saya'}</span><span className="hidden lg:inline">Tugas Saya &amp; Repositori Modul Ajar</span>
           </h1>
           <p className="text-xs text-slate-500 mt-0.5 max-w-2xl">
-            Mendukung 6 metode pengumpulan, simpan draf, rubrik penilaian, dan snapshot bukti kumpul permanen.
+            Lihat tenggat, lanjutkan draf, dan kumpulkan tugasmu di sini.
           </p>
         </div>
 
-        <div className="flex items-center bg-slate-100 p-1 rounded-xl border border-slate-200 self-start md:self-auto shrink-0">
+        <div className="student-task-tabs flex items-center bg-slate-100 p-1 rounded-xl border border-slate-200 self-start md:self-auto shrink-0">
           <button
             type="button"
             onClick={() => setActiveTab('tugas')}
@@ -320,8 +330,8 @@ export default function StudentTugasPage() {
       {activeTab === 'tugas' && (
         <div className="space-y-4">
           {/* 6 Filter Status + Pencarian */}
-          <div className="flex flex-wrap items-center justify-between gap-2.5">
-            <div className="flex flex-wrap gap-1.5">
+          <div className="student-task-filters flex flex-wrap items-center justify-between gap-2.5">
+            <div className="student-task-statuses flex flex-wrap gap-1.5">
               {STATUS_FILTERS.map((f) => (
                 <button
                   key={f.id}
@@ -341,6 +351,7 @@ export default function StudentTugasPage() {
               type="search"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
+              aria-label="Cari tugas berdasarkan judul atau mata pelajaran"
               placeholder="Cari judul atau mapel..."
               className="h-9 px-3 rounded-xl border border-slate-200 bg-white text-xs font-medium w-full sm:w-56 focus:outline-none focus:border-indigo-400"
             />
@@ -366,7 +377,7 @@ export default function StudentTugasPage() {
           {!isLoading && !isError && allTasks.length > 0 && (
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
               {/* Daftar Tugas (Kiri) */}
-              <div className="lg:col-span-5 space-y-2.5">
+              <div ref={taskListRef} tabIndex={-1} className={`lg:col-span-5 space-y-2.5 ${mobileDetailOpen ? 'hidden lg:block' : ''}`}>
                 {filteredTasks.length === 0 ? (
                   <div className="portal-card p-5 text-center text-xs text-slate-500">
                     Tidak ada tugas pada filter ini.
@@ -379,7 +390,7 @@ export default function StudentTugasPage() {
                       <button
                         key={t.id}
                         type="button"
-                        onClick={() => setSelectedTaskId(t.id)}
+                        onClick={() => { setSelectedTaskId(t.id); setMobileDetailOpen(true); }}
                         className={`w-full text-left rounded-2xl border p-4 transition-all cursor-pointer ${
                           isSelected
                             ? 'border-indigo-500 bg-indigo-50/40 shadow-sm'
@@ -412,7 +423,8 @@ export default function StudentTugasPage() {
 
               {/* Detail & Area Pengumpulan (Kanan) */}
               {selectedTask && (
-                <div className="lg:col-span-7 portal-card p-5 space-y-4">
+                <div ref={mobileDetailRef} tabIndex={-1} aria-label="Detail pengumpulan tugas" className={`student-task-detail lg:col-span-7 portal-card p-5 space-y-4 ${mobileDetailOpen ? '' : 'hidden lg:block'}`}>
+                  <button type="button" className="lg:hidden inline-flex items-center gap-2 text-sm font-semibold text-indigo-700" onClick={() => { setMobileDetailOpen(false); requestAnimationFrame(() => taskListRef.current?.focus()); }}><ArrowLeft className="h-4 w-4" aria-hidden="true" />Kembali ke daftar tugas</button>
                   <div className="flex flex-wrap items-start justify-between gap-3">
                     <div>
                       <span className={`px-2.5 py-0.5 rounded-full text-[11px] font-bold ${statusPillMeta(selectedTask.status).pillClass}`}>

@@ -17,6 +17,7 @@ export function ErrorState({
 }: ErrorStateProps) {
   return (
     <div
+      role="alert"
       className={cn(
         'w-full p-6 sm:p-8 rounded-xl border border-rose-200/90 bg-rose-50/40 text-center flex flex-col items-center justify-center shadow-xs',
         className

@@ -12,9 +12,11 @@ use App\Models\Student;
 use App\Models\StudentDocument;
 use App\Models\StudentStatusHistory;
 use App\Models\User;
+use App\Services\Concerns\ChecksMasterSchool;
 use App\Services\Concerns\ProvisionsLoginAccount;
 use App\Services\Integration\StudentLifecycleSyncService;
 use App\Support\PaginationHelper;
+use App\Support\StudentAudit;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Http\Request;
@@ -27,7 +29,26 @@ use Symfony\Component\HttpKernel\Exception\HttpException;
 
 class StudentService
 {
+    use ChecksMasterSchool;
     use ProvisionsLoginAccount;
+
+    private function syncDomicile(Student $student): void
+    {
+        if (! $student->domicile_same_as_ktp) {
+            return;
+        }
+        foreach (['address', 'rt_rw', 'dusun', 'village', 'district', 'city', 'province', 'postal_code'] as $key) {
+            $student->{$key} = $student->{'ktp_'.$key};
+        }
+    }
+
+    private function ensureUniqueNik(array $data, ?string $except = null): void
+    {
+        if (isset($data['nik']) && Student::where('nik_hash', Student::hashNik($data['nik']))
+            ->when($except, fn ($query) => $query->whereKeyNot($except))->exists()) {
+            throw new HttpException(409, 'NIK sudah terdaftar. Periksa kembali identitas siswa.');
+        }
+    }
 
     /**
      * BE-MST-02: List students with filters and search.
@@ -215,7 +236,7 @@ class StudentService
                     ->orderBy('full_name', 'asc');
                 break;
             case 'class_name':
-                $classSubquery = "(SELECT c.name FROM class_students cs JOIN classes c ON c.id = cs.class_id WHERE cs.student_id = students.id AND cs.left_at IS NULL ORDER BY cs.joined_at DESC LIMIT 1)";
+                $classSubquery = '(SELECT c.name FROM class_students cs JOIN classes c ON c.id = cs.class_id WHERE cs.student_id = students.id AND cs.left_at IS NULL ORDER BY cs.joined_at DESC LIMIT 1)';
                 if (DB::getDriverName() === 'pgsql') {
                     $query->orderByRaw("{$classSubquery} {$sortDir} NULLS LAST")
                         ->orderBy('full_name', 'asc');
@@ -257,6 +278,7 @@ class StudentService
             'classes' => function ($q) {
                 $q->whereNull('class_students.left_at');
             },
+            'guardians' => fn ($guardians) => $guardians->when($this->schoolScope($request->user()), fn ($query, $school) => $query->where('guardians.school_id', $school)),
             'guardians.user',
             'documents.file',
             'statusHistory' => function ($q) {
@@ -264,9 +286,7 @@ class StudentService
             },
         ])->findOrFail($id);
 
-        if ($request->user()) {
-            $this->verifyStudentAccess($student, $request->user());
-        }
+        $this->verifyStudentAccess($student, $request->user());
 
         return $student;
     }
@@ -277,10 +297,11 @@ class StudentService
     public function createStudent(array $data, Request $request): Student
     {
         return DB::transaction(function () use ($data, $request) {
+            $this->ensureUniqueNik($data);
             $status = $data['status'] ?? 'aktif';
 
             $payload = [
-                'school_id' => $data['school_id'] ?? $request->user()?->school_id,
+                'school_id' => $this->schoolScope($request->user()) ?? $request->user()->school_id,
                 'nis' => $data['nis'],
                 'nisn' => $data['nisn'],
                 'nik_enc' => $data['nik'],
@@ -305,7 +326,7 @@ class StudentService
                 'medical_history', 'physical_disability', 'height_cm', 'weight_kg',
                 'head_circumference_cm', 'paud_formal', 'paud_nonformal', 'paud_school_name',
                 'rt_rw', 'dusun', 'village', 'district', 'city', 'province', 'postal_code',
-                'ktp_address', 'ktp_rt_rw', 'ktp_dusun', 'ktp_village', 'ktp_district',
+                'domicile_same_as_ktp', 'ktp_address', 'ktp_rt_rw', 'ktp_dusun', 'ktp_village', 'ktp_district',
                 'ktp_city', 'ktp_province', 'ktp_postal_code',
                 'origin_school_name', 'origin_school_npsn', 'origin_school_address',
                 'sd_district', 'sd_city', 'sd_province', 'sd_study_duration_years',
@@ -324,7 +345,9 @@ class StudentService
                 }
             }
 
-            $student = Student::create($payload);
+            $student = new Student($payload);
+            $this->syncDomicile($student);
+            $student->save();
 
             // Initial status history entry
             StudentStatusHistory::create([
@@ -340,7 +363,7 @@ class StudentService
                 'Student',
                 $student->id,
                 null,
-                $this->maskSensitiveData($student->toArray()),
+                $student->toArray(),
                 $request
             );
 
@@ -358,9 +381,13 @@ class StudentService
     public function createOrResetAccount(string $id, array $data, Request $request): Student
     {
         return DB::transaction(function () use ($id, $data, $request) {
-            $student = Student::with('user')->findOrFail($id);
+            $student = Student::with('user')->lockForUpdate()->findOrFail($id);
+            $this->checkSchoolAccess($request->user(), $student->school_id);
             $schoolId = $student->school_id ?? $request->user()?->school_id;
 
+            if ($student->user) {
+                $this->checkPortalAccount($student->user, $student->school_id, 'student');
+            }
             $user = $this->upsertLoginAccount(
                 person: $student,
                 roleCode: 'student',
@@ -389,7 +416,8 @@ class StudentService
     {
         return DB::transaction(function () use ($id, $data, $request) {
             $student = Student::findOrFail($id);
-            $oldValue = $this->maskSensitiveData($student->toArray());
+            $this->checkSchoolAccess($request->user(), $student->school_id);
+            $oldValue = $student->toArray();
 
             $newStatus = $data['status'] ?? null;
             if ($newStatus && $newStatus !== $student->status) {
@@ -403,6 +431,7 @@ class StudentService
                 ]);
             }
 
+            $this->ensureUniqueNik($data, $id);
             if (isset($data['nik'])) {
                 $student->nik_enc = $data['nik'];
             }
@@ -419,7 +448,7 @@ class StudentService
                 'medical_history', 'physical_disability', 'height_cm', 'weight_kg',
                 'head_circumference_cm', 'paud_formal', 'paud_nonformal', 'paud_school_name',
                 'rt_rw', 'dusun', 'village', 'district', 'city', 'province', 'postal_code',
-                'ktp_address', 'ktp_rt_rw', 'ktp_dusun', 'ktp_village', 'ktp_district',
+                'domicile_same_as_ktp', 'ktp_address', 'ktp_rt_rw', 'ktp_dusun', 'ktp_village', 'ktp_district',
                 'ktp_city', 'ktp_province', 'ktp_postal_code',
                 'origin_school_name', 'origin_school_npsn', 'origin_school_address',
                 'sd_district', 'sd_city', 'sd_province', 'sd_study_duration_years',
@@ -441,6 +470,7 @@ class StudentService
                 }
             }
 
+            $this->syncDomicile($student);
             $student->save();
 
             $this->logAudit(
@@ -449,7 +479,7 @@ class StudentService
                 'Student',
                 $student->id,
                 $oldValue,
-                $this->maskSensitiveData($student->toArray()),
+                $student->toArray(),
                 $request
             );
 
@@ -464,6 +494,7 @@ class StudentService
     {
         return DB::transaction(function () use ($id, $data, $request) {
             $student = Student::findOrFail($id);
+            $this->checkSchoolAccess($request->user(), $student->school_id);
             $oldStatus = $student->status;
             $newStatus = $data['status'];
 
@@ -546,10 +577,9 @@ class StudentService
     public function getStatusHistory(string $id, Request $request): Collection
     {
         $student = Student::findOrFail($id);
+        $this->checkSchoolAccess($request->user(), $student->school_id);
 
-        if ($request->user()) {
-            $this->verifyStudentAccess($student, $request->user());
-        }
+        $this->verifyStudentAccess($student, $request->user());
 
         return StudentStatusHistory::where('student_id', $id)
             ->orderBy('effective_date', 'desc')
@@ -563,7 +593,8 @@ class StudentService
     public function deleteStudent(string $id, Request $request): void
     {
         $student = Student::findOrFail($id);
-        $oldValue = $this->maskSensitiveData($student->toArray());
+        $this->checkSchoolAccess($request->user(), $student->school_id);
+        $oldValue = $student->toArray();
 
         $student->delete();
 
@@ -633,7 +664,7 @@ class StudentService
 
         $mode = $request->input('mode', 'insert_only') === 'upsert' ? 'upsert' : 'insert_only';
         $provisionAccounts = $request->boolean('provision_accounts');
-        $schoolId = $request->user()?->school_id;
+        $schoolId = $this->schoolScope($request->user()) ?? $request->user()->school_id;
 
         // Alias header Bahasa Indonesia, Dapodik & Master_Siswa -> canonical key
         $headerAliases = [
@@ -736,14 +767,13 @@ class StudentService
                 return null;
             }
             if (preg_match('/^(\d{2})[\/\-](\d{2})[\/\-](\d{4})$/', $val, $m)) {
-                return "{$m[3]}-{$m[2]}-{$m[1]}";
+                return checkdate((int) $m[2], (int) $m[1], (int) $m[3]) ? "{$m[3]}-{$m[2]}-{$m[1]}" : null;
             }
             if (preg_match('/^(\d{4})[\/\-](\d{2})[\/\-](\d{2})$/', $val, $m)) {
-                return "{$m[1]}-{$m[2]}-{$m[3]}";
+                return checkdate((int) $m[2], (int) $m[3], (int) $m[1]) ? "{$m[1]}-{$m[2]}-{$m[3]}" : null;
             }
-            $ts = strtotime($val);
 
-            return $ts ? date('Y-m-d', $ts) : null;
+            return null;
         };
 
         $normalizePhone = static function (?string $raw): ?string {
@@ -767,9 +797,7 @@ class StudentService
         $seenNis = [];
         $seenNisn = [];
 
-        // Preload existing NIS and NISN
-        $existingNis = Student::pluck('nis')->flip()->toArray();
-        $existingNisn = Student::pluck('nisn')->flip()->toArray();
+        $seenNik = [];
 
         while (($row = fgetcsv($handle, 0, $delimiter)) !== false) {
             $rowNumber++;
@@ -788,23 +816,11 @@ class StudentService
             $nisVal = $rowData['nis'] ?? '';
             $nisnVal = $rowData['nisn'] ?? '';
 
-            if ($mode === 'upsert') {
-                if ($nisVal === '' && $nisnVal === '') {
-                    $rowErrors[] = 'Minimal NIS atau NISN wajib diisi';
-                } elseif ($nisVal === '') {
-                    $nisVal = $nisnVal;
-                } elseif ($nisnVal === '') {
-                    $nisnVal = $nisVal;
-                }
-            }
-
             // 1. NIS validation
             if ($nisVal === '') {
                 $rowErrors[] = 'NIS wajib diisi';
             } elseif (isset($seenNis[$nisVal])) {
                 $rowErrors[] = "NIS '{$nisVal}' duplikat di dalam berkas";
-            } elseif ($mode === 'insert_only' && isset($existingNis[$nisVal])) {
-                $rowErrors[] = "NIS '{$nisVal}' sudah terdaftar";
             } else {
                 $seenNis[$nisVal] = true;
             }
@@ -814,22 +830,17 @@ class StudentService
                 $rowErrors[] = 'NISN wajib diisi';
             } elseif (isset($seenNisn[$nisnVal])) {
                 $rowErrors[] = "NISN '{$nisnVal}' duplikat di dalam berkas";
-            } elseif ($mode === 'insert_only' && isset($existingNisn[$nisnVal])) {
-                $rowErrors[] = "NISN '{$nisnVal}' sudah terdaftar";
             } else {
                 $seenNisn[$nisnVal] = true;
             }
 
-            // 3. NIK validation (opsional pada mode upsert jika belum ada di file sekolah)
-            $nikVal = preg_replace('/[^0-9]/', '', (string) ($rowData['nik'] ?? ''));
-            if ($nikVal === '') {
-                if ($mode === 'insert_only') {
-                    $rowErrors[] = 'NIK wajib diisi';
-                } else {
-                    $nikVal = '0000000000000000';
-                }
-            } elseif (! preg_match('/^[0-9]{16}$/', $nikVal)) {
-                $rowErrors[] = 'NIK harus 16 digit angka';
+            $nikVal = trim((string) ($rowData['nik'] ?? ''));
+            if (! preg_match('/^[0-9]{16}$/', $nikVal) || $nikVal === str_repeat('0', 16)) {
+                $rowErrors[] = 'NIK wajib diisi dengan 16 digit angka';
+            } elseif (isset($seenNik[$nikVal])) {
+                $rowErrors[] = 'NIK duplikat di dalam berkas';
+            } else {
+                $seenNik[$nikVal] = true;
             }
 
             // 4. Nama lengkap
@@ -844,40 +855,20 @@ class StudentService
             } elseif (in_array($rawGender, ['P', 'PEREMPUAN', 'WANITA', 'F'], true)) {
                 $gender = 'P';
             } else {
-                $gender = $mode === 'upsert' && $rawGender === '' ? 'L' : '';
-                if ($gender === '') {
-                    $rowErrors[] = 'Jenis kelamin harus L/P atau Laki-laki/Perempuan';
-                }
+                $rowErrors[] = 'Jenis kelamin harus L/P atau Laki-laki/Perempuan';
             }
 
-            // 6. Tanggal lahir (mendukung YYYY-MM-DD, DD-MM-YYYY, DD/MM/YYYY)
             $parsedBirthDate = $parseFlexibleDate($rowData['birth_date'] ?? '');
-            if (! $parsedBirthDate) {
-                if ($mode === 'insert_only') {
-                    $rowErrors[] = 'Format tanggal lahir tidak valid (gunakan YYYY-MM-DD atau DD-MM-YYYY)';
-                } else {
-                    $parsedBirthDate = '2013-01-01';
-                }
+            if (! $parsedBirthDate || $parsedBirthDate >= now()->toDateString()) {
+                $rowErrors[] = 'Tanggal lahir harus valid dan sebelum hari ini';
             }
-
-            // 7. Tempat lahir
             $birthPlaceVal = trim((string) ($rowData['birth_place'] ?? ''));
             if ($birthPlaceVal === '') {
-                if ($mode === 'insert_only') {
-                    $rowErrors[] = 'Tempat lahir wajib diisi';
-                } else {
-                    $birthPlaceVal = 'Malang';
-                }
+                $rowErrors[] = 'Tempat lahir wajib diisi';
             }
-
-            // 8. Tanggal masuk
             $parsedEntryDate = $parseFlexibleDate($rowData['entry_date'] ?? '');
-            if (! $parsedEntryDate) {
-                if ($mode === 'insert_only') {
-                    $rowErrors[] = 'Format tanggal masuk tidak valid (gunakan YYYY-MM-DD atau DD-MM-YYYY)';
-                } else {
-                    $parsedEntryDate = now()->toDateString();
-                }
+            if (! $parsedEntryDate || ($parsedBirthDate && $parsedEntryDate <= $parsedBirthDate)) {
+                $rowErrors[] = 'Tanggal masuk harus valid dan setelah tanggal lahir';
             }
 
             if (! empty($rowErrors)) {
@@ -887,6 +878,7 @@ class StudentService
                 ];
             } else {
                 $recordsToProcess[] = [
+                    'row' => $rowNumber,
                     'nis' => $nisVal,
                     'nisn' => $nisnVal,
                     'nik' => $nikVal,
@@ -919,10 +911,35 @@ class StudentService
 
         fclose($handle);
 
+        // Resolve only identities present in this upload. A partial match must never merge two children.
+        foreach (array_chunk($recordsToProcess, 500) as $chunk) {
+            $matches = Student::query()->where(function ($query) use ($chunk) {
+                $query->whereIn('nis', array_column($chunk, 'nis'))
+                    ->orWhereIn('nisn', array_column($chunk, 'nisn'))
+                    ->orWhereIn('nik_hash', array_map([Student::class, 'hashNik'], array_column($chunk, 'nik')));
+            })->get(['id', 'school_id', 'nis', 'nisn', 'nik_hash']);
+            $byNis = $matches->keyBy('nis');
+            $byNisn = $matches->keyBy('nisn');
+            $byNik = $matches->keyBy('nik_hash');
+            foreach ($chunk as $record) {
+                $match = $byNis->get($record['nis']);
+                $other = $byNisn->get($record['nisn']);
+                $identity = $byNik->get(Student::hashNik($record['nik']));
+                if (! $match && ! $other && ! $identity) {
+                    continue;
+                }
+                if ($mode !== 'upsert' || ! $match || $match !== $other || $match !== $identity || $match->school_id !== $schoolId) {
+                    $errors[] = ['row' => $record['row'], 'messages' => ['NIS, NISN atau NIK telah digunakan atau tidak cocok.']];
+                }
+            }
+        }
+
         if (! empty($errors)) {
+            usort($errors, fn ($left, $right) => $left['row'] <=> $right['row']);
+
             return [
                 'success' => false,
-                'total' => count($recordsToProcess) + count($errors),
+                'total' => $rowNumber - 1,
                 'imported' => 0,
                 'updated' => 0,
                 'failed' => count($errors),
@@ -946,11 +963,9 @@ class StudentService
             foreach ($recordsToProcess as $item) {
                 $existing = null;
                 if ($mode === 'upsert') {
-                    $existing = Student::query()
-                        ->when($schoolId, fn ($q) => $q->where('school_id', $schoolId))
-                        ->where(function ($q) use ($item) {
-                            $q->where('nisn', $item['nisn'])->orWhere('nis', $item['nis']);
-                        })
+                    $existing = Student::where('school_id', $schoolId)
+                        ->where('nis', $item['nis'])->where('nisn', $item['nisn'])
+                        ->where('nik_hash', Student::hashNik($item['nik']))->lockForUpdate()
                         ->first();
                 }
 
@@ -1008,17 +1023,18 @@ class StudentService
                 // Penempatan kelas otomatis jika class_name diisi (auto-buat kelas di T.A. aktif jika belum ada)
                 if (! empty($item['class_name'])) {
                     $class = SchoolClass::query()
-                        ->when($schoolId, fn ($q) => $q->where('school_id', $schoolId))
+                        ->where('school_id', $schoolId)
+                        ->whereIn('academic_year_id', AcademicYear::select('id')->where('school_id', $schoolId)->where('is_active', true))
+                        ->lockForUpdate()
                         ->whereRaw('LOWER(name) = ?', [strtolower($item['class_name'])])
                         ->latest()
                         ->first();
 
                     if (! $class && $mode === 'upsert') {
                         $activeYear = AcademicYear::query()
-                            ->when($schoolId, fn ($q) => $q->where('school_id', $schoolId))
+                            ->where('school_id', $schoolId)
                             ->where('is_active', true)
-                            ->first()
-                            ?? AcademicYear::where('is_active', true)->first();
+                            ->first();
 
                         if ($activeYear) {
                             preg_match('/^(\d+)/', $item['class_name'], $lvlMatch);
@@ -1037,24 +1053,28 @@ class StudentService
                         }
                     }
 
-                    if ($class) {
-                        $alreadyInClass = ClassStudent::where('student_id', $student->id)
-                            ->where('class_id', $class->id)
-                            ->whereNull('left_at')
-                            ->exists();
+                    if (! $class) {
+                        throw new HttpException(422, 'Periksa kelas dan tahun ajaran aktif pada baris '.$item['row'].'.');
+                    }
+                    $alreadyInClass = ClassStudent::where('student_id', $student->id)
+                        ->where('class_id', $class->id)
+                        ->whereNull('left_at')
+                        ->exists();
 
-                        if (! $alreadyInClass) {
-                            ClassStudent::where('student_id', $student->id)
-                                ->whereNull('left_at')
-                                ->update(['left_at' => $item['entry_date']]);
-
-                            ClassStudent::create([
-                                'class_id' => $class->id,
-                                'student_id' => $student->id,
-                                'joined_at' => $item['entry_date'],
-                            ]);
-                            $stats['classes_assigned']++;
+                    if (! $alreadyInClass) {
+                        if ($class->students()->whereNull('class_students.left_at')->count() >= $class->capacity) {
+                            throw new HttpException(422, 'Kapasitas kelas penuh pada baris '.$item['row'].'.');
                         }
+                        if ($student->classes()->where('academic_year_id', $class->academic_year_id)->whereNull('class_students.left_at')->exists()) {
+                            throw new HttpException(422, 'Siswa sudah terdaftar di kelas lain pada baris '.$item['row'].'. Gunakan menu pindah kelas.');
+                        }
+
+                        ClassStudent::create([
+                            'class_id' => $class->id,
+                            'student_id' => $student->id,
+                            'joined_at' => $item['entry_date'],
+                        ]);
+                        $stats['classes_assigned']++;
                     }
                 }
 
@@ -1072,7 +1092,7 @@ class StudentService
                     }
                     $phoneClean = preg_replace('/\s+/', '', (string) ($spec['phone'] ?? ''));
                     $guardianQuery = Guardian::query()
-                        ->when($schoolId, fn ($q) => $q->where('school_id', $schoolId));
+                        ->where('school_id', $schoolId);
 
                     if ($phoneClean !== '') {
                         $guardian = (clone $guardianQuery)
@@ -1082,7 +1102,8 @@ class StudentService
                             ->whereRaw('LOWER(full_name) = ?', [strtolower($spec['name'])])
                             ->first();
                     } else {
-                        $guardian = (clone $guardianQuery)
+                        // A shared name alone is not proof of guardianship.
+                        $guardian = $student->guardians()->where('guardians.school_id', $schoolId)
                             ->whereRaw('LOWER(full_name) = ?', [strtolower($spec['name'])])
                             ->first();
                     }
@@ -1097,6 +1118,10 @@ class StudentService
                         ]);
                     }
 
+                    if ($spec['primary']) {
+                        DB::table('student_guardians')->where('student_id', $student->id)
+                            ->where('guardian_id', '!=', $guardian->id)->update(['is_primary' => false]);
+                    }
                     $student->guardians()->syncWithoutDetaching([
                         $guardian->id => [
                             'relationship' => $spec['relationship'],
@@ -1117,11 +1142,12 @@ class StudentService
                 if ($provisionAccounts) {
                     if (! $student->user_id) {
                         $fallback = $student->nisn ?: $student->nis;
+                        $temporaryPassword = bin2hex(random_bytes(12));
                         $stuUser = $this->upsertLoginAccount(
                             $student,
                             'student',
                             'Siswa',
-                            ['username' => $fallback, 'email' => $student->email],
+                            ['password' => $temporaryPassword, 'username' => $fallback, 'email' => $student->email],
                             $student->school_id,
                             $student->whatsapp_number ?: $student->phone,
                             $fallback
@@ -1131,18 +1157,19 @@ class StudentService
                             'role' => 'siswa',
                             'name' => $student->full_name,
                             'username' => $stuUser->username,
-                            'default_password' => 'Password123!',
+                            'default_password' => $temporaryPassword,
                         ];
                     }
 
                     if ($primaryGuardian && ! $primaryGuardian->user_id) {
                         $rawPhone = preg_replace('/\D/', '', (string) ($primaryGuardian->whatsapp_number ?: $primaryGuardian->phone));
                         $gFallback = $rawPhone !== '' ? $rawPhone : 'wali_'.substr((string) $primaryGuardian->id, 0, 8);
+                        $temporaryPassword = bin2hex(random_bytes(12));
                         $gUser = $this->upsertLoginAccount(
                             $primaryGuardian,
                             'guardian',
                             'Orang Tua / Wali',
-                            ['username' => $gFallback, 'email' => $primaryGuardian->email],
+                            ['password' => $temporaryPassword, 'username' => $gFallback, 'email' => $primaryGuardian->email],
                             $primaryGuardian->school_id,
                             $primaryGuardian->whatsapp_number ?: $primaryGuardian->phone,
                             $gFallback
@@ -1152,7 +1179,7 @@ class StudentService
                             'role' => 'orang_tua',
                             'name' => $primaryGuardian->full_name,
                             'username' => $gUser->username,
-                            'default_password' => 'Password123!',
+                            'default_password' => $temporaryPassword,
                         ];
                     }
                 }
@@ -1226,12 +1253,12 @@ class StudentService
     public function batchProvisionAccounts(Request $request): array
     {
         $user = $request->user();
-        $schoolId = $user && ! $user->hasRole('super_admin') ? $user->school_id : null;
+        $schoolId = $this->schoolScope($user) ?? $user->school_id;
         $classId = $request->input('class_id');
         $includeGuardians = $request->boolean('include_guardians', true);
 
         $students = Student::with(['user', 'guardians.user'])
-            ->when($schoolId, fn ($q) => $q->where('school_id', $schoolId))
+            ->where('school_id', $schoolId)
             ->whereIn('status', ['aktif', 'active'])
             ->when($classId, function ($q) use ($classId) {
                 $q->whereHas('classes', fn ($cq) => $cq->where('classes.id', $classId)->whereNull('class_students.left_at'));
@@ -1247,11 +1274,12 @@ class StudentService
             foreach ($students as $student) {
                 if (! $student->user_id) {
                     $fallback = $student->nisn ?: $student->nis;
+                    $temporaryPassword = bin2hex(random_bytes(12));
                     $stuUser = $this->upsertLoginAccount(
                         $student,
                         'student',
                         'Siswa',
-                        ['username' => $fallback, 'email' => $student->email],
+                        ['password' => $temporaryPassword, 'username' => $fallback, 'email' => $student->email],
                         $student->school_id,
                         $student->whatsapp_number ?: $student->phone,
                         $fallback
@@ -1262,7 +1290,7 @@ class StudentService
                         'nis' => $student->nis,
                         'name' => $student->full_name,
                         'username' => $stuUser->username,
-                        'default_password' => 'Password123!',
+                        'default_password' => $temporaryPassword,
                     ];
                 } else {
                     $skipped++;
@@ -1271,14 +1299,18 @@ class StudentService
                 if ($includeGuardians) {
                     foreach ($student->guardians as $guardian) {
                         $guardian->refresh();
+                        if ($guardian->school_id !== $student->school_id) {
+                            throw new HttpException(403, 'Sekolah wali dan siswa tidak sesuai.');
+                        }
                         if (! $guardian->user_id) {
                             $rawPhone = preg_replace('/\D/', '', (string) ($guardian->whatsapp_number ?: $guardian->phone));
                             $gFallback = $rawPhone !== '' ? $rawPhone : 'wali_'.substr((string) $guardian->id, 0, 8);
+                            $temporaryPassword = bin2hex(random_bytes(12));
                             $gUser = $this->upsertLoginAccount(
                                 $guardian,
                                 'guardian',
                                 'Orang Tua / Wali',
-                                ['username' => $gFallback, 'email' => $guardian->email],
+                                ['password' => $temporaryPassword, 'username' => $gFallback, 'email' => $guardian->email],
                                 $guardian->school_id,
                                 $guardian->whatsapp_number ?: $guardian->phone,
                                 $gFallback
@@ -1289,7 +1321,7 @@ class StudentService
                                 'nis' => $student->nis,
                                 'name' => $guardian->full_name,
                                 'username' => $gUser->username,
-                                'default_password' => 'Password123!',
+                                'default_password' => $temporaryPassword,
                             ];
                         }
                     }
@@ -1448,11 +1480,11 @@ class StudentService
      */
     protected function applyDataScoping($query, ?User $user): void
     {
-        if (! $user) {
-            return;
+        $school = $this->schoolScope($user);
+        if ($school !== null) {
+            $query->where('students.school_id', $school);
         }
 
-        // Super admin and master.student.read see all
         if ($user->hasRole('super_admin') || $user->hasPermission('master.student.read')) {
             return;
         }
@@ -1467,7 +1499,7 @@ class StudentService
         // Guardian only sees their children
         if ($user->hasRole('guardian')) {
             $query->whereHas('guardians', function ($g) use ($user) {
-                $g->where('guardians.user_id', $user->id);
+                $g->where('guardians.user_id', $user->id)->where('guardians.school_id', $user->school_id);
             });
 
             return;
@@ -1493,6 +1525,7 @@ class StudentService
      */
     protected function verifyStudentAccess(Student $student, User $user): void
     {
+        $this->checkSchoolAccess($user, $student->school_id);
         if ($user->hasRole('super_admin') || $user->hasPermission('master.student.read')) {
             return;
         }
@@ -1504,6 +1537,8 @@ class StudentService
         if ($user->hasRole('guardian')) {
             $isLinked = DB::table('student_guardians')
                 ->join('guardians', 'guardians.id', '=', 'student_guardians.guardian_id')
+                ->whereNull('guardians.deleted_at')
+                ->where('guardians.school_id', $user->school_id)
                 ->where('guardians.user_id', $user->id)
                 ->where('student_guardians.student_id', $student->id)
                 ->exists();
@@ -1517,6 +1552,10 @@ class StudentService
             $isHomeroom = DB::table('class_students')
                 ->join('classes', 'classes.id', '=', 'class_students.class_id')
                 ->join('teachers', 'teachers.id', '=', 'classes.homeroom_teacher_id')
+                ->whereNull('teachers.deleted_at')
+                ->whereNull('classes.deleted_at')
+                ->where('classes.school_id', $user->school_id)
+                ->where('teachers.school_id', $user->school_id)
                 ->where('teachers.user_id', $user->id)
                 ->where('class_students.student_id', $student->id)
                 ->whereNull('class_students.left_at')
@@ -1535,6 +1574,7 @@ class StudentService
      */
     public function verifyBukuIndukPdfAccess(Student $student, User $user): void
     {
+        $this->checkSchoolAccess($user, $student->school_id);
         if ($user->hasRole(['super_admin', 'admin_tu', 'principal']) || $user->hasPermission('master.student.read')) {
             return;
         }
@@ -1543,6 +1583,10 @@ class StudentService
             $isHomeroom = DB::table('class_students')
                 ->join('classes', 'classes.id', '=', 'class_students.class_id')
                 ->join('teachers', 'teachers.id', '=', 'classes.homeroom_teacher_id')
+                ->whereNull('teachers.deleted_at')
+                ->whereNull('classes.deleted_at')
+                ->where('classes.school_id', $user->school_id)
+                ->where('teachers.school_id', $user->school_id)
                 ->where('teachers.user_id', $user->id)
                 ->where('class_students.student_id', $student->id)
                 ->whereNull('class_students.left_at')
@@ -1562,9 +1606,7 @@ class StudentService
     public function downloadStudentDocument(string $studentId, string $documentId, Request $request): BinaryFileResponse
     {
         $student = Student::findOrFail($studentId);
-        if ($request->user()) {
-            $this->verifyStudentAccess($student, $request->user());
-        }
+        $this->verifyStudentAccess($student, $request->user());
 
         $doc = StudentDocument::with('file')
             ->where('student_id', $student->id)
@@ -1597,21 +1639,6 @@ class StudentService
     }
 
     /**
-     * Mask NIK for privacy compliance in audit logs.
-     */
-    protected function maskSensitiveData(array $data): array
-    {
-        if (isset($data['nik_enc'])) {
-            $nik = (string) $data['nik_enc'];
-            $data['nik_enc'] = strlen($nik) >= 8
-                ? substr($nik, 0, 4).'********'.substr($nik, -4)
-                : '********';
-        }
-
-        return $data;
-    }
-
-    /**
      * Helper to write an audit log entry.
      */
     protected function logAudit(
@@ -1625,12 +1652,13 @@ class StudentService
     ): void {
         try {
             AuditLog::create([
+                'school_id' => $request->user()?->school_id,
                 'actor_id' => $actorId,
                 'action' => $action,
                 'entity' => $entity,
                 'entity_id' => $entityId,
-                'old_value' => $oldValue,
-                'new_value' => $newValue,
+                'old_value' => StudentAudit::redact($oldValue),
+                'new_value' => StudentAudit::redact($newValue),
                 'ip' => $request->ip(),
                 'user_agent' => $request->userAgent(),
             ]);

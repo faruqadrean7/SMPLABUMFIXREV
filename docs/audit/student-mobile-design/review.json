@@ -1,0 +1,736 @@
+{
+  "label": "Sample data only. API responses mocked for visual review.",
+  "results": [
+    {
+      "route": "dashboard",
+      "width": 390,
+      "scrollWidth": 390,
+      "h1": [
+        "Selamat belajar, Alya!"
+      ],
+      "error": false,
+      "overflowElements": [
+        {
+          "tag": "svg",
+          "cls": {},
+          "right": 398.4193115234375
+        }
+      ]
+    },
+    {
+      "route": "menu",
+      "width": 390,
+      "scrollWidth": 390,
+      "h1": [
+        "Menu siswa"
+      ],
+      "error": false,
+      "overflowElements": []
+    },
+    {
+      "route": "pembelajaran",
+      "width": 390,
+      "scrollWidth": 390,
+      "h1": [
+        "Pembelajaran Saya (8A)"
+      ],
+      "error": false,
+      "overflowElements": []
+    },
+    {
+      "route": "tugas",
+      "width": 390,
+      "scrollWidth": 390,
+      "h1": [
+        "Tugas sayaTugas Saya & Repositori Modul Ajar"
+      ],
+      "error": false,
+      "overflowElements": [
+        {
+          "tag": "BUTTON",
+          "cls": "px-3 py-1.5 rounded-full text-xs font-bold border transition-all cursor-pointer bg-white text-slate-600 border-slate-200 hover:border-indigo-300",
+          "right": 536.59375
+        },
+        {
+          "tag": "BUTTON",
+          "cls": "px-3 py-1.5 rounded-full text-xs font-bold border transition-all cursor-pointer bg-white text-slate-600 border-slate-200 hover:border-indigo-300",
+          "right": 641.96875
+        },
+        {
+          "tag": "BUTTON",
+          "cls": "px-3 py-1.5 rounded-full text-xs font-bold border transition-all cursor-pointer bg-white text-slate-600 border-slate-200 hover:border-indigo-300",
+          "right": 732.40625
+        }
+      ]
+    },
+    {
+      "route": "nilai",
+      "width": 390,
+      "scrollWidth": 390,
+      "h1": [
+        "Nilai Kamu"
+      ],
+      "error": false,
+      "overflowElements": []
+    },
+    {
+      "route": "jadwal",
+      "width": 390,
+      "scrollWidth": 390,
+      "h1": [
+        "Jadwal Pelajaran & Kalender Akademik"
+      ],
+      "error": false,
+      "overflowElements": [
+        {
+          "tag": "BUTTON",
+          "cls": "px-3 py-1 rounded-lg text-xs font-bold transition-all shrink-0 flex items-center gap-1.5 cursor-pointer border bg-white text-slate-700 border-slate-200 hover:bg-slate-50",
+          "right": 407.84375
+        },
+        {
+          "tag": "SPAN",
+          "cls": "",
+          "right": 394.84375
+        }
+      ]
+    },
+    {
+      "route": "jadwal?tab=kalender",
+      "width": 390,
+      "scrollWidth": 390,
+      "h1": [
+        "Jadwal Pelajaran & Kalender Akademik"
+      ],
+      "error": false,
+      "overflowElements": []
+    },
+    {
+      "route": "diskusi",
+      "width": 390,
+      "scrollWidth": 390,
+      "h1": [
+        "Diskusi & Pesan"
+      ],
+      "error": false,
+      "overflowElements": []
+    },
+    {
+      "route": "pengumuman",
+      "width": 390,
+      "scrollWidth": 390,
+      "h1": [
+        "Pengumuman Resmi"
+      ],
+      "error": false,
+      "overflowElements": []
+    },
+    {
+      "route": "kehadiran",
+      "width": 390,
+      "scrollWidth": 390,
+      "h1": [
+        "Kehadiran & Perizinan Siswa"
+      ],
+      "error": false,
+      "overflowElements": []
+    },
+    {
+      "route": "perizinan",
+      "width": 390,
+      "scrollWidth": 390,
+      "h1": [
+        "Perizinan"
+      ],
+      "error": false,
+      "overflowElements": []
+    },
+    {
+      "route": "poin",
+      "width": 390,
+      "scrollWidth": 390,
+      "h1": [
+        "Buku Poin Karakter & Ekstrakurikuler"
+      ],
+      "error": false,
+      "overflowElements": []
+    },
+    {
+      "route": "poin?tab=ekskul",
+      "width": 390,
+      "scrollWidth": 390,
+      "h1": [
+        "Buku Poin Karakter & Ekstrakurikuler"
+      ],
+      "error": false,
+      "overflowElements": []
+    },
+    {
+      "route": "konseling",
+      "width": 390,
+      "scrollWidth": 390,
+      "h1": [
+        "Konseling Privat & Layanan Bantuan"
+      ],
+      "error": false,
+      "overflowElements": []
+    },
+    {
+      "route": "perpustakaan",
+      "width": 390,
+      "scrollWidth": 390,
+      "h1": [
+        "Perpustakaan Digital SMP Lab"
+      ],
+      "error": false,
+      "overflowElements": []
+    },
+    {
+      "route": "planner-catatan",
+      "width": 390,
+      "scrollWidth": 390,
+      "h1": [
+        "Gamifikasi Positif, Learning Planner & Catatan Belajar"
+      ],
+      "error": false,
+      "overflowElements": []
+    },
+    {
+      "route": "kelas-virtual",
+      "width": 390,
+      "scrollWidth": 390,
+      "h1": [
+        "Kelas Virtual"
+      ],
+      "error": false,
+      "overflowElements": []
+    },
+    {
+      "route": "profil",
+      "width": 390,
+      "scrollWidth": 390,
+      "h1": [
+        "Profil & Pengaturan Akun Siswa"
+      ],
+      "error": false,
+      "overflowElements": []
+    },
+    {
+      "route": "dokumen",
+      "width": 390,
+      "scrollWidth": 390,
+      "h1": [
+        "Dokumen Saya & Status Administrasi"
+      ],
+      "error": false,
+      "overflowElements": []
+    },
+    {
+      "route": "tagihan",
+      "width": 390,
+      "scrollWidth": 390,
+      "h1": [
+        "Status Tagihan & Keuangan Siswa"
+      ],
+      "error": false,
+      "overflowElements": []
+    },
+    {
+      "route": "p5",
+      "width": 390,
+      "scrollWidth": 390,
+      "h1": [
+        "Proyek P5 & Ekstrakurikuler"
+      ],
+      "error": false,
+      "overflowElements": []
+    },
+    {
+      "route": "hafalan",
+      "width": 390,
+      "scrollWidth": 390,
+      "h1": [
+        "Hafalan & Tasmi' Al-Qur'an"
+      ],
+      "error": false,
+      "overflowElements": []
+    },
+    {
+      "route": "cambridge",
+      "width": 390,
+      "scrollWidth": 390,
+      "h1": [
+        "Cambridge & Portofolio ICP"
+      ],
+      "error": false,
+      "overflowElements": []
+    },
+    {
+      "route": "ppi",
+      "width": 390,
+      "scrollWidth": 390,
+      "h1": [
+        "Target Mandiri & PPI"
+      ],
+      "error": false,
+      "overflowElements": []
+    },
+    {
+      "route": "cbt",
+      "width": 390,
+      "scrollWidth": 390,
+      "h1": [
+        "Informasi ujian"
+      ],
+      "error": false,
+      "overflowElements": []
+    },
+    {
+      "route": "tugas?task=task-demo",
+      "width": 390,
+      "scrollWidth": 390,
+      "h1": [
+        "Detail tugasTugas Saya & Repositori Modul Ajar"
+      ],
+      "error": false,
+      "overflowElements": []
+    },
+    {
+      "route": "tugas?tab=modul",
+      "width": 390,
+      "scrollWidth": 390,
+      "h1": [
+        "Tugas sayaTugas Saya & Repositori Modul Ajar"
+      ],
+      "error": false,
+      "overflowElements": []
+    },
+    {
+      "route": "planner-catatan?tab=planner",
+      "width": 390,
+      "scrollWidth": 390,
+      "h1": [
+        "Gamifikasi Positif, Learning Planner & Catatan Belajar"
+      ],
+      "error": false,
+      "overflowElements": []
+    },
+    {
+      "route": "planner-catatan?tab=catatan",
+      "width": 390,
+      "scrollWidth": 390,
+      "h1": [
+        "Gamifikasi Positif, Learning Planner & Catatan Belajar"
+      ],
+      "error": false,
+      "overflowElements": []
+    },
+    {
+      "route": "notifikasi",
+      "width": 390,
+      "scrollWidth": 390,
+      "h1": [
+        "Kotak Masuk Notifikasi (Portal Siswa)"
+      ],
+      "error": false,
+      "overflowElements": []
+    },
+    {
+      "route": "lapor",
+      "width": 390,
+      "scrollWidth": 390,
+      "h1": [
+        "Lapor aman"
+      ],
+      "error": false,
+      "overflowElements": []
+    },
+    {
+      "route": "lapor/lacak",
+      "width": 390,
+      "scrollWidth": 390,
+      "h1": [
+        "Lacak laporan"
+      ],
+      "error": false,
+      "overflowElements": []
+    },
+    {
+      "route": "dashboard",
+      "width": 375,
+      "scrollWidth": 375,
+      "h1": [
+        "Selamat belajar, Alya!"
+      ],
+      "error": false,
+      "overflowElements": [
+        {
+          "tag": "svg",
+          "cls": {},
+          "right": 383.4193115234375
+        }
+      ]
+    },
+    {
+      "route": "menu",
+      "width": 375,
+      "scrollWidth": 375,
+      "h1": [
+        "Menu siswa"
+      ],
+      "error": false,
+      "overflowElements": []
+    },
+    {
+      "route": "pembelajaran",
+      "width": 375,
+      "scrollWidth": 375,
+      "h1": [
+        "Pembelajaran Saya (8A)"
+      ],
+      "error": false,
+      "overflowElements": []
+    },
+    {
+      "route": "tugas",
+      "width": 375,
+      "scrollWidth": 375,
+      "h1": [
+        "Tugas sayaTugas Saya & Repositori Modul Ajar"
+      ],
+      "error": false,
+      "overflowElements": [
+        {
+          "tag": "BUTTON",
+          "cls": "px-3 py-1.5 rounded-full text-xs font-bold border transition-all cursor-pointer bg-white text-slate-600 border-slate-200 hover:border-indigo-300",
+          "right": 390.0625
+        },
+        {
+          "tag": "BUTTON",
+          "cls": "px-3 py-1.5 rounded-full text-xs font-bold border transition-all cursor-pointer bg-white text-slate-600 border-slate-200 hover:border-indigo-300",
+          "right": 536.59375
+        },
+        {
+          "tag": "BUTTON",
+          "cls": "px-3 py-1.5 rounded-full text-xs font-bold border transition-all cursor-pointer bg-white text-slate-600 border-slate-200 hover:border-indigo-300",
+          "right": 641.96875
+        },
+        {
+          "tag": "BUTTON",
+          "cls": "px-3 py-1.5 rounded-full text-xs font-bold border transition-all cursor-pointer bg-white text-slate-600 border-slate-200 hover:border-indigo-300",
+          "right": 732.40625
+        }
+      ]
+    },
+    {
+      "route": "nilai",
+      "width": 375,
+      "scrollWidth": 375,
+      "h1": [
+        "Nilai Kamu"
+      ],
+      "error": false,
+      "overflowElements": []
+    },
+    {
+      "route": "jadwal",
+      "width": 375,
+      "scrollWidth": 375,
+      "h1": [
+        "Jadwal Pelajaran & Kalender Akademik"
+      ],
+      "error": false,
+      "overflowElements": [
+        {
+          "tag": "BUTTON",
+          "cls": "px-3 py-1 rounded-lg text-xs font-bold transition-all shrink-0 flex items-center gap-1.5 cursor-pointer border bg-white text-slate-700 border-slate-200 hover:bg-slate-50",
+          "right": 407.84375
+        },
+        {
+          "tag": "SPAN",
+          "cls": "",
+          "right": 394.84375
+        }
+      ]
+    },
+    {
+      "route": "jadwal?tab=kalender",
+      "width": 375,
+      "scrollWidth": 375,
+      "h1": [
+        "Jadwal Pelajaran & Kalender Akademik"
+      ],
+      "error": false,
+      "overflowElements": []
+    },
+    {
+      "route": "diskusi",
+      "width": 375,
+      "scrollWidth": 375,
+      "h1": [
+        "Diskusi & Pesan"
+      ],
+      "error": false,
+      "overflowElements": []
+    },
+    {
+      "route": "pengumuman",
+      "width": 375,
+      "scrollWidth": 375,
+      "h1": [
+        "Pengumuman Resmi"
+      ],
+      "error": false,
+      "overflowElements": []
+    },
+    {
+      "route": "kehadiran",
+      "width": 375,
+      "scrollWidth": 375,
+      "h1": [
+        "Kehadiran & Perizinan Siswa"
+      ],
+      "error": false,
+      "overflowElements": []
+    },
+    {
+      "route": "perizinan",
+      "width": 375,
+      "scrollWidth": 375,
+      "h1": [
+        "Perizinan"
+      ],
+      "error": false,
+      "overflowElements": []
+    },
+    {
+      "route": "poin",
+      "width": 375,
+      "scrollWidth": 375,
+      "h1": [
+        "Buku Poin Karakter & Ekstrakurikuler"
+      ],
+      "error": false,
+      "overflowElements": []
+    },
+    {
+      "route": "poin?tab=ekskul",
+      "width": 375,
+      "scrollWidth": 375,
+      "h1": [
+        "Buku Poin Karakter & Ekstrakurikuler"
+      ],
+      "error": false,
+      "overflowElements": []
+    },
+    {
+      "route": "konseling",
+      "width": 375,
+      "scrollWidth": 375,
+      "h1": [
+        "Konseling Privat & Layanan Bantuan"
+      ],
+      "error": false,
+      "overflowElements": []
+    },
+    {
+      "route": "perpustakaan",
+      "width": 375,
+      "scrollWidth": 375,
+      "h1": [
+        "Perpustakaan Digital SMP Lab"
+      ],
+      "error": false,
+      "overflowElements": []
+    },
+    {
+      "route": "planner-catatan",
+      "width": 375,
+      "scrollWidth": 375,
+      "h1": [
+        "Gamifikasi Positif, Learning Planner & Catatan Belajar"
+      ],
+      "error": false,
+      "overflowElements": []
+    },
+    {
+      "route": "kelas-virtual",
+      "width": 375,
+      "scrollWidth": 375,
+      "h1": [
+        "Kelas Virtual"
+      ],
+      "error": false,
+      "overflowElements": []
+    },
+    {
+      "route": "profil",
+      "width": 375,
+      "scrollWidth": 375,
+      "h1": [
+        "Profil & Pengaturan Akun Siswa"
+      ],
+      "error": false,
+      "overflowElements": []
+    },
+    {
+      "route": "dokumen",
+      "width": 375,
+      "scrollWidth": 375,
+      "h1": [
+        "Dokumen Saya & Status Administrasi"
+      ],
+      "error": false,
+      "overflowElements": []
+    },
+    {
+      "route": "tagihan",
+      "width": 375,
+      "scrollWidth": 375,
+      "h1": [
+        "Status Tagihan & Keuangan Siswa"
+      ],
+      "error": false,
+      "overflowElements": []
+    },
+    {
+      "route": "p5",
+      "width": 375,
+      "scrollWidth": 375,
+      "h1": [
+        "Proyek P5 & Ekstrakurikuler"
+      ],
+      "error": false,
+      "overflowElements": []
+    },
+    {
+      "route": "hafalan",
+      "width": 375,
+      "scrollWidth": 375,
+      "h1": [
+        "Hafalan & Tasmi' Al-Qur'an"
+      ],
+      "error": false,
+      "overflowElements": []
+    },
+    {
+      "route": "cambridge",
+      "width": 375,
+      "scrollWidth": 375,
+      "h1": [
+        "Cambridge & Portofolio ICP"
+      ],
+      "error": false,
+      "overflowElements": []
+    },
+    {
+      "route": "ppi",
+      "width": 375,
+      "scrollWidth": 375,
+      "h1": [
+        "Target Mandiri & PPI"
+      ],
+      "error": false,
+      "overflowElements": []
+    },
+    {
+      "route": "cbt",
+      "width": 375,
+      "scrollWidth": 375,
+      "h1": [
+        "Informasi ujian"
+      ],
+      "error": false,
+      "overflowElements": []
+    },
+    {
+      "route": "tugas?task=task-demo",
+      "width": 375,
+      "scrollWidth": 375,
+      "h1": [
+        "Detail tugasTugas Saya & Repositori Modul Ajar"
+      ],
+      "error": false,
+      "overflowElements": []
+    },
+    {
+      "route": "tugas?tab=modul",
+      "width": 375,
+      "scrollWidth": 375,
+      "h1": [
+        "Tugas sayaTugas Saya & Repositori Modul Ajar"
+      ],
+      "error": false,
+      "overflowElements": []
+    },
+    {
+      "route": "planner-catatan?tab=planner",
+      "width": 375,
+      "scrollWidth": 375,
+      "h1": [
+        "Gamifikasi Positif, Learning Planner & Catatan Belajar"
+      ],
+      "error": false,
+      "overflowElements": []
+    },
+    {
+      "route": "planner-catatan?tab=catatan",
+      "width": 375,
+      "scrollWidth": 375,
+      "h1": [
+        "Gamifikasi Positif, Learning Planner & Catatan Belajar"
+      ],
+      "error": false,
+      "overflowElements": []
+    },
+    {
+      "route": "notifikasi",
+      "width": 375,
+      "scrollWidth": 375,
+      "h1": [
+        "Kotak Masuk Notifikasi (Portal Siswa)"
+      ],
+      "error": false,
+      "overflowElements": []
+    },
+    {
+      "route": "lapor",
+      "width": 375,
+      "scrollWidth": 375,
+      "h1": [
+        "Lapor aman"
+      ],
+      "error": false,
+      "overflowElements": []
+    },
+    {
+      "route": "lapor/lacak",
+      "width": 375,
+      "scrollWidth": 375,
+      "h1": [
+        "Lacak laporan"
+      ],
+      "error": false,
+      "overflowElements": []
+    },
+    {
+      "route": "dashboard",
+      "width": 768,
+      "scrollWidth": 768
+    },
+    {
+      "route": "dashboard",
+      "width": 1024,
+      "scrollWidth": 1024
+    },
+    {
+      "route": "dashboard",
+      "width": 1440,
+      "scrollWidth": 1440
+    }
+  ],
+  "errors": [],
+  "notes": [
+    "Final dashboard and task checks used an isolated Next.js output directory.",
+    "overflowElements includes intentionally clipped artwork and horizontally scrollable filter controls. Document scrollWidth is the overflow acceptance check."
+  ]
+}

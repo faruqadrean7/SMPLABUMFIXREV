@@ -84,7 +84,7 @@ export default function StudentPengumumanPage() {
           hint="Pengumuman resmi sekolah dan kelas akan tampil di sini secara real-time."
         />
       ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <div className="rounded-lg border border-slate-200 bg-white divide-y divide-slate-200">
           {filtered.map((a) => {
             const extra = a as { category?: string; publisher?: string; is_read?: boolean; expires_at?: string };
             const isRead = Boolean(extra.is_read || readLocalIds[a.id]);
@@ -93,46 +93,53 @@ export default function StudentPengumumanPage() {
             return (
               <article
                 key={a.id}
-                className={`portal-card p-5 border-l-4 flex flex-col justify-between gap-3 ${
-                  isHigh ? 'border-l-rose-500' : 'border-l-indigo-600'
-                } ${isRead ? 'bg-white' : 'bg-sky-50/40'}`}
+                className="p-5 flex flex-col gap-3"
               >
-                <div className="space-y-2">
-                  <div className="flex items-center justify-between gap-2 flex-wrap">
-                    <div className="flex items-center gap-1.5">
-                      <span className="px-2 py-0.5 rounded-full text-[10px] font-bold siswa-pill-submitted">
-                        {extra.category || 'Sekolah'}
-                      </span>
-                      {isHigh && (
-                        <span className="px-2 py-0.5 rounded-full text-[10px] font-bold siswa-pill-late">
+                <div className="flex flex-col gap-1 sm:flex-row sm:items-baseline sm:justify-between">
+                  <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs">
+                    <span className="font-medium text-slate-600">
+                      {extra.category || 'Sekolah'}
+                    </span>
+                    {isHigh && (
+                      <>
+                        <span className="text-slate-300">•</span>
+                        <span className="font-medium text-rose-700">
                           Prioritas Tinggi
                         </span>
-                      )}
-                    </div>
-                    <span className="text-[11px] text-slate-500">
-                      {formatDate(a.publish_at || a.published_at || a.created_at)}
-                      {extra.expires_at ? ` · Berlaku s.d. ${formatDate(extra.expires_at)}` : ''}
-                    </span>
+                      </>
+                    )}
+                    {!isRead && (
+                      <>
+                        <span className="text-slate-300">•</span>
+                        <span className="font-medium text-blue-700">Belum dibaca</span>
+                      </>
+                    )}
                   </div>
+                  <span className="text-xs text-slate-500 shrink-0">
+                    {formatDate(a.publish_at || a.published_at || a.created_at)}
+                    {extra.expires_at ? ` · Berlaku s.d. ${formatDate(extra.expires_at)}` : ''}
+                  </span>
+                </div>
 
-                  <h2 className="text-base font-extrabold text-slate-900 leading-snug">{a.title}</h2>
-                  <p className="text-xs sm:text-sm text-slate-600 leading-relaxed whitespace-pre-line">
+                <div>
+                  <h2 className="text-base font-semibold text-slate-900 leading-snug">{a.title}</h2>
+                  <p className="mt-1 text-sm text-slate-600 leading-relaxed whitespace-pre-line">
                     {a.content || a.body}
                   </p>
                 </div>
 
-                <div className="flex items-center justify-between gap-2 pt-2 border-t border-slate-100 text-xs">
+                <div className="flex flex-wrap items-center justify-between gap-2 pt-1 text-xs">
                   <span className="text-slate-500">
-                    Penerbit: <strong className="text-slate-800">{extra.publisher || 'Sekolah'}</strong>
+                    Penerbit: <span className="font-medium text-slate-700">{extra.publisher || 'Sekolah'}</span>
                   </span>
                   <button
                     type="button"
                     disabled={isRead || markReadMutation.isPending}
                     onClick={() => handleMarkRead(a.id)}
-                    className={`inline-flex items-center gap-1 px-3 py-1.5 rounded-xl text-xs font-bold transition-colors ${
+                    className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium transition-colors ${
                       isRead
                         ? 'border border-slate-200 bg-slate-50 text-slate-500 cursor-default'
-                        : 'bg-indigo-600 hover:bg-indigo-700 text-white cursor-pointer'
+                        : 'border border-slate-300 bg-white hover:bg-slate-50 text-slate-800 cursor-pointer'
                     }`}
                   >
                     <Check className="w-3.5 h-3.5" />

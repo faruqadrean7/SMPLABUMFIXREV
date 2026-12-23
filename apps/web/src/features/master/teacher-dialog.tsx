@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
+import { masterError } from './master-error';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
@@ -50,6 +51,7 @@ export function TeacherDialog({
   const {
     register,
     handleSubmit,
+    setError,
     reset,
     setValue,
     watch,
@@ -66,7 +68,7 @@ export function TeacherDialog({
       create_user_account: true,
       username: '',
       email: '',
-      password: 'Guru123!@#',
+      password: '',
     },
   });
 
@@ -74,6 +76,7 @@ export function TeacherDialog({
   const nipVal = watch('nip');
 
   useEffect(() => {
+    setShowPassword(false);
     if (initialData) {
       setCreateUserAccount(false);
       reset({
@@ -100,7 +103,7 @@ export function TeacherDialog({
         create_user_account: true,
         username: '',
         email: '',
-        password: 'Guru123!@#',
+        password: '',
       });
     }
   }, [initialData, reset, isOpen]);
@@ -158,7 +161,24 @@ export function TeacherDialog({
           </button>
         </div>
 
-        <form onSubmit={handleSubmit(onSubmit)} className="mt-4 space-y-4">
+        <form onSubmit={handleSubmit(async (values) => {
+          if (!values.create_user_account) {
+            delete values.username;
+            delete values.email;
+            if (!initialData?.user) delete values.password;
+          } else if (!values.password?.trim() || values.password.trim().length < 8) {
+            setError('password', { message: 'Kata sandi minimal 8 karakter.' });
+            return;
+          }
+          try {
+            await onSubmit(values);
+          } catch (error) {
+            setError('root', { message: masterError(error) });
+          }
+        })} className="mt-4 space-y-4">
+          {(errors.password || errors.root) && (
+            <p role="alert" className="whitespace-pre-line text-sm text-red-700">{errors.password?.message || errors.root?.message}</p>
+          )}
           {/* Komponen Unggah Foto Profil Guru */}
           <ProfilePhotoUploader
             label="Pasfoto Resmi Pendidik"
@@ -275,7 +295,7 @@ export function TeacherDialog({
                   <div className="relative">
                     <Input
                       {...register('password')}
-                      type={showPassword ? 'text' : 'password'}
+                      type={showPassword ? 'text' : 'password'} autoComplete="new-password" minLength={8} maxLength={128}
                       placeholder="Kosongkan jika tidak ingin mengubah sandi"
                       className="h-8 text-xs font-mono bg-white pr-8"
                       disabled={isLoading || isSubmitting}
@@ -332,8 +352,8 @@ export function TeacherDialog({
                         <div className="relative">
                           <Input
                             {...register('password')}
-                            type={showPassword ? 'text' : 'password'}
-                            placeholder="Guru123!@#"
+                            type={showPassword ? 'text' : 'password'} autoComplete="new-password" minLength={8} maxLength={128}
+                            placeholder="Minimal 8 karakter"
                             className="h-8 text-xs font-mono bg-white pr-8"
                             disabled={isLoading || isSubmitting}
                           />
@@ -345,7 +365,7 @@ export function TeacherDialog({
                             {showPassword ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
                           </button>
                         </div>
-                        <p className="text-[10px] text-slate-400 mt-0.5">Default standar: Guru123!@#</p>
+                        <p className="text-[10px] text-slate-400 mt-0.5">Gunakan kata sandi sementara yang unik.</p>
                       </div>
                     </div>
 

@@ -29,7 +29,7 @@ vi.mock('next/navigation', () => ({
 }));
 
 // Mock lmsApi
-vi.mock('@/lib/api-client', () => ({
+vi.mock('@/lib/lms-api', () => ({
   lmsApi: {
     getAssignmentDetail: vi.fn(),
     getSubmissions: vi.fn(),

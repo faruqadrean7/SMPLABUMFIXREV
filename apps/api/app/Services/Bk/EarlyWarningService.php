@@ -12,6 +12,7 @@ use App\Models\Student;
 use App\Models\StudentPoint;
 use App\Models\User;
 use App\Services\Academic\AttendanceAggregator;
+use App\Services\Concerns\ChecksSchoolAccess;
 use App\Support\PaginationHelper;
 use Carbon\Carbon;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
@@ -22,6 +23,8 @@ use Symfony\Component\HttpKernel\Exception\HttpException;
 
 class EarlyWarningService
 {
+    use ChecksSchoolAccess;
+
     /**
      * BE-BK-02: Ambil daftar peringatan dini siswa (Early Warnings).
      */
@@ -34,7 +37,7 @@ class EarlyWarningService
             ->orderByRaw("CASE severity WHEN 'tinggi' THEN 1 WHEN 'sedang' THEN 2 ELSE 3 END")
             ->orderBy('created_at', 'desc');
 
-        if (! empty($user->school_id)) {
+        if ($this->schoolScope($user) !== null) {
             $query->whereHas('student', fn ($sq) => $sq->where('school_id', $user->school_id));
         }
 
@@ -100,7 +103,7 @@ class EarlyWarningService
 
         $query = EarlyWarning::query();
 
-        if (! empty($user->school_id)) {
+        if ($this->schoolScope($user) !== null) {
             $query->whereHas('student', fn ($sq) => $sq->where('school_id', $user->school_id));
         }
 
@@ -140,7 +143,7 @@ class EarlyWarningService
 
         $warning = EarlyWarning::with(['student.classes', 'handler'])->findOrFail($id);
 
-        if (! empty($user->school_id) && ! empty($warning->student?->school_id) && $warning->student->school_id !== $user->school_id) {
+        if ($this->schoolScope($user) !== null && $warning->student?->school_id !== $user->school_id) {
             throw new HttpException(403, 'Akses ditolak: Peringatan dini berada di luar sekolah penugasan Anda.');
         }
 
@@ -179,7 +182,7 @@ class EarlyWarningService
 
         $studentQuery = Student::query()->whereIn('status', ['active', 'aktif']);
 
-        if (! empty($user?->school_id)) {
+        if ($user && $this->schoolScope($user) !== null) {
             $studentQuery->where('school_id', $user->school_id);
         } elseif (! empty($options['school_id'])) {
             $studentQuery->where('school_id', $options['school_id']);
@@ -324,7 +327,7 @@ class EarlyWarningService
 
         $warning = EarlyWarning::with(['student.classes', 'handler'])->findOrFail($id);
 
-        if (! empty($user->school_id) && ! empty($warning->student?->school_id) && $warning->student->school_id !== $user->school_id) {
+        if ($this->schoolScope($user) !== null && $warning->student?->school_id !== $user->school_id) {
             throw new HttpException(403, 'Akses ditolak: Peringatan dini berada di luar sekolah penugasan Anda.');
         }
 

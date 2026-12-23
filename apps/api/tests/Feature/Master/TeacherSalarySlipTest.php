@@ -6,6 +6,7 @@ use App\Models\AcademicYear;
 use App\Models\GradeLevel;
 use App\Models\Permission;
 use App\Models\Role;
+use App\Models\School;
 use App\Models\SchoolClass;
 use App\Models\Semester;
 use App\Models\Subject;
@@ -42,6 +43,7 @@ class TeacherSalarySlipTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
+        $school = School::create(['name' => 'Sekolah Uji', 'npsn' => '90000021']);
         Storage::fake('local');
 
         $this->permManageTeacher = Permission::create([
@@ -63,6 +65,7 @@ class TeacherSalarySlipTest extends TestCase
         ]);
 
         $this->adminUser = User::create([
+            'school_id' => $school->id,
             'username' => 'admin_keuangan',
             'email' => 'finance@labschool.sch.id',
             'password_hash' => Hash::make('AdminSecret123!'),
@@ -71,6 +74,7 @@ class TeacherSalarySlipTest extends TestCase
         $this->adminUser->roles()->attach($this->adminRole->id);
 
         $this->teacherUser = User::create([
+            'school_id' => $school->id,
             'username' => 'budi_santoso',
             'email' => 'budi@labschool.sch.id',
             'password_hash' => Hash::make('TeacherSecret123!'),
@@ -79,6 +83,7 @@ class TeacherSalarySlipTest extends TestCase
         $this->teacherUser->roles()->attach($this->teacherRole->id);
 
         $this->otherTeacherUser = User::create([
+            'school_id' => $school->id,
             'username' => 'siti_aminah',
             'email' => 'siti@labschool.sch.id',
             'password_hash' => Hash::make('TeacherSecret123!'),
@@ -87,6 +92,7 @@ class TeacherSalarySlipTest extends TestCase
         $this->otherTeacherUser->roles()->attach($this->teacherRole->id);
 
         $this->teacher = Teacher::create([
+            'school_id' => $school->id,
             'user_id' => $this->teacherUser->id,
             'nip' => '198503152009041001',
             'full_name' => 'Budi Santoso, S.Kom., M.T.',
@@ -95,6 +101,7 @@ class TeacherSalarySlipTest extends TestCase
         ]);
 
         $this->otherTeacher = Teacher::create([
+            'school_id' => $school->id,
             'user_id' => $this->otherTeacherUser->id,
             'nip' => '198807202010122002',
             'full_name' => 'Siti Aminah, M.Pd.',

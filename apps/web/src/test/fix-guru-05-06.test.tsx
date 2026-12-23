@@ -79,7 +79,7 @@ describe('FIX-GURU-05 & FIX-GURU-06: CBT Question Creation & Validation', () => 
     const submitBtn = screen.getByRole('button', { name: 'Simpan Butir Soal' });
     fireEvent.click(submitBtn);
 
-    expect(await screen.findByText('Minimal 2 opsi jawaban harus diisi.')).toBeInTheDocument();
+    expect((await screen.findAllByText('Minimal 2 opsi jawaban harus diisi.')).length).toBeGreaterThan(0);
     expect(guruApi.createQuestion).not.toHaveBeenCalled();
 
     // Fill option B as well, but do not mark any as correct
@@ -88,7 +88,7 @@ describe('FIX-GURU-05 & FIX-GURU-06: CBT Question Creation & Validation', () => 
 
     fireEvent.click(submitBtn);
 
-    expect(await screen.findByText('Pilih tepat satu jawaban benar untuk soal ini.')).toBeInTheDocument();
+    expect((await screen.findAllByText('Pilih tepat satu jawaban benar untuk soal ini.')).length).toBeGreaterThan(0);
     expect(guruApi.createQuestion).not.toHaveBeenCalled();
 
     // Mark option A as correct
@@ -140,7 +140,7 @@ describe('FIX-GURU-05 & FIX-GURU-06: CBT Question Creation & Validation', () => 
     const submitBtn = screen.getByRole('button', { name: 'Simpan Butir Soal' });
     fireEvent.click(submitBtn);
 
-    expect(await screen.findByText('Kunci jawaban isian singkat wajib diisi.')).toBeInTheDocument();
+    expect((await screen.findAllByText('Kunci jawaban isian singkat wajib diisi.')).length).toBeGreaterThan(0);
     expect(guruApi.createQuestion).not.toHaveBeenCalled();
 
     // Fill short answer

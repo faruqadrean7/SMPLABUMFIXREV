@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { 
@@ -29,8 +29,14 @@ import { EmptyState } from '@/components/ui/empty-state';
 import { StudentError } from '@/features/portal/mascot/student-states';
 import { toast } from '@/components/ui/toast';
 import { CbtStudentMotivationCard } from '@/components/cbt';
+import { StudentExamBrowserInfo } from '@/features/portal/student-exam-browser-info';
+import { useStudentMobileViewport } from '@/features/portal/use-student-mobile-viewport';
+import { InfoListPanel } from '@/components/shared/info-list-panel';
 
 export default function StudentCBTListPage() {
+  const isMobile = useStudentMobileViewport();
+  const [browserWorkspace, setBrowserWorkspace] = useState(false);
+  useEffect(() => { setBrowserWorkspace(new URLSearchParams(window.location.search).get('mode') === 'browser'); }, []);
   const router = useRouter();
   const [activeTab, setActiveTab] = useState<'aktif' | 'terjadwal' | 'riwayat'>('aktif');
   const [tokenInput, setTokenInput] = useState('');
@@ -168,33 +174,30 @@ export default function StudentCBTListPage() {
   // Card 1: Sesi Ujian Aktif Hari Ini (Hanya muncul bila ada ujian aktif)
   if (activeExams.length > 0 && activeExamToday) {
     summaryCards.push(
-      <div key="active-exam" className="bg-white border border-slate-200/90 rounded-xl p-3.5 shadow-xs flex flex-col justify-between hover:border-slate-300 transition-all">
-        <div className="flex items-center justify-between pb-1.5 border-b border-slate-100">
-          <span className="text-xs font-bold text-slate-700 uppercase tracking-wider truncate">Sesi Ujian Hari Ini</span>
-          <div className="w-7 h-7 rounded-lg bg-rose-50 text-rose-800 border border-rose-200 flex items-center justify-center shrink-0">
-            <MonitorPlay className="w-3.5 h-3.5" />
-          </div>
+      <div key="active-exam" className="rounded-lg border border-slate-200 bg-white p-4 flex flex-col justify-between">
+        <div className="flex items-baseline justify-between gap-2 pb-2 border-b border-slate-100">
+          <span className="text-xs font-medium text-slate-500">Sesi Ujian Hari Ini</span>
+          <span className="text-xs font-medium text-rose-700">Wajib Masuk</span>
         </div>
-        <div className="my-1.5">
-          <div className="flex items-baseline justify-between">
-            <span className="text-3xl font-extrabold text-slate-900 tracking-tight">
-              {activeExams.length} Sesi
-            </span>
-            <span className="text-xs font-bold px-2 py-0.5 rounded-md bg-rose-700 text-white shadow-2xs">
-              Wajib Masuk
-            </span>
-          </div>
-          <p className="text-xs text-slate-500 font-medium mt-0.5 truncate">
+        <div className="my-2">
+          <span className="text-2xl font-semibold text-slate-900 tracking-tight block">
+            {activeExams.length} Sesi
+          </span>
+          <p className="text-xs text-slate-500 mt-0.5 truncate">
             {activeExamToday.subject_name} • {activeExamToday.time_range}
           </p>
         </div>
         <div className="pt-2 border-t border-slate-100">
           <button
-            onClick={() => setActiveTab('aktif')}
-            className="w-full text-xs font-bold text-slate-700 hover:text-rose-700 flex items-center justify-between group transition-colors cursor-pointer text-left"
+            type="button"
+            onClick={() => {
+              setActiveTab('aktif');
+              handleStartExam(activeExamToday.id);
+            }}
+            className="w-full text-xs font-medium text-slate-700 hover:text-slate-900 flex items-center justify-between group transition-colors cursor-pointer text-left"
           >
             <span>Token Ruang Pengawas</span>
-            <ArrowRight className="w-3.5 h-3.5 text-slate-400 group-hover:text-rose-700 group-hover:translate-x-0.5 transition-all" />
+            <ArrowRight className="w-3.5 h-3.5 text-slate-400 group-hover:text-slate-700 group-hover:translate-x-0.5 transition-all" />
           </button>
         </div>
       </div>
@@ -205,33 +208,26 @@ export default function StudentCBTListPage() {
   if (upcomingExams.length > 0) {
     const nextExam = upcomingExams[0];
     summaryCards.push(
-      <div key="upcoming-exam" className="bg-white border border-slate-200/90 rounded-xl p-3.5 shadow-xs flex flex-col justify-between hover:border-slate-300 transition-all">
-        <div className="flex items-center justify-between pb-1.5 border-b border-slate-100">
-          <span className="text-xs font-bold text-slate-700 uppercase tracking-wider truncate">Ujian Mendatang</span>
-          <div className="w-7 h-7 rounded-lg bg-blue-50 text-blue-900 border border-blue-200 flex items-center justify-center shrink-0">
-            <Calendar className="w-3.5 h-3.5" />
-          </div>
+      <div key="upcoming-exam" className="rounded-lg border border-slate-200 bg-white p-4 flex flex-col justify-between">
+        <div className="flex items-baseline justify-between gap-2 pb-2 border-b border-slate-100">
+          <span className="text-xs font-medium text-slate-500">Ujian Mendatang</span>
+          <span className="text-xs font-medium text-slate-600">Terjadwal</span>
         </div>
-        <div className="my-1.5">
-          <div className="flex items-baseline justify-between">
-            <span className="text-3xl font-extrabold text-slate-900 tracking-tight">
-              {upcomingExams.length} Sesi
-            </span>
-            <span className="text-xs font-bold px-2 py-0.5 rounded-md bg-blue-900 text-white shadow-2xs">
-              Terjadwal
-            </span>
-          </div>
-          <p className="text-xs text-slate-500 font-medium mt-0.5 truncate">
+        <div className="my-2">
+          <span className="text-2xl font-semibold text-slate-900 tracking-tight block">
+            {upcomingExams.length} Sesi
+          </span>
+          <p className="text-xs text-slate-500 mt-0.5 truncate">
             {nextExam.subject_name} • {nextExam.date_str}
           </p>
         </div>
         <div className="pt-2 border-t border-slate-100">
           <button
             onClick={() => setActiveTab('terjadwal')}
-            className="w-full text-xs font-bold text-slate-700 hover:text-blue-900 flex items-center justify-between group transition-colors cursor-pointer text-left"
+            className="w-full text-xs font-medium text-slate-700 hover:text-slate-900 flex items-center justify-between group transition-colors cursor-pointer text-left"
           >
             <span>Lihat Jadwal Terinci</span>
-            <ArrowRight className="w-3.5 h-3.5 text-slate-400 group-hover:text-blue-900 group-hover:translate-x-0.5 transition-all" />
+            <ArrowRight className="w-3.5 h-3.5 text-slate-400 group-hover:text-slate-700 group-hover:translate-x-0.5 transition-all" />
           </button>
         </div>
       </div>
@@ -241,33 +237,26 @@ export default function StudentCBTListPage() {
   // Card 3: Ketuntasan Asesmen CBT (Hanya muncul bila sudah ada riwayat ujian yang tuntas dinilai)
   if (pastExams.length > 0 && passRate !== null) {
     summaryCards.push(
-      <div key="pass-rate" className="bg-white border border-slate-200/90 rounded-xl p-3.5 shadow-xs flex flex-col justify-between hover:border-slate-300 transition-all">
-        <div className="flex items-center justify-between pb-1.5 border-b border-slate-100">
-          <span className="text-xs font-bold text-slate-700 uppercase tracking-wider truncate">Ketuntasan Asesmen CBT</span>
-          <div className="w-7 h-7 rounded-lg bg-emerald-50 text-emerald-800 border border-emerald-200 flex items-center justify-center shrink-0">
-            <CheckCircle2 className="w-3.5 h-3.5" />
-          </div>
+      <div key="pass-rate" className="rounded-lg border border-slate-200 bg-white p-4 flex flex-col justify-between">
+        <div className="flex items-baseline justify-between gap-2 pb-2 border-b border-slate-100">
+          <span className="text-xs font-medium text-slate-500">Ketuntasan Asesmen CBT</span>
+          <span className="text-xs font-medium text-emerald-700">{passedCount} / {pastExams.length} Tuntas</span>
         </div>
-        <div className="my-1.5">
-          <div className="flex items-baseline justify-between">
-            <span className="text-3xl font-extrabold text-slate-900 tracking-tight">
-              {passRate}%
-            </span>
-            <span className="text-xs font-bold px-2 py-0.5 rounded-md bg-emerald-800 text-white shadow-2xs">
-              {passedCount} / {pastExams.length} Tuntas
-            </span>
-          </div>
-          <p className="text-xs text-slate-500 font-medium mt-0.5 truncate">
+        <div className="my-2">
+          <span className="text-2xl font-semibold text-slate-900 tracking-tight block">
+            {passRate}%
+          </span>
+          <p className="text-xs text-slate-500 mt-0.5 truncate">
             Batas KKTP 75.0 • {pastExams.length} Ujian Selesai
           </p>
         </div>
         <div className="pt-2 border-t border-slate-100">
           <button
             onClick={() => setActiveTab('riwayat')}
-            className="w-full text-xs font-bold text-slate-700 hover:text-emerald-800 flex items-center justify-between group transition-colors cursor-pointer text-left"
+            className="w-full text-xs font-medium text-slate-700 hover:text-slate-900 flex items-center justify-between group transition-colors cursor-pointer text-left"
           >
             <span>Rekap Nilai Riwayat</span>
-            <ArrowRight className="w-3.5 h-3.5 text-slate-400 group-hover:text-emerald-800 group-hover:translate-x-0.5 transition-all" />
+            <ArrowRight className="w-3.5 h-3.5 text-slate-400 group-hover:text-slate-700 group-hover:translate-x-0.5 transition-all" />
           </button>
         </div>
       </div>
@@ -277,131 +266,102 @@ export default function StudentCBTListPage() {
   // Card 4: Rerata Skor Siswa (Hanya muncul bila data skor asesmen lampau tersedia)
   if (pastExamsWithScores.length > 0 && averageScore !== null) {
     summaryCards.push(
-      <div key="average-score" className="bg-white border border-slate-200/90 rounded-xl p-3.5 shadow-xs flex flex-col justify-between hover:border-slate-300 transition-all">
-        <div className="flex items-center justify-between pb-1.5 border-b border-slate-100">
-          <span className="text-xs font-bold text-slate-700 uppercase tracking-wider truncate">Rerata Skor Siswa</span>
-          <div className="w-7 h-7 rounded-lg bg-blue-50 text-blue-900 border border-blue-200 flex items-center justify-center shrink-0">
-            <FileSpreadsheet className="w-3.5 h-3.5" />
-          </div>
+      <div key="average-score" className="rounded-lg border border-slate-200 bg-white p-4 flex flex-col justify-between">
+        <div className="flex items-baseline justify-between gap-2 pb-2 border-b border-slate-100">
+          <span className="text-xs font-medium text-slate-500">Rerata Skor Siswa</span>
+          {highestScore !== null && (
+            <span className="text-xs font-medium text-slate-600">Tertinggi {highestScore}</span>
+          )}
         </div>
-        <div className="my-1.5">
-          <div className="flex items-baseline justify-between">
-            <div className="flex items-baseline gap-1">
-              <span className="text-3xl font-extrabold text-slate-900 tracking-tight">
-                {averageScore}
-              </span>
-              <span className="text-xs font-semibold text-slate-500 font-mono">/ 100</span>
-            </div>
-            {highestScore !== null && (
-              <span className="text-xs font-bold px-2 py-0.5 rounded-md bg-blue-900 text-white shadow-2xs">
-                Tertinggi {highestScore}
-              </span>
-            )}
+        <div className="my-2">
+          <div className="flex items-baseline gap-1">
+            <span className="text-2xl font-semibold text-slate-900 tracking-tight">
+              {averageScore}
+            </span>
+            <span className="text-xs font-normal text-slate-500 font-mono">/ 100</span>
           </div>
-          <p className="text-xs text-slate-500 font-medium mt-0.5 truncate">
+          <p className="text-xs text-slate-500 mt-0.5 truncate">
             Dari {pastExamsWithScores.length} Asesmen Selesai
           </p>
         </div>
         <div className="pt-2 border-t border-slate-100">
           <Link
             href="/portal/siswa/nilai"
-            className="text-xs font-bold text-slate-700 hover:text-blue-900 flex items-center justify-between group transition-colors"
+            className="text-xs font-medium text-slate-700 hover:text-slate-900 flex items-center justify-between group transition-colors"
           >
             <span>Ledger Nilai Rapor</span>
-            <ArrowRight className="w-3.5 h-3.5 text-slate-400 group-hover:text-blue-900 group-hover:translate-x-0.5 transition-all" />
+            <ArrowRight className="w-3.5 h-3.5 text-slate-400 group-hover:text-slate-700 group-hover:translate-x-0.5 transition-all" />
           </Link>
         </div>
       </div>
     );
   }
 
+  if (isMobile && !browserWorkspace) return <StudentExamBrowserInfo />;
+
   return (
-    <div className="flex flex-col gap-3.5 max-w-full text-slate-900 font-sans">
+    <div className="flex flex-col gap-3.5 max-w-full pb-6 text-slate-900 font-sans">
       {/* ─── 1. INTEGRATED CBT HERO BANNER (DATA-DRIVEN) ─── */}
-      <div className="bg-white border border-slate-200/90 rounded-xl p-3 px-4 shadow-xs shrink-0">
+      <div className="rounded-lg border border-slate-200 bg-white px-5 py-4 shrink-0">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           {/* Left: Identity & Dynamic Status */}
-          <div className="flex items-center gap-3.5 min-w-0">
-            <div className="w-12 h-12 rounded-xl bg-blue-900 text-white font-extrabold flex items-center justify-center text-base shadow-xs shrink-0">
-              <MonitorPlay className="w-6 h-6 text-white" />
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+              <h1 className="text-base sm:text-lg font-semibold text-slate-900 tracking-tight">
+                Ruang Asesmen &amp; Ujian CBT Siswa
+              </h1>
+              <span className="text-xs font-medium text-slate-500">
+                {activeExamToday ? `${activeExamToday.room_name} · Workstation Online` : 'Standby'}
+              </span>
             </div>
-            <div className="min-w-0">
-              <div className="flex flex-wrap items-center gap-2">
-                <h1 className="text-lg font-extrabold text-slate-900 tracking-tight truncate">
-                  Ruang Asesmen & Ujian CBT Siswa
-                </h1>
-                <span className="px-2 py-0.5 rounded-lg text-xs font-bold bg-blue-900 text-white shadow-2xs font-mono">
-                  CBT Web Engine
-                </span>
-                {activeExamToday ? (
-                  <>
-                    <span className="px-2 py-0.5 rounded-lg text-xs font-semibold bg-slate-100 border border-slate-300 text-slate-700 font-mono">
-                      {activeExamToday.room_name}
-                    </span>
-                    <span className="px-2.5 py-0.5 rounded-lg text-xs font-bold shadow-2xs bg-emerald-800 text-white">
-                      Workstation Online
-                    </span>
-                  </>
-                ) : (
-                  <span className="px-2.5 py-0.5 rounded-lg text-xs font-bold shadow-2xs bg-slate-700 text-white">
-                    Standby (Tidak Ada Sesi Aktif)
-                  </span>
-                )}
-              </div>
 
-              {/* Status Row */}
-              <div className="mt-1 flex flex-wrap items-center gap-x-3 text-xs text-slate-600">
-                {activeExamToday ? (
-                  <div className="inline-flex items-center gap-1 font-semibold text-emerald-800">
-                    <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
-                    <span>Sesi Hari Ini: {activeExamToday.title} ({activeExamToday.time_range})</span>
-                  </div>
-                ) : (
-                  <div className="inline-flex items-center gap-1 font-semibold text-slate-600">
-                    <Clock className="w-3.5 h-3.5 text-slate-400 shrink-0" />
-                    <span>
-                      Jadwal Terdekat: {upcomingExams[0]?.title || 'Belum ada agenda ujian baru'} 
-                      {upcomingExams[0]?.date_str && ` (${upcomingExams[0].date_str})`}
-                    </span>
-                  </div>
-                )}
-                <span className="text-slate-300 hidden sm:inline">•</span>
-                <div>
-                  <span>Peserta: </span>
-                  <strong className="text-slate-900 font-semibold">{studentDash?.name || 'Siswa Terdaftar'} ({studentDash?.className || 'Kelas Siswa'})</strong>
-                </div>
-              </div>
+            {/* Status Row */}
+            <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-600">
+              {activeExamToday ? (
+                <span className="font-medium text-emerald-700">
+                  Sesi Hari Ini: {activeExamToday.title} ({activeExamToday.time_range})
+                </span>
+              ) : (
+                <span>
+                  Jadwal Terdekat: {upcomingExams[0]?.title || 'Belum ada agenda ujian baru'}
+                  {upcomingExams[0]?.date_str && ` (${upcomingExams[0].date_str})`}
+                </span>
+              )}
+              <span className="text-slate-300 hidden sm:inline">•</span>
+              <span>
+                Peserta: <strong className="text-slate-900 font-medium">{studentDash?.name || 'Siswa Terdaftar'} ({studentDash?.className || 'Kelas Siswa'})</strong>
+              </span>
             </div>
           </div>
 
-          {/* Right: Tab Switcher (Matching Ortu Child Switcher Style) */}
-          <div className="flex items-center bg-slate-100 p-1 rounded-xl border border-slate-200 self-start sm:self-auto shadow-2xs shrink-0">
+          {/* Right: Tab Switcher */}
+          <div className="flex items-center bg-slate-100 p-1 rounded-lg border border-slate-200 self-start sm:self-auto shrink-0">
             <button
               onClick={() => setActiveTab('aktif')}
-              className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+              className={`px-3 py-1.5 rounded-md text-xs font-medium transition-colors cursor-pointer ${
                 activeTab === 'aktif'
-                  ? 'bg-white text-slate-900 shadow-xs border border-slate-200'
-                  : 'text-slate-600 hover:text-slate-900 hover:bg-slate-200/50'
+                  ? 'bg-white text-slate-900 border border-slate-200'
+                  : 'text-slate-600 hover:text-slate-900'
               }`}
             >
               Ujian Hari Ini ({activeExams.length})
             </button>
             <button
               onClick={() => setActiveTab('terjadwal')}
-              className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+              className={`px-3 py-1.5 rounded-md text-xs font-medium transition-colors cursor-pointer ${
                 activeTab === 'terjadwal'
-                  ? 'bg-white text-slate-900 shadow-xs border border-slate-200'
-                  : 'text-slate-600 hover:text-slate-900 hover:bg-slate-200/50'
+                  ? 'bg-white text-slate-900 border border-slate-200'
+                  : 'text-slate-600 hover:text-slate-900'
               }`}
             >
               Mendatang ({upcomingExams.length})
             </button>
             <button
               onClick={() => setActiveTab('riwayat')}
-              className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+              className={`px-3 py-1.5 rounded-md text-xs font-medium transition-colors cursor-pointer ${
                 activeTab === 'riwayat'
-                  ? 'bg-white text-slate-900 shadow-xs border border-slate-200'
-                  : 'text-slate-600 hover:text-slate-900 hover:bg-slate-200/50'
+                  ? 'bg-white text-slate-900 border border-slate-200'
+                  : 'text-slate-600 hover:text-slate-900'
               }`}
             >
               Riwayat Nilai ({pastExams.length})
@@ -427,40 +387,35 @@ export default function StudentCBTListPage() {
         nextExamTitle={upcomingExams[0]?.title || activeExamToday?.title || null}
       />
 
-      {/* ─── 3. DUA KOLOM UTAMA: DAFTAR UJIAN vs PROTOKOL & BANTUAN PENGAWAS ─── */}
-      <div className="xl:flex-1 xl:min-h-0 grid grid-cols-1 lg:grid-cols-12 gap-3.5">
-        {/* KOLOM KIRI (7 Kolom): Daftar Sesi Ujian Sesuai Tab (Internal Scroll) */}
-        <div className="lg:col-span-7 flex flex-col gap-3 h-full overflow-hidden">
-          <div className="flex-1 min-h-0 bg-white border border-slate-200/90 rounded-xl p-3.5 shadow-xs flex flex-col overflow-hidden">
+      {/* ─── 3. DUA KOLOM UTAMA: DAFTAR UJIAN vs TATA TERTIB & PENGAWAS ─── */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+        {/* KOLOM KIRI (7 Kolom): Daftar Sesi Ujian Sesuai Tab */}
+        <div className="lg:col-span-7 flex flex-col gap-3">
+          <div className="rounded-lg border border-slate-200 bg-white flex flex-col">
             {/* Header Kolom */}
-            <div className="shrink-0 flex items-center justify-between pb-2.5 border-b border-slate-100">
-              <div className="flex items-center gap-2.5">
-                <div className="w-8 h-8 rounded-lg bg-slate-100 text-slate-800 flex items-center justify-center border border-slate-200 shrink-0">
-                  <MonitorPlay className="w-4 h-4 text-slate-800" />
-                </div>
-                <div>
-                  <h2 className="text-sm font-bold text-slate-900 tracking-tight">
-                    {activeTab === 'aktif' && 'Daftar Sesi Ujian Aktif Hari Ini'}
-                    {activeTab === 'terjadwal' && 'Jadwal Ujian CBT Mendatang'}
-                    {activeTab === 'riwayat' && 'Riwayat Hasil Ujian CBT'}
-                  </h2>
-                  <p className="text-xs text-slate-500 font-normal">
-                    {activeTab === 'aktif' && 'Wajib memasukkan token pengawas untuk membuka naskah soal'}
-                    {activeTab === 'terjadwal' && 'Jadwal asesmen sumatif yang telah dijadwalkan guru pengampu'}
-                    {activeTab === 'riwayat' && 'Nilai asesmen yang telah dikoreksi dan tervalidasi'}
-                  </p>
-                </div>
+            <div className="flex flex-col gap-1 sm:flex-row sm:items-baseline sm:justify-between px-5 py-4 border-b border-slate-200">
+              <div>
+                <h2 className="text-base font-semibold text-slate-900">
+                  {activeTab === 'aktif' && 'Daftar Sesi Ujian Aktif Hari Ini'}
+                  {activeTab === 'terjadwal' && 'Jadwal Ujian CBT Mendatang'}
+                  {activeTab === 'riwayat' && 'Riwayat Hasil Ujian CBT'}
+                </h2>
+                <p className="text-sm text-slate-500 mt-0.5">
+                  {activeTab === 'aktif' && 'Wajib memasukkan token pengawas untuk membuka naskah soal.'}
+                  {activeTab === 'terjadwal' && 'Jadwal asesmen sumatif yang telah dijadwalkan guru pengampu.'}
+                  {activeTab === 'riwayat' && 'Nilai asesmen yang telah dikoreksi dan tervalidasi.'}
+                </p>
               </div>
 
-              <span className="px-2.5 py-0.5 rounded-full text-xs font-bold bg-slate-800 text-white shadow-2xs">
+              <span className="text-xs font-normal text-slate-500 shrink-0">
                 {activeTab === 'aktif' && `${activeExams.length} Sesi Aktif`}
                 {activeTab === 'terjadwal' && `${upcomingExams.length} Terjadwal`}
                 {activeTab === 'riwayat' && `${pastExams.length} Selesai`}
               </span>
             </div>
 
-            {/* List Stream with internal scroll */}
-            <div className="flex-1 min-h-0 overflow-y-auto space-y-2.5 pr-1 mt-2.5">
+            {/* List Stream */}
+            <div className="divide-y divide-slate-200">
               {isLoading && <ExamListSkeleton count={2} />}
 
               {isError && (
@@ -483,79 +438,70 @@ export default function StudentCBTListPage() {
                     activeExams.map((exam) => (
                       <div
                         key={exam.id}
-                        className="p-3.5 rounded-xl border border-blue-900/30 bg-blue-50/15 hover:border-blue-900/50 transition-all shadow-xs flex flex-col justify-between gap-3"
+                        className="p-5 flex flex-col justify-between gap-4"
                       >
-                        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-2.5 border-b border-slate-100">
+                        <div className="flex flex-col sm:flex-row sm:items-baseline justify-between gap-2">
                           <div>
-                            <div className="flex items-center gap-2">
-                              <span className="px-2 py-0.5 rounded-md text-[10px] font-bold uppercase tracking-wider bg-rose-700 text-white shadow-2xs">
-                                Sesi Berlangsung
-                              </span>
-                              <span className="text-xs font-bold text-slate-700 font-mono">
-                                {exam.subject_code}
-                              </span>
-                              <span className="text-xs text-slate-400 font-light">•</span>
-                              <span className="text-xs text-slate-600 font-semibold">
-                                {exam.subject_name}
-                              </span>
+                            <div className="flex flex-wrap items-center gap-2 text-xs">
+                              <span className="font-medium text-rose-700">Sesi Berlangsung</span>
+                              <span className="text-slate-300">•</span>
+                              <span className="font-medium text-slate-600">{exam.subject_name}</span>
                             </div>
-                            <h3 className="font-extrabold text-base text-slate-900 mt-1">
+                            <h3 className="font-semibold text-base text-slate-900 mt-1">
                               {exam.title}
                             </h3>
-                            <p className="text-xs text-slate-500 font-normal mt-0.5">
-                              Guru Pengampu: <strong className="text-slate-800 font-medium">{exam.teacher_name}</strong>
+                            <p className="text-xs text-slate-500 mt-0.5">
+                              Guru Pengampu: <span className="text-slate-700">{exam.teacher_name}</span>
                             </p>
                           </div>
 
-                          <span className="px-2.5 py-1 rounded-lg text-xs font-mono font-bold bg-white text-slate-800 border border-slate-200 self-start sm:self-auto shadow-2xs">
-                            KKTP: {exam.kktp}
+                          <span className="text-xs font-medium text-slate-600 shrink-0">
+                            KKTP {exam.kktp}
                           </span>
                         </div>
 
-                        {/* 4 Detail Grid Boxes */}
-                        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
-                          <div className="p-2.5 bg-white rounded-xl border border-slate-200 shadow-2xs">
-                            <span className="text-slate-400 font-medium text-[10px] block">Waktu Sesi</span>
-                            <span className="font-bold text-slate-900 mt-0.5 flex items-center gap-1">
-                              <Clock className="w-3 h-3 text-blue-900" />
+                        {/* 4 Detail Grid */}
+                        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 py-3 border-y border-slate-100 text-xs">
+                          <div>
+                            <span className="text-slate-500 block">Waktu Sesi</span>
+                            <span className="font-medium text-slate-900 mt-0.5 block">
                               {exam.time_range}
                             </span>
                           </div>
 
-                          <div className="p-2.5 bg-white rounded-xl border border-slate-200 shadow-2xs">
-                            <span className="text-slate-400 font-medium text-[10px] block">Durasi Soal</span>
-                            <span className="font-bold text-slate-900 mt-0.5 block">
+                          <div>
+                            <span className="text-slate-500 block">Durasi Soal</span>
+                            <span className="font-medium text-slate-900 mt-0.5 block">
                               {exam.duration_minutes} Menit ({exam.total_questions} Butir)
                             </span>
                           </div>
 
-                          <div className="p-2.5 bg-white rounded-xl border border-slate-200 shadow-2xs">
-                            <span className="text-slate-400 font-medium text-[10px] block">Lokasi Lab</span>
-                            <span className="font-bold text-slate-900 mt-0.5 flex items-center gap-1">
-                              <MapPin className="w-3 h-3 text-blue-900" />
+                          <div>
+                            <span className="text-slate-500 block">Lokasi Lab</span>
+                            <span className="font-medium text-slate-900 mt-0.5 block">
                               {exam.room_name}
                             </span>
                           </div>
 
-                          <div className="p-2.5 bg-white rounded-xl border border-slate-200 shadow-2xs">
-                            <span className="text-slate-400 font-medium text-[10px] block">Token Pengawas</span>
-                            <span className="font-semibold text-rose-700 mt-0.5 text-xs block">
+                          <div>
+                            <span className="text-slate-500 block">Token Pengawas</span>
+                            <span className="font-medium text-rose-700 mt-0.5 block">
                               Wajib Input Token Lab
                             </span>
                           </div>
                         </div>
 
                         {/* Bottom Actions */}
-                        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pt-1 border-t border-slate-100">
-                          <p className="text-[11px] text-slate-500 font-normal">
-                            *Siapkan workstation dalam mode layar penuh sebelum memulai.
+                        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                          <p className="text-xs text-slate-500">
+                            Siapkan workstation dalam mode layar penuh sebelum memulai.
                           </p>
                           <button
                             onClick={() => handleStartExam(exam.id)}
-                            className="px-4 py-2 rounded-xl bg-blue-900 hover:bg-blue-950 text-white text-xs font-bold transition-all shadow-xs flex items-center justify-center gap-1.5 cursor-pointer shrink-0 self-start sm:self-auto"
+                            className="px-4 py-2 rounded-lg bg-blue-900 hover:bg-blue-950 text-white text-xs font-semibold transition-colors flex items-center justify-center gap-1.5 cursor-pointer shrink-0 self-start sm:self-auto"
                           >
                             <KeyRound className="w-3.5 h-3.5 text-white" />
-                            <span>Masukkan Token & Mulai Ujian ➔</span>
+                            <span>Masukkan Token &amp; Mulai Ujian ➔</span>
                           </button>
                         </div>
                       </div>
@@ -688,146 +634,101 @@ export default function StudentCBTListPage() {
           </div>
         </div>
 
-        {/* KOLOM KANAN (5 Kolom): Protokol Anti-Cheat & Bantuan Pengawas Lab */}
-        <div className="lg:col-span-5 flex flex-col gap-3 h-full overflow-hidden">
-          <div className="flex-1 min-h-0 overflow-y-auto space-y-3 pr-1">
-            {/* Card 1: Tata Tertib & Protokol Integritas CBT (Matching Ortu Announcement Pattern) */}
-            <div className="bg-white border border-slate-200/90 rounded-xl p-3.5 shadow-xs space-y-2">
-              <div className="flex items-center justify-between pb-2 border-b border-slate-100">
-                <div className="flex items-center gap-2">
-                  <div className="w-7 h-7 rounded-lg bg-blue-50 text-blue-900 border border-blue-200 flex items-center justify-center shrink-0">
-                    <ShieldAlert className="w-3.5 h-3.5" />
-                  </div>
-                  <div>
-                    <h2 className="text-xs font-bold text-slate-800">
-                      Protokol Integritas & Anti-Cheat
-                    </h2>
-                    <p className="text-[11px] text-slate-500 font-normal">
-                      Standar Pengawasan Lab Komputer
-                    </p>
-                  </div>
-                </div>
-                <span className="px-2 py-0.5 rounded-md text-[10px] font-bold bg-blue-900 text-white shadow-2xs">
-                  Resmi Sekolah
-                </span>
+        {/* KOLOM KANAN (5 Kolom): Tata Tertib Ujian & Pengawas Lab */}
+        <div className="lg:col-span-5 flex flex-col gap-4">
+          <InfoListPanel
+            title="Tata tertib ujian"
+            subtitle="Baca ketentuan berikut sebelum mulai mengerjakan."
+            meta="Lab Komputer / Ketentuan Sekolah"
+            items={[
+              {
+                number: '01',
+                title: 'Tetap di halaman ujian',
+                description:
+                  'Perpindahan tab atau jendela akan tercatat. Lebih dari 3 peringatan, ujian terkunci otomatis.',
+                status: 'Maks. 3 peringatan',
+                tone: 'warning',
+              },
+              {
+                number: '02',
+                title: 'Jawaban disimpan otomatis',
+                description:
+                  'Jawaban langsung dienkripsi dan disimpan ke server lokal. Progres tetap tersimpan saat listrik terganggu.',
+                status: 'Realtime',
+                tone: 'success',
+              },
+              {
+                number: '03',
+                title: 'Gunakan mode layar penuh',
+                description:
+                  'Selama ujian, Ctrl+C, Ctrl+V, dan inspeksi kode dinonaktifkan.',
+                status: 'Wajib',
+                tone: 'neutral',
+              },
+            ]}
+          />
+
+          {/* Pengawas Ujian / Teknisi Lab */}
+          <section className="rounded-lg border border-slate-200 bg-white">
+            <header className="flex flex-col gap-1 border-b border-slate-200 px-5 py-4 sm:flex-row sm:items-baseline sm:justify-between">
+              <h2 className="text-base font-semibold text-slate-900">
+                {activeExamToday ? 'Pengawas Ruang Ujian' : 'Infrastruktur & Teknisi Lab'}
+              </h2>
+              <span className="text-xs text-slate-500">
+                {activeExamToday?.room_name || 'Lab Komputer Labschool'}
+              </span>
+            </header>
+
+            <div className="px-5 py-4 space-y-3">
+              <div>
+                <h3 className="text-sm font-semibold text-slate-900">
+                  {activeExamToday?.teacher_name || 'Tim Pengawas Ruang CBT'}
+                </h3>
+                <p className="text-sm text-slate-600 mt-0.5">
+                  {activeExamToday ? `Pengawas Sesi • ${activeExamToday.subject_name}` : 'Layanan Pengawasan Asesmen CBT'}
+                </p>
               </div>
 
-              <div className="space-y-2 text-xs">
-                <div className="p-2.5 rounded-xl border border-slate-200 bg-slate-50/60 border-l-4 border-l-rose-700 space-y-1">
-                  <div className="flex items-center justify-between">
-                    <span className="font-bold text-slate-900">1. Larangan Berpindah Tab / Jendela</span>
-                    <span className="text-[10px] font-bold text-rose-700 bg-rose-50 px-1.5 py-0.2 rounded border border-rose-200">Maks 3x</span>
-                  </div>
-                  <p className="text-[11px] text-slate-600 leading-relaxed font-normal">
-                    Sistem otomatis merekam aktivitas hilangnya fokus jendela peramban. Jika melebihi 3 peringatan, ujian terkunci otomatis.
-                  </p>
-                </div>
-
-                <div className="p-2.5 rounded-xl border border-slate-200 bg-slate-50/60 border-l-4 border-l-emerald-800 space-y-1">
-                  <div className="flex items-center justify-between">
-                    <span className="font-bold text-slate-900">2. Penyimpanan Otomatis (Autosave)</span>
-                    <span className="text-[10px] font-bold text-emerald-800 bg-emerald-50 px-1.5 py-0.2 rounded border border-emerald-200">Realtime</span>
-                  </div>
-                  <p className="text-[11px] text-slate-600 leading-relaxed font-normal">
-                    Setiap butir jawaban yang dipilih langsung terenkripsi ke database server lokal. Gangguan listrik tidak menghapus progres.
-                  </p>
-                </div>
-
-                <div className="p-2.5 rounded-xl border border-slate-200 bg-slate-50/60 border-l-4 border-l-blue-900 space-y-1">
-                  <div className="flex items-center justify-between">
-                    <span className="font-bold text-slate-900">3. Mode Layar Penuh (Kiosk Mode)</span>
-                    <span className="text-[10px] font-bold text-blue-900 bg-blue-50 px-1.5 py-0.2 rounded border border-blue-200">Wajib</span>
-                  </div>
-                  <p className="text-[11px] text-slate-600 leading-relaxed font-normal">
-                    Tombol pintasan keyboard seperti Ctrl+C, Ctrl+V, dan inspeksi kode otomatis dinonaktifkan demi keadilan asesmen.
-                  </p>
-                </div>
-              </div>
-            </div>
-
-            {/* Card 2: Pengawas Ujian / Teknisi Lab (Data-driven) */}
-            <div className="shrink-0 bg-white border border-slate-200/90 rounded-xl p-3.5 shadow-xs space-y-2.5">
-              <div className="flex items-center justify-between pb-2 border-b border-slate-100">
-                <div className="flex items-center gap-2">
-                  <div className="w-7 h-7 rounded-lg bg-slate-100 text-slate-800 flex items-center justify-center shrink-0 border border-slate-200">
-                    <School className="w-3.5 h-3.5" />
-                  </div>
-                  <span className="text-xs font-bold text-slate-800">
-                    {activeExamToday ? 'Pengawas Ruang Ujian' : 'Infrastruktur & Teknisi Lab'}
-                  </span>
-                </div>
-                <span className="px-2.5 py-0.5 rounded-md text-xs font-bold bg-slate-800 text-white font-mono shadow-2xs">
-                  {activeExamToday?.room_name || 'Lab Komputer Labschool'}
-                </span>
-              </div>
-
-              <div className="flex items-center gap-3">
-                <div className="w-11 h-11 rounded-xl bg-blue-900 text-white font-bold flex items-center justify-center shadow-xs shrink-0">
-                  <School className="w-5 h-5" />
-                </div>
-                <div className="min-w-0 flex-1">
-                  <h4 className="text-sm font-bold text-slate-900 truncate">
-                    {activeExamToday?.teacher_name || 'Tim Pengawas Ruang CBT'}
-                  </h4>
-                  <p className="text-xs text-slate-500 font-medium truncate">
-                    {activeExamToday?.room_name || 'Laboratorium Komputer Sekolah'}
-                  </p>
-                  <p className="text-xs text-blue-900 font-semibold truncate">
-                    {activeExamToday ? `Pengawas Sesi • ${activeExamToday.subject_name}` : 'Layanan Pengawasan Asesmen CBT'}
-                  </p>
-                </div>
-              </div>
-
-              <div className="grid grid-cols-2 gap-2 pt-0.5">
+              <div className="grid grid-cols-2 gap-2 pt-1">
                 <button
                   type="button"
                   onClick={() => toast.info('Silakan angkat tangan di tempat duduk Anda untuk memanggil pengawas ruang ujian secara langsung.', 'Prosedur Bantuan Lab')}
-                  className="px-3 py-2 rounded-xl bg-blue-900 hover:bg-blue-950 text-white text-xs font-bold text-center transition-colors flex items-center justify-center gap-1.5 shadow-xs cursor-pointer"
+                  className="px-3 py-2 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-800 text-xs font-medium text-center transition-colors flex items-center justify-center gap-1.5 cursor-pointer"
                 >
-                  <LifeBuoy className="w-3.5 h-3.5 text-white" />
+                  <LifeBuoy className="w-3.5 h-3.5 text-slate-600" />
                   <span>Prosedur Bantuan</span>
                 </button>
 
                 <button
                   type="button"
                   onClick={() => toast.info('Token ruang ujian hanya diumumkan secara langsung oleh pengawas ruang di laboratorium saat jadwal sesi dimulai.', 'Panduan Token')}
-                  className="px-3 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold text-center transition-colors flex items-center justify-center gap-1.5 shadow-xs cursor-pointer"
+                  className="px-3 py-2 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-800 text-xs font-medium text-center transition-colors flex items-center justify-center gap-1.5 cursor-pointer"
                 >
-                  <HelpCircle className="w-3.5 h-3.5 text-white" />
+                  <HelpCircle className="w-3.5 h-3.5 text-slate-600" />
                   <span>Panduan Token</span>
                 </button>
               </div>
             </div>
-          </div>
+          </section>
         </div>
       </div>
 
-      {/* Bentuk Soal yang Didukung Sistem CBT (8 Tipe Sesuai Prototipe) */}
-      <div className="portal-card p-5 space-y-3">
-        <div>
-          <h3 className="text-sm font-extrabold text-slate-900">Bentuk Soal yang Didukung Sistem CBT</h3>
-          <p className="text-xs text-slate-500 mt-0.5">
-            Timer divalidasi server, jawaban tersimpan otomatis, dan mendukung 8 format evaluasi digital.
-          </p>
-        </div>
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-xs">
-          {[
-            { name: '1. Pilihan Ganda', desc: 'Satu jawaban benar' },
-            { name: '2. PG Kompleks', desc: 'Lebih dari satu jawaban' },
-            { name: '3. Benar / Salah', desc: 'Evaluasi pernyataan' },
-            { name: '4. Isian Singkat', desc: 'Jawaban pendek' },
-            { name: '5. Esai / Uraian', desc: 'Dinilai guru' },
-            { name: '6. Menjodohkan', desc: 'Pasangan konsep' },
-            { name: '7. Upload Jawaban', desc: 'Foto / dokumen' },
-            { name: '8. Soal Gambar', desc: 'Diagram / grafik' },
-          ].map((item) => (
-            <div key={item.name} className="rounded-xl border border-slate-200 bg-slate-50/70 p-3">
-              <div className="font-bold text-slate-900">{item.name}</div>
-              <div className="text-slate-500 mt-0.5">{item.desc}</div>
-            </div>
-          ))}
-        </div>
-      </div>
+      {/* Bentuk Soal yang Didukung Sistem CBT */}
+      <InfoListPanel
+        title="Bentuk soal yang didukung sistem CBT"
+        subtitle="Timer divalidasi server, jawaban tersimpan otomatis, dan mendukung 8 format evaluasi digital."
+        meta="8 Format Evaluasi"
+        items={[
+          { number: '01', title: 'Pilihan Ganda', description: 'Satu jawaban benar dari beberapa pilihan.', status: 'Otomatis', tone: 'neutral' },
+          { number: '02', title: 'PG Kompleks', description: 'Lebih dari satu jawaban benar dalam satu soal.', status: 'Otomatis', tone: 'neutral' },
+          { number: '03', title: 'Benar / Salah', description: 'Evaluasi kebenaran pernyataan singkat.', status: 'Otomatis', tone: 'neutral' },
+          { number: '04', title: 'Isian Singkat', description: 'Jawaban teks atau angka pendek.', status: 'Otomatis', tone: 'neutral' },
+          { number: '05', title: 'Esai / Uraian', description: 'Jawaban panjang dengan rubrik penilaian.', status: 'Dinilai guru', tone: 'muted' },
+          { number: '06', title: 'Menjodohkan', description: 'Memasangkan dua daftar konsep terkait.', status: 'Otomatis', tone: 'neutral' },
+          { number: '07', title: 'Upload Jawaban', description: 'Unggah foto atau dokumen hasil kerja.', status: 'Dinilai guru', tone: 'muted' },
+          { number: '08', title: 'Soal Gambar', description: 'Soal berbasis diagram, grafik, atau ilustrasi.', status: 'Didukung', tone: 'success' },
+        ]}
+      />
 
       {/* ─── MODAL INPUT TOKEN RUANG CBT (STANDARDIZED POPUP) ─── */}
       {selectedExamId && (

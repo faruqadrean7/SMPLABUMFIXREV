@@ -52,12 +52,16 @@ export function MobileBottomNav({
   theme,
   onOpenMenu,
   menuOpen = false,
+  menuHref,
+  menuActive = false,
   ariaLabel = 'Navigasi cepat mobile',
 }: {
   items: MobileBottomNavItem[];
   theme: PortalBottomNavTheme;
   onOpenMenu: () => void;
   menuOpen?: boolean;
+  menuHref?: string;
+  menuActive?: boolean;
   ariaLabel?: string;
 }) {
   const styles = THEME_STYLES[theme];
@@ -95,7 +99,16 @@ export function MobileBottomNav({
           );
         })}
 
-        <button
+        {menuHref ? (
+          <Link
+            href={menuHref}
+            aria-current={menuActive ? 'page' : undefined}
+            className={`flex min-h-12 flex-col items-center justify-center gap-0.5 rounded-xl px-1 py-1.5 text-[11px] transition-colors ${menuActive ? styles.activePill : 'text-slate-600 ' + styles.menuHover}`}
+          >
+            <LayoutGrid className="h-5 w-5" aria-hidden="true" />
+            <span>Menu</span>
+          </Link>
+        ) : <button
           type="button"
           onClick={onOpenMenu}
           aria-expanded={menuOpen}
@@ -106,7 +119,7 @@ export function MobileBottomNav({
         >
           <LayoutGrid className="w-4 h-4 shrink-0" />
           <span className="truncate max-w-full leading-tight">Menu</span>
-        </button>
+        </button>}
       </div>
     </nav>
   );

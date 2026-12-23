@@ -1,7 +1,9 @@
 'use client';
 
+import '@/app/school-ui.css';
 import React, { useEffect } from 'react';
 import { useRouter, usePathname } from 'next/navigation';
+import { FirstPassword } from '@/features/auth/first-password';
 import { useAuth } from '@/providers/auth-provider';
 import { PortalShell } from '@/components/shell';
 import { LoadingSpinner } from '@/components/shared/loading-spinner';
@@ -10,7 +12,7 @@ import { canAccessShell } from '@/lib/rbac/evaluator';
 export default function PortalRootLayout({ children }: { children: React.ReactNode }) {
   const router = useRouter();
   const pathname = usePathname();
-  const { user, isAuthenticated, isLoading, activeRole, setActiveRole } = useAuth();
+  const { user, logout, isAuthenticated, isLoading, activeRole, setActiveRole } = useAuth();
 
   useEffect(() => {
     if (!isLoading && !isAuthenticated) {
@@ -39,7 +41,7 @@ export default function PortalRootLayout({ children }: { children: React.ReactNo
 
   if (isLoading) {
     return (
-      <div className="min-h-screen bg-slate-50 flex items-center justify-center">
+      <div className="school-ui min-h-screen bg-slate-50 flex items-center justify-center">
         <LoadingSpinner label="Memuat Portal Sekolah..." size="lg" />
       </div>
     );
@@ -47,6 +49,10 @@ export default function PortalRootLayout({ children }: { children: React.ReactNo
 
   if (!isAuthenticated) {
     return null;
+  }
+
+  if (user?.mustChangePassword) {
+    return <FirstPassword logout={logout} />;
   }
 
   const isDedicatedPortal =

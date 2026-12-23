@@ -69,7 +69,7 @@ export default function AdminDashboardPage() {
 
   return (
     <div className="space-y-6" data-testid="dashboard-adaptive-workspace">
-      <div className="rounded-xl bg-gradient-to-r from-brand-blue to-blue-900 p-6 text-white shadow-elevated">
+      <div className="campus-welcome rounded-xl bg-gradient-to-r from-brand-blue to-blue-900 p-6 text-white shadow-elevated">
         <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
           <div>
             <div className="mb-1 flex items-center gap-2">

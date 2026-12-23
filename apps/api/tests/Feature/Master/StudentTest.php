@@ -3,9 +3,11 @@
 namespace Tests\Feature\Master;
 
 use App\Models\AcademicYear;
+use App\Models\AuditLog;
 use App\Models\GradeLevel;
 use App\Models\Permission;
 use App\Models\Role;
+use App\Models\School;
 use App\Models\SchoolClass;
 use App\Models\Student;
 use App\Models\StudentStatusHistory;
@@ -44,6 +46,7 @@ class StudentTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
+        $school = School::create(['name' => 'Sekolah Fiktif', 'npsn' => '90009999']);
 
         // Permissions
         $this->permReadStudent = Permission::create([
@@ -80,6 +83,7 @@ class StudentTest extends TestCase
 
         // Users
         $this->adminUser = User::create([
+            'school_id' => $school->id,
             'username' => 'admin_tu',
             'email' => 'admin.tu@labschool.sch.id',
             'password_hash' => Hash::make('AdminSecret123!'),
@@ -88,6 +92,7 @@ class StudentTest extends TestCase
         $this->adminUser->roles()->attach($this->adminRole->id);
 
         $this->regularUser = User::create([
+            'school_id' => $school->id,
             'username' => 'guest_user',
             'email' => 'guest@labschool.sch.id',
             'password_hash' => Hash::make('GuestSecret123!'),
@@ -97,6 +102,7 @@ class StudentTest extends TestCase
 
         // Student 1 User and Record
         $this->studentUser1 = User::create([
+            'school_id' => $school->id,
             'username' => 'siswa1',
             'email' => 'siswa1@labschool.sch.id',
             'password_hash' => Hash::make('Secret123!'),
@@ -105,6 +111,7 @@ class StudentTest extends TestCase
         $this->studentUser1->roles()->attach($this->studentRole->id);
 
         $this->student1 = Student::create([
+            'school_id' => $school->id,
             'user_id' => $this->studentUser1->id,
             'nis' => '10001',
             'nisn' => '0011223344',
@@ -121,6 +128,7 @@ class StudentTest extends TestCase
 
         // Student 2 User and Record
         $this->studentUser2 = User::create([
+            'school_id' => $school->id,
             'username' => 'siswa2',
             'email' => 'siswa2@labschool.sch.id',
             'password_hash' => Hash::make('Secret123!'),
@@ -129,6 +137,7 @@ class StudentTest extends TestCase
         $this->studentUser2->roles()->attach($this->studentRole->id);
 
         $this->student2 = Student::create([
+            'school_id' => $school->id,
             'user_id' => $this->studentUser2->id,
             'nis' => '10002',
             'nisn' => '0011223355',
@@ -757,5 +766,22 @@ class StudentTest extends TestCase
         $this->assertStringContainsString('Mei', $csv);
         $this->assertStringContainsString('Ahmad Dahlan', $csv);
         $this->assertStringNotContainsString('Siti Fatimah', $csv);
+    }
+
+    public function test_be_mst_02_domicile_tracks_identity_address_only_while_selected(): void
+    {
+        $url = '/api/v1/students/'.$this->student1->id;
+        $this->actingAs($this->adminUser)->putJson($url, [
+            'domicile_same_as_ktp' => true, 'ktp_address' => 'Alamat Uji', 'ktp_city' => 'Kota Uji',
+        ])->assertOk()->assertJsonPath('data.address', 'Alamat Uji')->assertJsonPath('data.city', 'Kota Uji');
+        $audit = AuditLog::where('entity_id', $this->student1->id)->whereIn('action', ['updated', 'student.updated'])->get();
+        $this->assertNotEmpty($audit);
+        foreach ($audit as $event) {
+            $this->assertSame('[REDACTED]', $event->new_value['ktp_address']);
+            $this->assertStringNotContainsString('Alamat Uji', json_encode($event->new_value));
+        }
+        $this->putJson($url, ['ktp_address' => 'Alamat Baru'])->assertOk()->assertJsonPath('data.address', 'Alamat Baru');
+        $this->putJson($url, ['domicile_same_as_ktp' => false, 'address' => 'Alamat Lain'])
+            ->assertOk()->assertJsonPath('data.address', 'Alamat Lain')->assertJsonPath('data.ktp_address', 'Alamat Baru');
     }
 }

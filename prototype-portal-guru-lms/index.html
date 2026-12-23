@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Portal Guru & LMS — SMP Laboratorium UM (SMP Lab Malang)</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <div class="sidebar-overlay" id="sidebar-overlay" onclick="toggleSidebar(false)"></div>
+
+    <aside class="sidebar" id="sidebar" aria-label="Navigasi Portal Guru">
+      <div class="sidebar-brand">
+        <div class="brand-mark" aria-hidden="true">SL</div>
+        <div>
+          <div class="brand-title">SMP Lab Malang</div>
+          <div class="brand-sub">Teacher Workspace · LMS</div>
+        </div>
+      </div>
+
+      <div class="sidebar-teacher-card">
+        <div class="avatar-circle" id="sb-avatar">RW</div>
+        <div style="min-width:0;">
+          <div id="sb-name" style="font-size:0.83rem;font-weight:800;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">Ibu Rina Wulandari, S.Pd.</div>
+          <div id="sb-role-sub" style="font-size:0.71rem;color:#94a3b8;font-weight:600;">Wali Kelas VIII-A · B. Indonesia</div>
+        </div>
+      </div>
+
+      <nav class="sidebar-nav" id="sidebar-nav"></nav>
+
+      <div class="sidebar-footer">
+        <button class="btn btn-sm btn-light" style="flex:1;" onclick="navigate('profil')">👤 Profil Guru</button>
+        <button class="btn btn-sm btn-light" style="flex:1;" onclick="navigate('kepegawaian')">🏢 Sarpras</button>
+      </div>
+    </aside>
+
+    <div class="main-wrap">
+      <header class="topbar">
+        <button class="mobile-menu-btn" aria-label="Buka menu guru" onclick="toggleSidebar(true)">☰</button>
+
+        <div class="search-box">
+          <span class="search-icon" aria-hidden="true">🔍</span>
+          <input
+            type="search"
+            id="global-search"
+            placeholder="Cari kelas, siswa, materi, tugas, atau soal..."
+            aria-label="Pencarian cepat portal guru"
+          />
+        </div>
+
+        <div class="topbar-actions">
+          <div class="role-switcher" title="Simulasi multi-peran guru SISTLABUM">
+            <span>🎭 Peran:</span>
+            <select id="role-select" aria-label="Pilih peran aktif guru">
+              <option value="homeroom">Guru + Wali Kelas VIII-A</option>
+              <option value="teacher">Guru Mapel Saja</option>
+              <option value="counselor">Guru + Guru BK</option>
+            </select>
+          </div>
+
+          <button class="icon-btn" onclick="navigate('komunikasi', { commTab: 'notifikasi' })" aria-label="Notifikasi guru">
+            🔔
+            <span class="notif-dot" id="notif-badge">4</span>
+          </button>
+
+          <button class="icon-btn" onclick="navigate('profil')" aria-label="Profil guru">
+            <span style="font-size:0.76rem;font-weight:800;color:var(--guru-blue);">RW</span>
+            <span style="font-size:0.76rem;">2026/2027</span>
+          </button>
+        </div>
+      </header>
+
+      <main class="page-content" id="page-content"></main>
+    </div>
+  </div>
+
+  <!-- Mobile Bottom Navigation -->
+  <nav class="mobile-bottom-nav" aria-label="Navigasi cepat mobile guru">
+    <button class="bottom-nav-btn active" data-page="dashboard" onclick="navigate('dashboard')">
+      <span>🏠</span><span>Beranda</span>
+    </button>
+    <button class="bottom-nav-btn" data-page="jurnal-presensi" onclick="navigate('jurnal-presensi')">
+      <span>📋</span><span>Presensi</span>
+    </button>
+    <button class="bottom-nav-btn" data-page="tugas" onclick="navigate('tugas')">
+      <span>📝</span><span>Tugas</span>
+    </button>
+    <button class="bottom-nav-btn" data-page="ujian" onclick="navigate('ujian')">
+      <span>🖥️</span><span>CBT</span>
+    </button>
+    <button class="bottom-nav-btn" data-page="wali-kelas" onclick="navigate('wali-kelas')">
+      <span>🛡️</span><span>Siswa</span>
+    </button>
+  </nav>
+
+  <!-- Modal -->
+  <div class="modal-backdrop" id="app-modal" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+    <div class="modal-box">
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:1rem;margin-bottom:0.85rem;border-bottom:1px solid var(--border);padding-bottom:0.65rem;">
+        <h3 id="modal-title" style="margin:0;font-size:1.05rem;font-weight:800;">Judul</h3>
+        <button class="btn btn-sm" onclick="closeModal()" aria-label="Tutup modal">✕</button>
+      </div>
+      <div id="modal-body"></div>
+    </div>
+  </div>
+
+  <div class="toast-container" id="toast-container" aria-live="polite"></div>
+
+  <script src="data.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

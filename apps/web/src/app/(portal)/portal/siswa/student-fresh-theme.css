@@ -1,0 +1,87 @@
+/* SIS-DASH-01 visual direction revision: classroom color, icon hub, subject art.
+   Green provides continuity; subject and service colors carry the personality. */
+.student-tone-sky { --feature-surface: #e5f2ff; --feature-ink: #2266a6; --feature-detail: #c9e3fc; }
+.student-tone-honey { --feature-surface: #fff2cd; --feature-ink: #93621b; --feature-detail: #f9dfa0; }
+.student-tone-mint { --feature-surface: #e1f3e8; --feature-ink: #217452; --feature-detail: #c0e6cf; }
+.student-tone-coral { --feature-surface: #ffebe3; --feature-ink: #ae5036; --feature-detail: #fbd0bd; }
+.student-tone-rose { --feature-surface: #fce9ee; --feature-ink: #a24363; --feature-detail: #f4cbd8; }
+.student-tone-lilac { --feature-surface: #edeafb; --feature-ink: #65549e; --feature-detail: #dad2f5; }
+.student-feature-icon {
+  position: relative; display: inline-flex; align-items: center; justify-content: center;
+  width: 52px; height: 52px; flex-shrink: 0; isolation: isolate;
+  border-radius: 18px; color: var(--feature-ink); background: var(--feature-surface);
+}
+.student-feature-icon::before { content: ''; position: absolute; width: 24px; height: 24px; right: 5px; bottom: 5px; z-index: -1; background: var(--feature-detail); border-radius: 9px; opacity: .7; }
+.student-feature-icon svg { width: 27px; height: 27px; }
+.student-subject-art { display: none; }
+
+@media screen and (max-width: 1023px) {
+  .school-ui.student-app { --accent: #137a63; --accent-hover: #116650; background: #f7faf8; }
+  .school-ui.student-app > div > header { background: #137a63; border: 0; color: white; }
+  .school-ui.student-app > div > header :is(.text-indigo-600, .text-indigo-900, .text-slate-500, .text-slate-600) { color: #fff; }
+  .school-ui.student-app > div > header > div > a { border-color: #ffffff40; background: #ffffff15; }
+  .school-ui.student-app > div > header > div > a > div { background: #e0f3e8; color: #116650; }
+  .school-ui.student-app main :is(.text-indigo-600, .text-indigo-700, .text-indigo-800) { color: #116650; }
+  .school-ui.student-app main :is(button, a).bg-indigo-600 { background: #137a63; }
+  .school-ui.student-app main :is(button, a).bg-indigo-600:hover { background: #116650; }
+  .school-ui.student-app > nav [aria-current='page'] { background: #e1f3e8; color: #116650; }
+  .school-ui.student-app > nav [aria-current='page'] span { color: #116650; }
+  .school-ui.student-app > nav > div { gap: 10px; padding-inline: 12px; }
+  .school-ui.student-app > nav :is(a, button) { border-radius: 16px; }
+  .school-ui.student-app main .student-section-title h2 { font-size: 17px; font-weight: 800; }
+  .school-ui.student-app main .student-section-title a { color: #137a63; }
+  .school-ui.student-app main .student-fresh-dashboard { gap: 24px; }
+  .student-welcome-scene {
+    position: relative; display: flex; align-items: center; min-height: 204px;
+    margin: -24px -16px 0; padding: 14px 24px 44px; background: #137a63;
+    border-radius: 0 0 32px 32px; color: white; overflow: hidden;
+  }
+  .school-ui.student-app main .student-welcome-scene h1 { position: relative; z-index: 1; margin-top: 10px; font-size: 28px; font-weight: 800; line-height: 1.3; max-width: 240px; }
+  .school-ui.student-app main .student-welcome-scene p { position: relative; z-index: 1; max-width: 200px; margin-top: 10px; color: #e0f3e8; font-size: 12px; line-height: 1.6; }
+  .student-welcome-class { display: inline-block; color: #e0f3e8; font-size: 12px; font-weight: 600; }
+  .student-learning-scene { position: absolute; width: 150px; height: 150px; right: 4px; top: 22px; }
+  .student-today-ticket { position: relative; display: flex; align-items: center; gap: 12px; min-height: 78px; margin-top: -51px; padding: 16px; border: 1px solid #e1ebe5; border-radius: 18px; background: white; box-shadow: 0 7px 18px #164e3510; }
+  .student-date-icon { display: flex; align-items: center; justify-content: center; flex-shrink: 0; width: 42px; height: 42px; border-radius: 12px; color: #137a63; background: #eaf6ee; }
+  .student-date-icon svg { width: 22px; height: 22px; }
+  .student-home-hub { padding-top: 0; }
+  .student-shortcut-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 20px 8px; }
+  .student-shortcut { display: flex; align-items: center; flex-direction: column; gap: 9px; min-height: 84px; border-radius: 14px; }
+  .student-shortcut > span:last-child { font-size: 10px; font-weight: 650; line-height: 1.5; text-align: center; color: #34433c; }
+  .student-shortcut:hover .student-feature-icon { outline: 2px solid var(--feature-detail); outline-offset: 3px; }
+  .student-task-nudge { display: flex; align-items: center; gap: 12px; padding: 16px 12px; border-radius: 16px; background: #fff5d9; border: 1px solid #f3e3b3; }
+  .student-task-nudge-icon { display: flex; width: 36px; height: 40px; flex-shrink: 0; align-items: center; justify-content: center; color: #93621b; }
+  .school-ui.student-app main .student-task-nudge h2 { font-size: 14px; font-weight: 800; color: #624b1d; }
+  .school-ui.student-app main .student-task-nudge p { font-size: 11px; margin-top: 4px; color: #705b30; }
+  .student-task-nudge > a { display: inline-flex; align-items: center; justify-content: center; min-width: 44px; min-height: 44px; color: #93621b; }
+  .student-task-nudge button { color: #624b1d; text-decoration: underline; }
+  .school-ui.student-app main .student-schedule-list { border: 0; border-radius: 0; background: transparent; }
+  .school-ui.student-app main .student-schedule-row { padding: 12px 0; gap: 16px; }
+  .school-ui.student-app main .student-schedule-time { border: 0; border-radius: 10px; padding: 10px; background: #eaf3ed; color: #206548; }
+  .school-ui.student-app main .student-schedule-time span { color: #4b6659; }
+  .school-ui.student-app main .student-material-link { border: 0; background: #eef5fe; color: #295c8e; gap: 14px; }
+  .school-ui.student-app main .student-news-list { border: 0; background: white; }
+  .school-ui.student-app main .student-browser-note { background: #f0f6f2; border-color: #dce9df; color: #45614e; }
+
+  .school-ui.student-app main .student-menu-hub .student-menu-group { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px 6px; border: 0; border-radius: 0; background: transparent; overflow: visible; }
+  .school-ui.student-app main .student-menu-hub .student-menu-row { flex-direction: column; justify-content: flex-start; gap: 10px; min-height: 110px; padding: 8px 3px; border: 0; border-radius: 16px; text-align: center; }
+  .school-ui.student-app main .student-menu-row:hover { background: white; }
+  .school-ui.student-app main .student-menu-row > span:last-child { flex: 0 1 auto; font-size: 11px; line-height: 1.5; }
+  .school-ui.student-app main .student-menu-row > span:last-child .text-xs { display: none; }
+  .school-ui.student-app main .student-menu-hub > section { padding-bottom: 16px; border-bottom: 1px solid #e5ede7; }
+  .school-ui.student-app main .student-menu-hub > section > h2 { font-size: 16px; font-weight: 800; color: #253f32; }
+  .school-ui.student-app main .student-menu-hub .student-identity-link { border: 0; background: #eaf5ee; }
+
+  .school-ui.student-app main .student-study-tools { width: 100%; }
+  .school-ui.student-app main .student-study-tools > div { flex: 1; min-width: 0; }
+  .school-ui.student-app main .student-study-tools input { width: 100%; }
+  .school-ui.student-app main .student-course-card { border-color: #e0e9e3; border-radius: 20px; }
+  .school-ui.student-app main .student-course-card .student-course-cover { position: relative; min-height: 142px; padding: 22px 20px; background: var(--feature-surface); color: var(--feature-ink); border: 0; }
+  .school-ui.student-app main .student-course-cover > div:first-child { position: relative; z-index: 1; max-width: 70%; }
+  .school-ui.student-app main .student-course-cover > div:last-of-type { display: none; }
+  .school-ui.student-app main .student-course-cover :is(p, span) { color: var(--feature-ink); }
+  .school-ui.student-app main .student-course-cover h2 { font-size: 20px; line-height: 1.3; white-space: normal; overflow: visible; text-overflow: clip; }
+  .school-ui.student-app main .student-course-cover .student-subject-art { display: block; position: absolute; width: 126px; height: 98px; right: 4px; bottom: 4px; color: var(--feature-ink); }
+  .school-ui.student-app main .student-course-card .h-full[class*='bg-gradient-'] { background: var(--feature-ink); }
+  .school-ui.student-app main .student-course-card a.bg-indigo-600 { background: #f0f6f2; color: #116650; border-radius: 12px; }
+  .school-ui.student-app main .student-course-card a.bg-indigo-600:hover { background: #e1f3e8; }
+}

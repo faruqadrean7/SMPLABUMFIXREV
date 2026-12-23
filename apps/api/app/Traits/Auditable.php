@@ -2,7 +2,10 @@
 
 namespace App\Traits;
 
+use App\Jobs\RecordAuditLogJob;
 use App\Models\AuditLog;
+use App\Models\Student;
+use App\Support\StudentAudit;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Auth;
 
@@ -31,6 +34,10 @@ trait Auditable
      */
     protected static function auditSafe(Model $model, array $values): array
     {
+        if ($model instanceof Student) {
+            return StudentAudit::redact($values);
+        }
+
         $hidden = array_flip($model->getHidden());
         $redactKeys = ['password_hash', 'password', 'remember_token', 'token_hash', 'nik_enc', 'nik_hash', 'fcm_token'];
 
@@ -67,7 +74,7 @@ trait Auditable
             if (app()->environment('testing') && ! config('audit.async', false)) {
                 AuditLog::create($data);
             } else {
-                \App\Jobs\RecordAuditLogJob::dispatch($data);
+                RecordAuditLogJob::dispatch($data);
             }
         } catch (\Throwable $e) {
             // Jangan menghentikan transaksi bisnis jika audit log gagal sementara.

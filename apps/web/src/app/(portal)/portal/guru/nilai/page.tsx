@@ -662,52 +662,52 @@ export default function BukuNilaiPage() {
             </div>
           )}
 
-          {/* ─── KPI SUMMARY CARDS (SOLID HIGH-CONTRAST WITH BORDER-L-4) ─── */}
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-2.5 sm:gap-3 shrink-0">
+          {/* ─── KPI SUMMARY CARDS ─── */}
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-3 shrink-0">
             {/* Rata-rata Kelas */}
-            <div className="bg-white border border-slate-200/90 rounded-xl p-3 shadow-xs border-l-4 border-l-blue-900">
+            <div className="bg-white border border-slate-200 rounded-lg p-3.5">
               <div className="flex items-center justify-between mb-0.5">
-                <span className="text-[10px] font-bold text-slate-500 uppercase tracking-wider">Rata-Rata Kelas</span>
-                <Calculator className="w-3.5 h-3.5 text-blue-900" />
+                <span className="text-xs font-medium text-slate-500">Rata-Rata Kelas</span>
+                <Calculator className="w-3.5 h-3.5 text-slate-400" />
               </div>
-              <div className="text-xl sm:text-2xl font-black text-slate-900 mt-0.5">{classAverage}</div>
-              <p className="text-[10px] text-slate-600 mt-0.5 font-medium">Berdasarkan 5 komponen asesmen</p>
+              <div className="text-xl sm:text-2xl font-semibold text-slate-900 mt-0.5">{classAverage}</div>
+              <p className="text-xs text-slate-500 mt-0.5">Berdasarkan 5 komponen asesmen</p>
             </div>
 
             {/* Tuntas KKTP */}
-            <div className="bg-white border border-slate-200/90 rounded-xl p-3 shadow-xs border-l-4 border-l-emerald-700">
+            <div className="bg-white border border-slate-200 rounded-lg p-3.5">
               <div className="flex items-center justify-between mb-0.5">
-                <span className="text-[10px] font-bold text-emerald-800 uppercase tracking-wider">Tuntas KKTP (≥ {kktp})</span>
-                <CheckCircle2 className="w-3.5 h-3.5 text-emerald-800" />
+                <span className="text-xs font-medium text-slate-500">Tuntas KKTP (≥ {kktp})</span>
+                <CheckCircle2 className="w-3.5 h-3.5 text-slate-400" />
               </div>
-              <div className="text-xl sm:text-2xl font-black text-slate-900 mt-0.5">
-                {tuntasCount} <span className="text-xs font-semibold text-slate-500">/ {totalStudents} Siswa</span>
+              <div className="text-xl sm:text-2xl font-semibold text-slate-900 mt-0.5">
+                {tuntasCount} <span className="text-xs font-normal text-slate-500">/ {totalStudents} Siswa</span>
               </div>
-              <p className="text-[10px] text-emerald-800 mt-0.5 font-semibold">
+              <p className="text-xs text-emerald-700 mt-0.5 font-medium">
                 {totalStudents > 0 ? Math.round((tuntasCount / totalStudents) * 100) : 0}% Tingkat Ketuntasan
               </p>
             </div>
 
             {/* Perlu Remedial */}
-            <div className="bg-white border border-slate-200/90 rounded-xl p-3 shadow-xs border-l-4 border-l-rose-700">
+            <div className="bg-white border border-slate-200 rounded-lg p-3.5">
               <div className="flex items-center justify-between mb-0.5">
-                <span className="text-[10px] font-bold text-rose-700 uppercase tracking-wider">Perlu Remedial (&lt; {kktp})</span>
-                <AlertTriangle className="w-3.5 h-3.5 text-rose-700" />
+                <span className="text-xs font-medium text-slate-500">Perlu Remedial (&lt; {kktp})</span>
+                <AlertTriangle className="w-3.5 h-3.5 text-slate-400" />
               </div>
-              <div className="text-xl sm:text-2xl font-black text-slate-900 mt-0.5">
-                {remedialCount} <span className="text-xs font-semibold text-slate-500">Siswa</span>
+              <div className="text-xl sm:text-2xl font-semibold text-slate-900 mt-0.5">
+                {remedialCount} <span className="text-xs font-normal text-slate-500">Siswa</span>
               </div>
-              <p className="text-[10px] text-rose-700 mt-0.5 font-semibold">Perlu program tindak lanjut / tugas</p>
+              <p className="text-xs text-rose-700 mt-0.5 font-medium">Perlu program tindak lanjut / tugas</p>
             </div>
 
             {/* Ambang Batas KKTP */}
-            <div className="bg-white border border-slate-200/90 rounded-xl p-3 shadow-xs border-l-4 border-l-slate-800">
+            <div className="bg-white border border-slate-200 rounded-lg p-3.5">
               <div className="flex items-center justify-between mb-0.5">
-                <span className="text-[10px] font-bold text-slate-500 uppercase tracking-wider">Kriteria KKTP</span>
-                <Award className="w-3.5 h-3.5 text-amber-600" />
+                <span className="text-xs font-medium text-slate-500">Kriteria KKTP</span>
+                <Award className="w-3.5 h-3.5 text-slate-400" />
               </div>
-              <div className="text-xl sm:text-2xl font-black text-slate-900 mt-0.5">{Number(kktp).toFixed(1)}</div>
-              <p className="text-[10px] text-slate-600 mt-0.5 font-medium">KKTP Mapel {selectedSubjectName}</p>
+              <div className="text-xl sm:text-2xl font-semibold text-slate-900 mt-0.5">{Number(kktp).toFixed(1)}</div>
+              <p className="text-xs text-slate-500 mt-0.5">KKTP Mapel {selectedSubjectName}</p>
             </div>
           </div>
 
@@ -1330,34 +1330,34 @@ export default function BukuNilaiPage() {
 
                   {/* KPI Metrics */}
                   <div className="grid grid-cols-2 sm:grid-cols-4 gap-3.5">
-                    <div className="bg-white border border-slate-200/90 rounded-xl p-4 shadow-xs border-l-4 border-l-blue-900">
-                      <span className="text-[10px] font-bold text-slate-500 uppercase">Siswa Rombel</span>
-                      <span className="text-2xl font-black text-slate-900 block mt-1">{totalCount} Siswa</span>
-                      <span className="text-[10px] font-bold text-emerald-700 mt-0.5 block">
+                    <div className="bg-white border border-slate-200 rounded-lg p-4">
+                      <span className="text-xs font-medium text-slate-500">Siswa Rombel</span>
+                      <span className="text-2xl font-semibold text-slate-900 block mt-1">{totalCount} Siswa</span>
+                      <span className="text-xs font-medium text-emerald-700 mt-0.5 block">
                         {readyCount} Data Siap Generate
                       </span>
                     </div>
 
-                    <div className="bg-white border border-slate-200/90 rounded-xl p-4 shadow-xs border-l-4 border-l-emerald-800">
-                      <span className="text-[10px] font-bold text-slate-500 uppercase">Dokumen Dibuat</span>
-                      <span className="text-2xl font-black text-emerald-800 block mt-1">{generatedCount} Berkas</span>
-                      <span className="text-[10px] font-bold text-slate-600 mt-0.5 block">
+                    <div className="bg-white border border-slate-200 rounded-lg p-4">
+                      <span className="text-xs font-medium text-slate-500">Dokumen Dibuat</span>
+                      <span className="text-2xl font-semibold text-emerald-700 block mt-1">{generatedCount} Berkas</span>
+                      <span className="text-xs text-slate-500 mt-0.5 block">
                         Draf: {summary?.draft_count ?? 0} • Belum: {summary?.belum_dibuat_count ?? 0}
                       </span>
                     </div>
 
-                    <div className="bg-white border border-slate-200/90 rounded-xl p-4 shadow-xs border-l-4 border-l-teal-800">
-                      <span className="text-[10px] font-bold text-slate-500 uppercase">Menunggu ACC</span>
-                      <span className="text-2xl font-black text-teal-800 block mt-1">{submittedCount} Berkas</span>
-                      <span className="text-[10px] font-bold text-slate-600 mt-0.5 block">
+                    <div className="bg-white border border-slate-200 rounded-lg p-4">
+                      <span className="text-xs font-medium text-slate-500">Menunggu ACC</span>
+                      <span className="text-2xl font-semibold text-slate-900 block mt-1">{submittedCount} Berkas</span>
+                      <span className="text-xs text-slate-500 mt-0.5 block">
                         Antrean Kepala Sekolah
                       </span>
                     </div>
 
-                    <div className="bg-white border border-slate-200/90 rounded-xl p-4 shadow-xs border-l-4 border-l-purple-900">
-                      <span className="text-[10px] font-bold text-slate-500 uppercase">Disetujui / Terbit</span>
-                      <span className="text-2xl font-black text-purple-900 block mt-1">{approvedCount} Berkas</span>
-                      <span className="text-[10px] font-bold text-emerald-700 mt-0.5 block">
+                    <div className="bg-white border border-slate-200 rounded-lg p-4">
+                      <span className="text-xs font-medium text-slate-500">Disetujui / Terbit</span>
+                      <span className="text-2xl font-semibold text-slate-900 block mt-1">{approvedCount} Berkas</span>
+                      <span className="text-xs font-medium text-emerald-700 mt-0.5 block">
                         Terbit Resmi: {publishedCount}
                       </span>
                     </div>

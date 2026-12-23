@@ -18,7 +18,7 @@ scripts/       Skrip bantu pengembangan
 
 ## Mulai dari clone bersih
 
-Prasyarat: PHP 8.4 + Composer, Node 22, PostgreSQL 17 (atau sesuaikan `DB_*`).
+Prasyarat: PHP 8.4+ + Composer, Node 22, PostgreSQL 17 (atau sesuaikan `DB_*`).
 
 ```bash
 git clone git@github.com:faruqadrean7/SMPLABUMFIXREV.git
@@ -39,6 +39,21 @@ Lalu:
 cd apps/api && php artisan migrate
 cd apps/web && npm run dev
 ```
+
+### Menjalankan test backend
+
+Konfigurasi resmi test backend berada di `apps/api/phpunit.xml`: PostgreSQL
+`127.0.0.1:5432`, database `sistlabum_testing`, user `postgres`. Buat database
+tersebut terlebih dahulu jika belum ada, lalu jalankan:
+
+```bash
+make test
+```
+
+Target tersebut membersihkan konfigurasi Laravel dan menjalankan PHPUnit tanpa
+override koneksi lain. Pastikan schema test dapat dimigrasikan sebelum suite
+dijalankan; test yang memakai `RefreshDatabase` akan menyiapkan ulang schema
+sesuai kebutuhan.
 
 Skrip ini idempoten — file yang sudah ada tidak akan ditimpa, jadi aman dijalankan ulang.
 

@@ -1,5 +1,4 @@
 import * as React from 'react';
-import { Award, CalendarClock, Sparkles, Target } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
 export interface CbtStudentMotivationCardProps extends React.HTMLAttributes<HTMLDivElement> {
@@ -24,33 +23,30 @@ export function CbtStudentMotivationCard({ completedExams, averageScore, nextExa
   return (
     <section
       aria-labelledby="cbt-student-motivation-title"
-      className={cn('rounded-xl border border-indigo-100 bg-gradient-to-r from-indigo-50 via-white to-sky-50 p-4 shadow-xs', className)}
+      className={cn('rounded-lg border border-slate-200 bg-white', className)}
       {...props}
     >
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-        <div className="flex items-start gap-3">
-          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-indigo-600 text-white shadow-sm">
-            <Sparkles className="h-5 w-5" aria-hidden="true" />
+      <div className="flex flex-col divide-y divide-slate-200 sm:flex-row sm:items-center sm:justify-between sm:divide-y-0">
+        <div className="flex-1 min-w-0 px-5 py-3.5">
+          <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-0.5">
+            <h2 id="cbt-student-motivation-title" className="text-sm font-semibold text-slate-900">
+              Semangat, kamu bisa!
+            </h2>
+            <span className="text-xs font-medium text-slate-500">{motivation.badge}</span>
           </div>
-          <div>
-            <div className="flex flex-wrap items-center gap-2">
-              <h2 id="cbt-student-motivation-title" className="text-sm font-bold text-slate-900">Semangat, kamu bisa!</h2>
-              <span className="inline-flex items-center gap-1 rounded-full border border-indigo-200 bg-white px-2 py-0.5 text-[11px] font-semibold text-indigo-700">
-                <Award className="h-3 w-3" aria-hidden="true" /> {motivation.badge}
-              </span>
-            </div>
-            <p className="mt-1 text-xs text-slate-600">{motivation.message}</p>
-          </div>
+          <p className="mt-0.5 text-sm font-normal text-slate-600">{motivation.message}</p>
         </div>
 
-        <div className="grid grid-cols-2 gap-2 text-xs sm:min-w-[18rem]">
-          <div className="rounded-lg border border-white/80 bg-white/80 p-2.5">
-            <span className="flex items-center gap-1 text-[10px] font-semibold uppercase tracking-wide text-slate-500"><Target className="h-3 w-3" aria-hidden="true" /> Selesai</span>
-            <strong className="mt-1 block text-base text-slate-900">{completedExams} ujian</strong>
+        <div className="grid grid-cols-2 divide-x divide-slate-200 sm:w-80 sm:shrink-0 sm:border-l sm:border-slate-200">
+          <div className="px-4 py-3">
+            <span className="block text-xs font-normal text-slate-500">Selesai</span>
+            <strong className="mt-0.5 block text-sm font-semibold text-slate-900">{completedExams} ujian</strong>
           </div>
-          <div className="rounded-lg border border-white/80 bg-white/80 p-2.5">
-            <span className="flex items-center gap-1 text-[10px] font-semibold uppercase tracking-wide text-slate-500"><CalendarClock className="h-3 w-3" aria-hidden="true" /> Berikutnya</span>
-            <strong className="mt-1 block truncate text-xs text-slate-900" title={nextExamTitle ?? undefined}>{nextExamTitle || 'Belum ada jadwal'}</strong>
+          <div className="px-4 py-3 min-w-0">
+            <span className="block text-xs font-normal text-slate-500">Berikutnya</span>
+            <strong className="mt-0.5 block truncate text-sm font-semibold text-slate-900" title={nextExamTitle ?? undefined}>
+              {nextExamTitle || 'Belum ada jadwal'}
+            </strong>
           </div>
         </div>
       </div>

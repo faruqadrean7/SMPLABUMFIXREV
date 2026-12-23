@@ -9,6 +9,7 @@ use App\Models\GradeLevel;
 use App\Models\Guardian;
 use App\Models\Permission;
 use App\Models\Role;
+use App\Models\School;
 use App\Models\SchoolClass;
 use App\Models\Student;
 use App\Models\Teacher;
@@ -42,9 +43,12 @@ class CounselingRequestTest extends TestCase
 
     protected SchoolClass $classA;
 
+    private string $fixtureSchoolId;
+
     protected function setUp(): void
     {
         parent::setUp();
+        $this->fixtureSchoolId = School::create(['name' => 'Sekolah Uji BK', 'npsn' => '90000012'])->id;
 
         $roleAdmin = Role::firstOrCreate(['code' => 'super_admin'], ['name' => 'Super Admin', 'is_system' => true]);
         $roleCounselor = Role::firstOrCreate(['code' => 'counselor'], ['name' => 'Guru BK', 'is_system' => true]);
@@ -56,6 +60,7 @@ class CounselingRequestTest extends TestCase
         $roleAdmin->permissions()->syncWithoutDetaching([$permBk->id]);
 
         $this->adminUser = User::create([
+            'school_id' => $this->fixtureSchoolId,
             'username' => 'admin_counseling',
             'email' => 'admin_counseling@sekolah.sch.id',
             'password_hash' => Hash::make('password123'),
@@ -64,6 +69,7 @@ class CounselingRequestTest extends TestCase
         $this->adminUser->roles()->attach($roleAdmin->id);
 
         $this->counselorUser = User::create([
+            'school_id' => $this->fixtureSchoolId,
             'username' => 'guru_bk_req',
             'email' => 'counselor_req@sekolah.sch.id',
             'password_hash' => Hash::make('password123'),
@@ -72,6 +78,7 @@ class CounselingRequestTest extends TestCase
         $this->counselorUser->roles()->attach($roleCounselor->id);
 
         Teacher::create([
+            'school_id' => $this->fixtureSchoolId,
             'user_id' => $this->counselorUser->id,
             'nip' => '198305052008012005',
             'full_name' => 'Siti Nurhaliza, M.Pd (Konselor)',
@@ -79,6 +86,7 @@ class CounselingRequestTest extends TestCase
         ]);
 
         $this->studentUser1 = User::create([
+            'school_id' => $this->fixtureSchoolId,
             'username' => '20261011',
             'email' => 'siswa1@sekolah.sch.id',
             'password_hash' => Hash::make('password123'),
@@ -87,6 +95,7 @@ class CounselingRequestTest extends TestCase
         $this->studentUser1->roles()->attach($roleStudent->id);
 
         $this->student1 = Student::create([
+            'school_id' => $this->fixtureSchoolId,
             'user_id' => $this->studentUser1->id,
             'full_name' => 'Ahmad Fajar',
             'nis' => '20261011',
@@ -100,6 +109,7 @@ class CounselingRequestTest extends TestCase
         ]);
 
         $this->studentUser2 = User::create([
+            'school_id' => $this->fixtureSchoolId,
             'username' => '20261012',
             'email' => 'siswa2@sekolah.sch.id',
             'password_hash' => Hash::make('password123'),
@@ -108,6 +118,7 @@ class CounselingRequestTest extends TestCase
         $this->studentUser2->roles()->attach($roleStudent->id);
 
         $this->student2 = Student::create([
+            'school_id' => $this->fixtureSchoolId,
             'user_id' => $this->studentUser2->id,
             'full_name' => 'Budi Santoso',
             'nis' => '20261012',
@@ -121,6 +132,7 @@ class CounselingRequestTest extends TestCase
         ]);
 
         $this->guardianUser = User::create([
+            'school_id' => $this->fixtureSchoolId,
             'username' => 'wali_fajar',
             'email' => 'ortu_fajar@gmail.com',
             'password_hash' => Hash::make('password123'),
@@ -129,6 +141,7 @@ class CounselingRequestTest extends TestCase
         $this->guardianUser->roles()->attach($roleGuardian->id);
 
         $this->guardian = Guardian::create([
+            'school_id' => $this->fixtureSchoolId,
             'user_id' => $this->guardianUser->id,
             'full_name' => 'Pak Suryo (Ayah Ahmad Fajar)',
             'phone' => '081234567890',
@@ -140,6 +153,7 @@ class CounselingRequestTest extends TestCase
         ]);
 
         $ay = AcademicYear::create([
+            'school_id' => $this->fixtureSchoolId,
             'name' => '2026/2027',
             'start_date' => '2026-07-01',
             'end_date' => '2027-06-30',
@@ -147,11 +161,13 @@ class CounselingRequestTest extends TestCase
         ]);
 
         $gradeLevel = GradeLevel::create([
+            'school_id' => $this->fixtureSchoolId,
             'name' => 'Kelas 10',
             'level' => 10,
         ]);
 
         $this->classA = SchoolClass::create([
+            'school_id' => $this->fixtureSchoolId,
             'academic_year_id' => $ay->id,
             'grade_level_id' => $gradeLevel->id,
             'name' => 'X-MIPA-1',

@@ -1,5 +1,6 @@
 'use client';
 
+import '@/app/school-ui.css';
 import React, { Suspense, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { useAuth } from '@/providers/auth-provider';
@@ -22,7 +23,7 @@ function MasukContent() {
   }, [isLoading, isAuthenticated, user, router]);
 
   return (
-    <div className="min-h-screen bg-slate-50 flex flex-col justify-center py-12 sm:px-6 lg:px-8">
+    <div className="school-ui campus-login min-h-screen bg-slate-50 flex flex-col justify-center py-12 sm:px-6 lg:px-8">
       <div className="sm:mx-auto sm:w-full sm:max-w-md text-center">
         <div className="mb-4 flex justify-center">
           <SchoolLogo size={72} className="shadow-md" priority />
@@ -73,7 +74,7 @@ function MasukContent() {
 
 export default function MasukPage() {
   return (
-    <Suspense fallback={<div className="min-h-screen bg-slate-50 flex items-center justify-center">Memuat...</div>}>
+    <Suspense fallback={<div className="school-ui campus-login min-h-screen bg-slate-50 flex items-center justify-center">Memuat...</div>}>
       <MasukContent />
     </Suspense>
   );

@@ -319,7 +319,7 @@ export const ECOSYSTEM_MODULES: Record<string, EcosystemModuleMeta> = {
       'biaya-pendaftaran': {
         slug: 'biaya-pendaftaran',
         title: 'Biaya Pendaftaran & Daftar Ulang',
-        description: 'Rekapitulasi penerimaan biaya formulir PPDB dan daftar ulang siswa baru.',
+        description: 'Rekapitulasi penerimaan biaya formulir SPMB dan daftar ulang siswa baru.',
         columns: ['Gelombang', 'Jenis Biaya', 'Tarif', 'Jumlah Bayar', 'Total'],
       },
       'kas-masuk': {

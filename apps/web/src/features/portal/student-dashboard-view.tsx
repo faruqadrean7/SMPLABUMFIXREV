@@ -29,6 +29,8 @@ import { TahfidzWidget } from './student-programs/tahfidz-widget';
 import { IcpWidget } from './student-programs/icp-widget';
 import { InklusiWidget } from './student-programs/inklusi-widget';
 import { RegulerWidget } from './student-programs/reguler-widget';
+import { useStudentMobileViewport } from './use-student-mobile-viewport';
+import { StudentMobileDashboard } from './student-mobile-dashboard';
 import { SafetyCounselingCard } from './safety-counseling-card';
 
 function formatDate(value?: string): string {
@@ -55,6 +57,7 @@ function getTaskStatusMeta(status: string): { label: string; pillClass: string }
 }
 
 export function StudentDashboardView() {
+  const isMobile = useStudentMobileViewport();
   const { user } = useAuth();
   const dash = useStudentDashboard();
   const tasksQuery = useStudentTasks();
@@ -147,8 +150,11 @@ export function StudentDashboardView() {
     })
     .join(' ');
 
+  if (isMobile) return <StudentMobileDashboard name={name} data={data} tasks={tasks} announcements={announcements}
+    tasksLoading={tasksQuery.isLoading} tasksError={tasksQuery.isError} onRetryTasks={() => { void tasksQuery.refetch(); }} />;
+
   return (
-    <div className="flex flex-col gap-4 text-slate-900 portal-fade-up">
+      <div className="flex flex-col gap-4 text-slate-900 portal-fade-up">
       {/* Hero Banner dengan Maskot Labi & Progres Mingguan */}
       <section className="siswa-hero relative flex flex-col lg:flex-row lg:items-center justify-between gap-4 overflow-hidden rounded-[1.25rem] p-5 sm:p-6 text-white shadow-lg shadow-indigo-900/15">
         <div
@@ -528,17 +534,19 @@ export function StudentDashboardView() {
             {upcomingExams.length === 0 ? (
               <EmptyState title="Belum ada ujian" description="Belum ada ujian yang dijadwalkan." />
             ) : (
-              <div className="space-y-2">
+              <div className="divide-y divide-slate-200">
                 {upcomingExams.map((e) => (
                   <div
                     key={e.id}
-                    className="p-2.5 rounded-xl border border-slate-200 bg-white border-l-4 border-l-amber-500 hover:bg-amber-50/30 transition-colors"
+                    className="py-2.5 first:pt-0 last:pb-0 flex flex-col gap-0.5 sm:flex-row sm:items-baseline sm:justify-between sm:gap-3"
                   >
-                    <h4 className="text-xs font-bold truncate">{e.title}</h4>
-                    <p className="text-[11px] text-slate-500 mt-0.5">
-                      {e.subjectName} &middot; {e.durationMinutes} menit &middot; {e.totalQuestions} soal
-                    </p>
-                    <p className="text-[11px] text-slate-500 font-mono mt-0.5">{formatDate(e.startTime)}</p>
+                    <div className="min-w-0">
+                      <h4 className="text-xs font-semibold text-slate-900 truncate">{e.title}</h4>
+                      <p className="text-xs text-slate-500 mt-0.5">
+                        {e.subjectName} &middot; {e.durationMinutes} menit &middot; {e.totalQuestions} soal
+                      </p>
+                    </div>
+                    <p className="text-xs text-slate-500 font-mono shrink-0">{formatDate(e.startTime)}</p>
                   </div>
                 ))}
               </div>
@@ -567,17 +575,17 @@ export function StudentDashboardView() {
                 description="Belum ada pengumuman terbaru dari sekolah."
               />
             ) : (
-              <div className="space-y-2">
+              <div className="divide-y divide-slate-200">
                 {announcements.slice(0, 3).map((ann) => (
                   <Link
                     key={ann.id}
                     href="/portal/siswa/pengumuman"
-                    className="block p-2.5 rounded-xl border border-slate-200 bg-white border-l-4 border-l-indigo-600 hover:bg-sky-50/40 transition-colors"
+                    className="block py-2.5 first:pt-0 last:pb-0 hover:bg-slate-50/70 transition-colors rounded-md px-1 -mx-1"
                   >
-                    <span className="text-[11px] font-semibold text-slate-500 font-mono">
+                    <span className="text-xs text-slate-500 font-mono">
                       {formatDate(ann.publish_at || ann.published_at || ann.created_at)}
                     </span>
-                    <h4 className="text-xs font-bold mt-0.5 leading-snug text-slate-900">{ann.title}</h4>
+                    <h4 className="text-xs font-semibold mt-0.5 leading-snug text-slate-900">{ann.title}</h4>
                     <p className="text-xs text-slate-600 mt-0.5 line-clamp-2">{ann.content || ann.body}</p>
                   </Link>
                 ))}

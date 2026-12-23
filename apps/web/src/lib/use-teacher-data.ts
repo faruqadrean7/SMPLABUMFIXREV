@@ -48,15 +48,7 @@ export function useTeacherDashboard() {
       if (res.data?.data) {
         return res.data.data;
       }
-      return {
-        teacherName: 'Guru Pengampu',
-        nip: '',
-        photoFileId: null,
-        photoUrl: null,
-        assignedClassesCount: 0,
-        todaySchedulesCount: 0,
-        pendingJournalsCount: 0,
-      };
+      throw new Error('Respons dashboard guru tidak valid.');
     },
     staleTime: 60 * 1000,
   });
@@ -80,33 +72,11 @@ export function useTeacherSubjects() {
   return useQuery<TeacherSubjectItem[]>({
     queryKey: ['teacher-subjects'],
     queryFn: async () => {
-      try {
-        const res = await apiClient.get<ApiResponse<TeacherSubjectItem[]>>('/me/teacher/subjects');
-        if (res.data?.data && Array.isArray(res.data.data) && res.data.data.length > 0) {
-          return res.data.data;
-        }
-      } catch {
-        // Fallback: derive from schedules if endpoint is not present on backend
+      const res = await apiClient.get<ApiResponse<TeacherSubjectItem[]>>('/me/teacher/subjects');
+      if (!Array.isArray(res.data?.data)) {
+        throw new Error('Respons mata pelajaran guru tidak valid.');
       }
-
-      try {
-        const schedRes = await apiClient.get<ApiResponse<TeacherScheduleItem[]>>('/me/teacher/schedules');
-        if (schedRes.data?.data && Array.isArray(schedRes.data.data)) {
-          const map = new Map<string, TeacherSubjectItem>();
-          schedRes.data.data.forEach((s) => {
-            if (s.subjectId && !map.has(s.subjectId)) {
-              map.set(s.subjectId, {
-                id: s.subjectId,
-                name: s.subjectName || 'Mata Pelajaran',
-                code: s.subjectName || 'MAPEL',
-              });
-            }
-          });
-          return Array.from(map.values());
-        }
-      } catch {}
-
-      return [];
+      return res.data.data;
     },
     staleTime: 5 * 60 * 1000,
   });

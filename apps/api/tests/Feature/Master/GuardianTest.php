@@ -5,6 +5,7 @@ namespace Tests\Feature\Master;
 use App\Models\Guardian;
 use App\Models\Permission;
 use App\Models\Role;
+use App\Models\School;
 use App\Models\Student;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -45,6 +46,7 @@ class GuardianTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
+        $school = School::create(['name' => 'Sekolah Fiktif', 'npsn' => '90009999']);
 
         // Permissions
         $this->permReadStudent = Permission::create([
@@ -81,6 +83,7 @@ class GuardianTest extends TestCase
 
         // Users
         $this->adminUser = User::create([
+            'school_id' => $school->id,
             'username' => 'admin_wali',
             'email' => 'admin.wali@labschool.sch.id',
             'password_hash' => Hash::make('AdminSecret123!'),
@@ -89,6 +92,7 @@ class GuardianTest extends TestCase
         $this->adminUser->roles()->attach($this->adminRole->id);
 
         $this->regularUser = User::create([
+            'school_id' => $school->id,
             'username' => 'guest_wali',
             'email' => 'guest.wali@labschool.sch.id',
             'password_hash' => Hash::make('GuestSecret123!'),
@@ -98,6 +102,7 @@ class GuardianTest extends TestCase
 
         // Guardian 1 (Ayah)
         $this->guardianUser1 = User::create([
+            'school_id' => $school->id,
             'username' => 'wali1',
             'email' => 'wali1@gmail.com',
             'password_hash' => Hash::make('Secret123!'),
@@ -106,6 +111,7 @@ class GuardianTest extends TestCase
         $this->guardianUser1->roles()->attach($this->guardianRole->id);
 
         $this->guardian1 = Guardian::create([
+            'school_id' => $school->id,
             'user_id' => $this->guardianUser1->id,
             'full_name' => 'Dr. Bambang Kusumo, Sp.A.',
             'phone' => '081234567890',
@@ -115,6 +121,7 @@ class GuardianTest extends TestCase
 
         // Guardian 2 (Ibu)
         $this->guardianUser2 = User::create([
+            'school_id' => $school->id,
             'username' => 'wali2',
             'email' => 'wali2@gmail.com',
             'password_hash' => Hash::make('Secret123!'),
@@ -123,6 +130,7 @@ class GuardianTest extends TestCase
         $this->guardianUser2->roles()->attach($this->guardianRole->id);
 
         $this->guardian2 = Guardian::create([
+            'school_id' => $school->id,
             'user_id' => $this->guardianUser2->id,
             'full_name' => 'Dra. Endang Rahayu, M.M.',
             'phone' => '081234567891',
@@ -132,6 +140,7 @@ class GuardianTest extends TestCase
 
         // Students
         $this->student1 = Student::create([
+            'school_id' => $school->id,
             'nis' => '20001',
             'nisn' => '0022334411',
             'nik_enc' => '3578010101080001',
@@ -144,6 +153,7 @@ class GuardianTest extends TestCase
         ]);
 
         $this->student2 = Student::create([
+            'school_id' => $school->id,
             'nis' => '20002',
             'nisn' => '0022334422',
             'nik_enc' => '3578010101080002',

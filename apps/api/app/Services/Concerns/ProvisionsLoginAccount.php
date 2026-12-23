@@ -2,6 +2,7 @@
 
 namespace App\Services\Concerns;
 
+use App\Models\RefreshToken;
 use App\Models\Role;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Model;
@@ -26,12 +27,13 @@ trait ProvisionsLoginAccount
         ?string $phone,
         string $usernameFallback,
     ): User {
-        $password = ! empty($data['password']) ? $data['password'] : 'Password123!';
+        $password = $data['password'];
         $role = Role::ensureSystemRole($roleCode, $roleName);
 
         if ($person->user) {
             $user = $person->user;
             $user->password_hash = Hash::make($password);
+            $user->must_change_password = true;
 
             if (! empty($data['username'])) {
                 $user->username = strtolower(trim($data['username']));
@@ -41,6 +43,8 @@ trait ProvisionsLoginAccount
             }
 
             $user->save();
+            $user->tokens()->delete();
+            RefreshToken::where('user_id', $user->id)->whereNull('revoked_at')->update(['revoked_at' => now()]);
             $user->roles()->syncWithoutDetaching([$role->id]);
             $user->flushPermissionCache();
 

@@ -5,6 +5,7 @@ namespace Tests\Feature\Master;
 use App\Models\Guardian;
 use App\Models\Permission;
 use App\Models\Role;
+use App\Models\School;
 use App\Models\Student;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -30,9 +31,12 @@ class GuardianListAuthorizationTest extends TestCase
 
     protected Guardian $guardian2;
 
+    private string $schoolId;
+
     protected function setUp(): void
     {
         parent::setUp();
+        $this->schoolId = School::create(['name' => 'Sekolah Fiktif', 'npsn' => '90009999'])->id;
 
         $permRead = Permission::firstOrCreate(['code' => 'master.student.read'], ['description' => 'Read student']);
         $roleAdmin = Role::firstOrCreate(['code' => 'admin_tu'], ['name' => 'Admin TU', 'is_system' => true]);
@@ -49,6 +53,7 @@ class GuardianListAuthorizationTest extends TestCase
         $this->guardianUser2 = $this->createUserWithRole('wali2_grd_auth', $roleGuardian);
 
         $student = Student::create([
+            'school_id' => $this->schoolId,
             'user_id' => $this->studentUser->id,
             'nis' => '20268811',
             'nisn' => '0088112233',
@@ -62,6 +67,7 @@ class GuardianListAuthorizationTest extends TestCase
         ]);
 
         $this->guardian1 = Guardian::create([
+            'school_id' => $this->schoolId,
             'user_id' => $this->guardianUser1->id,
             'full_name' => 'Wali Pertama',
             'phone' => '081234568801',
@@ -69,6 +75,7 @@ class GuardianListAuthorizationTest extends TestCase
         $this->guardian1->students()->attach($student->id, ['relationship' => 'ayah', 'is_primary' => true]);
 
         $this->guardian2 = Guardian::create([
+            'school_id' => $this->schoolId,
             'user_id' => $this->guardianUser2->id,
             'full_name' => 'Wali Kedua',
             'phone' => '081234568802',
@@ -78,6 +85,7 @@ class GuardianListAuthorizationTest extends TestCase
     private function createUserWithRole(string $username, Role $role): User
     {
         $user = User::create([
+            'school_id' => $this->schoolId,
             'username' => $username,
             'email' => "{$username}@sekolah.sch.id",
             'password_hash' => Hash::make('Password123!'),

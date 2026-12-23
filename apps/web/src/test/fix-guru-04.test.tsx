@@ -34,7 +34,7 @@ vi.mock('@/lib/use-teacher-data', () => ({
 }));
 
 // Mock lmsApi
-vi.mock('@/lib/api-client', () => ({
+vi.mock('@/lib/lms-api', () => ({
   lmsApi: {
     getAssignments: vi.fn(),
     getGradeComponents: vi.fn(),

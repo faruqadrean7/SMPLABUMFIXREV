@@ -1,0 +1,138 @@
+/* SIS-DASH-01: mobile presentation shared by every student portal route.
+   Brand source: DESIGN_HANDOFF_MOBILE_SISTLABUM.md and the approved mockup.
+   Kept outside school-ui.css so other portals retain their own presentation. */
+.student-app {
+  --student-primary: #137a63;
+  --student-ink: #0f172a;
+  --student-muted: #475569;
+  --student-line: #e2e8f0;
+}
+.student-app .student-skip-link {
+  position: fixed; top: -100px; left: 16px; z-index: 100;
+  padding: 12px 20px; background: white; color: #116650; border: 2px solid #137a63;
+}
+.student-app .student-skip-link:focus { top: 8px; }
+.student-app :is(a, button, input, textarea, select):focus-visible {
+  outline: 3px solid #137a63; outline-offset: 3px;
+}
+.student-menu-search {
+  display: flex; align-items: center; gap: 12px; padding: 0 16px;
+  min-height: 52px; background: white; border: 1px solid var(--student-line); border-radius: 12px;
+}
+.student-menu-search input { width: 100%; min-width: 0; padding: 12px 0; background: transparent; font-size: 14px; }
+.student-menu-group { overflow: hidden; border: 1px solid var(--student-line); border-radius: 16px; background: white; }
+.student-menu-row { display: flex; align-items: center; gap: 12px; min-height: 72px; padding: 12px 16px; font-size: 14px; }
+.student-menu-row + .student-menu-row { border-top: 1px solid #f1f5f9; }
+.student-menu-row:hover { background: #f8fafc; }
+.student-menu-icon { display: flex; align-items: center; justify-content: center; width: 40px; height: 40px; flex-shrink: 0; background: #edf8f2; color: #116650; border-radius: 12px; }
+.student-menu-icon svg { width: 20px; height: 20px; }
+.student-identity-link { display: flex; align-items: center; gap: 12px; min-height: 64px; padding: 14px 16px; border: 1px solid var(--student-line); border-radius: 12px; background: white; font-size: 14px; }
+.student-identity-link:hover { border-color: #8dc9af; }
+.student-browser-note { display: flex; align-items: flex-start; gap: 12px; padding: 14px 16px; border: 1px solid #cde8db; border-radius: 12px; color: #116650; background: #edf8f2; font-size: 12px; line-height: 1.65; }
+.student-browser-note strong { font-size: 13px; }
+.student-menu-page { max-width: 880px; margin-inline: auto; }
+
+@media screen and (max-width: 1023px) {
+  .school-ui.portal-siswa.student-app { background: #f8fafc; font-family: 'Campus Jakarta', system-ui, sans-serif; }
+  .student-app > aside { display: none; }
+  .student-app > div > header {
+    height: 68px; padding: 0 16px; background: #fff; backdrop-filter: none;
+    border-bottom: 1px solid var(--student-line);
+  }
+  .student-app > div > header :is(button, a) { min-width: 44px; min-height: 44px; justify-content: center; }
+  .student-app > div > header > div:first-child > button { display: none; }
+  .student-app > div > header > div:first-child > div { display: flex; }
+  .student-app > div > header > div:first-child > form { display: none; }
+  .student-app > div > main {
+    padding: 24px 16px calc(104px + env(safe-area-inset-bottom));
+    width: 100%; max-width: 768px; margin-inline: auto;
+  }
+  .school-ui.student-app main > :is(div, section) { min-width: 0; }
+  .school-ui.student-app main :is(h1, h2, h3) { overflow-wrap: anywhere; letter-spacing: -.025em; }
+  .school-ui.student-app main h1 { font-size: 24px; font-weight: 800; line-height: 1.3; }
+  .school-ui.student-app main :is(p, label).text-xs { font-size: 13px; line-height: 1.65; }
+  .school-ui.student-app main :is(.text-slate-400, .text-slate-500) { color: var(--student-muted); }
+  .school-ui.student-app main .portal-card { border: 1px solid var(--student-line); border-radius: 16px; box-shadow: none; background: white; }
+  .school-ui.student-app main .portal-card-hover:hover { transform: none; box-shadow: none; border-color: #8dc9af; }
+  .school-ui.student-app main .siswa-hero {
+    background: transparent; color: var(--student-ink); padding: 0; border: 0;
+    box-shadow: none; border-radius: 0; overflow: visible; margin-bottom: 24px;
+  }
+  .school-ui.student-app main .siswa-hero > :is(.absolute, .pointer-events-none) { display: none; }
+  .school-ui.student-app main .siswa-hero > div:has(> svg) { background: #edf8f2; border: 0; border-radius: 12px; }
+  .school-ui.student-app main .siswa-hero :is(svg, h1) { color: #0f172a; }
+  .school-ui.student-app main .siswa-hero p { color: var(--student-muted); font-size: 14px; }
+  .school-ui.student-app main .siswa-hero > div:last-child > div:first-child { background: transparent; }
+  .school-ui.student-app main .siswa-hero h1 { white-space: normal; }
+  .school-ui.student-app main .siswa-hero .hidden { display: none; }
+  .school-ui.student-app main :is(button, a).uppercase { text-transform: none; letter-spacing: normal; }
+  .school-ui.student-app main a.rounded-full { border-radius: 12px; }
+  .school-ui.student-app main .h-full[class*='bg-gradient-'] { background-color: #0f766e; }
+  .school-ui.student-app main button { min-height: 44px; border-radius: 12px; }
+  .school-ui.student-app main :is(input:not([type='checkbox']):not([type='radio']):not(.sr-only), select, textarea) {
+    min-height: 48px; min-width: 0; max-width: 100%; font-size: 16px; border-radius: 12px;
+  }
+  .school-ui.student-app main input[type='date'] { width: 100%; }
+  .school-ui.student-app main input[type='file']:not(.sr-only) { width: 100%; padding: 8px; font-size: 13px; }
+  .school-ui.student-app main :is(input[type='checkbox'], input[type='radio']) { width: 20px; height: 20px; }
+  .school-ui.student-app main textarea { min-height: 120px; }
+  .school-ui.student-app main :is(button, a).bg-indigo-600 { background: #137a63; color: white; }
+  .school-ui.student-app main :is(button, a).bg-indigo-600:hover { background: #116650; }
+  .school-ui.student-app main [class*='bg-gradient-'] { background-image: none; }
+  .school-ui.student-app main [class*='bg-gradient-'].text-white { background-color: #137a63; }
+  .school-ui.student-app main .font-mono { font-family: inherit; font-variant-numeric: tabular-nums; }
+  .school-ui.student-app main .overflow-x-auto { max-width: 100%; overscroll-behavior-inline: contain; }
+  .school-ui.student-app main table { font-size: 13px; }
+  .school-ui.student-app main :is(td, th) { padding: 12px 8px; }
+  .school-ui.student-app main .min-w-\[220px\] { min-width: 0; }
+  .school-ui.student-app main .siswa-lift { transform: none; }
+  .student-app > nav {
+    background: white; backdrop-filter: none; box-shadow: 0 -2px 12px rgb(15 23 42 / 3%);
+    border-color: var(--student-line);
+  }
+  .student-app > nav > div { min-height: 76px; padding: 8px; gap: 4px; }
+  .student-app > nav :is(a, button) { min-height: 56px; gap: 5px; transform: none; color: #475569; border-radius: 12px; }
+  .student-app > nav svg { width: 22px; height: 22px; }
+  .student-app > nav [aria-current='page'] { color: #116650; background: #edf8f2; box-shadow: none; }
+  .student-app .portal-fade-up, .student-app .labi-anim, .student-app .labi-eyes { animation: none; }
+  .school-ui.student-app main .student-task-header { padding: 0; border: 0; background: transparent; }
+  .school-ui.student-app main .student-task-statuses { flex-wrap: nowrap; width: 100%; overflow-x: auto; padding-bottom: 4px; }
+  .school-ui.student-app main .student-task-statuses button { flex-shrink: 0; }
+  .school-ui.student-app main [data-mobile-detail='true'] :is(.student-task-filters, .student-task-tabs) { display: none; }
+  .school-ui.student-app main .student-course-card .student-course-cover { background: #f0fdfa; color: #115e59; border-bottom: 1px solid #ccfbf1; }
+  .school-ui.student-app main .student-course-cover :is(p, span) { color: #115e59; }
+  .school-ui.student-app main .student-course-cover > div:last-child { background: #ccfbf1; }
+  .school-ui.student-app main .student-task-detail:focus { outline: none; }
+  .school-ui.student-app main .student-task-detail:focus-visible { outline: 3px solid #137a63; outline-offset: 3px; }
+}
+
+.student-mobile-dashboard { display: flex; flex-direction: column; gap: 20px; }
+.student-mobile-greeting h1 { margin-top: 4px; font-size: 28px; }
+.student-class-label { display: inline-flex; margin-top: 10px; padding: 4px 10px; background: #edf8f2; color: #116650; border-radius: 8px; font-size: 12px; font-weight: 600; }
+.student-task-focus { position: relative; overflow: hidden; padding: 22px; background: #137a63; border-radius: 16px; color: white; }
+.student-task-focus > p { position: relative; font-size: 13px; }
+.student-task-focus h2 { position: relative; max-width: 85%; margin-top: 10px; font-size: 23px; font-weight: 750; line-height: 1.3; }
+.student-task-focus .student-task-caption { margin-top: 8px; max-width: 85%; color: #fff; font-size: 12px; }
+.student-task-focus :is(a, button) { position: relative; display: inline-flex; align-items: center; gap: 12px; min-height: 44px; margin-top: 18px; padding: 10px 16px; background: white; color: #116650; border-radius: 10px; font-size: 13px; font-weight: 700; }
+.student-task-art { position: absolute; right: -14px; top: 22px; width: 112px; height: 112px; opacity: .16; transform: rotate(12deg); }
+.student-section-title { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; margin-bottom: 12px; }
+.student-section-title h2 { font-size: 17px; font-weight: 750; }
+.student-section-title a { font-size: 12px; font-weight: 650; color: #116650; padding-block: 8px; }
+.student-schedule-list, .student-news-list { border: 1px solid var(--student-line); border-radius: 16px; background: white; overflow: hidden; }
+.student-schedule-row { display: flex; align-items: center; gap: 14px; padding: 16px; }
+.student-schedule-row + .student-schedule-row, .student-news-row + .student-news-row { border-top: 1px solid #f1f5f9; }
+.student-schedule-time { border-right: 1px solid var(--student-line); padding-right: 14px; font-size: 14px; font-weight: 750; font-variant-numeric: tabular-nums; }
+.student-schedule-time span { display: block; margin-top: 4px; font-size: 11px; font-weight: 400; color: #475569; }
+.student-schedule-subject { min-width: 0; flex: 1; }
+.student-schedule-subject strong { display: block; font-size: 13px; }
+.student-schedule-subject > span { display: block; margin-top: 4px; font-size: 11px; color: #475569; }
+.student-material-link { display: flex; align-items: center; gap: 12px; padding: 16px; background: #f0fdfa; border: 1px solid #99f6e4; color: #115e59; border-radius: 12px; font-size: 14px; }
+.student-news-row { display: flex; align-items: center; gap: 12px; padding: 16px; font-size: 13px; }
+@media (min-width: 768px) {
+  .student-menu-page > section .student-menu-group { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .student-menu-row { border-bottom: 1px solid #f1f5f9; }
+}
+@media (min-width: 1024px) { .student-mobile-dashboard { display: none; } }
+@media (prefers-reduced-motion: reduce) {
+  .student-app *, .student-app *::before, .student-app *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
+}

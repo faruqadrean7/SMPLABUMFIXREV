@@ -325,7 +325,7 @@ export default function GuruMateriPage() {
             return (
               <div 
                 key={mat.id} 
-                className={`bg-white border border-slate-200/90 rounded-xl p-5 flex flex-col justify-between group hover:border-teal-800 transition-all shadow-xs border-l-4 ${borderAccent}`}
+                className="bg-white border border-slate-200 rounded-lg p-5 flex flex-col justify-between group hover:border-slate-300 transition-colors"
               >
                 <div>
                   {/* Top Category & Version Badge */}

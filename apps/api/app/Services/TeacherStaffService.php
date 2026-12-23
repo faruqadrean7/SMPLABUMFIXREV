@@ -5,11 +5,13 @@ namespace App\Services;
 use App\Models\AuditLog;
 use App\Models\File;
 use App\Models\Notification;
+use App\Models\RefreshToken;
 use App\Models\Role;
 use App\Models\Staff;
 use App\Models\Teacher;
 use App\Models\TeacherSalarySlip;
 use App\Models\User;
+use App\Services\Concerns\ChecksMasterSchool;
 use App\Services\Concerns\ProvisionsLoginAccount;
 use App\Support\PaginationHelper;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
@@ -25,7 +27,7 @@ use Symfony\Component\HttpKernel\Exception\HttpException;
 
 class TeacherStaffService
 {
-    use ProvisionsLoginAccount;
+    use ChecksMasterSchool, ProvisionsLoginAccount;
 
     /**
      * BE-MST-03: List teachers with pagination, search, and relations.
@@ -44,6 +46,9 @@ class TeacherStaffService
             'user',
         ]);
 
+        if ($school = $this->schoolScope($request->user())) {
+            $query->where('teachers.school_id', $school);
+        }
         if ($status) {
             $query->where('status', $status);
         }
@@ -65,7 +70,7 @@ class TeacherStaffService
      */
     public function getTeacher(string $id): Teacher
     {
-        return Teacher::with([
+        $teacher = Teacher::with([
             'teachingAssignments.subject',
             'teachingAssignments.class',
             'teachingAssignments.semester',
@@ -74,6 +79,9 @@ class TeacherStaffService
             'user',
             'salarySlips.file',
         ])->findOrFail($id);
+        $this->checkSchoolAccess(auth()->user(), $teacher->school_id);
+
+        return $teacher;
     }
 
     /**
@@ -82,11 +90,14 @@ class TeacherStaffService
     public function createTeacher(array $data, Request $request): Teacher
     {
         return DB::transaction(function () use ($data, $request) {
-            $schoolId = $data['school_id'] ?? $request->user()?->school_id;
+            $schoolId = $this->schoolScope($request->user()) ?? $request->user()->school_id;
             $userId = $data['user_id'] ?? null;
+            if ($userId) {
+                $this->checkPortalAccount(User::findOrFail($userId), $schoolId, 'teacher');
+            }
 
             // Buat akun login jika diminta atau jika username/password disertakan
-            if (empty($userId) && (! empty($data['create_user_account']) || ! empty($data['username']))) {
+            if (empty($userId) && ($data['create_user_account'] ?? ! empty($data['username']))) {
                 $rawUsername = ! empty($data['username']) ? $data['username'] : Str::slug($data['full_name'], '');
                 $username = strtolower(trim((string) $rawUsername));
                 if (empty($username)) {
@@ -100,14 +111,14 @@ class TeacherStaffService
                     $counter++;
                 }
 
-                $password = ! empty($data['password']) ? $data['password'] : 'Guru123!@#';
+                $password = $data['password'];
                 $user = User::create([
                     'school_id' => $schoolId,
                     'username' => $username,
                     'email' => ! empty($data['email']) ? strtolower(trim($data['email'])) : null,
                     'password_hash' => Hash::make($password),
                     'status' => 'active',
-                    'must_change_password' => false,
+                    'must_change_password' => true,
                 ]);
 
                 $role = Role::ensureSystemRole('teacher', 'Guru Mata Pelajaran');
@@ -150,7 +161,11 @@ class TeacherStaffService
     public function createOrResetAccount(string $id, array $data, Request $request): Teacher
     {
         return DB::transaction(function () use ($id, $data, $request) {
-            $teacher = Teacher::with('user')->findOrFail($id);
+            $teacher = Teacher::with('user')->lockForUpdate()->findOrFail($id);
+            $this->checkSchoolAccess($request->user(), $teacher->school_id);
+            if ($teacher->user) {
+                $this->checkPortalAccount($teacher->user, $teacher->school_id, 'teacher');
+            }
             $schoolId = $teacher->school_id ?? $request->user()?->school_id;
 
             $user = $this->upsertLoginAccount(
@@ -180,11 +195,15 @@ class TeacherStaffService
     public function updateTeacher(string $id, array $data, Request $request): Teacher
     {
         return DB::transaction(function () use ($id, $data, $request) {
-            $teacher = Teacher::findOrFail($id);
+            $teacher = Teacher::lockForUpdate()->findOrFail($id);
+            $this->checkSchoolAccess($request->user(), $teacher->school_id);
+            if (! empty($data['user_id']) && $data['user_id'] !== $teacher->user_id) {
+                $this->checkPortalAccount(User::findOrFail($data['user_id']), $teacher->school_id, 'teacher');
+            }
             $oldValue = $teacher->toArray();
 
             // Buat akun baru jika belum ada dan diminta
-            if (empty($teacher->user_id) && (! empty($data['create_user_account']) || ! empty($data['username']))) {
+            if (empty($teacher->user_id) && ($data['create_user_account'] ?? ! empty($data['username']))) {
                 $schoolId = $teacher->school_id ?? $request->user()?->school_id;
                 $rawUsername = ! empty($data['username']) ? $data['username'] : Str::slug($teacher->full_name, '');
                 $username = strtolower(trim((string) $rawUsername));
@@ -199,24 +218,28 @@ class TeacherStaffService
                     $counter++;
                 }
 
-                $password = ! empty($data['password']) ? $data['password'] : 'Guru123!@#';
+                $password = $data['password'];
                 $user = User::create([
                     'school_id' => $schoolId,
                     'username' => $username,
                     'email' => ! empty($data['email']) ? strtolower(trim($data['email'])) : null,
                     'password_hash' => Hash::make($password),
                     'status' => 'active',
-                    'must_change_password' => false,
+                    'must_change_password' => true,
                 ]);
 
                 $role = Role::ensureSystemRole('teacher', 'Guru Mata Pelajaran');
                 $user->roles()->syncWithoutDetaching([$role->id]);
                 $teacher->user_id = $user->id;
-            } elseif (! empty($teacher->user_id)) {
+            } elseif ($teacher->user_id && (! empty($data['password']) || ! empty($data['email']) || ! empty($data['username']))) {
                 // Perbarui akun user yang sudah ada bila password, email, atau username diubah
                 $user = User::find($teacher->user_id);
                 if ($user) {
+                    $this->checkPortalAccount($user, $teacher->school_id, 'teacher');
                     if (! empty($data['password'])) {
+                        $user->must_change_password = true;
+                        $user->tokens()->delete();
+                        RefreshToken::where('user_id', $user->id)->whereNull('revoked_at')->update(['revoked_at' => now()]);
                         $user->password_hash = Hash::make($data['password']);
                     }
                     if (isset($data['email'])) {
@@ -270,6 +293,7 @@ class TeacherStaffService
     public function deleteTeacher(string $id, Request $request): void
     {
         $teacher = Teacher::findOrFail($id);
+        $this->checkSchoolAccess($request->user(), $teacher->school_id);
 
         if ($teacher->teachingAssignments()->exists()) {
             throw new HttpException(
@@ -412,6 +436,7 @@ class TeacherStaffService
             ];
         }
 
+        $this->schoolScope($request->user());
         DB::transaction(function () use ($recordsToInsert, $request) {
             foreach ($recordsToInsert as $item) {
                 Teacher::create([
@@ -458,6 +483,9 @@ class TeacherStaffService
         $q = trim((string) $request->query('q', ''));
 
         $query = Staff::with('user');
+        if ($school = $this->schoolScope($request->user())) {
+            $query->where('school_id', $school);
+        }
 
         if ($unit) {
             $query->where('unit', $unit);
@@ -479,7 +507,10 @@ class TeacherStaffService
      */
     public function getStaff(string $id): Staff
     {
-        return Staff::with('user')->findOrFail($id);
+        $staff = Staff::with('user')->findOrFail($id);
+        $this->checkSchoolAccess(auth()->user(), $staff->school_id);
+
+        return $staff;
     }
 
     /**
@@ -488,8 +519,11 @@ class TeacherStaffService
     public function createStaff(array $data, Request $request): Staff
     {
         return DB::transaction(function () use ($data, $request) {
+            if (! empty($data['user_id'])) {
+                $this->checkSchoolAccess($request->user(), User::findOrFail($data['user_id'])->school_id);
+            }
             $staff = Staff::create([
-                'school_id' => $data['school_id'] ?? $request->user()?->school_id,
+                'school_id' => $this->schoolScope($request->user()) ?? $request->user()->school_id,
                 'user_id' => $data['user_id'] ?? null,
                 'full_name' => $data['full_name'],
                 'position' => $data['position'] ?? null,
@@ -517,6 +551,10 @@ class TeacherStaffService
     {
         return DB::transaction(function () use ($id, $data, $request) {
             $staff = Staff::findOrFail($id);
+            $this->checkSchoolAccess($request->user(), $staff->school_id);
+            if (! empty($data['user_id'])) {
+                $this->checkSchoolAccess($request->user(), User::findOrFail($data['user_id'])->school_id);
+            }
             $oldValue = $staff->toArray();
 
             $fields = ['full_name', 'position', 'unit', 'user_id'];
@@ -548,6 +586,7 @@ class TeacherStaffService
     public function deleteStaff(string $id, Request $request): void
     {
         $staff = Staff::findOrFail($id);
+        $this->checkSchoolAccess($request->user(), $staff->school_id);
         $oldValue = $staff->toArray();
 
         $staff->delete();
@@ -641,6 +680,7 @@ class TeacherStaffService
             ];
         }
 
+        $this->schoolScope($request->user());
         DB::transaction(function () use ($recordsToInsert, $request) {
             foreach ($recordsToInsert as $item) {
                 Staff::create([
@@ -709,6 +749,7 @@ class TeacherStaffService
     public function listSalarySlips(string $teacherId, Request $request): Collection
     {
         $teacher = Teacher::findOrFail($teacherId);
+        $this->checkSchoolAccess($request->user(), $teacher->school_id);
         $user = $request->user();
 
         if (! $this->canAccessTeacherSalary($user, $teacher)) {
@@ -728,6 +769,7 @@ class TeacherStaffService
     public function storeSalarySlip(string $teacherId, array $data, Request $request): TeacherSalarySlip
     {
         $teacher = Teacher::findOrFail($teacherId);
+        $this->checkSchoolAccess($request->user(), $teacher->school_id);
         $user = $request->user();
 
         if (! $user || (! $user->hasPermission('master.teacher.manage') && ! $user->hasRole(['super_admin', 'admin', 'staff_tu']))) {
@@ -844,6 +886,7 @@ class TeacherStaffService
     public function getSalarySlip(string $teacherId, string $slipId, Request $request): TeacherSalarySlip
     {
         $teacher = Teacher::findOrFail($teacherId);
+        $this->checkSchoolAccess($request->user(), $teacher->school_id);
         $user = $request->user();
 
         if (! $this->canAccessTeacherSalary($user, $teacher)) {
@@ -890,6 +933,7 @@ class TeacherStaffService
     public function deleteSalarySlip(string $teacherId, string $slipId, Request $request): void
     {
         $teacher = Teacher::findOrFail($teacherId);
+        $this->checkSchoolAccess($request->user(), $teacher->school_id);
         $user = $request->user();
 
         if (! $user || (! $user->hasPermission('master.teacher.manage') && ! $user->hasRole(['super_admin', 'admin', 'staff_tu']))) {

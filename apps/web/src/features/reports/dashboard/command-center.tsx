@@ -238,7 +238,7 @@ export function AdminCommandCenter({ userName, canManageApprovals, canViewActivi
   return (
     <div className="space-y-5" data-testid="admin-command-center">
       {/* Banner */}
-      <section className="rounded-xl bg-gradient-to-r from-brand-blue to-blue-900 p-5 text-white shadow-elevated">
+      <section className="campus-welcome rounded-xl bg-gradient-to-r from-brand-blue to-blue-900 p-5 text-white shadow-elevated">
         <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
           <div>
             <div className="mb-1 flex flex-wrap items-center gap-2">

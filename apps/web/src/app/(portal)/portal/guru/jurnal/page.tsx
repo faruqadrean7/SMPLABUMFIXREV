@@ -861,7 +861,7 @@ export default function JurnalPresensiPage() {
               journals.map((journal) => (
                 <div 
                   key={journal.id} 
-                  className="p-3.5 rounded-xl border border-slate-200/90 bg-white shadow-xs border-l-4 border-l-blue-900 space-y-2.5"
+                  className="p-4 rounded-lg border border-slate-200 bg-white space-y-2.5"
                 >
                   <div className="flex flex-col md:flex-row md:items-center justify-between gap-2">
                     <div className="flex items-center gap-3">

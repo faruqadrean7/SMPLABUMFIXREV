@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useEffect } from 'react';
+import { masterError } from './master-error';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
@@ -10,14 +11,20 @@ import { Input } from '@/components/ui/input';
 import { X, Users, Save, KeyRound, Eye, EyeOff, ShieldCheck } from 'lucide-react';
 
 export const guardianSchema = z.object({
-  full_name: z.string().min(1, 'Nama lengkap wali wajib diisi').max(200, 'Maksimal 200 karakter'),
-  phone: z.string().min(1, 'Nomor telepon/HP wajib diisi').max(30, 'Maksimal 30 karakter'),
+  full_name: z.string().trim().min(1, 'Nama lengkap wali wajib diisi').max(200, 'Maksimal 200 karakter'),
+  phone: z.string().trim().min(1, 'Nomor telepon/HP wajib diisi').max(30, 'Maksimal 30 karakter'),
   occupation: z.string().max(100, 'Maksimal 100 karakter').optional().or(z.literal('')),
   address: z.string().optional().or(z.literal('')),
   create_user_account: z.boolean().optional(),
   username: z.string().optional(),
   email: z.string().optional(),
   password: z.string().optional(),
+}).superRefine((values, ctx) => {
+  if (!values.create_user_account) return;
+  const length = values.password?.trim().length ?? 0;
+  if (length < 8 || length > 128) {
+    ctx.addIssue({ code: 'custom', path: ['password'], message: 'Kata sandi harus 8–128 karakter.' });
+  }
 });
 
 export interface GuardianDialogProps {
@@ -42,6 +49,7 @@ export function GuardianDialog({
 
   const {
     register,
+    setError,
     handleSubmit,
     reset,
     watch,
@@ -57,13 +65,14 @@ export function GuardianDialog({
       create_user_account: true,
       username: '',
       email: '',
-      password: 'Password123!',
+      password: '',
     },
   });
 
   const fullNameVal = watch('full_name');
 
   useEffect(() => {
+    setShowPassword(false);
     if (initialData) {
       setCreateUserAccount(false);
       reset({
@@ -86,7 +95,7 @@ export function GuardianDialog({
         create_user_account: true,
         username: '',
         email: '',
-        password: 'Password123!',
+        password: '',
       });
     }
   }, [initialData, reset, isOpen]);
@@ -134,7 +143,21 @@ export function GuardianDialog({
           </button>
         </div>
 
-        <form onSubmit={handleSubmit(onSubmit)} className="mt-4 space-y-4">
+        <form onSubmit={handleSubmit(async (values) => {
+          try {
+            if (!values.create_user_account) {
+              delete values.username;
+              delete values.password;
+              delete values.email;
+            }
+            await onSubmit(values);
+          } catch (error) {
+            setError('root', { message: masterError(error) });
+          }
+        })} className="mt-4 space-y-4">
+          {(errors.root || errors.password) && (
+            <p role="alert" className="whitespace-pre-line text-sm text-red-700">{errors.root?.message || errors.password?.message}</p>
+          )}
           <div>
             <label className="block text-xs font-semibold text-slate-700 mb-1">
               Nama Lengkap Wali <span className="text-status-danger">*</span>
@@ -189,7 +212,9 @@ export function GuardianDialog({
             />
           </div>
 
-          {/* Opsi Pembuatan / Pengaturan Akun Login Portal */}
+          {isEditing ? (
+            <p className="text-xs text-slate-600">Gunakan menu akun pada daftar wali untuk mengubah akses portal.</p>
+          ) : (
           <div className="pt-2 border-t border-slate-100">
             <div className="rounded-xl border border-blue-100 bg-blue-50/50 p-3.5 space-y-3">
               <label className="flex items-center gap-2 cursor-pointer select-none">
@@ -204,7 +229,7 @@ export function GuardianDialog({
                 />
                 <div className="flex items-center gap-1.5 font-semibold text-xs text-slate-900">
                   <KeyRound className="h-3.5 w-3.5 text-blue-600" />
-                  <span>{isEditing ? 'Perbarui Akun Login Portal' : 'Aktifkan Akun Login Portal Wali Murid'}</span>
+                  <span>Aktifkan Akun Login Portal Wali Murid</span>
                 </div>
               </label>
 
@@ -213,7 +238,7 @@ export function GuardianDialog({
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div>
                       <label className="block text-[11px] font-semibold text-slate-700 mb-1">
-                        Username Login <span className="text-status-danger">*</span>
+                        Username Login (opsional)
                       </label>
                       <Input
                         {...register('username')}
@@ -232,7 +257,7 @@ export function GuardianDialog({
                         <Input
                           {...register('password')}
                           type={showPassword ? 'text' : 'password'}
-                          placeholder="Password123!"
+                          autoComplete="new-password" minLength={8} maxLength={128} placeholder="Minimal 8 karakter"
                           className="h-8 text-xs font-mono bg-white pr-8"
                           disabled={isLoading || isSubmitting}
                         />
@@ -244,7 +269,7 @@ export function GuardianDialog({
                           {showPassword ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
                         </button>
                       </div>
-                      <p className="text-[10px] text-slate-400 mt-0.5">Default standar: Password123!</p>
+                      <p className="text-[10px] text-slate-400 mt-0.5">Gunakan kata sandi sementara yang unik untuk setiap wali.</p>
                     </div>
                   </div>
 
@@ -264,6 +289,7 @@ export function GuardianDialog({
               )}
             </div>
           </div>
+          )}
 
           <div className="flex items-center justify-end gap-2.5 pt-4 border-t border-slate-100">
             <Button

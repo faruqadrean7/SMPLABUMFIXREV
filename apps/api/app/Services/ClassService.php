@@ -2,11 +2,14 @@
 
 namespace App\Services;
 
+use App\Models\AcademicYear;
 use App\Models\AuditLog;
 use App\Models\GradeLevel;
 use App\Models\Major;
 use App\Models\SchoolClass;
 use App\Models\Student;
+use App\Models\Teacher;
+use App\Services\Concerns\ChecksSchoolAccess;
 use App\Support\PaginationHelper;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Collection;
@@ -17,6 +20,8 @@ use Symfony\Component\HttpKernel\Exception\HttpException;
 
 class ClassService
 {
+    use ChecksSchoolAccess;
+
     /**
      * BE-MST-05: List classes with pagination, filters, and student counts.
      */
@@ -37,6 +42,9 @@ class ClassService
             $q->whereNull('class_students.left_at');
         }]);
 
+        if ($school = $this->schoolScope($request->user())) {
+            $query->where('classes.school_id', $school);
+        }
         if ($academicYearId) {
             $query->where('academic_year_id', $academicYearId);
         }
@@ -61,7 +69,7 @@ class ClassService
      */
     public function getClass(string $id): SchoolClass
     {
-        return SchoolClass::with([
+        $class = SchoolClass::with([
             'academicYear',
             'gradeLevel',
             'major',
@@ -69,6 +77,9 @@ class ClassService
         ])->withCount(['students as active_students_count' => function ($q) {
             $q->whereNull('class_students.left_at');
         }])->findOrFail($id);
+        $this->checkSchoolAccess(auth()->user(), $class->school_id);
+
+        return $class;
     }
 
     /**
@@ -77,8 +88,10 @@ class ClassService
     public function createClass(array $data, Request $request): SchoolClass
     {
         return DB::transaction(function () use ($data, $request) {
+            $school = $this->schoolScope($request->user()) ?? $request->user()->school_id;
+            $this->checkClassReferences($data, $school);
             $class = SchoolClass::create([
-                'school_id' => $data['school_id'] ?? $request->user()?->school_id,
+                'school_id' => $school,
                 'academic_year_id' => $data['academic_year_id'],
                 'grade_level_id' => $data['grade_level_id'],
                 'major_id' => $data['major_id'] ?? null,
@@ -108,7 +121,9 @@ class ClassService
     public function updateClass(string $id, array $data, Request $request): SchoolClass
     {
         return DB::transaction(function () use ($id, $data, $request) {
-            $class = SchoolClass::findOrFail($id);
+            $class = SchoolClass::lockForUpdate()->findOrFail($id);
+            $this->checkSchoolAccess($request->user(), $class->school_id);
+            $this->checkClassReferences($data, $class->school_id);
             $oldValue = $class->toArray();
 
             // Validate capacity change
@@ -154,6 +169,7 @@ class ClassService
     public function deleteClass(string $id, Request $request): void
     {
         $class = SchoolClass::findOrFail($id);
+        $this->checkSchoolAccess($request->user(), $class->school_id);
 
         if ($class->students()->whereNull('class_students.left_at')->exists()) {
             throw new HttpException(
@@ -199,9 +215,10 @@ class ClassService
     public function listClassStudents(string $classId, Request $request): Collection
     {
         $class = SchoolClass::findOrFail($classId);
+        $this->checkSchoolAccess($request->user(), $class->school_id);
         $activeOnly = filter_var($request->query('active_only', true), FILTER_VALIDATE_BOOLEAN);
 
-        $query = $class->students()->withPivot(['id', 'joined_at', 'left_at']);
+        $query = $class->students()->where('students.school_id', $class->school_id)->withPivot(['id', 'joined_at', 'left_at']);
 
         if ($activeOnly) {
             $query->whereNull('class_students.left_at');
@@ -217,9 +234,12 @@ class ClassService
     public function addClassStudents(string $classId, array $data, Request $request): void
     {
         DB::transaction(function () use ($classId, $data, $request) {
-            $class = SchoolClass::findOrFail($classId);
+            $class = SchoolClass::lockForUpdate()->findOrFail($classId);
+            $this->checkSchoolAccess($request->user(), $class->school_id);
             $studentIds = $data['student_ids'] ?? [$data['student_id']];
             $joinedAt = $data['joined_at'] ?? now()->toDateString();
+
+            $this->lockClassStudents($class, $studentIds);
 
             // 1. Capacity check
             $currentActive = $class->students()->whereNull('class_students.left_at')->count();
@@ -299,7 +319,7 @@ class ClassService
     public function transferClassStudent(string $sourceClassId, array $data, Request $request): void
     {
         DB::transaction(function () use ($sourceClassId, $data, $request) {
-            $sourceClass = SchoolClass::findOrFail($sourceClassId);
+
             $targetClassId = $data['target_class_id'];
             $studentId = $data['student_id'];
             $transferDate = $data['transfer_date'];
@@ -308,7 +328,14 @@ class ClassService
                 throw new HttpException(400, 'Kelas tujuan tidak boleh sama dengan kelas asal.', null, [], 400);
             }
 
-            $targetClass = SchoolClass::findOrFail($targetClassId);
+            $classes = SchoolClass::whereKey([$sourceClassId, $targetClassId])->orderBy('id')->lockForUpdate()->get();
+            $sourceClass = $classes->findOrFail($sourceClassId);
+            $targetClass = $classes->findOrFail($targetClassId);
+            $this->checkSchoolAccess($request->user(), $sourceClass->school_id);
+            if ($sourceClass->school_id !== $targetClass->school_id) {
+                throw new HttpException(403, 'Kelas asal dan tujuan harus berada di sekolah yang sama.');
+            }
+            $this->lockClassStudents($sourceClass, [$studentId]);
 
             // Verify active enrollment in source class
             $currentEnrollment = DB::table('class_students')
@@ -381,7 +408,8 @@ class ClassService
     public function removeClassStudent(string $classId, string $studentId, Request $request): void
     {
         DB::transaction(function () use ($classId, $studentId, $request) {
-            $class = SchoolClass::findOrFail($classId);
+            $class = SchoolClass::lockForUpdate()->findOrFail($classId);
+            $this->checkSchoolAccess($request->user(), $class->school_id);
 
             $enrollment = DB::table('class_students')
                 ->where('class_id', $classId)
@@ -417,7 +445,7 @@ class ClassService
      */
     public function listGradeLevels(): Collection
     {
-        return GradeLevel::orderBy('sort_order', 'asc')->get();
+        return GradeLevel::when($this->schoolScope(auth()->user()), fn ($q, $school) => $q->where('school_id', $school))->orderBy('sort_order', 'asc')->get();
     }
 
     /**
@@ -425,12 +453,35 @@ class ClassService
      */
     public function listMajors(): Collection
     {
-        return Major::orderBy('name', 'asc')->get();
+        return Major::when($this->schoolScope(auth()->user()), fn ($q, $school) => $q->where('school_id', $school))->orderBy('name', 'asc')->get();
     }
 
     /**
-     * Helper to write an audit log entry.
+     * Prevent references to records outside the class school.
      */
+    private function checkClassReferences(array $data, ?string $school): void
+    {
+        foreach ([
+            'academic_year_id' => AcademicYear::class,
+            'grade_level_id' => GradeLevel::class,
+            'major_id' => Major::class,
+            'homeroom_teacher_id' => Teacher::class,
+        ] as $key => $model) {
+            if (! empty($data[$key]) && ! $model::whereKey($data[$key])->where('school_id', $school)->exists()) {
+                throw new HttpException(403, 'Data rujukan kelas tidak sesuai dengan sekolah.');
+            }
+        }
+    }
+
+    private function lockClassStudents(SchoolClass $class, array $studentIds): void
+    {
+        $students = Student::whereKey($studentIds)->where('school_id', $class->school_id)
+            ->orderBy('id')->lockForUpdate()->get(['id']);
+        if ($students->count() !== count($studentIds)) {
+            throw new HttpException(403, 'Periksa kembali sekolah dan daftar siswa yang dipilih.');
+        }
+    }
+
     protected function logAudit(
         ?string $actorId,
         string $action,

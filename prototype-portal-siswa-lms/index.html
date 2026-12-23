@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Portal Siswa & LMS — SMP Laboratorium UM (SMP Lab Malang)</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="app-shell" id="app-shell">
+    <div class="sidebar-overlay" id="sidebar-overlay" onclick="toggleSidebar(false)"></div>
+
+    <!-- Sidebar Navigasi Terpadu (Dokumen Hal. 3 + Modul SISTLABUM) -->
+    <aside class="sidebar" id="sidebar" aria-label="Navigasi Portal Siswa">
+      <div class="sidebar-brand">
+        <div class="brand-mark" aria-hidden="true">SL</div>
+        <div>
+          <div class="brand-title">SMP Lab Malang</div>
+          <div class="brand-sub">Portal Siswa · LMS Terpadu</div>
+        </div>
+      </div>
+
+      <div class="sidebar-student-card">
+        <div class="avatar-circle" id="sb-avatar">AR</div>
+        <div style="min-width:0;">
+          <div id="sb-name" style="font-size:0.84rem;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">Ahmad Rasyid</div>
+          <div id="sb-meta" style="font-size:0.72rem;color:var(--text-muted);font-weight:600;">Kelas VIII-A · NIS 262708014</div>
+        </div>
+      </div>
+
+      <nav class="sidebar-nav" id="sidebar-nav"></nav>
+
+      <div class="sidebar-footer">
+        <button class="btn btn-sm" style="flex:1;" onclick="navigate('profil')">⚙️ Profil</button>
+        <button class="btn btn-sm" style="flex:1;color:#be123c;" onclick="openSafeReportModal()">🛡️ Lapor Aman</button>
+      </div>
+    </aside>
+
+    <!-- Main Area -->
+    <div class="main-wrap">
+      <header class="topbar">
+        <button class="mobile-menu-btn" aria-label="Buka menu navigasi" onclick="toggleSidebar(true)">☰</button>
+
+        <div class="search-box">
+          <span class="search-icon" aria-hidden="true">🔍</span>
+          <input
+            type="search"
+            id="global-search"
+            placeholder="Cari mapel, tugas, materi, buku, atau catatan..."
+            aria-label="Pencarian cepat portal siswa"
+          />
+        </div>
+
+        <div class="topbar-actions">
+          <div class="program-switcher" title="Simulasi tampilan program belajar siswa SMP Lab Malang">
+            <span>🎓 Program:</span>
+            <select id="program-select" aria-label="Pilih program belajar siswa">
+              <option value="reguler">Reguler · P5</option>
+              <option value="tahfidz">Tahfidz</option>
+              <option value="icp">ICP · Cambridge</option>
+              <option value="inklusi">Inklusi · PPI</option>
+            </select>
+          </div>
+
+          <button class="icon-btn" onclick="navigate('notifikasi')" aria-label="Notifikasi siswa">
+            🔔
+            <span class="notif-dot" id="notif-badge">3</span>
+          </button>
+
+          <button class="icon-btn" onclick="navigate('profil')" aria-label="Akun siswa">
+            <span style="font-size:0.78rem;font-weight:800;color:var(--siswa-indigo);">AR</span>
+            <span class="hide-sm" style="font-size:0.78rem;">VIII-A</span>
+          </button>
+        </div>
+      </header>
+
+      <main class="page-content" id="page-content"></main>
+    </div>
+  </div>
+
+  <!-- Mobile Bottom Navigation Bar (Mobile-First untuk HP Siswa SMP) -->
+  <nav class="mobile-bottom-nav" id="mobile-bottom-nav" aria-label="Menu cepat mobile">
+    <button class="bottom-nav-btn active" data-page="dashboard" onclick="navigate('dashboard')">
+      <span>🏠</span><span>Beranda</span>
+    </button>
+    <button class="bottom-nav-btn" data-page="pembelajaran" onclick="navigate('pembelajaran')">
+      <span>📚</span><span>Belajar</span>
+    </button>
+    <button class="bottom-nav-btn" data-page="tugas" onclick="navigate('tugas')">
+      <span>📝</span><span>Tugas</span>
+    </button>
+    <button class="bottom-nav-btn" data-page="cbt" onclick="navigate('cbt')">
+      <span>🖥️</span><span>Ujian</span>
+    </button>
+    <button class="bottom-nav-btn" data-page="jadwal" onclick="navigate('jadwal')">
+      <span>📅</span><span>Jadwal</span>
+    </button>
+  </nav>
+
+  <!-- Distraction-free CBT Kiosk Overlay -->
+  <section class="cbt-kiosk" id="cbt-kiosk" style="display:none;" aria-label="Sesi Ujian CBT"></section>
+
+  <!-- Modal Reusable -->
+  <div class="modal-backdrop" id="app-modal" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+    <div class="modal-box">
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:1rem;margin-bottom:0.85rem;border-bottom:1px solid var(--border);padding-bottom:0.65rem;">
+        <h3 id="modal-title" style="margin:0;font-size:1.05rem;font-weight:800;">Judul</h3>
+        <button class="btn btn-sm" onclick="closeModal()" aria-label="Tutup jendela">✕</button>
+      </div>
+      <div id="modal-body"></div>
+    </div>
+  </div>
+
+  <!-- Toast Notification Stack -->
+  <div class="toast-container" id="toast-container" aria-live="polite"></div>
+
+  <script src="data.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

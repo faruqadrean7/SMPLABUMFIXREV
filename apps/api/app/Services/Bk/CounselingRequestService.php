@@ -12,6 +12,7 @@ use App\Models\Student;
 use App\Models\Teacher;
 use App\Models\TeachingAssignment;
 use App\Models\User;
+use App\Services\Concerns\ChecksSchoolAccess;
 use App\Support\PaginationHelper;
 use Carbon\Carbon;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
@@ -20,6 +21,8 @@ use Symfony\Component\HttpKernel\Exception\HttpException;
 
 class CounselingRequestService
 {
+    use ChecksSchoolAccess;
+
     /**
      * BE-BK-03: Ambil daftar permintaan konseling dengan filter dan scoping peranan.
      */
@@ -33,7 +36,7 @@ class CounselingRequestService
         $query = CounselingRequest::with(['student.classes', 'requester', 'preferredCounselor', 'counselor'])
             ->orderBy('created_at', 'desc');
 
-        if (! empty($user->school_id)) {
+        if ($this->schoolScope($user) !== null) {
             $query->whereHas('student', fn ($sq) => $sq->where('school_id', $user->school_id));
         }
 
@@ -111,7 +114,7 @@ class CounselingRequestService
 
         $student = Student::findOrFail($data['student_id']);
 
-        if (! empty($user->school_id) && ! empty($student->school_id) && $student->school_id !== $user->school_id) {
+        if ($this->schoolScope($user) !== null && $student->school_id !== $user->school_id) {
             throw new HttpException(403, 'Akses ditolak: Siswa berada di luar sekolah penugasan Anda.');
         }
 
@@ -151,6 +154,7 @@ class CounselingRequestService
             throw new HttpException(422, 'Permintaan konseling serupa untuk siswa ini masih dalam status aktif (menunggu jadwal atau telah dijadwalkan).');
         }
 
+        $this->checkCounselor($data['preferred_counselor_id'] ?? null, $student->school_id);
         $counselingRequest = CounselingRequest::create([
             'student_id' => $data['student_id'],
             'requested_by' => $user->id,
@@ -180,15 +184,9 @@ class CounselingRequestService
         try {
             $counselorQuery = User::where('status', 'active')
                 ->whereHas('roles', fn ($q) => $q->whereIn('code', ['counselor', 'guru_bk']));
-            if (! empty($student->school_id)) {
-                $counselorQuery->where(function ($q) use ($student) {
-                    $q->where('school_id', $student->school_id)->orWhereNull('school_id');
-                });
-            }
+            $counselorQuery->where('school_id', $student->school_id);
             $recipientIds = $counselorQuery->pluck('id');
-            if (! empty($counselingRequest->preferred_counselor_id)) {
-                $recipientIds->push($counselingRequest->preferred_counselor_id);
-            }
+
             foreach ($recipientIds->filter(fn ($id) => ! empty($id) && $id !== $user->id)->unique() as $recipientId) {
                 Notification::create([
                     'user_id' => $recipientId,
@@ -227,6 +225,7 @@ class CounselingRequestService
 
         $counselingRequest->status = 'scheduled';
         $counselingRequest->scheduled_at = Carbon::parse($data['scheduled_at']);
+        $this->checkCounselor($data['counselor_id'] ?? null, $counselingRequest->student?->school_id);
         $counselingRequest->counselor_id = $data['counselor_id'] ?? $user->id;
         if (! empty($data['notes'])) {
             $counselingRequest->notes = $data['notes'];
@@ -428,9 +427,17 @@ class CounselingRequestService
     /**
      * Otorisasi akses detail permintaan konseling (P0-18: kerahasiaan ketat BK).
      */
+    private function checkCounselor(?string $id, ?string $schoolId): void
+    {
+        if ($id && ! User::whereKey($id)->where('school_id', $schoolId)->where('status', 'active')
+            ->whereHas('roles', fn ($q) => $q->whereIn('code', ['counselor', 'guru_bk', 'bk']))->exists()) {
+            throw new HttpException(403, 'Pilih guru BK aktif di sekolah siswa.');
+        }
+    }
+
     protected function authorizeRequestAccess(User $user, CounselingRequest $counselingRequest): void
     {
-        if (! empty($user->school_id) && ! empty($counselingRequest->student?->school_id) && $counselingRequest->student->school_id !== $user->school_id) {
+        if ($this->schoolScope($user) !== null && $counselingRequest->student?->school_id !== $user->school_id) {
             throw new HttpException(403, 'Akses ditolak: Permintaan konseling berada di luar sekolah penugasan Anda.');
         }
 

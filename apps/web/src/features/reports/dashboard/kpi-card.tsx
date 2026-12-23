@@ -41,10 +41,10 @@ export function KpiCard({
   testId,
 }: KpiCardProps) {
   const body = (
-    <div className="flex h-full flex-col justify-between gap-2">
+    <div className="campus-kpi flex h-full flex-col justify-between gap-2">
       <div className="flex items-start justify-between gap-2">
         <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">{label}</p>
-        <span className="text-slate-400" aria-hidden="true">
+        <span className="campus-symbol text-slate-400" aria-hidden="true">
           {icon}
         </span>
       </div>

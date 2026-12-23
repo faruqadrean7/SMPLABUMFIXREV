@@ -54,6 +54,7 @@ class UpdateStudentRequest extends BaseApiRequest
             'city' => ['nullable', 'string', 'max:100'],
             'province' => ['nullable', 'string', 'max:100'],
             'postal_code' => ['nullable', 'string', 'max:15'],
+            'domicile_same_as_ktp' => ['sometimes', 'boolean'],
             'ktp_address' => ['nullable', 'string'],
             'ktp_rt_rw' => ['nullable', 'string', 'max:20'],
             'ktp_dusun' => ['nullable', 'string', 'max:100'],

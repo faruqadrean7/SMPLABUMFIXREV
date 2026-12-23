@@ -1,5 +1,11 @@
 import { ApiErrorPayload, ApiErrorDetail } from '@/types/api';
 
+export function normalizeApiErrorDetails(errors?: Record<string, string[] | string>): ApiErrorDetail[] {
+  return Object.entries(errors ?? {}).flatMap(([field, messages]) =>
+    (Array.isArray(messages) ? messages : [messages]).map((message) => ({ field, message }))
+  );
+}
+
 /**
  * Custom Error class untuk penanganan terstruktur error dari REST API
  */

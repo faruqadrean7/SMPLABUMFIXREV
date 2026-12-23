@@ -13,6 +13,7 @@ use App\Models\GradePeriod;
 use App\Models\Permission;
 use App\Models\PointType;
 use App\Models\Role;
+use App\Models\School;
 use App\Models\SchoolClass;
 use App\Models\Semester;
 use App\Models\Student;
@@ -48,9 +49,12 @@ class EarlyWarningTest extends TestCase
 
     protected SchoolClass $classB;
 
+    private string $fixtureSchoolId;
+
     protected function setUp(): void
     {
         parent::setUp();
+        $this->fixtureSchoolId = School::create(['name' => 'Sekolah Uji BK', 'npsn' => '90000012'])->id;
 
         $roleAdmin = Role::firstOrCreate(['code' => 'super_admin'], ['name' => 'Super Admin', 'is_system' => true]);
         $roleCounselor = Role::firstOrCreate(['code' => 'counselor'], ['name' => 'Guru BK', 'is_system' => true]);
@@ -62,6 +66,7 @@ class EarlyWarningTest extends TestCase
         $roleAdmin->permissions()->syncWithoutDetaching([$permBk->id]);
 
         $this->adminUser = User::create([
+            'school_id' => $this->fixtureSchoolId,
             'username' => 'admin_bk',
             'email' => 'admin@sekolah.sch.id',
             'password_hash' => Hash::make('password123'),
@@ -70,6 +75,7 @@ class EarlyWarningTest extends TestCase
         $this->adminUser->roles()->attach($roleAdmin->id);
 
         $this->counselorUser = User::create([
+            'school_id' => $this->fixtureSchoolId,
             'username' => 'guru_bk',
             'email' => 'bk@sekolah.sch.id',
             'password_hash' => Hash::make('password123'),
@@ -78,6 +84,7 @@ class EarlyWarningTest extends TestCase
         $this->counselorUser->roles()->attach($roleCounselor->id);
 
         $this->homeroomUser1 = User::create([
+            'school_id' => $this->fixtureSchoolId,
             'username' => 'walas_a',
             'email' => 'walasa@sekolah.sch.id',
             'password_hash' => Hash::make('password123'),
@@ -86,6 +93,7 @@ class EarlyWarningTest extends TestCase
         $this->homeroomUser1->roles()->attach($roleTeacher->id);
 
         $this->homeroomUser2 = User::create([
+            'school_id' => $this->fixtureSchoolId,
             'username' => 'walas_b',
             'email' => 'walasb@sekolah.sch.id',
             'password_hash' => Hash::make('password123'),
@@ -94,6 +102,7 @@ class EarlyWarningTest extends TestCase
         $this->homeroomUser2->roles()->attach($roleTeacher->id);
 
         $this->studentUser = User::create([
+            'school_id' => $this->fixtureSchoolId,
             'username' => '20261001',
             'email' => 'student@sekolah.sch.id',
             'password_hash' => Hash::make('password123'),
@@ -102,6 +111,7 @@ class EarlyWarningTest extends TestCase
         $this->studentUser->roles()->attach($roleStudent->id);
 
         $teacher1 = Teacher::create([
+            'school_id' => $this->fixtureSchoolId,
             'user_id' => $this->homeroomUser1->id,
             'nip' => '198101012005011001',
             'full_name' => 'Wali Kelas 10-A, S.Pd',
@@ -109,6 +119,7 @@ class EarlyWarningTest extends TestCase
         ]);
 
         $teacher2 = Teacher::create([
+            'school_id' => $this->fixtureSchoolId,
             'user_id' => $this->homeroomUser2->id,
             'nip' => '198202022006022002',
             'full_name' => 'Wali Kelas 10-B, S.Pd',
@@ -116,6 +127,7 @@ class EarlyWarningTest extends TestCase
         ]);
 
         $ay = AcademicYear::create([
+            'school_id' => $this->fixtureSchoolId,
             'name' => '2026/2027',
             'start_date' => '2026-07-01',
             'end_date' => '2027-06-30',
@@ -123,11 +135,13 @@ class EarlyWarningTest extends TestCase
         ]);
 
         $gradeLevel = GradeLevel::create([
+            'school_id' => $this->fixtureSchoolId,
             'name' => 'Kelas 10',
             'level' => 10,
         ]);
 
         $this->classA = SchoolClass::create([
+            'school_id' => $this->fixtureSchoolId,
             'academic_year_id' => $ay->id,
             'grade_level_id' => $gradeLevel->id,
             'homeroom_teacher_id' => $teacher1->id,
@@ -136,6 +150,7 @@ class EarlyWarningTest extends TestCase
         ]);
 
         $this->classB = SchoolClass::create([
+            'school_id' => $this->fixtureSchoolId,
             'academic_year_id' => $ay->id,
             'grade_level_id' => $gradeLevel->id,
             'homeroom_teacher_id' => $teacher2->id,
@@ -144,6 +159,7 @@ class EarlyWarningTest extends TestCase
         ]);
 
         $this->student1 = Student::create([
+            'school_id' => $this->fixtureSchoolId,
             'user_id' => $this->studentUser->id,
             'full_name' => 'Ahmad Faiz Pratama',
             'nis' => '20261001',
@@ -157,6 +173,7 @@ class EarlyWarningTest extends TestCase
         ]);
 
         $this->student2 = Student::create([
+            'school_id' => $this->fixtureSchoolId,
             'full_name' => 'Citra Lestari',
             'nis' => '20261002',
             'nisn' => '0012345679',
@@ -497,6 +514,7 @@ class EarlyWarningTest extends TestCase
         $roleGuardian = Role::firstOrCreate(['code' => 'guardian'], ['name' => 'Wali Murid', 'is_system' => true]);
 
         $guardianUser = User::create([
+            'school_id' => $this->fixtureSchoolId,
             'username' => 'wali_faiz',
             'email' => 'wali@keluarga.id',
             'password_hash' => Hash::make('password123'),

@@ -15,6 +15,7 @@ use App\Models\GradeLevel;
 use App\Models\Guardian;
 use App\Models\Permission;
 use App\Models\Role;
+use App\Models\School;
 use App\Models\SchoolClass;
 use App\Models\Student;
 use App\Models\Teacher;
@@ -54,9 +55,12 @@ class BkAndComplaintPrivacyTest extends TestCase
 
     protected SchoolClass $classA;
 
+    private string $fixtureSchoolId;
+
     protected function setUp(): void
     {
         parent::setUp();
+        $this->fixtureSchoolId = School::create(['name' => 'Sekolah Uji BK', 'npsn' => '90000012'])->id;
 
         $roleCounselor = Role::firstOrCreate(['code' => 'counselor'], ['name' => 'Guru BK', 'is_system' => true]);
         $roleSuperAdmin = Role::firstOrCreate(['code' => 'super_admin'], ['name' => 'Super Admin', 'is_system' => true]);
@@ -85,6 +89,7 @@ class BkAndComplaintPrivacyTest extends TestCase
         $this->guardianUser = $this->makeUser('p018_ortu', $roleGuardian);
 
         $homeroomTeacher = Teacher::create([
+            'school_id' => $this->fixtureSchoolId,
             'user_id' => $this->homeroomTeacherUser->id,
             'nip' => '198801012015011001',
             'full_name' => 'Walas Fiktif',
@@ -92,6 +97,7 @@ class BkAndComplaintPrivacyTest extends TestCase
         ]);
 
         Teacher::create([
+            'school_id' => $this->fixtureSchoolId,
             'user_id' => $this->unrelatedTeacherUser->id,
             'nip' => '198902022016012002',
             'full_name' => 'Guru Lain Fiktif',
@@ -99,6 +105,7 @@ class BkAndComplaintPrivacyTest extends TestCase
         ]);
 
         $ay = AcademicYear::create([
+            'school_id' => $this->fixtureSchoolId,
             'name' => '2026/2027',
             'start_date' => '2026-07-01',
             'end_date' => '2027-06-30',
@@ -106,11 +113,13 @@ class BkAndComplaintPrivacyTest extends TestCase
         ]);
 
         $gradeLevel = GradeLevel::create([
+            'school_id' => $this->fixtureSchoolId,
             'name' => 'Kelas 8',
             'level' => 8,
         ]);
 
         $this->classA = SchoolClass::create([
+            'school_id' => $this->fixtureSchoolId,
             'academic_year_id' => $ay->id,
             'grade_level_id' => $gradeLevel->id,
             'homeroom_teacher_id' => $homeroomTeacher->id,
@@ -118,6 +127,7 @@ class BkAndComplaintPrivacyTest extends TestCase
         ]);
 
         $this->student = Student::create([
+            'school_id' => $this->fixtureSchoolId,
             'user_id' => $this->studentUser->id,
             'full_name' => 'Siswa Uji Privasi',
             'nis' => '20269901',
@@ -137,6 +147,7 @@ class BkAndComplaintPrivacyTest extends TestCase
         ]);
 
         $guardian = Guardian::create([
+            'school_id' => $this->fixtureSchoolId,
             'user_id' => $this->guardianUser->id,
             'full_name' => 'Orang Tua Uji',
             'phone' => '081200001111',
@@ -151,6 +162,7 @@ class BkAndComplaintPrivacyTest extends TestCase
     private function makeUser(string $username, Role $role): User
     {
         $user = User::create([
+            'school_id' => $this->fixtureSchoolId,
             'username' => $username,
             'email' => "{$username}@example.test",
             'password_hash' => Hash::make('Password123!'),
@@ -587,6 +599,7 @@ class BkAndComplaintPrivacyTest extends TestCase
         // 6. Anti-IDOR lintas keluarga: Guardian tidak boleh mengakses/membuat request untuk anak keluarga lain
         $otherStudentUser = $this->makeUser('p123_siswa_lain', Role::where('code', 'student')->firstOrFail());
         $otherStudent = Student::create([
+            'school_id' => $this->fixtureSchoolId,
             'user_id' => $otherStudentUser->id,
             'nis' => '202699123',
             'nisn' => '0099123456',

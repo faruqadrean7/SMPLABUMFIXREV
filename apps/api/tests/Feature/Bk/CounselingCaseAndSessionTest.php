@@ -10,6 +10,7 @@ use App\Models\CounselingSession;
 use App\Models\GradeLevel;
 use App\Models\Permission;
 use App\Models\Role;
+use App\Models\School;
 use App\Models\SchoolClass;
 use App\Models\Student;
 use App\Models\Teacher;
@@ -36,9 +37,12 @@ class CounselingCaseAndSessionTest extends TestCase
 
     protected Student $student;
 
+    private string $fixtureSchoolId;
+
     protected function setUp(): void
     {
         parent::setUp();
+        $this->fixtureSchoolId = School::create(['name' => 'Sekolah Uji BK', 'npsn' => '90000012'])->id;
 
         $roleAdmin = Role::firstOrCreate(['code' => 'super_admin'], ['name' => 'Super Admin', 'is_system' => true]);
         $roleCounselor = Role::firstOrCreate(['code' => 'counselor'], ['name' => 'Guru BK', 'is_system' => true]);
@@ -51,6 +55,7 @@ class CounselingCaseAndSessionTest extends TestCase
         $roleAdmin->permissions()->syncWithoutDetaching([$permBk->id]);
 
         $this->adminUser = User::create([
+            'school_id' => $this->fixtureSchoolId,
             'username' => 'admin_bk',
             'email' => 'admin_bk@sekolah.sch.id',
             'password_hash' => Hash::make('password123'),
@@ -59,6 +64,7 @@ class CounselingCaseAndSessionTest extends TestCase
         $this->adminUser->roles()->attach($roleAdmin->id);
 
         $this->counselorUser = User::create([
+            'school_id' => $this->fixtureSchoolId,
             'username' => 'guru_bk',
             'email' => 'counselor@sekolah.sch.id',
             'password_hash' => Hash::make('password123'),
@@ -67,6 +73,7 @@ class CounselingCaseAndSessionTest extends TestCase
         $this->counselorUser->roles()->attach($roleCounselor->id);
 
         $this->principalUser = User::create([
+            'school_id' => $this->fixtureSchoolId,
             'username' => 'kepsek',
             'email' => 'kepsek@sekolah.sch.id',
             'password_hash' => Hash::make('password123'),
@@ -75,6 +82,7 @@ class CounselingCaseAndSessionTest extends TestCase
         $this->principalUser->roles()->attach($rolePrincipal->id);
 
         $this->homeroomTeacherUser = User::create([
+            'school_id' => $this->fixtureSchoolId,
             'username' => 'walas_1',
             'email' => 'walas@sekolah.sch.id',
             'password_hash' => Hash::make('password123'),
@@ -83,6 +91,7 @@ class CounselingCaseAndSessionTest extends TestCase
         $this->homeroomTeacherUser->roles()->attach($roleTeacher->id);
 
         $this->studentUser = User::create([
+            'school_id' => $this->fixtureSchoolId,
             'username' => '20261001',
             'email' => 'siswa@sekolah.sch.id',
             'password_hash' => Hash::make('password123'),
@@ -91,6 +100,7 @@ class CounselingCaseAndSessionTest extends TestCase
         $this->studentUser->roles()->attach($roleStudent->id);
 
         $teacherCounselor = Teacher::create([
+            'school_id' => $this->fixtureSchoolId,
             'user_id' => $this->counselorUser->id,
             'nip' => '198203032008011003',
             'full_name' => 'Dra. Rahmawati, M.Pd (Konselor)',
@@ -98,6 +108,7 @@ class CounselingCaseAndSessionTest extends TestCase
         ]);
 
         $teacherHomeroom = Teacher::create([
+            'school_id' => $this->fixtureSchoolId,
             'user_id' => $this->homeroomTeacherUser->id,
             'nip' => '198404042009021004',
             'full_name' => 'Bambang Sudarsono, S.Pd',
@@ -105,6 +116,7 @@ class CounselingCaseAndSessionTest extends TestCase
         ]);
 
         $ay = AcademicYear::create([
+            'school_id' => $this->fixtureSchoolId,
             'name' => '2026/2027',
             'start_date' => '2026-07-01',
             'end_date' => '2027-06-30',
@@ -112,11 +124,13 @@ class CounselingCaseAndSessionTest extends TestCase
         ]);
 
         $gradeLevel = GradeLevel::create([
+            'school_id' => $this->fixtureSchoolId,
             'name' => 'Kelas 10',
             'level' => 10,
         ]);
 
         $classA = SchoolClass::create([
+            'school_id' => $this->fixtureSchoolId,
             'academic_year_id' => $ay->id,
             'grade_level_id' => $gradeLevel->id,
             'homeroom_teacher_id' => $teacherHomeroom->id,
@@ -125,6 +139,7 @@ class CounselingCaseAndSessionTest extends TestCase
         ]);
 
         $this->student = Student::create([
+            'school_id' => $this->fixtureSchoolId,
             'user_id' => $this->studentUser->id,
             'full_name' => 'Ahmad Faiz Pratama',
             'nis' => '20261001',
@@ -380,6 +395,7 @@ class CounselingCaseAndSessionTest extends TestCase
     {
         $roleGuardian = Role::firstOrCreate(['code' => 'guardian'], ['name' => 'Wali Murid', 'is_system' => true]);
         $guardianUser = User::create([
+            'school_id' => $this->fixtureSchoolId,
             'username' => 'wali_test_bk',
             'email' => 'wali_bk@gmail.com',
             'password_hash' => Hash::make('password123'),
@@ -599,5 +615,11 @@ class CounselingCaseAndSessionTest extends TestCase
 
         $responseDuplicate->assertStatus(422)
             ->assertJsonPath('error.code', 'FORBIDDEN');
+    }
+
+    public function test_be_bk_01_counselor_without_school_cannot_list_cases(): void
+    {
+        $this->counselorUser->update(['school_id' => null]);
+        $this->actingAs($this->counselorUser, 'sanctum')->getJson('/api/v1/counseling/cases')->assertForbidden();
     }
 }

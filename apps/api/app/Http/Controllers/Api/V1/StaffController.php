@@ -32,6 +32,8 @@ class StaffController extends Controller
             $staff = $this->teacherStaffService->listStaff($request);
 
             return $this->paginatedResponse($staff);
+        } catch (HttpException $e) {
+            return $this->errorResponse($e->getMessage(), 'FORBIDDEN', $e->getStatusCode());
         } catch (Throwable $e) {
             report($e);
 
@@ -104,6 +106,8 @@ class StaffController extends Controller
             return $this->successResponse($staff);
         } catch (ModelNotFoundException $e) {
             return $this->errorResponse('Staf tidak ditemukan', 'NOT_FOUND', 404);
+        } catch (HttpException $e) {
+            return $this->errorResponse($e->getMessage(), 'FORBIDDEN', $e->getStatusCode());
         } catch (Throwable $e) {
             report($e);
 
@@ -150,6 +154,8 @@ class StaffController extends Controller
             return $this->successResponse(['message' => 'Data staf berhasil dihapus']);
         } catch (ModelNotFoundException $e) {
             return $this->errorResponse('Staf tidak ditemukan', 'NOT_FOUND', 404);
+        } catch (HttpException $e) {
+            return $this->errorResponse($e->getMessage(), 'FORBIDDEN', $e->getStatusCode());
         } catch (Throwable $e) {
             report($e);
 

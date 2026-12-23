@@ -602,5 +602,8 @@ class DatabaseSeeder extends Seeder
                 );
             }
         }
+
+        // WEB-CMS-REAL-01: seeded public content from the official school website.
+        $this->call(SmpPublicContentSeeder::class);
     }
 }

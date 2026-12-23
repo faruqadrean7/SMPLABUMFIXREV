@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach } from 'vitest';
-import { ApiClientError } from '@/lib/api/errors';
+import { ApiClientError, normalizeApiErrorDetails } from '@/lib/api/errors';
 import { tokenStorage } from '@/lib/auth/token-storage';
 
 describe('API Client Error Handling & Token Storage', () => {
@@ -41,5 +41,16 @@ describe('API Client Error Handling & Token Storage', () => {
 
     const rateError = new ApiClientError('Terlalu banyak request', 'RATE_LIMITED', 429);
     expect(rateError.isRateLimited()).toBe(true);
+  });
+
+  it('API-ERR-01 normalizes Laravel legacy errors into field details', () => {
+    expect(normalizeApiErrorDetails({
+      email: ['Format email tidak valid', 'Email wajib diisi'],
+      password: 'Kata sandi wajib diisi',
+    })).toEqual([
+      { field: 'email', message: 'Format email tidak valid' },
+      { field: 'email', message: 'Email wajib diisi' },
+      { field: 'password', message: 'Kata sandi wajib diisi' },
+    ]);
   });
 });

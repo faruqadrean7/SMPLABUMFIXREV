@@ -640,30 +640,30 @@ export default function LibraryAndLabPage() {
 
       {/* KPI SUMMARY CARDS */}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
-        <Card className="border-l-4 border-l-indigo-500 shadow-sm">
+        <Card className="rounded-lg border-slate-200 shadow-none">
           <CardHeader className="pb-2">
-            <CardTitle className="text-xs font-semibold uppercase tracking-wider text-gray-500 flex items-center justify-between">
+            <CardTitle className="text-xs font-medium text-slate-500 flex items-center justify-between">
               Total Buku Perpustakaan
-              <BookOpen className="h-4 w-4 text-indigo-500" />
+              <BookOpen className="h-4 w-4 text-slate-400" />
             </CardTitle>
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold text-gray-900">{libSummary ? libSummary.total_books : books.length}</div>
+            <div className="text-2xl font-semibold text-slate-900">{libSummary ? libSummary.total_books : books.length}</div>
             <p className="text-xs text-gray-500 mt-1">
               {libSummary ? `${libSummary.total_stock} Total Eksemplar Fisik` : 'Katalog judul terdaftar'}
             </p>
           </CardContent>
         </Card>
 
-        <Card className="border-l-4 border-l-blue-500 shadow-sm">
+        <Card className="rounded-lg border-slate-200 shadow-none">
           <CardHeader className="pb-2">
-            <CardTitle className="text-xs font-semibold uppercase tracking-wider text-gray-500 flex items-center justify-between">
+            <CardTitle className="text-xs font-medium text-slate-500 flex items-center justify-between">
               Sirkulasi Buku Aktif
-              <Bookmark className="h-4 w-4 text-blue-500" />
+              <Bookmark className="h-4 w-4 text-slate-400" />
             </CardTitle>
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold text-blue-600">
+            <div className="text-2xl font-semibold text-slate-900">
               {libSummary ? libSummary.active_loans : bookLoans.filter((l) => l.status === 'dipinjam').length}
             </div>
             <p className="text-xs text-gray-500 mt-1">
@@ -676,15 +676,15 @@ export default function LibraryAndLabPage() {
           </CardContent>
         </Card>
 
-        <Card className="border-l-4 border-l-teal-500 shadow-sm">
+        <Card className="rounded-lg border-slate-200 shadow-none">
           <CardHeader className="pb-2">
-            <CardTitle className="text-xs font-semibold uppercase tracking-wider text-gray-500 flex items-center justify-between">
+            <CardTitle className="text-xs font-medium text-slate-500 flex items-center justify-between">
               Peralatan Laboratorium
-              <FlaskConical className="h-4 w-4 text-teal-500" />
+              <FlaskConical className="h-4 w-4 text-slate-400" />
             </CardTitle>
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold text-gray-900">
+            <div className="text-2xl font-semibold text-slate-900">
               {labSummary ? labSummary.total_equipment : equipmentList.length}
             </div>
             <p className="text-xs text-gray-500 mt-1">
@@ -693,15 +693,15 @@ export default function LibraryAndLabPage() {
           </CardContent>
         </Card>
 
-        <Card className="border-l-4 border-l-amber-500 shadow-sm">
+        <Card className="rounded-lg border-slate-200 shadow-none">
           <CardHeader className="pb-2">
-            <CardTitle className="text-xs font-semibold uppercase tracking-wider text-gray-500 flex items-center justify-between">
+            <CardTitle className="text-xs font-medium text-slate-500 flex items-center justify-between">
               Alat Lab Dipinjam
-              <Layers className="h-4 w-4 text-amber-500" />
+              <Layers className="h-4 w-4 text-slate-400" />
             </CardTitle>
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold text-amber-600">
+            <div className="text-2xl font-semibold text-amber-700">
               {labSummary ? labSummary.active_loans : labLoans.filter((l) => l.status === 'dipinjam').length}
             </div>
             <p className="text-xs text-gray-500 mt-1">

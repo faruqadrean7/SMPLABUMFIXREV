@@ -241,13 +241,16 @@ class GuardianController extends Controller
      */
     public function provisionAccount(Request $request, string $id): JsonResponse
     {
-        try {
-            $validated = $request->validate([
-                'username' => ['nullable', 'string', 'max:50'],
-                'password' => ['nullable', 'string', 'min:6'],
-                'email' => ['nullable', 'email', 'max:100'],
-            ]);
+        $validated = $request->validate([
+            'username' => ['nullable', 'string', 'max:50'],
+            'password' => ['required', 'string', 'min:8', 'max:128'],
+            'email' => ['nullable', 'email', 'max:100'],
+        ], [
+            'password.required' => 'Kata sandi wajib diisi.',
+            'password.min' => 'Kata sandi minimal 8 karakter.',
+        ]);
 
+        try {
             $guardian = $this->guardianService->createOrResetAccount($id, $validated, $request);
 
             return $this->successResponse([

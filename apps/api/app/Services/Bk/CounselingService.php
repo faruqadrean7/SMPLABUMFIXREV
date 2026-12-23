@@ -8,6 +8,7 @@ use App\Models\CounselingReferral;
 use App\Models\CounselingSession;
 use App\Models\Student;
 use App\Models\User;
+use App\Services\Concerns\ChecksSchoolAccess;
 use App\Support\PaginationHelper;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Http\Request;
@@ -15,6 +16,8 @@ use Symfony\Component\HttpKernel\Exception\HttpException;
 
 class CounselingService
 {
+    use ChecksSchoolAccess;
+
     /**
      * BE-BK-01: Ambil daftar kasus bimbingan konseling.
      * Hanya guru BK (counselor), Kepala Sekolah, dan Administrator.
@@ -28,7 +31,7 @@ class CounselingService
             ->withCount('sessions')
             ->orderBy('created_at', 'desc');
 
-        if (! empty($user->school_id)) {
+        if ($this->schoolScope($user) !== null) {
             $query->whereHas('student', fn ($sq) => $sq->where('school_id', $user->school_id));
         }
 
@@ -91,9 +94,9 @@ class CounselingService
         $user = $request->user();
         $this->authorizeCounselorOrAdmin($user);
 
-        if (! empty($user->school_id)) {
+        if ($this->schoolScope($user) !== null) {
             $student = Student::findOrFail($data['student_id']);
-            if (! empty($student->school_id) && $student->school_id !== $user->school_id) {
+            if ($student->school_id !== $user->school_id) {
                 throw new HttpException(403, 'Akses ditolak: Siswa tidak terdaftar pada sekolah yang sama.');
             }
         }
@@ -129,7 +132,7 @@ class CounselingService
 
         $case = CounselingCase::with(['student.classes', 'counselor.teacher', 'sessions'])->findOrFail($id);
 
-        if (! empty($user->school_id) && ! empty($case->student?->school_id) && $case->student->school_id !== $user->school_id) {
+        if ($this->schoolScope($user) !== null && $case->student?->school_id !== $user->school_id) {
             throw new HttpException(403, 'Akses ditolak: Kasus konseling ini berada di luar sekolah penugasan Anda.');
         }
 
@@ -280,7 +283,7 @@ class CounselingService
         $query = CounselingReferral::with(['student.classes', 'referrer.teacher'])
             ->orderBy('created_at', 'desc');
 
-        if (! empty($user->school_id)) {
+        if ($this->schoolScope($user) !== null) {
             $query->whereHas('student', fn ($sq) => $sq->where('school_id', $user->school_id));
         }
 
@@ -328,9 +331,9 @@ class CounselingService
             throw new HttpException(403, 'Akses ditolak: Siswa dan orang tua tidak memiliki wewenang membuat rujukan kasus BK.');
         }
 
-        if (! empty($user->school_id)) {
+        if ($this->schoolScope($user) !== null) {
             $student = Student::findOrFail($data['student_id']);
-            if (! empty($student->school_id) && $student->school_id !== $user->school_id) {
+            if ($student->school_id !== $user->school_id) {
                 throw new HttpException(403, 'Akses ditolak: Siswa tidak terdaftar pada sekolah yang sama.');
             }
         }
@@ -399,7 +402,7 @@ class CounselingService
 
     protected function assertSameSchool(?User $user, ?string $resourceSchoolId, string $message): void
     {
-        if (! empty($user?->school_id) && ! empty($resourceSchoolId) && $resourceSchoolId !== $user->school_id) {
+        if ($this->schoolScope($user) !== null && $resourceSchoolId !== $user->school_id) {
             throw new HttpException(403, $message);
         }
     }

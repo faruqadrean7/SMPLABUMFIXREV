@@ -20,7 +20,10 @@ class StoreTeacherRequest extends BaseApiRequest
             'create_user_account' => ['nullable', 'boolean'],
             'username' => ['nullable', 'string', 'max:50', Rule::unique('users', 'username')->whereNull('deleted_at')],
             'email' => ['nullable', 'email', 'max:100', Rule::unique('users', 'email')->whereNull('deleted_at')],
-            'password' => ['nullable', 'string', 'min:6'],
+            'password' => [
+                Rule::requiredIf(fn () => ! $this->filled('user_id') && $this->boolean('create_user_account', $this->filled('username'))),
+                'nullable', 'string', 'min:8', 'max:128',
+            ],
         ];
     }
 

@@ -4,10 +4,13 @@ namespace App\Services;
 
 use App\Models\AuditLog;
 use App\Models\Guardian;
+use App\Models\RefreshToken;
 use App\Models\Role;
 use App\Models\Student;
 use App\Models\User;
+use App\Services\Concerns\ChecksMasterSchool;
 use App\Support\PaginationHelper;
+use App\Support\StudentAudit;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Http\Request;
@@ -18,6 +21,8 @@ use Symfony\Component\HttpKernel\Exception\HttpException;
 
 class GuardianService
 {
+    use ChecksMasterSchool;
+
     /**
      * BE-MST-04: List guardians with search and counts.
      */
@@ -42,15 +47,16 @@ class GuardianService
         $limit = PaginationHelper::clamp($request->query('limit'), 20);
         $q = trim((string) $request->query('q', ''));
 
-        $query = Guardian::withCount('students')->with(['user', 'students']);
+        $school = $this->schoolScope($user);
+        $children = fn ($query) => $query->when($school, fn ($query) => $query->where('students.school_id', $school));
+        $query = Guardian::withCount(['students' => $children])->with(['user', 'students' => $children]);
 
         // Scoping: guardian tanpa izin baca penuh hanya melihat data dirinya sendiri
         if (! $canReadAll) {
             $query->where('user_id', $user->id);
-        } elseif (! $user->hasRole('super_admin') && ! empty($user->school_id)) {
-            $query->where(function ($q) use ($user) {
-                $q->where('school_id', $user->school_id)->orWhereNull('school_id');
-            });
+        }
+        if ($school) {
+            $query->where('guardians.school_id', $school);
         }
 
         if ($q !== '') {
@@ -109,6 +115,7 @@ class GuardianService
     public function getGuardian(string $id, Request $request): Guardian
     {
         $guardian = Guardian::with([
+            'students' => fn ($query) => $query->when($this->schoolScope($request->user()), fn ($q, $school) => $q->where('students.school_id', $school)),
             'students.classes' => function ($q) {
                 $q->whereNull('class_students.left_at');
             },
@@ -129,10 +136,13 @@ class GuardianService
     public function createGuardian(array $data, Request $request): Guardian
     {
         return DB::transaction(function () use ($data, $request) {
-            $schoolId = $data['school_id'] ?? $request->user()?->school_id;
+            $schoolId = $this->schoolScope($request->user()) ?? $request->user()->school_id;
             $userId = $data['user_id'] ?? null;
+            if ($userId) {
+                $this->checkPortalAccount(User::findOrFail($userId), $schoolId, 'guardian');
+            }
 
-            if (empty($userId) && (! empty($data['create_user_account']) || ! empty($data['username']))) {
+            if (empty($userId) && ($data['create_user_account'] ?? ! empty($data['username']))) {
                 $rawUsername = ! empty($data['username']) ? $data['username'] : Str::slug($data['full_name'], '');
                 $username = strtolower(trim((string) $rawUsername));
                 if (empty($username)) {
@@ -146,7 +156,7 @@ class GuardianService
                     $counter++;
                 }
 
-                $password = ! empty($data['password']) ? $data['password'] : 'Password123!';
+                $password = $data['password'];
                 $user = User::create([
                     'school_id' => $schoolId,
                     'username' => $username,
@@ -154,7 +164,7 @@ class GuardianService
                     'phone' => $data['phone'],
                     'password_hash' => Hash::make($password),
                     'status' => 'active',
-                    'must_change_password' => false,
+                    'must_change_password' => true,
                 ]);
 
                 $role = Role::ensureSystemRole('guardian', 'Orang Tua / Wali Murid');
@@ -191,7 +201,7 @@ class GuardianService
                 $request
             );
 
-            return $guardian->load(['user', 'students']);
+            return $guardian->load(['user', 'students' => fn ($q) => $q->where('students.school_id', $guardian->school_id)]);
         });
     }
 
@@ -201,15 +211,18 @@ class GuardianService
     public function createOrResetAccount(string $id, array $data, Request $request): Guardian
     {
         return DB::transaction(function () use ($id, $data, $request) {
-            $guardian = Guardian::with('user')->findOrFail($id);
+            $guardian = Guardian::with('user')->lockForUpdate()->findOrFail($id);
+            $this->checkSchoolAccess($request->user(), $guardian->school_id);
             $schoolId = $guardian->school_id ?? $request->user()?->school_id;
 
-            $password = ! empty($data['password']) ? $data['password'] : 'Password123!';
+            $password = $data['password'];
             $role = Role::ensureSystemRole('guardian', 'Orang Tua / Wali Murid');
 
             if ($guardian->user) {
                 // Reset password akun yang sudah ada
                 $user = $guardian->user;
+                $this->checkPortalAccount($user, $guardian->school_id, 'guardian');
+                $user->must_change_password = true;
                 $user->password_hash = Hash::make($password);
                 if (! empty($data['username'])) {
                     $user->username = strtolower(trim($data['username']));
@@ -218,6 +231,8 @@ class GuardianService
                     $user->email = ! empty($data['email']) ? strtolower(trim($data['email'])) : null;
                 }
                 $user->save();
+                $user->tokens()->delete();
+                RefreshToken::where('user_id', $user->id)->whereNull('revoked_at')->update(['revoked_at' => now()]);
                 $user->roles()->syncWithoutDetaching([$role->id]);
             } else {
                 // Buat akun user baru
@@ -241,7 +256,7 @@ class GuardianService
                     'phone' => $guardian->phone,
                     'password_hash' => Hash::make($password),
                     'status' => 'active',
-                    'must_change_password' => false,
+                    'must_change_password' => true,
                 ]);
 
                 $user->roles()->syncWithoutDetaching([$role->id]);
@@ -260,7 +275,7 @@ class GuardianService
                 $request
             );
 
-            return $guardian->load(['user', 'students']);
+            return $guardian->load(['user', 'students' => fn ($q) => $q->where('students.school_id', $guardian->school_id)]);
         });
     }
 
@@ -271,6 +286,10 @@ class GuardianService
     {
         return DB::transaction(function () use ($id, $data, $request) {
             $guardian = Guardian::findOrFail($id);
+            $this->checkSchoolAccess($request->user(), $guardian->school_id);
+            if (! empty($data['user_id']) && $data['user_id'] !== $guardian->user_id) {
+                $this->checkPortalAccount(User::findOrFail($data['user_id']), $guardian->school_id, 'guardian');
+            }
             $oldValue = $guardian->toArray();
 
             if (! empty($data['nik'])) {
@@ -310,6 +329,7 @@ class GuardianService
     public function deleteGuardian(string $id, Request $request): void
     {
         $guardian = Guardian::findOrFail($id);
+        $this->checkSchoolAccess($request->user(), $guardian->school_id);
         $oldValue = $guardian->toArray();
 
         $guardian->delete();
@@ -341,6 +361,7 @@ class GuardianService
         }
 
         return $student->guardians()
+            ->where('guardians.school_id', $student->school_id)
             ->orderByPivot('is_primary', 'desc')
             ->get();
     }
@@ -352,22 +373,9 @@ class GuardianService
     public function attachStudentGuardian(string $studentId, array $data, Request $request): void
     {
         DB::transaction(function () use ($studentId, $data, $request) {
-            $actor = $request->user();
-            $student = Student::findOrFail($studentId);
             $guardianId = $data['guardian_id'];
-            $guardian = Guardian::findOrFail($guardianId);
+            $student = $this->lockGuardianLink($studentId, $guardianId, $request);
             $isPrimary = ! empty($data['is_primary']);
-
-            // P1-25: Tolak penautan wali-siswa lintas sekolah
-            if (! empty($student->school_id) && ! empty($guardian->school_id) && (string) $student->school_id !== (string) $guardian->school_id) {
-                throw new HttpException(403, 'Akses ditolak: Wali murid dan siswa harus berasal dari sekolah yang sama.');
-            }
-            if ($actor && ! $actor->hasRole('super_admin') && ! empty($actor->school_id)) {
-                if ((! empty($student->school_id) && (string) $student->school_id !== (string) $actor->school_id)
-                    || (! empty($guardian->school_id) && (string) $guardian->school_id !== (string) $actor->school_id)) {
-                    throw new HttpException(403, 'Akses ditolak: Data siswa atau wali berada di luar sekolah penugasan Anda.');
-                }
-            }
 
             $exists = DB::table('student_guardians')
                 ->where('student_id', $studentId)
@@ -419,7 +427,7 @@ class GuardianService
     public function updateStudentGuardian(string $studentId, string $guardianId, array $data, Request $request): void
     {
         DB::transaction(function () use ($studentId, $guardianId, $data, $request) {
-            $student = Student::findOrFail($studentId);
+            $student = $this->lockGuardianLink($studentId, $guardianId, $request);
 
             $existing = DB::table('student_guardians')
                 ->where('student_id', $studentId)
@@ -476,7 +484,7 @@ class GuardianService
     public function detachStudentGuardian(string $studentId, string $guardianId, Request $request): void
     {
         DB::transaction(function () use ($studentId, $guardianId, $request) {
-            $student = Student::findOrFail($studentId);
+            $student = $this->lockGuardianLink($studentId, $guardianId, $request);
 
             $existing = DB::table('student_guardians')
                 ->where('student_id', $studentId)
@@ -510,12 +518,22 @@ class GuardianService
     /**
      * Verify guardian IDOR access.
      */
-    protected function verifyGuardianAccess(Guardian $guardian, User $user): void
+    private function lockGuardianLink(string $studentId, string $guardianId, Request $request): Student
     {
-        if (! $user->hasRole('super_admin') && ! empty($user->school_id) && ! empty($guardian->school_id) && (string) $guardian->school_id !== (string) $user->school_id) {
-            throw new HttpException(403, 'Akses ditolak: Data wali murid berada di luar sekolah penugasan Anda.');
+        // Serialize changes to the primary guardian for this student.
+        $student = Student::lockForUpdate()->findOrFail($studentId);
+        $this->checkSchoolAccess($request->user(), $student->school_id);
+        $guardian = Guardian::findOrFail($guardianId);
+        if ($student->school_id !== $guardian->school_id) {
+            throw new HttpException(403, 'Wali dan siswa harus berasal dari sekolah yang sama.');
         }
 
+        return $student;
+    }
+
+    protected function verifyGuardianAccess(Guardian $guardian, User $user): void
+    {
+        $this->checkSchoolAccess($user, $guardian->school_id);
         if ($user->hasRole('super_admin') || $user->hasPermission('master.student.read')) {
             return;
         }
@@ -532,6 +550,7 @@ class GuardianService
      */
     protected function verifyStudentAccess(Student $student, User $user): void
     {
+        $this->checkSchoolAccess($user, $student->school_id);
         if ($user->hasRole('super_admin') || $user->hasPermission('master.student.read')) {
             return;
         }
@@ -543,7 +562,7 @@ class GuardianService
         if ($user->hasRole('guardian')) {
             $isLinked = DB::table('student_guardians')
                 ->join('guardians', 'guardians.id', '=', 'student_guardians.guardian_id')
-                ->where('guardians.user_id', $user->id)
+                ->whereNull('guardians.deleted_at')->where('guardians.user_id', $user->id)
                 ->where('student_guardians.student_id', $student->id)
                 ->exists();
 
@@ -583,12 +602,13 @@ class GuardianService
     ): void {
         try {
             AuditLog::create([
+                'school_id' => $request->user()?->school_id,
                 'actor_id' => $actorId,
                 'action' => $action,
                 'entity' => $entity,
                 'entity_id' => ($entityId && Str::isUuid($entityId)) ? $entityId : null,
-                'old_value' => $oldValue,
-                'new_value' => $newValue,
+                'old_value' => StudentAudit::redact($oldValue),
+                'new_value' => StudentAudit::redact($newValue),
                 'ip' => $request->ip(),
                 'user_agent' => $request->userAgent(),
             ]);

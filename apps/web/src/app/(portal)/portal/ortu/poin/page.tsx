@@ -46,19 +46,17 @@ export default function OrtuPoinPage() {
         {points.length === 0 ? (
           <EmptyState title="Belum ada catatan poin" description="Belum ada poin prestasi maupun pelanggaran tercatat." />
         ) : (
-          <div className="space-y-2">
+          <div className="divide-y divide-slate-200 -mx-1">
             {points.map((p) => (
-              <div key={p.id} className={'rounded-xl bg-white px-3 py-2.5 ring-1 ring-slate-900/5 border-l-4 ' + (p.kind === 'prestasi' ? 'border-l-emerald-600' : 'border-l-rose-600')}>
-                <div className="flex items-center justify-between gap-2">
-                  <div className="min-w-0">
-                    <h4 className="text-sm font-bold truncate">{p.title}</h4>
-                    <p className="text-[11px] text-slate-500">{p.category} &middot; {fmt(p.point_date)} &middot; {p.recorder_name}</p>
-                  </div>
-                  <span className={'px-2.5 py-0.5 rounded-md text-xs font-bold shrink-0 ' + (p.kind === 'prestasi' ? 'bg-emerald-700 text-white' : 'bg-rose-600 text-white')}>
-                    {p.kind === 'prestasi' ? '+' : ''}{p.points}
-                  </span>
+              <div key={p.id} className="px-2 py-3 flex flex-col gap-1 sm:flex-row sm:items-baseline sm:justify-between sm:gap-4">
+                <div className="min-w-0">
+                  <h4 className="text-sm font-semibold text-slate-900">{p.title}</h4>
+                  <p className="text-xs text-slate-500 mt-0.5">{p.category} &middot; {fmt(p.point_date)} &middot; {p.recorder_name}</p>
+                  {p.note && <p className="text-xs text-slate-600 mt-1">{p.note}</p>}
                 </div>
-                {p.note && <p className="text-[11px] text-slate-600 mt-1">{p.note}</p>}
+                <span className={'text-sm font-medium shrink-0 ' + (p.kind === 'prestasi' ? 'text-emerald-700' : 'text-rose-700')}>
+                  {p.kind === 'prestasi' ? '+' : ''}{p.points} poin
+                </span>
               </div>
             ))}
           </div>

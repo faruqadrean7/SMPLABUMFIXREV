@@ -8,6 +8,7 @@ use App\Models\Extracurricular;
 use App\Models\Permission;
 use App\Models\PointType;
 use App\Models\Role;
+use App\Models\School;
 use App\Models\Student;
 use App\Models\StudentPoint;
 use App\Models\User;
@@ -39,9 +40,12 @@ class Phase7ResidualHardeningTest extends TestCase
 
     protected Extracurricular $ekskulModel;
 
+    private string $fixtureSchoolId;
+
     protected function setUp(): void
     {
         parent::setUp();
+        $this->fixtureSchoolId = School::create(['name' => 'Sekolah Uji', 'npsn' => '90000100'])->id;
 
         $roleAdmin = Role::firstOrCreate(['code' => 'super_admin'], ['name' => 'Super Admin', 'is_system' => true]);
         $roleTeacher = Role::firstOrCreate(['code' => 'teacher'], ['name' => 'Guru', 'is_system' => true]);
@@ -62,6 +66,7 @@ class Phase7ResidualHardeningTest extends TestCase
         $roleStudent->permissions()->syncWithoutDetaching([$permPointRead->id]);
 
         $this->adminUser = User::create([
+            'school_id' => $this->fixtureSchoolId,
             'username' => 'admin_phase7',
             'email' => 'admin.p7@labschool.sch.id',
             'password_hash' => Hash::make('AdminPass123!'),
@@ -70,6 +75,7 @@ class Phase7ResidualHardeningTest extends TestCase
         $this->adminUser->roles()->attach($roleAdmin->id);
 
         $this->teacherUser = User::create([
+            'school_id' => $this->fixtureSchoolId,
             'username' => 'teacher_phase7',
             'email' => 'teacher.p7@labschool.sch.id',
             'password_hash' => Hash::make('TeacherPass123!'),
@@ -78,6 +84,7 @@ class Phase7ResidualHardeningTest extends TestCase
         $this->teacherUser->roles()->attach($roleTeacher->id);
 
         $this->counselorUser = User::create([
+            'school_id' => $this->fixtureSchoolId,
             'username' => 'counselor_phase7',
             'email' => 'counselor.p7@labschool.sch.id',
             'password_hash' => Hash::make('CounselorPass123!'),
@@ -86,6 +93,7 @@ class Phase7ResidualHardeningTest extends TestCase
         $this->counselorUser->roles()->attach($roleCounselor->id);
 
         $this->kesiswaanUser = User::create([
+            'school_id' => $this->fixtureSchoolId,
             'username' => 'kesiswaan_phase7',
             'email' => 'kesiswaan.p7@labschool.sch.id',
             'password_hash' => Hash::make('KesiswaanPass123!'),
@@ -94,6 +102,7 @@ class Phase7ResidualHardeningTest extends TestCase
         $this->kesiswaanUser->roles()->attach($roleKesiswaan->id);
 
         $this->studentUser = User::create([
+            'school_id' => $this->fixtureSchoolId,
             'username' => 'student_phase7',
             'email' => 'student.p7@labschool.sch.id',
             'password_hash' => Hash::make('StudentPass123!'),
@@ -102,6 +111,7 @@ class Phase7ResidualHardeningTest extends TestCase
         $this->studentUser->roles()->attach($roleStudent->id);
 
         $this->studentModel = Student::create([
+            'school_id' => $this->fixtureSchoolId,
             'user_id' => $this->studentUser->id,
             'nis' => '10293847',
             'nisn' => '0012345678',
@@ -373,6 +383,7 @@ class Phase7ResidualHardeningTest extends TestCase
         ]);
 
         $bareCounselorUser = User::create([
+            'school_id' => $this->fixtureSchoolId,
             'username' => 'bare_counselor_p7',
             'email' => 'bare.counselor@labschool.sch.id',
             'password_hash' => Hash::make('Secret123!'),
@@ -409,6 +420,7 @@ class Phase7ResidualHardeningTest extends TestCase
         ]);
 
         $genericUser = User::create([
+            'school_id' => $this->fixtureSchoolId,
             'username' => 'generic_user_p7',
             'email' => 'generic.user@labschool.sch.id',
             'password_hash' => Hash::make('Secret123!'),
@@ -442,6 +454,7 @@ class Phase7ResidualHardeningTest extends TestCase
         $customRole->permissions()->attach($permBkRead->id);
 
         $auditorUser = User::create([
+            'school_id' => $this->fixtureSchoolId,
             'username' => 'auditor_p7',
             'email' => 'auditor.bk@labschool.sch.id',
             'password_hash' => Hash::make('Secret123!'),

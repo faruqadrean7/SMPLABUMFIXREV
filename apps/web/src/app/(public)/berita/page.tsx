@@ -54,12 +54,15 @@ function getCategoryBadgeStyle(categorySlugOrName?: string): string {
 
 function getFallbackImage(categorySlugOrName?: string, index: number = 0): string {
   const normalized = (categorySlugOrName || '').toLowerCase();
-  if (normalized.includes('prestasi')) return index % 2 === 0 ? '/images/news-osn.jpg' : '/images/news-futsal.jpg';
-  if (normalized.includes('akademik')) return index % 2 === 0 ? '/images/news-lesson-study.jpg' : '/images/hero-academic.jpg';
-  if (normalized.includes('kesiswaan')) return '/images/news-p5.jpg';
-  if (normalized.includes('pengumuman')) return '/images/news-edaran.jpg';
-  if (normalized.includes('agenda')) return '/images/news-parenting.jpg';
-  return '/images/news-hero.jpg';
+  const officialImages = [
+    'https://smplab-um.sch.id/wp-content/uploads/2026/01/Poster-SPMB-SMP-Lab-UM-2026-4-204x300.jpg',
+    'https://smplab-um.sch.id/wp-content/uploads/2025/01/Tim-Banjari-yang-Mengiringi-Selawat-Nabi-300x169.jpg',
+    'https://smplab-um.sch.id/wp-content/uploads/2025/01/Screenshot-2025-01-09-083143-300x169.png',
+    'https://smplab-um.sch.id/wp-content/uploads/2025/01/42108-ilustrasi-meningkatkan-kualitas-diri-300x168.jpg',
+  ];
+  if (normalized.includes('spmb') || normalized.includes('ppdb')) return officialImages[0];
+  if (normalized.includes('kesiswaan')) return officialImages[1 + (index % 2)];
+  return officialImages[3];
 }
 
 export default function NewsIndexPage() {

@@ -14,6 +14,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { LoadingSpinner } from '@/components/shared/loading-spinner';
 import { EmptyState } from '@/components/shared/empty-state';
+import { ErrorState } from '@/components/shared/error-state';
 import {
   CheckSquare,
   ArrowLeft,
@@ -33,6 +34,8 @@ export default function TeacherAttendanceSessionPage() {
     getClassesForSubject,
     schedules,
     isLoading: isLoadingAssignments,
+    isError: isAssignmentsError,
+    refetch: refetchAssignments,
   } = useTeacherAssignmentsSummary();
 
   const [selectedSubjectId, setSelectedSubjectId] = useState<string>('');
@@ -67,7 +70,12 @@ export default function TeacherAttendanceSessionPage() {
     }
   }, [availableClasses, selectedClassId]);
 
-  const { data: initialStudents = [], isLoading: isLoadingStudents } = useAttendanceStudents(selectedClassId);
+  const {
+    data: initialStudents = [],
+    isLoading: isLoadingStudents,
+    isError: isStudentsError,
+    refetch: refetchStudents,
+  } = useAttendanceStudents(selectedClassId);
   const [students, setStudents] = useState<TeacherAttendanceStudent[]>([]);
   const [isSaving, setIsSaving] = useState<boolean>(false);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
@@ -196,7 +204,9 @@ export default function TeacherAttendanceSessionPage() {
         </div>
       )}
 
-      {!isLoadingAssignments && subjects.length === 0 && (
+      {isAssignmentsError ? (
+        <ErrorState message="Gagal memuat penugasan jadwal mengajar." onRetry={() => refetchAssignments()} />
+      ) : !isLoadingAssignments && subjects.length === 0 && (
         <div className="p-4 bg-amber-50 border border-amber-200 rounded-xl text-amber-800 text-xs sm:text-sm font-medium flex items-center gap-2">
           <AlertCircle className="h-5 w-5 shrink-0 text-amber-600" />
           <span>Anda belum memiliki penugasan jadwal mengajar aktif. Presensi KBM tidak dapat disimpan.</span>
@@ -297,7 +307,9 @@ export default function TeacherAttendanceSessionPage() {
       </Card>
 
       {/* Student Attendance Roster */}
-      {isLoadingAssignments || isLoadingStudents ? (
+      {isAssignmentsError || isStudentsError ? (
+        <ErrorState message="Gagal memuat daftar siswa. Data kosong tidak dapat dianggap sebagai daftar kelas." onRetry={() => { refetchAssignments(); refetchStudents(); }} />
+      ) : isLoadingAssignments || isLoadingStudents ? (
         <div className="min-h-[250px] flex items-center justify-center bg-white rounded-2xl border border-slate-200">
           <LoadingSpinner label="Memuat daftar siswa..." size="lg" />
         </div>

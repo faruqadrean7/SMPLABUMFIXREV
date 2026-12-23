@@ -12,6 +12,7 @@ use App\Models\CounselingRequest;
 use App\Models\EarlyWarning;
 use App\Models\Student;
 use App\Models\User;
+use App\Services\Concerns\ChecksSchoolAccess;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -19,16 +20,13 @@ use Symfony\Component\HttpKernel\Exception\HttpException;
 
 class BkWorkspaceService
 {
-    private const REDACTED_LABEL = '[Terenkripsi - Khusus Guru BK]';
+    use ChecksSchoolAccess;
 
-    private function schoolScope(User $user): ?string
-    {
-        return $user->hasRole('super_admin') ? null : $user->school_id;
-    }
+    private const REDACTED_LABEL = '[Terenkripsi - Khusus Guru BK]';
 
     private function assertSameSchool(User $user, ?string $resourceSchoolId): void
     {
-        if (! $user->hasRole('super_admin') && $resourceSchoolId !== $user->school_id) {
+        if (($school = $this->schoolScope($user)) && $resourceSchoolId !== $school) {
             throw new HttpException(404, 'Data Bimbingan Konseling tidak ditemukan untuk sekolah Anda.');
         }
     }

@@ -1,0 +1,370 @@
+{
+  "label": "Sample data only. All API responses are mocked.",
+  "results": [
+    {
+      "route": "dashboard",
+      "width": 390,
+      "scrollWidth": 390,
+      "headings": [
+        "Selamat datang,Wali Contoh."
+      ],
+      "error": false,
+      "overflow": []
+    },
+    {
+      "route": "menu",
+      "width": 390,
+      "scrollWidth": 390,
+      "headings": [
+        "Ruang orang tua"
+      ],
+      "error": false,
+      "overflow": []
+    },
+    {
+      "route": "anak",
+      "width": 390,
+      "scrollWidth": 390,
+      "headings": [
+        "Anak saya"
+      ],
+      "error": false,
+      "overflow": []
+    },
+    {
+      "route": "presensi",
+      "width": 390,
+      "scrollWidth": 390,
+      "headings": [
+        "Kehadiran anakPresensi & Log Gerbang RFID (Alya)"
+      ],
+      "error": false,
+      "overflow": []
+    },
+    {
+      "route": "nilai",
+      "width": 390,
+      "scrollWidth": 390,
+      "headings": [
+        "Nilai Akademik & Rapor Resmi"
+      ],
+      "error": false,
+      "overflow": []
+    },
+    {
+      "route": "biaya",
+      "width": 390,
+      "scrollWidth": 390,
+      "headings": [
+        "Tagihan & Pembayaran SPP Sekolah"
+      ],
+      "error": false,
+      "overflow": []
+    },
+    {
+      "route": "poin",
+      "width": 390,
+      "scrollWidth": 390,
+      "headings": [
+        "Poin Sikap & Kedisiplinan"
+      ],
+      "error": false,
+      "overflow": [
+        {
+          "tag": "DIV",
+          "className": "pointer-events-none absolute -right-8 -top-10 h-24 w-24 rounded-full bg-rose-100/70",
+          "right": 406
+        }
+      ]
+    },
+    {
+      "route": "konseling",
+      "width": 390,
+      "scrollWidth": 390,
+      "headings": [
+        "Janji Temu Konseling (Alya)"
+      ],
+      "error": false,
+      "overflow": []
+    },
+    {
+      "route": "notifikasi",
+      "width": 390,
+      "scrollWidth": 390,
+      "headings": [
+        "Kotak Masuk Notifikasi (Portal Orang Tua)"
+      ],
+      "error": false,
+      "overflow": []
+    },
+    {
+      "route": "pengumuman",
+      "width": 390,
+      "scrollWidth": 390,
+      "headings": [
+        "Pengumuman Resmi"
+      ],
+      "error": false,
+      "overflow": []
+    },
+    {
+      "route": "anak/child-a",
+      "width": 390,
+      "scrollWidth": 390,
+      "headings": [
+        "Alya Pratama"
+      ],
+      "error": false,
+      "overflow": [
+        {
+          "tag": "BUTTON",
+          "className": "flex items-center gap-2 px-4 py-3 text-xs sm:text-sm font-bold border-b-2 transition-all whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-blue border-transparent text-slate-500 hover:text-slate-900 hover:shadow-md",
+          "right": 529.390625
+        },
+        {
+          "tag": "svg",
+          "className": {},
+          "right": 406.390625
+        },
+        {
+          "tag": "path",
+          "className": {},
+          "right": 405.05865478515625
+        },
+        {
+          "tag": "path",
+          "className": {},
+          "right": 403.7239685058594
+        }
+      ]
+    },
+    {
+      "route": "dashboard",
+      "width": 375,
+      "scrollWidth": 375,
+      "headings": [
+        "Selamat datang,Wali Contoh."
+      ],
+      "error": false,
+      "overflow": []
+    },
+    {
+      "route": "menu",
+      "width": 375,
+      "scrollWidth": 375,
+      "headings": [
+        "Ruang orang tua"
+      ],
+      "error": false,
+      "overflow": []
+    },
+    {
+      "route": "anak",
+      "width": 375,
+      "scrollWidth": 375,
+      "headings": [
+        "Anak saya"
+      ],
+      "error": false,
+      "overflow": []
+    },
+    {
+      "route": "presensi",
+      "width": 375,
+      "scrollWidth": 375,
+      "headings": [
+        "Kehadiran anakPresensi & Log Gerbang RFID (Alya)"
+      ],
+      "error": false,
+      "overflow": []
+    },
+    {
+      "route": "nilai",
+      "width": 375,
+      "scrollWidth": 375,
+      "headings": [
+        "Nilai Akademik & Rapor Resmi"
+      ],
+      "error": false,
+      "overflow": []
+    },
+    {
+      "route": "biaya",
+      "width": 375,
+      "scrollWidth": 375,
+      "headings": [
+        "Tagihan & Pembayaran SPP Sekolah"
+      ],
+      "error": false,
+      "overflow": []
+    },
+    {
+      "route": "poin",
+      "width": 375,
+      "scrollWidth": 375,
+      "headings": [
+        "Poin Sikap & Kedisiplinan"
+      ],
+      "error": false,
+      "overflow": [
+        {
+          "tag": "DIV",
+          "className": "pointer-events-none absolute -right-8 -top-10 h-24 w-24 rounded-full bg-rose-100/70",
+          "right": 391
+        }
+      ]
+    },
+    {
+      "route": "konseling",
+      "width": 375,
+      "scrollWidth": 375,
+      "headings": [
+        "Janji Temu Konseling (Alya)"
+      ],
+      "error": false,
+      "overflow": []
+    },
+    {
+      "route": "notifikasi",
+      "width": 375,
+      "scrollWidth": 375,
+      "headings": [
+        "Kotak Masuk Notifikasi (Portal Orang Tua)"
+      ],
+      "error": false,
+      "overflow": []
+    },
+    {
+      "route": "pengumuman",
+      "width": 375,
+      "scrollWidth": 375,
+      "headings": [
+        "Pengumuman Resmi"
+      ],
+      "error": false,
+      "overflow": []
+    },
+    {
+      "route": "anak/child-a",
+      "width": 375,
+      "scrollWidth": 375,
+      "headings": [
+        "Alya Pratama"
+      ],
+      "error": false,
+      "overflow": [
+        {
+          "tag": "BUTTON",
+          "className": "flex items-center gap-2 px-4 py-3 text-xs sm:text-sm font-bold border-b-2 transition-all whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-blue border-transparent text-slate-500 hover:text-slate-900 hover:shadow-md",
+          "right": 529.390625
+        },
+        {
+          "tag": "svg",
+          "className": {},
+          "right": 406.390625
+        },
+        {
+          "tag": "path",
+          "className": {},
+          "right": 405.05865478515625
+        },
+        {
+          "tag": "path",
+          "className": {},
+          "right": 403.7239685058594
+        }
+      ]
+    },
+    {
+      "route": "dashboard",
+      "width": 768,
+      "scrollWidth": 768
+    },
+    {
+      "route": "dashboard",
+      "width": 1024,
+      "scrollWidth": 1024
+    },
+    {
+      "route": "dashboard",
+      "width": 1440,
+      "scrollWidth": 1440
+    }
+  ],
+  "errors": [],
+  "childSwitchChecked": true,
+  "profileSwitchChecked": true,
+  "formsChecked": true,
+  "childBRequests": [
+    "/api/v1/me/children/child-b/attendance",
+    "/api/v1/me/children/child-b/grades",
+    "/api/v1/me/children/child-b/report-cards",
+    "/api/v1/me/children/child-b/character-notes",
+    "/api/v1/me/children/child-b/progress-reports",
+    "/api/v1/me/children/child-b/invoices",
+    "/api/v1/me/children/child-b/points",
+    "/api/v1/me/children/child-b/schedule",
+    "/api/v1/me/children/child-b/spmb-summary",
+    "/api/v1/me/children/child-b/spmb-summary",
+    "/api/v1/me/children/child-b/attendance",
+    "/api/v1/me/children/child-b/report-cards",
+    "/api/v1/me/children/child-b/character-notes",
+    "/api/v1/me/children/child-b/progress-reports",
+    "/api/v1/me/children/child-b/attendance",
+    "/api/v1/me/children/child-b/grades",
+    "/api/v1/me/children/child-b/report-cards",
+    "/api/v1/me/children/child-b/character-notes",
+    "/api/v1/me/children/child-b/progress-reports",
+    "/api/v1/me/children/child-b/invoices",
+    "/api/v1/me/children/child-b/points",
+    "/api/v1/me/children/child-b/schedule",
+    "/api/v1/me/children/child-b/attendance",
+    "/api/v1/me/children/child-b/grades",
+    "/api/v1/me/children/child-b/report-cards",
+    "/api/v1/me/children/child-b/character-notes",
+    "/api/v1/me/children/child-b/progress-reports",
+    "/api/v1/me/children/child-b/invoices",
+    "/api/v1/me/children/child-b/points",
+    "/api/v1/me/children/child-b/schedule",
+    "/api/v1/me/children/child-b/attendance",
+    "/api/v1/me/children/child-b/grades",
+    "/api/v1/me/children/child-b/report-cards",
+    "/api/v1/me/children/child-b/character-notes",
+    "/api/v1/me/children/child-b/progress-reports",
+    "/api/v1/me/children/child-b/invoices",
+    "/api/v1/me/children/child-b/points",
+    "/api/v1/me/children/child-b/schedule",
+    "/api/v1/me/children/child-b/attendance",
+    "/api/v1/me/children/child-b/grades",
+    "/api/v1/me/children/child-b/report-cards",
+    "/api/v1/me/children/child-b/character-notes",
+    "/api/v1/me/children/child-b/progress-reports",
+    "/api/v1/me/children/child-b/invoices",
+    "/api/v1/me/children/child-b/points",
+    "/api/v1/me/children/child-b/schedule",
+    "/api/v1/me/children/child-b/spmb-summary",
+    "/api/v1/me/children/child-b/spmb-summary",
+    "/api/v1/me/children/child-b/spmb-summary",
+    "/api/v1/me/children/child-b/spmb-summary",
+    "/api/v1/me/children/child-b/attendance",
+    "/api/v1/me/children/child-b/grades",
+    "/api/v1/me/children/child-b/report-cards",
+    "/api/v1/me/children/child-b/character-notes",
+    "/api/v1/me/children/child-b/progress-reports",
+    "/api/v1/me/children/child-b/invoices",
+    "/api/v1/me/children/child-b/points",
+    "/api/v1/me/children/child-b/schedule",
+    "/api/v1/me/children/child-b/spmb-summary",
+    "/api/v1/me/children/child-b/spmb-summary",
+    "/api/v1/me/children/child-b/attendance",
+    "/api/v1/me/children/child-b/grades",
+    "/api/v1/me/children/child-b/report-cards",
+    "/api/v1/me/children/child-b/character-notes",
+    "/api/v1/me/children/child-b/progress-reports",
+    "/api/v1/me/children/child-b/invoices",
+    "/api/v1/me/children/child-b/points",
+    "/api/v1/me/children/child-b/schedule",
+    "/api/v1/me/children/child-b/spmb-summary",
+    "/api/v1/me/children/child-b/spmb-summary"
+  ]
+}

@@ -9,6 +9,7 @@ import { ErrorState } from '@/components/shared/error-state';
 import { EmptyState } from '@/components/shared/empty-state';
 import { StudentReportPortalSection } from '@/components/shared/student-report-portal-section';
 import { TahfidzRecordsView } from '@/components/shared/tahfidz-records-view';
+import { GuardianMobileGrades } from '@/features/portal/ortu/guardian-mobile-ui';
 import { ChildSwitcher, OrtuPageHeader, OrtuPanel } from '@/features/portal/ortu/ortu-ui';
 
 export default function OrtuNilaiPage() {
@@ -67,7 +68,9 @@ export default function OrtuNilaiPage() {
             {grades.length === 0 ? (
               <EmptyState title="Nilai belum tersedia" description="Guru belum menginput nilai untuk periode berjalan." />
             ) : (
-              <div className="overflow-x-auto">
+              <div>
+                <GuardianMobileGrades grades={grades} />
+                <div className="hidden lg:block overflow-x-auto">
                 <table className="w-full text-sm">
                   <thead>
                     <tr className="text-left text-xs text-slate-500 border-b border-slate-200">
@@ -106,6 +109,7 @@ export default function OrtuNilaiPage() {
                     ))}
                   </tbody>
                 </table>
+                </div>
               </div>
             )}
           </>

@@ -364,7 +364,7 @@ export function GuruDashboardView() {
       </div>
 
       {/* Smart Reminder Pekerjaan Guru */}
-      <section className="portal-card p-4 border-l-4 border-l-amber-500 space-y-3">
+      <section className="rounded-lg border border-slate-200 bg-white p-4 space-y-3">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
           <div>
             <h2 className="text-sm font-extrabold text-slate-900 flex items-center gap-1.5">
@@ -627,14 +627,14 @@ export function GuruDashboardView() {
             ) : announcements.length === 0 ? (
               <EmptyState title="Belum ada pengumuman" description="Belum ada pengumuman terbaru dari sekolah." />
             ) : (
-              <div className="space-y-2">
+              <div className="divide-y divide-slate-200">
                 {announcements.map((ann) => (
-                  <div key={ann.id} className="p-2.5 rounded-xl border border-slate-200 bg-white border-l-4 border-l-blue-900 hover:bg-slate-50/70 transition-colors">
+                  <div key={ann.id} className="py-2.5 first:pt-0 last:pb-0">
                     <div className="flex items-center justify-between gap-2">
-                      <span className="text-[11px] font-semibold text-slate-500 font-mono">{formatDate(ann.publish_at || ann.published_at || ann.created_at)}</span>
-                      {ann.priority && <span className="px-2 py-0.5 rounded-md text-[10px] font-bold bg-slate-800 text-white uppercase">{ann.priority}</span>}
+                      <span className="text-xs text-slate-500 font-mono">{formatDate(ann.publish_at || ann.published_at || ann.created_at)}</span>
+                      {ann.priority && <span className="text-xs font-medium text-rose-700">{ann.priority}</span>}
                     </div>
-                    <h4 className="text-xs font-bold mt-0.5 leading-snug">{ann.title}</h4>
+                    <h4 className="text-xs font-semibold text-slate-900 mt-0.5 leading-snug">{ann.title}</h4>
                     <p className="text-xs text-slate-600 mt-0.5 line-clamp-2">{ann.content || ann.body}</p>
                   </div>
                 ))}

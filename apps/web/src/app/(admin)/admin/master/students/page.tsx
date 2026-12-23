@@ -13,6 +13,7 @@ import {
 import { apiClient } from '@/lib/api/api-client';
 import { DataTable, ColumnDef } from '@/components/shared/data-table';
 import { ConfirmDialog } from '@/components/shared/confirm-dialog';
+import { masterError } from '@/features/master/master-error';
 import { StudentDialog } from '@/features/master/student-dialog';
 import { StudentStatusDialog } from '@/features/master/student-status-dialog';
 import { StudentDetailDialog } from '@/features/master/student-detail-dialog';
@@ -61,9 +62,10 @@ export default function StudentsMasterPage() {
   const [isCreateOpen, setIsCreateOpen] = useState(false);
   const [isImportOpen, setIsImportOpen] = useState(false);
   const [importFile, setImportFile] = useState<File | null>(null);
-  const [importProvisionAccounts, setImportProvisionAccounts] = useState(true);
+  const [importProvisionAccounts, setImportProvisionAccounts] = useState(false);
   const [importLoading, setImportLoading] = useState(false);
   const [importResult, setImportResult] = useState<string | null>(null);
+  const [confirmBatch, setConfirmBatch] = useState(false);
   const [batchLoading, setBatchLoading] = useState(false);
   const [batchResult, setBatchResult] = useState<{
     created_students: number;
@@ -228,13 +230,21 @@ export default function StudentsMasterPage() {
         provisionAccounts: importProvisionAccounts,
       });
       setImportResult(
-        `Berhasil: ${res.imported} siswa baru, ${res.updated ?? 0} diperbarui (anti-konflik), ${res.classes_assigned ?? 0} penempatan kelas, ${res.guardians_linked ?? 0} tautan ortu, ${res.accounts_created ?? 0} akun dibuat.`
+        `Berhasil: ${res.imported} siswa baru, ${res.updated ?? 0} diperbarui, ${res.classes_assigned ?? 0} penempatan kelas, ${res.guardians_linked ?? 0} tautan ortu, ${res.accounts_created ?? 0} akun dibuat.`
       );
+      if (res.credentials?.length) {
+        setBatchResult({
+          created_students: res.credentials.filter((item) => item.role === 'siswa').length,
+          created_guardians: res.credentials.filter((item) => item.role !== 'siswa').length,
+          skipped_existing: 0,
+          credentials: res.credentials,
+        });
+      }
       setImportFile(null);
       queryClient.invalidateQueries({ queryKey: ['students'] });
       queryClient.invalidateQueries({ queryKey: ['guardians'] });
-    } catch (err: any) {
-      setErrorMessage(err?.response?.data?.message || err?.message || 'Gagal mengimpor berkas CSV siswa.');
+    } catch (err) {
+      setErrorMessage(masterError(err));
     } finally {
       setImportLoading(false);
     }
@@ -248,6 +258,7 @@ export default function StudentsMasterPage() {
         class_id: classFilter || undefined,
         include_guardians: true,
       });
+      setConfirmBatch(false);
       setBatchResult(res);
       queryClient.invalidateQueries({ queryKey: ['students'] });
       queryClient.invalidateQueries({ queryKey: ['guardians'] });
@@ -434,7 +445,7 @@ export default function StudentsMasterPage() {
   ];
 
   return (
-    <div className="space-y-6">
+    <div className="campus-students space-y-6">
       {/* Tombol Navigasi Kembali */}
       <div className="flex items-center gap-3">
         <Link href="/admin/master">
@@ -446,7 +457,7 @@ export default function StudentsMasterPage() {
       </div>
 
       {/* Header Halaman */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+      <div className="campus-heading flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
           <div className="flex items-center gap-2 mb-1">
             <span className="text-xs font-semibold uppercase tracking-wider text-brand-blue">
@@ -478,6 +489,9 @@ export default function StudentsMasterPage() {
             size="sm"
             onClick={() => {
               setImportResult(null);
+              setImportFile(null);
+              setImportProvisionAccounts(false);
+              setErrorMessage(null);
               setIsImportOpen(true);
             }}
             className="h-9 gap-1.5 text-xs text-emerald-700 border-emerald-300 hover:bg-emerald-50"
@@ -489,7 +503,10 @@ export default function StudentsMasterPage() {
           <Button
             variant="outline"
             size="sm"
-            onClick={handleBatchAccounts}
+            onClick={() => {
+              setErrorMessage(null);
+              setConfirmBatch(true);
+            }}
             disabled={batchLoading}
             className="h-9 gap-1.5 text-xs text-indigo-700 border-indigo-300 hover:bg-indigo-50"
           >
@@ -537,7 +554,7 @@ export default function StudentsMasterPage() {
       )}
 
       {/* Filter Status Bar & Domisili Cepat */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
+      <div className="campus-status flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-2 overflow-x-auto pb-1 text-xs">
           <span className="font-semibold text-slate-700 shrink-0">Status:</span>
           <button
@@ -607,7 +624,7 @@ export default function StudentsMasterPage() {
       </div>
 
       {/* Panel Sort By & Filter Atribut Dapodik */}
-      <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-2xs space-y-3">
+      <div className="campus-filters rounded-xl border border-slate-200 bg-white p-4 shadow-2xs space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <span className="text-xs font-bold uppercase tracking-wide text-slate-700">
             Urutkan &amp; Saring Data Dapodik
@@ -892,7 +909,7 @@ export default function StudentsMasterPage() {
         isOpen={!!editingStudent}
         onClose={() => setEditingStudent(null)}
         initialData={editingStudent}
-        onSubmit={async (values) => {
+        onSubmit={async (_, values) => {
           if (editingStudent) {
             await updateMutation.mutateAsync({ id: editingStudent.id, values });
           }
@@ -920,6 +937,20 @@ export default function StudentsMasterPage() {
         isLoading={statusMutation.isPending}
       />
 
+      <ConfirmDialog
+        isOpen={confirmBatch}
+        onClose={() => setConfirmBatch(false)}
+        onConfirm={handleBatchAccounts}
+        title="Buat akun siswa dan wali?"
+        description={classFilter
+          ? 'Akun dibuat untuk semua siswa aktif di kelas yang dipilih beserta wali mereka. Filter lain tidak berlaku. Akun lama tetap dipertahankan.'
+          : 'Akun dibuat untuk seluruh siswa aktif di sekolah beserta wali mereka, termasuk yang tidak tampil di halaman ini. Akun lama tetap dipertahankan.'}
+        confirmLabel="Buat akun"
+        variant="primary"
+        isLoading={batchLoading}
+        error={errorMessage}
+      />
+
       {/* Dialog Konfirmasi Hapus */}
       <ConfirmDialog
         isOpen={!!deletingStudent}
@@ -944,11 +975,11 @@ export default function StudentsMasterPage() {
           <div className="relative w-full max-w-lg rounded-xl bg-white p-5 shadow-elevated border border-slate-200 space-y-4">
             <div className="flex items-center justify-between border-b border-slate-100 pb-3">
               <h3 className="text-sm font-bold text-slate-900">
-                Upload Data Siswa Kelas 7/8/9 &amp; Orang Tua (Anti-Konflik)
+                Impor siswa dan wali dari CSV
               </h3>
               <button
                 type="button"
-                onClick={() => setIsImportOpen(false)}
+                disabled={importLoading} onClick={() => setIsImportOpen(false)}
                 className="text-slate-400 hover:text-slate-700 text-sm font-bold"
               >
                 ✕
@@ -956,7 +987,9 @@ export default function StudentsMasterPage() {
             </div>
 
             <p className="text-xs text-slate-600">
-              Mode <strong>Upsert Anti-Konflik</strong> mendukung header Bahasa Indonesia/Excel (<code>Nama Lengkap</code>, <code>Jenis Kelamin</code>, <code>Tanggal Lahir</code> DD-MM-YYYY, <code>Kelas</code>, <code>Nama Ayah</code>, <code>HP Ayah</code>), otomatis membuat rombel bila belum ada, mencocokkan NIS/NISN tanpa menimpa data lengkap, serta menautkan wali (saudara kandung memakai 1 akun wali).
+              Isi NIS, NISN, NIK, nama lengkap, jenis kelamin, tempat dan tanggal lahir, serta tanggal masuk.
+              Gunakan format tanggal DD-MM-YYYY atau YYYY-MM-DD dan simpan nomor identitas sebagai teks agar angka nol di depan tetap ada.
+              Data lama hanya dilengkapi jika ketiga nomor identitas cocok. Kolom kelas mengacu pada tahun ajaran aktif dan dapat membuat rombel baru.
             </p>
 
             <div className="flex items-center justify-between rounded-lg bg-slate-50 p-3 border border-slate-200">
@@ -973,6 +1006,9 @@ export default function StudentsMasterPage() {
               </Button>
             </div>
 
+            {errorMessage && (
+              <div role="alert" className="max-h-44 overflow-auto whitespace-pre-line rounded-lg bg-red-50 p-3 text-xs text-red-800">{errorMessage}</div>
+            )}
             {importResult && (
               <div className="rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-xs text-emerald-800">
                 {importResult}
@@ -984,6 +1020,8 @@ export default function StudentsMasterPage() {
                 <label className="block text-xs font-medium text-slate-700 mb-1">Pilih Berkas CSV</label>
                 <input
                   type="file"
+                  key={importResult ?? "pilih"}
+                  disabled={importLoading}
                   accept=".csv,text/csv"
                   onChange={(e) => setImportFile(e.target.files?.[0] ?? null)}
                   className="block w-full text-xs text-slate-700 file:mr-3 file:rounded-md file:border-0 file:bg-slate-100 file:px-3 file:py-1.5 file:text-xs file:font-semibold"
@@ -994,6 +1032,7 @@ export default function StudentsMasterPage() {
               <label className="flex items-center gap-2 text-xs text-slate-700 cursor-pointer">
                 <input
                   type="checkbox"
+                  disabled={importLoading}
                   checked={importProvisionAccounts}
                   onChange={(e) => setImportProvisionAccounts(e.target.checked)}
                 />
@@ -1001,11 +1040,11 @@ export default function StudentsMasterPage() {
               </label>
 
               <div className="flex justify-end gap-2 pt-2">
-                <Button type="button" variant="outline" size="sm" onClick={() => setIsImportOpen(false)}>
+                <Button type="button" variant="outline" size="sm" disabled={importLoading} onClick={() => setIsImportOpen(false)}>
                   Tutup
                 </Button>
                 <Button type="submit" size="sm" disabled={importLoading || !importFile}>
-                  {importLoading ? 'Mengunggah...' : 'Proses Upload Anti-Konflik'}
+                  {importLoading ? 'Mengunggah...' : 'Impor data'}
                 </Button>
               </div>
             </form>
@@ -1041,6 +1080,7 @@ export default function StudentsMasterPage() {
                 <div className="text-[11px] text-slate-600">Sudah Punya Akun</div>
               </div>
             </div>
+            <p className="text-xs text-slate-700">Kata sandi sementara tampil sekali. Serahkan secara pribadi kepada masing-masing pemilik akun sebelum menutup jendela ini.</p>
             {batchResult.credentials.length > 0 && (
               <div className="max-h-48 overflow-y-auto rounded-lg border border-slate-200 p-2 text-xs space-y-1">
                 {batchResult.credentials.map((c, idx) => (
@@ -1048,9 +1088,10 @@ export default function StudentsMasterPage() {
                     <span>
                       <strong>{c.role}</strong> — {c.name}
                     </span>
-                    <span className="font-mono text-slate-700">
-                      {c.username} / {c.default_password}
-                    </span>
+                    <details className="text-right">
+                      <summary className="cursor-pointer text-blue-700">{c.username} · Lihat sandi</summary>
+                      <span className="font-mono text-slate-700">{c.default_password}</span>
+                    </details>
                   </div>
                 ))}
               </div>

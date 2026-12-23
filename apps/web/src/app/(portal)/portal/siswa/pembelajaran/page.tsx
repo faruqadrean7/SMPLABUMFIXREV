@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { BookOpen, Video, Search, ArrowRight, CheckCircle2 } from 'lucide-react';
 import { useStudentCourses } from '@/features/student-portal/student-portal-api';
 import { useStudentDashboard } from '@/lib/use-student-data';
+import { StudentSubjectArt, studentSubjectStyle } from '@/features/portal/student-visual-theme';
 import { StudentLoading, StudentError, StudentEmpty } from '@/features/portal/mascot/student-states';
 
 const SUBJECT_GRADIENTS = [
@@ -47,25 +48,26 @@ export default function StudentPembelajaranPage() {
   );
 
   return (
-    <div className="space-y-4 text-slate-900 portal-fade-up">
+    <div className="student-study-page space-y-4 text-slate-900 portal-fade-up">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
           <h1 className="text-xl sm:text-2xl font-extrabold tracking-tight flex items-center gap-2">
             <BookOpen className="w-6 h-6 text-indigo-600" />
-            <span>Pembelajaran Saya ({dash?.className || 'Kelas Aktif'})</span>
+            <span className="lg:hidden">Belajar</span><span className="hidden lg:inline">Pembelajaran Saya ({dash?.className || 'Kelas Aktif'})</span>
           </h1>
           <p className="text-xs sm:text-sm text-slate-500 mt-0.5">
-            Mata pelajaran otomatis menyesuaikan penempatan kelas dari Modul Akademik.
+            Temukan materi dan lanjutkan aktivitas belajarmu.
           </p>
         </div>
 
-        <div className="flex items-center gap-2 flex-wrap">
+        <div className="student-study-tools flex items-center gap-2 flex-wrap">
           <div className="relative">
             <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
             <input
               type="search"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
+              aria-label="Cari mata pelajaran atau guru"
               placeholder="Cari mapel atau guru..."
               className="h-9 pl-9 pr-3 rounded-xl border border-slate-200 bg-white text-xs font-medium focus:outline-none focus:border-indigo-400"
             />
@@ -93,13 +95,14 @@ export default function StudentPembelajaranPage() {
         <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
           {filtered.map((subj, idx) => {
             const grad = SUBJECT_GRADIENTS[idx % SUBJECT_GRADIENTS.length];
+            const subjectStyle = studentSubjectStyle(subj.name, subj.code);
             const pct = Math.min(100, Math.max(0, subj.progressPercent || 0));
             return (
               <article
                 key={subj.subjectId || subj.id}
-                className="portal-card portal-card-hover overflow-hidden flex flex-col"
+                className={`student-course-card student-tone-${subjectStyle.tone} portal-card portal-card-hover overflow-hidden flex flex-col`}
               >
-                <div className={`bg-gradient-to-br ${grad} p-4 text-white flex items-start justify-between gap-3`}>
+                <div className={`student-course-cover bg-gradient-to-br ${grad} p-4 text-white flex items-start justify-between gap-3`}>
                   <div className="min-w-0">
                     <div className="flex flex-wrap gap-1.5 mb-2">
                       <span className="px-2 py-0.5 rounded-full bg-white/20 text-[10px] font-bold">
@@ -112,9 +115,10 @@ export default function StudentPembelajaranPage() {
                     <h2 className="text-base font-extrabold leading-snug truncate">{subj.name}</h2>
                     <p className="text-xs text-white/90 truncate mt-0.5">{subj.teacher}</p>
                   </div>
-                  <div className="w-10 h-10 rounded-xl bg-white/20 flex items-center justify-center font-black text-sm shrink-0">
+                  <div className="hidden lg:flex w-10 h-10 rounded-xl bg-white/20 items-center justify-center font-black text-sm shrink-0">
                     {subj.code?.slice(0, 3) || 'MP'}
                   </div>
+                  <StudentSubjectArt kind={subjectStyle.art} />
                 </div>
 
                 <div className="p-4 flex-1 flex flex-col gap-3">

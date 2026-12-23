@@ -1,0 +1,178 @@
+{
+  "label": "Sample data only. API responses mocked for visual review.",
+  "results": [
+    {
+      "route": "dashboard",
+      "width": 390,
+      "scrollWidth": 390,
+      "h1": [
+        "Selamat belajar,Alya!"
+      ],
+      "error": false,
+      "overflowElements": []
+    },
+    {
+      "route": "pembelajaran",
+      "width": 390,
+      "scrollWidth": 390,
+      "h1": [
+        "BelajarPembelajaran Saya (8A)"
+      ],
+      "error": false,
+      "overflowElements": []
+    },
+    {
+      "route": "menu",
+      "width": 390,
+      "scrollWidth": 390,
+      "h1": [
+        "Ruang siswa"
+      ],
+      "error": false,
+      "overflowElements": []
+    },
+    {
+      "route": "tugas",
+      "width": 390,
+      "scrollWidth": 390,
+      "h1": [
+        "Tugas sayaTugas Saya & Repositori Modul Ajar"
+      ],
+      "error": false,
+      "overflowElements": [
+        {
+          "tag": "BUTTON",
+          "cls": "px-3 py-1.5 rounded-full text-xs font-bold border transition-all cursor-pointer bg-white text-slate-600 border-slate-200 hover:border-indigo-300",
+          "right": 536.59375
+        },
+        {
+          "tag": "BUTTON",
+          "cls": "px-3 py-1.5 rounded-full text-xs font-bold border transition-all cursor-pointer bg-white text-slate-600 border-slate-200 hover:border-indigo-300",
+          "right": 641.96875
+        },
+        {
+          "tag": "BUTTON",
+          "cls": "px-3 py-1.5 rounded-full text-xs font-bold border transition-all cursor-pointer bg-white text-slate-600 border-slate-200 hover:border-indigo-300",
+          "right": 732.40625
+        }
+      ]
+    },
+    {
+      "route": "perizinan",
+      "width": 390,
+      "scrollWidth": 390,
+      "h1": [
+        "Perizinan"
+      ],
+      "error": false,
+      "overflowElements": []
+    },
+    {
+      "route": "profil",
+      "width": 390,
+      "scrollWidth": 390,
+      "h1": [
+        "Profil & Pengaturan Akun Siswa"
+      ],
+      "error": false,
+      "overflowElements": []
+    },
+    {
+      "route": "dashboard",
+      "width": 375,
+      "scrollWidth": 375,
+      "h1": [
+        "Selamat belajar,Alya!"
+      ],
+      "error": false,
+      "overflowElements": []
+    },
+    {
+      "route": "pembelajaran",
+      "width": 375,
+      "scrollWidth": 375,
+      "h1": [
+        "BelajarPembelajaran Saya (8A)"
+      ],
+      "error": false,
+      "overflowElements": []
+    },
+    {
+      "route": "menu",
+      "width": 375,
+      "scrollWidth": 375,
+      "h1": [
+        "Ruang siswa"
+      ],
+      "error": false,
+      "overflowElements": []
+    },
+    {
+      "route": "tugas",
+      "width": 375,
+      "scrollWidth": 375,
+      "h1": [
+        "Tugas sayaTugas Saya & Repositori Modul Ajar"
+      ],
+      "error": false,
+      "overflowElements": [
+        {
+          "tag": "BUTTON",
+          "cls": "px-3 py-1.5 rounded-full text-xs font-bold border transition-all cursor-pointer bg-white text-slate-600 border-slate-200 hover:border-indigo-300",
+          "right": 390.0625
+        },
+        {
+          "tag": "BUTTON",
+          "cls": "px-3 py-1.5 rounded-full text-xs font-bold border transition-all cursor-pointer bg-white text-slate-600 border-slate-200 hover:border-indigo-300",
+          "right": 536.59375
+        },
+        {
+          "tag": "BUTTON",
+          "cls": "px-3 py-1.5 rounded-full text-xs font-bold border transition-all cursor-pointer bg-white text-slate-600 border-slate-200 hover:border-indigo-300",
+          "right": 641.96875
+        },
+        {
+          "tag": "BUTTON",
+          "cls": "px-3 py-1.5 rounded-full text-xs font-bold border transition-all cursor-pointer bg-white text-slate-600 border-slate-200 hover:border-indigo-300",
+          "right": 732.40625
+        }
+      ]
+    },
+    {
+      "route": "perizinan",
+      "width": 375,
+      "scrollWidth": 375,
+      "h1": [
+        "Perizinan"
+      ],
+      "error": false,
+      "overflowElements": []
+    },
+    {
+      "route": "profil",
+      "width": 375,
+      "scrollWidth": 375,
+      "h1": [
+        "Profil & Pengaturan Akun Siswa"
+      ],
+      "error": false,
+      "overflowElements": []
+    },
+    {
+      "route": "dashboard",
+      "width": 768,
+      "scrollWidth": 768
+    },
+    {
+      "route": "dashboard",
+      "width": 1024,
+      "scrollWidth": 1024
+    },
+    {
+      "route": "dashboard",
+      "width": 1440,
+      "scrollWidth": 1440
+    }
+  ],
+  "errors": []
+}

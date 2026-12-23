@@ -24,6 +24,8 @@ import { LoadingSpinner } from '@/components/shared/loading-spinner';
 import { ErrorState } from '@/components/shared/error-state';
 import { EmptyState } from '@/components/shared/empty-state';
 import { SafetyCounselingCard } from './safety-counseling-card';
+import { GuardianMobileDashboard } from './ortu/guardian-mobile-dashboard';
+import { useGuardianMobileViewport } from './ortu/guardian-mobile-ui';
 import { ParentSpmbSummaryCard } from './ortu/parent-spmb-summary-card';
 
 function formatDate(value?: string): string {
@@ -67,6 +69,7 @@ const TONE = {
 type Tone = keyof typeof TONE;
 
 export function GuardianDashboardView() {
+  const isMobile = useGuardianMobileViewport();
   const {
     guardian,
     activeChild,
@@ -126,6 +129,10 @@ export function GuardianDashboardView() {
       </div>
     );
   }
+
+  if (isMobile) return <GuardianMobileDashboard announcements={announcements}
+    announcementsLoading={announcementsQuery.isLoading} announcementsError={announcementsQuery.isError}
+    onRetryAnnouncements={() => { void announcementsQuery.refetch(); }} />;
 
   const childInitials =
     activeChild?.name
@@ -379,19 +386,19 @@ export function GuardianDashboardView() {
             {outstandingFees.length === 0 ? (
               <EmptyState title="Bebas tanggungan" description="Tidak ada tagihan yang perlu diselesaikan saat ini." />
             ) : (
-              <div className="space-y-2">
+              <div className="divide-y divide-slate-200">
                 {outstandingFees.slice(0, 4).map((f) => (
                   <div
                     key={f.id}
-                    className="flex flex-wrap items-center justify-between gap-2 rounded-xl border-l-4 border-l-orange-500 bg-orange-50/40 px-3 py-2.5"
+                    className="flex flex-wrap items-center justify-between gap-2 py-2.5 first:pt-0 last:pb-0"
                   >
                     <div className="min-w-0">
-                      <h4 className="truncate text-sm font-bold text-slate-900">{f.item_name}</h4>
-                      <p className="text-[11px] text-slate-500">
-                        {f.period_label} &middot; {f.status}
+                      <h4 className="truncate text-sm font-semibold text-slate-900">{f.item_name}</h4>
+                      <p className="text-xs text-slate-500">
+                        {f.period_label} &middot; <span className="text-rose-700 font-medium">{f.status}</span>
                       </p>
                     </div>
-                    <span className="shrink-0 text-sm font-bold tabular-nums text-slate-900">{f.nominal_text}</span>
+                    <span className="shrink-0 text-sm font-semibold tabular-nums text-slate-900">{f.nominal_text}</span>
                   </div>
                 ))}
               </div>

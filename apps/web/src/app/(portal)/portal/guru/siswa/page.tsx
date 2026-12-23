@@ -23,6 +23,8 @@ import { toast } from 'sonner';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { lmsApi } from '@/lib/lms-api';
 import { useTeacherClasses } from '@/lib/use-teacher-data';
+import { pointsApi } from '@/features/student-affairs/points-api';
+import type { PointType } from '@/features/student-affairs/types';
 
 interface StudentDetailedProfile {
   id: string;
@@ -92,9 +94,24 @@ export default function DirektoriSiswaPage() {
   // Form input state for adding points
   const [selectedStudentId, setSelectedStudentId] = useState<string>('');
   const [pointType, setPointType] = useState<'prestasi' | 'pelanggaran'>('prestasi');
-  const [pointRule, setPointRule] = useState<string>('Juara 1 Lomba OSN Tingkat Kota (+25)');
   const [pointNotes, setPointNotes] = useState<string>('');
+  const [selectedPointTypeId, setSelectedPointTypeId] = useState<string>('');
   const [fieldErrors, setFieldErrors] = useState<Record<string, string[]>>({});
+
+  const { data: pointTypesResponse, isLoading: isLoadingPointTypes, isError: isErrorPointTypes } = useQuery({
+    queryKey: ['teacher-point-types', pointType],
+    queryFn: () => pointsApi.getPointTypes({ kind: pointType, per_page: 100 }),
+  });
+  const pointTypes: PointType[] = React.useMemo(
+    () => pointTypesResponse?.data ?? [],
+    [pointTypesResponse]
+  );
+
+  React.useEffect(() => {
+    if (!pointTypes.some((item) => item.id === selectedPointTypeId)) {
+      setSelectedPointTypeId(pointTypes[0]?.id ?? '');
+    }
+  }, [pointTypes, selectedPointTypeId]);
 
   // Form state for BK referral
   const [isReferralModalOpen, setIsReferralModalOpen] = useState<boolean>(false);
@@ -147,18 +164,18 @@ export default function DirektoriSiswaPage() {
 
     return list.map((p: any) => {
       const isPrestasi = p.point_type?.kind === 'prestasi' || p.pointType?.kind === 'prestasi' || p.type === 'prestasi';
-      const pointsVal = p.point_type?.points ?? p.pointType?.points ?? p.points ?? (isPrestasi ? 15 : 5);
-      const studentName = p.student?.full_name || p.student?.name || students.find(s => s.id === p.student_id)?.name || 'Siswa';
+      const pointsVal = p.point_type?.points ?? p.pointType?.points ?? p.points ?? 0;
+      const studentName = p.student?.full_name || p.student?.name || students.find(s => s.id === p.student_id)?.name || '-';
       return {
         id: p.id,
         studentId: p.student_id,
         studentName,
         type: isPrestasi ? 'prestasi' : 'pelanggaran',
-        category: p.point_type?.name || p.pointType?.name || p.category || (isPrestasi ? 'Prestasi Siswa' : 'Tata Tertib'),
+        category: p.point_type?.name || p.pointType?.name || p.category || '-',
         points: isPrestasi ? Math.abs(pointsVal) : -Math.abs(pointsVal),
         description: p.notes || p.description || '-',
-        date: p.point_date ? String(p.point_date).slice(0, 10) : (p.created_at ? String(p.created_at).slice(0, 10) : new Date().toISOString().slice(0, 10)),
-        recordedBy: p.recorder?.name || p.recorded_by || 'Guru',
+        date: p.point_date ? String(p.point_date).slice(0, 10) : (p.created_at ? String(p.created_at).slice(0, 10) : '-'),
+        recordedBy: p.recorder?.name || p.recorded_by || '-',
       };
     });
   }, [rawPointsData, students]);
@@ -167,9 +184,9 @@ export default function DirektoriSiswaPage() {
   const recordPointMutation = useMutation({
     mutationFn: (payload: {
       student_id: string;
+      point_type_id: string;
       type: 'prestasi' | 'pelanggaran';
       category: string;
-      points: number;
       notes: string;
       date: string;
     }) => lmsApi.recordStudentPoint(payload),
@@ -210,17 +227,18 @@ export default function DirektoriSiswaPage() {
       return;
     }
 
-    const isPrestasi = pointType === 'prestasi';
-    const pointsAmount = isPrestasi ? 15 : 5;
-    const category = isPrestasi ? 'Prestasi KBM & Proyek' : 'Tata Tertib Kelas';
-    const description = pointNotes || pointRule;
+    const pointTypeConfig = pointTypes.find((item) => item.id === selectedPointTypeId);
+    if (!pointTypeConfig) {
+      toast.error('Aturan poin aktif belum tersedia untuk jenis ini.');
+      return;
+    }
 
     recordPointMutation.mutate({
       student_id: student.id,
+      point_type_id: pointTypeConfig.id,
       type: pointType,
-      category,
-      points: pointsAmount,
-      notes: description,
+      category: pointTypeConfig.name,
+      notes: pointNotes,
       date: new Date().toISOString().slice(0, 10),
     });
   };
@@ -713,15 +731,13 @@ export default function DirektoriSiswaPage() {
               </div>
             )}
 
-            {/* List Records with border-l-4 */}
+            {/* List Records */}
             {!isLoadingPoints && !isErrorPoints && pointRecords.length > 0 && (
-              <div className="space-y-3">
+              <div className="divide-y divide-slate-200 rounded-lg border border-slate-200 bg-white">
                 {pointRecords.map((rec) => (
                   <div
                     key={rec.id}
-                    className={`p-4 rounded-xl border border-slate-200/90 bg-white shadow-xs flex flex-col md:flex-row md:items-center justify-between gap-3 border-l-4 ${
-                      rec.type === 'prestasi' ? 'border-l-blue-900' : 'border-l-rose-700'
-                    }`}
+                    className="p-4 flex flex-col md:flex-row md:items-center justify-between gap-3"
                   >
                     <div className="flex items-center gap-3">
                       {students.find(s => s.id === rec.studentId)?.avatar_url ? (
@@ -839,6 +855,23 @@ export default function DirektoriSiswaPage() {
                     ⚠️ Poin Pelanggaran (-)
                   </button>
                 </div>
+              </div>
+
+              <div>
+                <label htmlFor="point-rule" className="block text-xs font-bold text-slate-700 mb-1">Aturan Poin Aktif</label>
+                <select
+                  id="point-rule"
+                  value={selectedPointTypeId}
+                  onChange={(e) => setSelectedPointTypeId(e.target.value)}
+                  disabled={isLoadingPointTypes}
+                  className="w-full px-3 py-2 text-xs bg-white border border-slate-300 rounded-lg focus:outline-none focus:border-blue-900 disabled:bg-slate-100"
+                >
+                  <option value="">{isLoadingPointTypes ? 'Memuat aturan...' : 'Pilih aturan poin'}</option>
+                  {pointTypes.map((item) => (
+                    <option key={item.id} value={item.id}>{item.name} ({item.points > 0 ? '+' : ''}{item.points})</option>
+                  ))}
+                </select>
+                {isErrorPointTypes && <p className="text-[11px] text-rose-600 font-medium mt-1" role="alert">Aturan poin gagal dimuat.</p>}
               </div>
 
               <div>
