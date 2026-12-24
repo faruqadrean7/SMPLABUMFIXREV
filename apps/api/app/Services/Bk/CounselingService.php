@@ -338,12 +338,12 @@ class CounselingService
             }
         }
 
-        // Pencegahan duplikasi rujukan pending serupa
+        // Pencegahan duplikasi rujukan pending serupa (dibandingkan setelah dekripsi)
         $existingPending = CounselingReferral::where('student_id', $data['student_id'])
             ->where('referred_by', $user->id)
             ->where('status', 'pending')
-            ->where('reason', $data['reason'])
-            ->first();
+            ->get()
+            ->first(fn (CounselingReferral $referral): bool => (string) $referral->reason === (string) $data['reason']);
         if ($existingPending) {
             throw new HttpException(422, 'Rujukan serupa untuk siswa ini masih berstatus pending dan sedang menunggu tindak lanjut BK.');
         }

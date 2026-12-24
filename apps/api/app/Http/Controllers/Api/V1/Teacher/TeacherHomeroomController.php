@@ -649,8 +649,8 @@ class TeacherHomeroomController extends Controller
         $existingPending = CounselingReferral::where('student_id', $studentId)
             ->where('referred_by', $request->user()->id)
             ->where('status', 'pending')
-            ->where('reason', $reason)
-            ->first();
+            ->get()
+            ->first(fn (CounselingReferral $referral): bool => (string) $referral->reason === (string) $reason);
 
         if ($existingPending) {
             return $this->errorResponse('Rujukan serupa untuk siswa ini masih berstatus pending dan sedang menunggu tindak lanjut BK.', 'BUSINESS_RULE_VIOLATION', 422);
