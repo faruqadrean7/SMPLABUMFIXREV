@@ -20,9 +20,12 @@ class FinanceReportController extends Controller
      */
     public function arrears(Request $request): JsonResponse
     {
+        $user = $request->user();
+        $schoolScope = $user && ! $user->hasRole('super_admin') ? $user->school_id : null;
         $classId = $request->input('class_id');
 
         $query = Invoice::whereIn('status', ['belum_bayar', 'sebagian'])
+            ->when($schoolScope, fn ($q) => $q->where('school_id', $schoolScope))
             ->with(['student.classes', 'items.feeType']);
 
         if ($classId) {
@@ -39,7 +42,10 @@ class FinanceReportController extends Controller
         $totalArrears = max(0, $totalBilled - $totalPaid);
 
         // Rekap per kelas
-        $classes = SchoolClass::withCount(['students'])->get();
+        $classes = SchoolClass::query()
+            ->when($schoolScope, fn ($q) => $q->where('school_id', $schoolScope))
+            ->withCount(['students'])
+            ->get();
         $classRecap = $classes->map(function ($cls) use ($invoices) {
             $classInvoices = $invoices->filter(function ($inv) use ($cls) {
                 return $inv->student?->classes?->contains('id', $cls->id);
@@ -102,7 +108,11 @@ class FinanceReportController extends Controller
         $channelFilter = $request->input('channel') ?? $request->input('payment_method');
         $format = $request->input('format');
 
+        $user = $request->user();
+        $schoolScope = $user && ! $user->hasRole('super_admin') ? $user->school_id : null;
+
         $query = Payment::where('status', 'terverifikasi')
+            ->when($schoolScope, fn ($q) => $q->whereHas('invoice', fn ($iq) => $iq->where('school_id', $schoolScope)))
             ->whereBetween('payment_date', [$dateFrom, $dateTo])
             ->with(['invoice.student.classes', 'invoice.items.feeType', 'verifiedBy']);
 

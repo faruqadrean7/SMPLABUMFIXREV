@@ -19,14 +19,16 @@ use Illuminate\Support\Facades\Route;
 // =========================================================================
 // BE-PPDB-01: PPDB - Konfigurasi Gelombang, Jalur & Syarat Publik
 // =========================================================================
-Route::get('/public/ppdb/waves', [PPDBWaveController::class, 'publicIndex']);
-Route::get('/public/ppdb/waves/active', [PPDBWaveController::class, 'active']);
-Route::get('/public/ppdb/waves/{id}', [PPDBWaveController::class, 'publicShow']);
-Route::get('/public/ppdb/tracks', [PPDBTrackController::class, 'publicIndex']);
-Route::get('/public/ppdb/tracks/{id}', [PPDBTrackController::class, 'publicShow']);
+Route::middleware('throttle:120,1')->group(function () {
+    Route::get('/public/ppdb/waves', [PPDBWaveController::class, 'publicIndex']);
+    Route::get('/public/ppdb/waves/active', [PPDBWaveController::class, 'active']);
+    Route::get('/public/ppdb/waves/{id}', [PPDBWaveController::class, 'publicShow']);
+    Route::get('/public/ppdb/tracks', [PPDBTrackController::class, 'publicIndex']);
+    Route::get('/public/ppdb/tracks/{id}', [PPDBTrackController::class, 'publicShow']);
 
-// Jadwal PPDB global (tampil di landing publik & dashboard calon siswa)
-Route::get('/public/ppdb/schedule', [PPDBScheduleController::class, 'publicShow']);
+    // Jadwal PPDB global (tampil di landing publik & dashboard calon siswa)
+    Route::get('/public/ppdb/schedule', [PPDBScheduleController::class, 'publicShow']);
+});
 
 // =========================================================================
 // BE-PPDB-07: PPDB - Pengumuman Hasil Seleksi Publik

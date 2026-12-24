@@ -96,7 +96,7 @@ Route::prefix('auth')->group(function () {
     Route::post('/admin/login', [AdminAuthController::class, 'login'])->middleware('throttle:60,5');
     Route::post('/refresh', [AuthController::class, 'refresh'])->middleware('throttle:30,5');
     Route::post('/forgot-password', [AuthController::class, 'forgotPassword'])->middleware('throttle:5,15');
-    Route::post('/reset-password', [AuthController::class, 'resetPassword'])->middleware('throttle:60,1');
+    Route::post('/reset-password', [AuthController::class, 'resetPassword'])->middleware('throttle:10,5');
     Route::get('/activate-guardian', [AuthController::class, 'inspectActivation'])->middleware('throttle:30,5');
     Route::post('/activate-guardian', [AuthController::class, 'activateGuardian'])->middleware('throttle:10,5');
 

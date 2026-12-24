@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState } from 'react';
+import { safeExternalUrl } from '@/lib/security/safe-url';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
@@ -716,9 +717,9 @@ export default function TeacherProgramKhususPage() {
                           {mat.schoolClass?.name || 'Semua Kelas'}
                         </td>
                         <td className="py-3 px-3">
-                          {mat.external_url ? (
+                          {safeExternalUrl(mat.external_url) ? (
                             <a
-                              href={mat.external_url}
+                              href={safeExternalUrl(mat.external_url)!}
                               target="_blank"
                               rel="noopener noreferrer"
                               className="text-blue-700 font-bold hover:underline inline-flex items-center gap-1"
@@ -1352,11 +1353,11 @@ export default function TeacherProgramKhususPage() {
                       </div>
 
                       {/* Content Link / Notes */}
-                      {sub.link && (
+                      {safeExternalUrl(sub.link) && (
                         <div className="text-xs">
                           <span className="font-semibold text-slate-600">Tautan Berkas: </span>
                           <a
-                            href={sub.link}
+                            href={safeExternalUrl(sub.link)!}
                             target="_blank"
                             rel="noopener noreferrer"
                             className="text-blue-700 font-bold hover:underline inline-flex items-center gap-1"

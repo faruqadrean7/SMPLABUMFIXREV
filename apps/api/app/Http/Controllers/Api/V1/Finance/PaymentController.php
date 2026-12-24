@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api\V1\Finance;
 
 use App\Http\Controllers\Controller;
 use App\Models\Payment;
+use App\Models\User;
 use App\Services\Finance\FinanceService;
 use App\Services\Finance\ReceiptService;
 use App\Traits\ApiResponse;
@@ -21,7 +22,11 @@ class PaymentController extends Controller
 
     public function index(Request $request): JsonResponse
     {
+        $user = $request->user();
+        $schoolScope = $user && ! $user->hasRole('super_admin') ? $user->school_id : null;
+
         $query = Payment::query()
+            ->when($schoolScope, fn ($q) => $q->whereHas('invoice', fn ($iq) => $iq->where('school_id', $schoolScope)))
             ->with([
                 'invoice.student.classes',
                 'submittedBy',
@@ -78,7 +83,7 @@ class PaymentController extends Controller
         return $this->paginatedResponse($paginator);
     }
 
-    public function show(string $id): JsonResponse
+    public function show(Request $request, string $id): JsonResponse
     {
         $payment = Payment::with([
             'invoice.student.classes',
@@ -88,12 +93,15 @@ class PaymentController extends Controller
             'proofFile',
         ])->findOrFail($id);
 
+        $this->authorizePaymentSchoolScope($request->user(), $payment);
+
         return $this->successResponse($payment);
     }
 
     public function verify(Request $request, string $id): JsonResponse
     {
-        $payment = Payment::findOrFail($id);
+        $payment = Payment::with('invoice')->findOrFail($id);
+        $this->authorizePaymentSchoolScope($request->user(), $payment);
 
         $validated = $request->validate([
             'notes' => ['nullable', 'string', 'max:500'],
@@ -106,7 +114,8 @@ class PaymentController extends Controller
 
     public function reject(Request $request, string $id): JsonResponse
     {
-        $payment = Payment::findOrFail($id);
+        $payment = Payment::with('invoice')->findOrFail($id);
+        $this->authorizePaymentSchoolScope($request->user(), $payment);
 
         $validated = $request->validate([
             'reason' => ['required', 'string', 'min:3', 'max:500'],
@@ -119,7 +128,8 @@ class PaymentController extends Controller
 
     public function void(Request $request, string $id): JsonResponse
     {
-        $payment = Payment::findOrFail($id);
+        $payment = Payment::with('invoice')->findOrFail($id);
+        $this->authorizePaymentSchoolScope($request->user(), $payment);
 
         $validated = $request->validate([
             'reason' => ['required', 'string', 'min:5', 'max:500'],
@@ -130,9 +140,10 @@ class PaymentController extends Controller
         return $this->successResponse($voided);
     }
 
-    public function receipt(string $id): JsonResponse
+    public function receipt(Request $request, string $id): JsonResponse
     {
-        $payment = Payment::findOrFail($id);
+        $payment = Payment::with('invoice')->findOrFail($id);
+        $this->authorizePaymentSchoolScope($request->user(), $payment);
 
         if ($payment->status !== 'terverifikasi') {
             return $this->errorResponse(
@@ -145,5 +156,13 @@ class PaymentController extends Controller
         $receiptData = $this->receiptService->buildReceiptData($payment);
 
         return $this->successResponse($receiptData);
+    }
+
+    private function authorizePaymentSchoolScope(?User $user, Payment $payment): void
+    {
+        $invoiceSchoolId = $payment->invoice?->school_id;
+        if ($user && ! $user->hasRole('super_admin') && $user->school_id && $invoiceSchoolId && (string) $user->school_id !== (string) $invoiceSchoolId) {
+            abort(403, 'Akses ditolak: Pembayaran berada di luar sekolah penugasan Anda.');
+        }
     }
 }

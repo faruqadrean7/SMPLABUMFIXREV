@@ -19,6 +19,7 @@ import {
   Users,
   Video,
 } from 'lucide-react';
+import { safeExternalUrl } from '@/lib/security/safe-url';
 import { toast } from 'sonner';
 import {
   getApiErrorMessage,
@@ -1070,11 +1071,11 @@ export default function GuruKomunikasiPage() {
                     <div className="mt-3 space-y-1 text-xs text-slate-600">
                       <p>Waktu: {vc.scheduled_label}</p>
                       {vc.material_name && <p>Materi: {vc.material_name}</p>}
-                      {vc.meeting_url && (
+                      {safeExternalUrl(vc.meeting_url) && (
                         <a
-                          href={vc.meeting_url}
+                          href={safeExternalUrl(vc.meeting_url)!}
                           target="_blank"
-                          rel="noreferrer"
+                          rel="noopener noreferrer"
                           className="inline-flex items-center gap-1 font-semibold text-blue-700 hover:underline"
                         >
                           Buka Tautan Meeting <ExternalLink className="h-3 w-3" />

@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api\V1\Finance;
 
 use App\Http\Controllers\Controller;
 use App\Models\Invoice;
+use App\Models\User;
 use App\Services\Finance\FinanceService;
 use App\Services\Finance\InvoiceGeneratorService;
 use App\Traits\ApiResponse;
@@ -21,7 +22,11 @@ class InvoiceController extends Controller
 
     public function index(Request $request): JsonResponse
     {
+        $user = $request->user();
+        $schoolScope = $user && ! $user->hasRole('super_admin') ? $user->school_id : null;
+
         $query = Invoice::query()
+            ->when($schoolScope, fn ($q) => $q->where('school_id', $schoolScope))
             ->with(['student.classes', 'items.feeType']);
 
         if ($request->filled('student_id')) {
@@ -83,7 +88,7 @@ class InvoiceController extends Controller
         return $this->successResponse($invoice, 201);
     }
 
-    public function show(string $id): JsonResponse
+    public function show(Request $request, string $id): JsonResponse
     {
         $invoice = Invoice::with([
             'student.classes.academicYear',
@@ -92,6 +97,8 @@ class InvoiceController extends Controller
             'payments.verifiedBy',
             'payments.submittedBy',
         ])->findOrFail($id);
+
+        $this->authorizeInvoiceSchoolScope($request->user(), $invoice);
 
         return $this->successResponse($invoice);
     }
@@ -117,6 +124,7 @@ class InvoiceController extends Controller
     public function cancel(Request $request, string $id): JsonResponse
     {
         $invoice = Invoice::findOrFail($id);
+        $this->authorizeInvoiceSchoolScope($request->user(), $invoice);
 
         $validated = $request->validate([
             'reason' => ['required', 'string', 'min:3', 'max:500'],
@@ -125,5 +133,12 @@ class InvoiceController extends Controller
         $cancelled = $this->financeService->cancelInvoice($invoice, $validated['reason'], $request->user());
 
         return $this->successResponse($cancelled);
+    }
+
+    private function authorizeInvoiceSchoolScope(?User $user, Invoice $invoice): void
+    {
+        if ($user && ! $user->hasRole('super_admin') && $user->school_id && $invoice->school_id && (string) $user->school_id !== (string) $invoice->school_id) {
+            abort(403, 'Akses ditolak: Tagihan berada di luar sekolah penugasan Anda.');
+        }
     }
 }

@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api\V1\Finance;
 
 use App\Http\Controllers\Controller;
 use App\Models\FeeType;
+use App\Models\User;
 use App\Traits\ApiResponse;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -15,7 +16,11 @@ class FeeTypeController extends Controller
 
     public function index(Request $request): JsonResponse
     {
-        $query = FeeType::query();
+        $user = $request->user();
+        $schoolScope = $user && ! $user->hasRole('super_admin') ? $user->school_id : null;
+
+        $query = FeeType::query()
+            ->when($schoolScope, fn ($q) => $q->where(fn ($sq) => $sq->where('school_id', $schoolScope)->orWhereNull('school_id')));
 
         if ($request->has('category') && $request->filled('category')) {
             $query->where('category', $request->input('category'));
@@ -65,9 +70,10 @@ class FeeTypeController extends Controller
         return $this->successResponse($feeType, 201);
     }
 
-    public function show(string $id): JsonResponse
+    public function show(Request $request, string $id): JsonResponse
     {
         $feeType = FeeType::findOrFail($id);
+        $this->authorizeFeeTypeSchoolScope($request->user(), $feeType);
 
         return $this->successResponse($feeType);
     }
@@ -75,6 +81,7 @@ class FeeTypeController extends Controller
     public function update(Request $request, string $id): JsonResponse
     {
         $feeType = FeeType::findOrFail($id);
+        $this->authorizeFeeTypeSchoolScope($request->user(), $feeType);
 
         $validated = $request->validate([
             'code' => ['sometimes', 'string', 'max:50', 'unique:fee_types,code,'.$feeType->id],
@@ -95,9 +102,10 @@ class FeeTypeController extends Controller
         return $this->successResponse($feeType);
     }
 
-    public function destroy(string $id): JsonResponse
+    public function destroy(Request $request, string $id): JsonResponse
     {
         $feeType = FeeType::findOrFail($id);
+        $this->authorizeFeeTypeSchoolScope($request->user(), $feeType);
 
         if ($feeType->invoiceItems()->exists()) {
             return $this->errorResponse(
@@ -110,5 +118,12 @@ class FeeTypeController extends Controller
         $feeType->delete();
 
         return $this->successResponse(['message' => 'Jenis biaya berhasil dihapus.']);
+    }
+
+    private function authorizeFeeTypeSchoolScope(?User $user, FeeType $feeType): void
+    {
+        if ($user && ! $user->hasRole('super_admin') && $user->school_id && $feeType->school_id && (string) $user->school_id !== (string) $feeType->school_id) {
+            abort(403, 'Akses ditolak: Jenis biaya berada di luar sekolah penugasan Anda.');
+        }
     }
 }

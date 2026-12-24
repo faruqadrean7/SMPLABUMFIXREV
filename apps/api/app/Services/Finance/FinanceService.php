@@ -41,6 +41,10 @@ class FinanceService
     {
         $student = Student::with(['user', 'guardians.user'])->findOrFail($data['student_id']);
 
+        if (! $actor->hasRole('super_admin') && $actor->school_id && $student->school_id && (string) $actor->school_id !== (string) $student->school_id) {
+            abort(403, 'Akses ditolak: Siswa berada di luar sekolah penugasan Anda.');
+        }
+
         return DB::transaction(function () use ($data, $student, $actor) {
             $invoiceNumber = $this->invoiceGeneratorService->generateInvoiceNumber();
 

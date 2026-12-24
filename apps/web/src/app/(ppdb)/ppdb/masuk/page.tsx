@@ -57,7 +57,6 @@ export default function PPDBLoginPage() {
       if (res.accessToken && typeof window !== 'undefined') {
         tokenStorage.setTokens(res.accessToken, res.refreshToken);
         localStorage.removeItem('auth_token');
-        localStorage.setItem('user_role', 'guest');
       }
 
       // Berhasil -> redirect ke dashboard pendaftar

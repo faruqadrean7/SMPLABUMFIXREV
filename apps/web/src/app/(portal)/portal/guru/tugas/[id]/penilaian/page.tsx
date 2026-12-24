@@ -21,6 +21,7 @@ import {
 } from 'lucide-react';
 import { lmsApi } from '@/lib/lms-api';
 import { AssignmentSubmission } from '@/types/lms';
+import { safeExternalUrl } from '@/lib/security/safe-url';
 import { toast } from 'sonner';
 
 export default function SpeedGraderPage() {
@@ -432,14 +433,15 @@ export default function SpeedGraderPage() {
               <button
                 type="button"
                 onClick={() => {
-                  const targetUrl =
+                  const rawUrl =
                     currentSubmission?.file?.download_url ||
                     currentSubmission?.file?.url ||
                     currentSubmission?.submission_url;
-                  if (targetUrl) {
-                    window.open(targetUrl, '_blank', 'noopener,noreferrer');
+                  const safeUrl = safeExternalUrl(rawUrl, true);
+                  if (safeUrl) {
+                    window.open(safeUrl, '_blank', 'noopener,noreferrer');
                   } else {
-                    toast.error('Siswa tidak melampirkan berkas atau tautan untuk diunduh.');
+                    toast.error('Siswa tidak melampirkan berkas atau tautan yang valid untuk diunduh.');
                   }
                 }}
                 className="inline-flex items-center gap-1.5 px-3 py-1 rounded-md bg-slate-800 hover:bg-slate-900 text-white text-xs font-bold ml-2 shadow-xs cursor-pointer"
@@ -484,16 +486,16 @@ export default function SpeedGraderPage() {
                     className="w-full h-[540px] rounded-md border border-slate-200 bg-slate-50"
                   />
                 )
-              ) : currentSubmission?.submission_url ? (
+              ) : safeExternalUrl(currentSubmission?.submission_url) ? (
                 <div className="p-5 rounded-lg border border-blue-200 bg-blue-50 text-xs space-y-2">
                   <p className="font-bold text-blue-900">Tautan Pengerjaan Siswa:</p>
                   <a
-                    href={currentSubmission.submission_url}
+                    href={safeExternalUrl(currentSubmission?.submission_url)!}
                     target="_blank"
                     rel="noopener noreferrer"
                     className="text-blue-700 underline break-all font-mono"
                   >
-                    {currentSubmission.submission_url}
+                    {currentSubmission?.submission_url}
                   </a>
                 </div>
               ) : currentSubmission?.text_answer || currentSubmission?.quiz_answer ? (

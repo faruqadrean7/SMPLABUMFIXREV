@@ -23,6 +23,7 @@ import { Badge } from '@/components/ui/badge';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { LoadingSpinner } from '@/components/shared/loading-spinner';
 import { EmptyState } from '@/components/shared/empty-state';
+import { safeExternalUrl } from '@/lib/security/safe-url';
 import { StudentError } from '@/features/portal/mascot/student-states';
 import { financeApi, formatRupiah } from '@/features/finance/finance-api';
 import { Invoice, OfficialReceipt, InvoiceStatus, PaymentProviderSetting } from '@/types/finance';
@@ -155,11 +156,11 @@ export default function StudentInvoicesPage() {
                 <div key={p.id} className="p-3 bg-white rounded-lg border border-blue-100 shadow-2xs">
                   <div className="flex items-center justify-between mb-1.5">
                     <span className="font-bold text-slate-900 text-sm">{p.name}</span>
-                    {p.info_url && (
+                    {safeExternalUrl(p.info_url) && (
                       <a
-                        href={p.info_url}
+                        href={safeExternalUrl(p.info_url)!}
                         target="_blank"
-                        rel="noreferrer"
+                        rel="noopener noreferrer"
                         className="text-brand-blue hover:underline inline-flex items-center gap-1 text-[11px]"
                       >
                         Bantuan <ExternalLink className="h-3 w-3" />

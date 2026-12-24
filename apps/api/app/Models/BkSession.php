@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Casts\SafeEncryptedCast;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -20,7 +21,11 @@ class BkSession extends Model
 
     protected function casts(): array
     {
-        return ['session_notes_enc' => 'encrypted', 'session_date' => 'date:Y-m-d'];
+        return [
+            'topic' => SafeEncryptedCast::class,
+            'session_notes_enc' => 'encrypted',
+            'session_date' => 'date:Y-m-d',
+        ];
     }
 
     public function student(): BelongsTo

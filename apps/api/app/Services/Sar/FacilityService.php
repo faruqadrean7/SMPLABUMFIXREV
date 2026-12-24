@@ -76,7 +76,13 @@ class FacilityService
         $user = $request->user();
         $this->authorizeManage($user);
 
-        $schoolId = $data['school_id'] ?? $user?->school_id ?? null;
+        if (! $user->hasRole('super_admin') && ! empty($data['school_id']) && ! empty($user->school_id) && (string) $data['school_id'] !== (string) $user->school_id) {
+            throw new HttpException(403, 'Akses ditolak: Anda tidak dapat membuat fasilitas untuk sekolah lain.');
+        }
+
+        $schoolId = $user->hasRole('super_admin')
+            ? ($data['school_id'] ?? $user->school_id ?? null)
+            : ($user->school_id ?? $data['school_id'] ?? null);
 
         $facility = Facility::create([
             'school_id' => $schoolId,

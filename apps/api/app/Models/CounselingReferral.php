@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Casts\SafeEncryptedCast;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -19,6 +20,13 @@ class CounselingReferral extends Model
         'reason',
         'status',
     ];
+
+    protected function casts(): array
+    {
+        return [
+            'reason' => SafeEncryptedCast::class,
+        ];
+    }
 
     public function student(): BelongsTo
     {

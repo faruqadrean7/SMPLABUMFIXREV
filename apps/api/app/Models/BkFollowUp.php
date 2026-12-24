@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Casts\SafeEncryptedCast;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -20,7 +21,12 @@ class BkFollowUp extends Model
 
     protected function casts(): array
     {
-        return ['progress_summary_enc' => 'encrypted', 'follow_up_date' => 'date:Y-m-d'];
+        return [
+            'evaluation_topic' => SafeEncryptedCast::class,
+            'progress_summary_enc' => 'encrypted',
+            'recommendation' => SafeEncryptedCast::class,
+            'follow_up_date' => 'date:Y-m-d',
+        ];
     }
 
     public function student(): BelongsTo

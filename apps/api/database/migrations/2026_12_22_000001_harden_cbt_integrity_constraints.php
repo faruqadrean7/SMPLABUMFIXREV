@@ -9,7 +9,7 @@ return new class extends Migration
 {
     public function up(): void
     {
-        $this->failIfDuplicatesExist();
+        $this->deduplicateCbtTables();
 
         Schema::table('exam_violations', function (Blueprint $table): void {
             if (! Schema::hasColumn('exam_violations', 'client_event_id')) {
@@ -35,9 +35,15 @@ return new class extends Migration
             }
         });
 
-        DB::statement('CREATE UNIQUE INDEX IF NOT EXISTS exam_questions_exam_question_package_unique_v2 ON exam_questions (exam_id, question_id, package_code) NULLS NOT DISTINCT');
+        if (DB::getDriverName() === 'pgsql') {
+            DB::statement('CREATE UNIQUE INDEX IF NOT EXISTS exam_questions_exam_question_package_unique_v2 ON exam_questions (exam_id, question_id, package_code) NULLS NOT DISTINCT');
+            DB::statement('CREATE UNIQUE INDEX IF NOT EXISTS cbt_sync_logs_batch_unique ON cbt_sync_logs (sync_batch_id) WHERE sync_batch_id IS NOT NULL');
+        } else {
+            DB::statement('CREATE UNIQUE INDEX IF NOT EXISTS exam_questions_exam_question_package_unique_v2 ON exam_questions (exam_id, question_id, package_code)');
+            DB::statement('CREATE UNIQUE INDEX IF NOT EXISTS cbt_sync_logs_batch_unique ON cbt_sync_logs (sync_batch_id)');
+        }
+
         DB::statement('CREATE UNIQUE INDEX IF NOT EXISTS exam_violations_session_client_event_unique ON exam_violations (session_id, client_event_id)');
-        DB::statement('CREATE UNIQUE INDEX IF NOT EXISTS cbt_sync_logs_batch_unique ON cbt_sync_logs (sync_batch_id) WHERE sync_batch_id IS NOT NULL');
         DB::statement('CREATE UNIQUE INDEX IF NOT EXISTS question_options_question_label_unique_v2 ON question_options (question_id, label)');
         DB::statement('CREATE UNIQUE INDEX IF NOT EXISTS exam_rooms_exam_room_session_unique_v2 ON exam_rooms (exam_id, room_id, session_no)');
     }
@@ -68,24 +74,98 @@ return new class extends Migration
         });
     }
 
-    private function failIfDuplicatesExist(): void
+    /**
+     * Resolve duplicate rows in CBT tables safely before adding unique indexes.
+     */
+    private function deduplicateCbtTables(): void
     {
-        $checks = [
-            ['exam_questions', ['exam_id', 'question_id', 'package_code']],
-            ['question_options', ['question_id', 'label']],
-            ['exam_rooms', ['exam_id', 'room_id', 'session_no']],
-        ];
+        // 1. exam_rooms: keep row with participants (or latest updated_at), re-point exam_participants, then delete duplicates.
+        $roomGroups = DB::table('exam_rooms')
+            ->select('exam_id', 'room_id', 'session_no')
+            ->groupBy('exam_id', 'room_id', 'session_no')
+            ->havingRaw('COUNT(*) > 1')
+            ->get();
 
-        foreach ($checks as [$table, $columns]) {
-            $grouped = DB::table($table)
-                ->select(array_merge($columns, [DB::raw('COUNT(*) AS duplicate_count')]))
-                ->groupBy($columns)
-                ->havingRaw('COUNT(*) > 1')
-                ->limit(1)
-                ->first();
+        foreach ($roomGroups as $group) {
+            $rooms = DB::table('exam_rooms')
+                ->where('exam_id', $group->exam_id)
+                ->where('room_id', $group->room_id)
+                ->where('session_no', $group->session_no)
+                ->get()
+                ->map(function ($room) {
+                    $room->participant_count = DB::table('exam_participants')
+                        ->where('exam_room_id', $room->id)
+                        ->count();
 
-            if ($grouped) {
-                throw new RuntimeException("CBT integrity migration stopped: duplicate key exists in {$table}. Resolve duplicates before retrying.");
+                    return $room;
+                })
+                ->sort(function ($left, $right) {
+                    if ($left->participant_count !== $right->participant_count) {
+                        return $right->participant_count <=> $left->participant_count;
+                    }
+
+                    return strcmp((string) $right->updated_at, (string) $left->updated_at)
+                        ?: strcmp((string) $left->id, (string) $right->id);
+                })
+                ->values();
+
+            $primary = $rooms->first();
+            $duplicateIds = $rooms->skip(1)->pluck('id')->all();
+
+            if ($primary && $duplicateIds !== []) {
+                DB::table('exam_participants')
+                    ->whereIn('exam_room_id', $duplicateIds)
+                    ->update(['exam_room_id' => $primary->id]);
+
+                DB::table('exam_rooms')->whereIn('id', $duplicateIds)->delete();
+            }
+        }
+
+        // 2. exam_questions: keep primary row per (exam_id, question_id, package_code) and delete duplicates.
+        $questionGroups = DB::table('exam_questions')
+            ->select('exam_id', 'question_id', 'package_code')
+            ->groupBy('exam_id', 'question_id', 'package_code')
+            ->havingRaw('COUNT(*) > 1')
+            ->get();
+
+        foreach ($questionGroups as $group) {
+            $query = DB::table('exam_questions')
+                ->where('exam_id', $group->exam_id)
+                ->where('question_id', $group->question_id);
+
+            if ($group->package_code === null) {
+                $query->whereNull('package_code');
+            } else {
+                $query->where('package_code', $group->package_code);
+            }
+
+            $rows = $query->orderByDesc('updated_at')->orderBy('id')->get();
+            $duplicateIds = $rows->skip(1)->pluck('id')->all();
+
+            if ($duplicateIds !== []) {
+                DB::table('exam_questions')->whereIn('id', $duplicateIds)->delete();
+            }
+        }
+
+        // 3. question_options: keep primary row per (question_id, label) and delete duplicates.
+        $optionGroups = DB::table('question_options')
+            ->select('question_id', 'label')
+            ->groupBy('question_id', 'label')
+            ->havingRaw('COUNT(*) > 1')
+            ->get();
+
+        foreach ($optionGroups as $group) {
+            $rows = DB::table('question_options')
+                ->where('question_id', $group->question_id)
+                ->where('label', $group->label)
+                ->orderByDesc('updated_at')
+                ->orderBy('id')
+                ->get();
+
+            $duplicateIds = $rows->skip(1)->pluck('id')->all();
+
+            if ($duplicateIds !== []) {
+                DB::table('question_options')->whereIn('id', $duplicateIds)->delete();
             }
         }
     }
