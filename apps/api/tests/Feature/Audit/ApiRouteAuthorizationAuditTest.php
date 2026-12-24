@@ -14,6 +14,7 @@ class ApiRouteAuthorizationAuditTest extends TestCase
     public const PUBLIC_ROUTE_WHITELIST = [
         'GET|HEAD' => [
             'api/v1/health',
+            'api/v1/health/cbt',
             'api/v1/public/verify/{token}',
             'api/v1/files/{id}/download',
             'api/v1/public/site',
