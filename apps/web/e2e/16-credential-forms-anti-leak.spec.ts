@@ -49,8 +49,8 @@ test.describe('E2E BATCH 5C: Form Kredensial Anti-Bocor URL (Strict method="POST
     expect(currentUrl).not.toContain('?');
   });
 
-  test('3. PPDB Masuk (/ppdb/masuk): Tombol submit disabled tanpa JS dan form method POST', async ({ page }) => {
-    await page.goto('/ppdb/masuk');
+  test('3. PPDB Masuk (/spmb/masuk): Tombol submit disabled tanpa JS dan form method POST', async ({ page }) => {
+    await page.goto('/spmb/masuk');
 
     const submitBtn = page.locator('button[type="submit"]');
     await expect(submitBtn).toBeDisabled();
@@ -68,8 +68,8 @@ test.describe('E2E BATCH 5C: Form Kredensial Anti-Bocor URL (Strict method="POST
     expect(currentUrl).not.toContain('?');
   });
 
-  test('4. PPDB Daftar (/ppdb/daftar): Form registrasi ber-method POST dan submit disabled tanpa JS', async ({ page }) => {
-    await page.goto('/ppdb/daftar');
+  test('4. PPDB Daftar (/spmb/daftar): Form registrasi ber-method POST dan submit disabled tanpa JS', async ({ page }) => {
+    await page.goto('/spmb/daftar');
 
     const submitBtn = page.locator('button[type="submit"]');
     await expect(submitBtn).toBeDisabled();

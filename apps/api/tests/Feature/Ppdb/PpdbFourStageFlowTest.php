@@ -67,7 +67,7 @@ class PpdbFourStageFlowTest extends TestCase
         // TAHAP 1: Pendaftaran Awal (Publik, tanpa login)
         // ============================================================
         $proofInitial = UploadedFile::fake()->image('bukti-formulir.jpg');
-        $regRes = $this->post('/api/v1/public/ppdb/initial-register', [
+        $regRes = $this->post('/api/v1/public/spmb/initial-register', [
             'full_name' => 'Fiktif Aisyah Zahra',
             'nis' => '1234567890',
             'origin_school' => 'SDN Percobaan 1 Malang',
@@ -83,7 +83,7 @@ class PpdbFourStageFlowTest extends TestCase
 
         // Admin verifikasi pembayaran formulir & terbitkan akun calon siswa (WA Hybrid)
         $issueRes = $this->actingAs($this->admin, 'sanctum')
-            ->postJson("/api/v1/ppdb/applications/{$applicantId}/issue-account", [
+            ->postJson("/api/v1/spmb/applications/{$applicantId}/issue-account", [
                 'action' => 'approve',
             ]);
 
@@ -110,7 +110,7 @@ class PpdbFourStageFlowTest extends TestCase
         // TAHAP 2: Jadwal Ujian & Wawancara + Keputusan Seleksi
         // ============================================================
         $scheduleRes = $this->actingAs($this->admin, 'sanctum')
-            ->patchJson("/api/v1/ppdb/applications/{$applicantId}/selection-stage", [
+            ->patchJson("/api/v1/spmb/applications/{$applicantId}/selection-stage", [
                 'exam_schedule_at' => now()->addDays(3)->toIso8601String(),
                 'exam_location' => 'Ruang Lab Komputer 1',
                 'interview_schedule_at' => now()->addDays(4)->toIso8601String(),
@@ -122,7 +122,7 @@ class PpdbFourStageFlowTest extends TestCase
 
         // Calon siswa melihat dashboard seleksi
         $dashRes = $this->actingAs($candidateUser, 'sanctum')
-            ->getJson('/api/v1/ppdb/student/selection-dashboard');
+            ->getJson('/api/v1/spmb/student/selection-dashboard');
         $dashRes->assertOk()
             ->assertJsonPath('data.selection_status', 'scheduled')
             ->assertJsonPath('data.exam_location', 'Ruang Lab Komputer 1')
@@ -130,7 +130,7 @@ class PpdbFourStageFlowTest extends TestCase
 
         // Admin tetapkan nilai ujian, wawancara, tes program & LULUS seleksi
         $passRes = $this->actingAs($this->admin, 'sanctum')
-            ->patchJson("/api/v1/ppdb/applications/{$applicantId}/selection-stage", [
+            ->patchJson("/api/v1/spmb/applications/{$applicantId}/selection-stage", [
                 'selection_status' => 'passed',
                 'exam_score' => 88,
                 'interview_score' => 92,
@@ -146,7 +146,7 @@ class PpdbFourStageFlowTest extends TestCase
 
         // Dashboard calon siswa TIDAK mengekspos angka nilai (hanya keputusan + program + daftar ulang)
         $dashScored = $this->actingAs($candidateUser, 'sanctum')
-            ->getJson('/api/v1/ppdb/student/selection-dashboard');
+            ->getJson('/api/v1/spmb/student/selection-dashboard');
         $dashScored->assertOk()
             ->assertJsonPath('data.selection_status', 'passed')
             ->assertJsonPath('data.program_label', 'Tahfiz')
@@ -161,7 +161,7 @@ class PpdbFourStageFlowTest extends TestCase
         // ============================================================
         $reRegProof = UploadedFile::fake()->image('bukti-daftar-ulang.png');
         $reRegRes = $this->actingAs($candidateUser, 'sanctum')
-            ->post("/api/v1/ppdb/applications/{$applicantId}/re-registration-data", [
+            ->post("/api/v1/spmb/applications/{$applicantId}/re-registration-data", [
                 'is_draft' => 0,
                 'payment_amount' => 2500000,
                 'payment_proof' => $reRegProof,
@@ -305,7 +305,7 @@ class PpdbFourStageFlowTest extends TestCase
 
         // Upload dokumen KTP Ayah pada tahap daftar ulang
         $ktpAyahRes = $this->actingAs($candidateUser, 'sanctum')
-            ->post("/api/v1/ppdb/applications/{$applicantId}/documents", [
+            ->post("/api/v1/spmb/applications/{$applicantId}/documents", [
                 'document_type' => 'KTP_AYAH',
                 'file' => UploadedFile::fake()->image('ktp-ayah.jpg'),
             ], ['Accept' => 'application/json']);
@@ -313,7 +313,7 @@ class PpdbFourStageFlowTest extends TestCase
 
         // Admin verifikasi daftar ulang -> Diterima Resmi (accepted_final)
         $verifyReRegRes = $this->actingAs($this->admin, 'sanctum')
-            ->patchJson("/api/v1/ppdb/applications/{$applicantId}/re-registration/verify", [
+            ->patchJson("/api/v1/spmb/applications/{$applicantId}/re-registration/verify", [
                 'decision' => 'approve',
                 'notes' => 'Berkas lengkap dan pembayaran daftar ulang valid.',
             ]);
@@ -325,7 +325,7 @@ class PpdbFourStageFlowTest extends TestCase
         // TAHAP 4: Aktivasi Akun Resmi Siswa & 1 Akun Portal Ortu Utama + Integrasi DB
         // ============================================================
         $enrollRes = $this->actingAs($this->admin, 'sanctum')
-            ->postJson("/api/v1/ppdb/applications/{$applicantId}/enroll");
+            ->postJson("/api/v1/spmb/applications/{$applicantId}/enroll");
 
         $enrollRes->assertOk()
             ->assertJsonPath('data.is_idempotent', false)
@@ -395,14 +395,14 @@ class PpdbFourStageFlowTest extends TestCase
 
         // Admin kirim ulang akun belajar siswa & ortu via WA
         $resendRes = $this->actingAs($this->admin, 'sanctum')
-            ->postJson("/api/v1/ppdb/applications/{$applicantId}/send-portal-accounts");
+            ->postJson("/api/v1/spmb/applications/{$applicantId}/send-portal-accounts");
         $resendRes->assertOk()
             ->assertJsonPath('data.credentials.student.username', '0014567891')
             ->assertJsonPath('data.credentials.guardian.username', '081298765432');
 
         // Idempotensi: panggil enroll ke-2 tidak menggandakan siswa/ortu
         $enrollRes2 = $this->actingAs($this->admin, 'sanctum')
-            ->postJson("/api/v1/ppdb/applications/{$applicantId}/enroll");
+            ->postJson("/api/v1/spmb/applications/{$applicantId}/enroll");
         $enrollRes2->assertOk()->assertJsonPath('data.is_idempotent', true);
         $this->assertEquals(1, Student::where('ppdb_applicant_id', $applicantId)->count());
     }
@@ -410,7 +410,7 @@ class PpdbFourStageFlowTest extends TestCase
     public function test_ppdb_4stage_validation_and_idor_guards(): void
     {
         // Program di luar daftar tetap ditolak
-        $badProgram = $this->post('/api/v1/public/ppdb/initial-register', [
+        $badProgram = $this->post('/api/v1/public/spmb/initial-register', [
             'full_name' => 'Fiktif Test',
             'nis' => '999999',
             'origin_school' => 'SD Test',
@@ -421,11 +421,11 @@ class PpdbFourStageFlowTest extends TestCase
         $badProgram->assertStatus(422);
 
         // Unauthorized tidak bisa issue-account
-        $this->postJson('/api/v1/ppdb/applications/00000000-0000-0000-0000-000000000000/issue-account')
+        $this->postJson('/api/v1/spmb/applications/00000000-0000-0000-0000-000000000000/issue-account')
             ->assertStatus(401);
 
         // Aturan bisnis: belum verifikasi pembayaran -> tidak bisa atur nilai ujian, & reject wajib alasan
-        $regRes = $this->post('/api/v1/public/ppdb/initial-register', [
+        $regRes = $this->post('/api/v1/public/spmb/initial-register', [
             'full_name' => 'Fiktif Belum Bayar',
             'nis' => '11223344',
             'origin_school' => 'SDN Uji 2 Malang',
@@ -438,7 +438,7 @@ class PpdbFourStageFlowTest extends TestCase
 
         // Coba input nilai ujian sebelum pembayaran diverifikasi -> 422
         $this->actingAs($this->admin, 'sanctum')
-            ->patchJson("/api/v1/ppdb/applications/{$unverifiedId}/selection-stage", [
+            ->patchJson("/api/v1/spmb/applications/{$unverifiedId}/selection-stage", [
                 'selection_status' => 'scheduled',
                 'exam_score' => 85,
             ])
@@ -446,14 +446,14 @@ class PpdbFourStageFlowTest extends TestCase
 
         // Tolak bukti bayar tanpa alasan -> 422
         $this->actingAs($this->admin, 'sanctum')
-            ->postJson("/api/v1/ppdb/applications/{$unverifiedId}/issue-account", [
+            ->postJson("/api/v1/spmb/applications/{$unverifiedId}/issue-account", [
                 'action' => 'reject',
             ])
             ->assertStatus(422);
 
         // Tolak bukti bayar dengan alasan -> 200 & payment_status = rejected
         $this->actingAs($this->admin, 'sanctum')
-            ->postJson("/api/v1/ppdb/applications/{$unverifiedId}/issue-account", [
+            ->postJson("/api/v1/spmb/applications/{$unverifiedId}/issue-account", [
                 'action' => 'reject',
                 'reject_reason' => 'Foto struk buram, nominal tidak terbaca.',
             ])
@@ -463,7 +463,7 @@ class PpdbFourStageFlowTest extends TestCase
 
         // Verifikasi nilai ujian di luar rentang 0-100 -> 422
         $this->actingAs($this->admin, 'sanctum')
-            ->patchJson("/api/v1/ppdb/applications/{$unverifiedId}/selection-stage", [
+            ->patchJson("/api/v1/spmb/applications/{$unverifiedId}/selection-stage", [
                 'selection_status' => 'passed',
                 'exam_score' => 150,
             ])
@@ -480,7 +480,7 @@ class PpdbFourStageFlowTest extends TestCase
             'status' => 'draft',
         ]);
 
-        $res1 = $this->post('/api/v1/public/ppdb/initial-register', [
+        $res1 = $this->post('/api/v1/public/spmb/initial-register', [
             'full_name' => 'fiktif ahmad fauzi',
             'gender' => 'L',
             'nisn' => '0012345678',
@@ -498,7 +498,7 @@ class PpdbFourStageFlowTest extends TestCase
             ->assertJsonPath('data.nisn', '0012345678')
             ->assertJsonPath('data.mother_name', 'FIKTIF SITI AMINAH');
 
-        $res2 = $this->post('/api/v1/public/ppdb/initial-register', [
+        $res2 = $this->post('/api/v1/public/spmb/initial-register', [
             'full_name' => 'fiktif zahra',
             'gender' => 'P',
             'nisn' => '0012345679',
@@ -512,7 +512,7 @@ class PpdbFourStageFlowTest extends TestCase
         $res2->assertCreated()
             ->assertJsonPath('data.registration_no', '3599-27-01-002');
 
-        $resWave2 = $this->post('/api/v1/public/ppdb/initial-register', [
+        $resWave2 = $this->post('/api/v1/public/spmb/initial-register', [
             'wave_id' => $wave2->id,
             'full_name' => 'fiktif gelombang dua',
             'gender' => 'L',
@@ -542,7 +542,7 @@ class PpdbFourStageFlowTest extends TestCase
         ]);
 
         // 1. Kirim 'tahfiz' (ejaan baru) -> harus tetap ternormalisasi ke 'tahfidz' & cocok ke track tahfidz
-        $regRes = $this->post('/api/v1/public/ppdb/initial-register', [
+        $regRes = $this->post('/api/v1/public/spmb/initial-register', [
             'full_name' => 'Fiktif Hafidz Putra',
             'nisn' => '0099887766',
             'origin_school' => 'SDIT Fiktif Malang',
@@ -560,14 +560,14 @@ class PpdbFourStageFlowTest extends TestCase
 
         // Tahap 1: Setujui pembayaran & terbitkan akun
         $this->actingAs($this->admin, 'sanctum')
-            ->postJson("/api/v1/ppdb/applications/{$applicantId}/issue-account", [
+            ->postJson("/api/v1/spmb/applications/{$applicantId}/issue-account", [
                 'action' => 'approve',
             ])
             ->assertOk();
 
         // Tahap 2: Tandai passed -> lalu kembalikan ke scheduled (harus revert status & decision)
         $this->actingAs($this->admin, 'sanctum')
-            ->patchJson("/api/v1/ppdb/applications/{$applicantId}/selection-stage", [
+            ->patchJson("/api/v1/spmb/applications/{$applicantId}/selection-stage", [
                 'selection_status' => 'passed',
                 'exam_score' => 85,
                 'interview_score' => 90,
@@ -577,7 +577,7 @@ class PpdbFourStageFlowTest extends TestCase
             ->assertJsonPath('data.decision', 'diterima');
 
         $this->actingAs($this->admin, 'sanctum')
-            ->patchJson("/api/v1/ppdb/applications/{$applicantId}/selection-stage", [
+            ->patchJson("/api/v1/spmb/applications/{$applicantId}/selection-stage", [
                 'selection_status' => 'scheduled',
                 'exam_schedule_at' => now()->addDays(2)->toIso8601String(),
                 'exam_location' => 'Lab Bahasa',
@@ -588,27 +588,27 @@ class PpdbFourStageFlowTest extends TestCase
 
         // Tandai failed -> tersembunyi di stage=selection default, namun muncul saat include_rejected=1
         $this->actingAs($this->admin, 'sanctum')
-            ->patchJson("/api/v1/ppdb/applications/{$applicantId}/selection-stage", [
+            ->patchJson("/api/v1/spmb/applications/{$applicantId}/selection-stage", [
                 'selection_status' => 'failed',
             ])
             ->assertOk()
             ->assertJsonPath('data.status', 'rejected');
 
         $defaultSelIds = collect($this->actingAs($this->admin, 'sanctum')
-            ->getJson('/api/v1/ppdb/applications?stage=selection')
+            ->getJson('/api/v1/spmb/applications?stage=selection')
             ->assertOk()
             ->json('data'))->pluck('id')->all();
         $this->assertNotContains($applicantId, $defaultSelIds);
 
         $allSelIds = collect($this->actingAs($this->admin, 'sanctum')
-            ->getJson('/api/v1/ppdb/applications?stage=selection&include_rejected=1')
+            ->getJson('/api/v1/spmb/applications?stage=selection&include_rejected=1')
             ->assertOk()
             ->json('data'))->pluck('id')->all();
         $this->assertContains($applicantId, $allSelIds);
 
         // Luluskan kembali & cek GET detail (presentDetail) memuat seluruh field Tahap 1-3
         $this->actingAs($this->admin, 'sanctum')
-            ->patchJson("/api/v1/ppdb/applications/{$applicantId}/selection-stage", [
+            ->patchJson("/api/v1/spmb/applications/{$applicantId}/selection-stage", [
                 'selection_status' => 'passed',
                 'exam_score' => 90,
                 'interview_score' => 94,
@@ -617,7 +617,7 @@ class PpdbFourStageFlowTest extends TestCase
             ->assertOk();
 
         $this->actingAs($this->admin, 'sanctum')
-            ->getJson("/api/v1/ppdb/applications/{$applicantId}")
+            ->getJson("/api/v1/spmb/applications/{$applicantId}")
             ->assertOk()
             ->assertJsonPath('data.program_label', 'Tahfiz')
             ->assertJsonPath('data.payment_status', 'verified')
@@ -631,7 +631,7 @@ class PpdbFourStageFlowTest extends TestCase
         $candidateUser = User::findOrFail($applicant->user_id);
 
         $this->actingAs($candidateUser, 'sanctum')
-            ->post("/api/v1/ppdb/applications/{$applicantId}/re-registration-data", [
+            ->post("/api/v1/spmb/applications/{$applicantId}/re-registration-data", [
                 'is_draft' => 0,
                 'payment_amount' => 2500000,
                 'payment_proof' => UploadedFile::fake()->image('bayar-daftar-ulang.jpg'),
@@ -656,7 +656,7 @@ class PpdbFourStageFlowTest extends TestCase
             ->assertOk();
 
         $docRes = $this->actingAs($candidateUser, 'sanctum')
-            ->post("/api/v1/ppdb/applications/{$applicantId}/documents", [
+            ->post("/api/v1/spmb/applications/{$applicantId}/documents", [
                 'document_type' => 'KTP_AYAH',
                 'file' => UploadedFile::fake()->image('ktp-ayah-revisi.jpg'),
             ], ['Accept' => 'application/json'])
@@ -665,27 +665,27 @@ class PpdbFourStageFlowTest extends TestCase
 
         // Admin tolak dokumen KTP_AYAH -> persetujuan daftar ulang wajib terblokir (422)
         $this->actingAs($this->admin, 'sanctum')
-            ->patchJson("/api/v1/ppdb/documents/{$docId}/verify", [
+            ->patchJson("/api/v1/spmb/documents/{$docId}/verify", [
                 'status' => 'ditolak',
                 'reject_reason' => 'Foto KTP terpotong.',
             ])
             ->assertOk();
 
         $this->actingAs($this->admin, 'sanctum')
-            ->patchJson("/api/v1/ppdb/applications/{$applicantId}/re-registration/verify", [
+            ->patchJson("/api/v1/spmb/applications/{$applicantId}/re-registration/verify", [
                 'decision' => 'approve',
             ])
             ->assertStatus(422);
 
         // Perbaiki status dokumen jadi valid -> approve daftar ulang berhasil
         $this->actingAs($this->admin, 'sanctum')
-            ->patchJson("/api/v1/ppdb/documents/{$docId}/verify", [
+            ->patchJson("/api/v1/spmb/documents/{$docId}/verify", [
                 'status' => 'valid',
             ])
             ->assertOk();
 
         $this->actingAs($this->admin, 'sanctum')
-            ->patchJson("/api/v1/ppdb/applications/{$applicantId}/re-registration/verify", [
+            ->patchJson("/api/v1/spmb/applications/{$applicantId}/re-registration/verify", [
                 'decision' => 'approve',
                 'notes' => 'Semua berkas valid.',
             ])
@@ -693,18 +693,18 @@ class PpdbFourStageFlowTest extends TestCase
 
         // Guard: status accepted_final tidak boleh diturunkan ke scheduled via selection-stage
         $this->actingAs($this->admin, 'sanctum')
-            ->patchJson("/api/v1/ppdb/applications/{$applicantId}/selection-stage", [
+            ->patchJson("/api/v1/spmb/applications/{$applicantId}/selection-stage", [
                 'selection_status' => 'scheduled',
             ])
             ->assertStatus(422);
 
         // Tahap 4: Enroll -> harus tetap muncul di stage=activation (agar bisa Kirim Akun WA)
         $this->actingAs($this->admin, 'sanctum')
-            ->postJson("/api/v1/ppdb/applications/{$applicantId}/enroll")
+            ->postJson("/api/v1/spmb/applications/{$applicantId}/enroll")
             ->assertOk();
 
         $activationIds = collect($this->actingAs($this->admin, 'sanctum')
-            ->getJson('/api/v1/ppdb/applications?stage=activation')
+            ->getJson('/api/v1/spmb/applications?stage=activation')
             ->assertOk()
             ->json('data'))->pluck('id')->all();
         $this->assertContains($applicantId, $activationIds);

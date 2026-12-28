@@ -218,7 +218,7 @@ export function ExecutiveDemographicsSection() {
                 </CardTitle>
               </CardHeader>
               <CardContent className="space-y-1 text-xs">
-                {data.by_transportation.slice(0, 5).map((r) => (
+                {data.by_transportation.map((r) => (
                   <div key={r.label} className="flex justify-between gap-2">
                     <span className="text-slate-600 truncate">{r.label}</span>
                     <span className="font-semibold shrink-0">{r.count}</span>

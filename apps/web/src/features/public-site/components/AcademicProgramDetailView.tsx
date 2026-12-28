@@ -38,7 +38,7 @@ export function AcademicProgramDetailView({ program }: { program: AcademicProgra
   const { data: spmbSchedule } = useQuery<PublicSpmbSchedule | null>({
     queryKey: ['ppdb-public-schedule'],
     queryFn: async () => {
-      const res = await fetch('/api/v1/public/ppdb/schedule', {
+      const res = await fetch('/api/v1/public/spmb/schedule', {
         headers: { Accept: 'application/json' },
       });
       if (!res.ok) return null;
@@ -143,7 +143,7 @@ export function AcademicProgramDetailView({ program }: { program: AcademicProgra
 
               <div className="flex flex-wrap items-center gap-3 pt-2">
                 <Link
-                  href={`/ppdb/daftar?program=${encodeURIComponent(program.ppdbCode)}`}
+                  href={`/spmb/daftar?program=${encodeURIComponent(program.ppdbCode)}`}
                   className="inline-flex items-center gap-2 bg-[#C89332] hover:bg-[#B57C23] text-white font-bold text-xs sm:text-sm px-5 py-2.5 rounded-xl shadow-xs transition-all"
                 >
                   <span>Daftar {program.shortName} (SPMB)</span>
@@ -244,14 +244,14 @@ export function AcademicProgramDetailView({ program }: { program: AcademicProgra
 
               <div className="pt-1 space-y-2">
                 <Link
-                  href={`/ppdb/daftar?program=${encodeURIComponent(program.ppdbCode)}`}
+                  href={`/spmb/daftar?program=${encodeURIComponent(program.ppdbCode)}`}
                   className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-[#062940] hover:bg-[#0A3D62] px-4 py-2.5 text-xs sm:text-sm font-bold text-white transition-colors"
                 >
                   <span>Daftar {program.shortName}</span>
                   <ArrowRight className="w-4 h-4" aria-hidden="true" />
                 </Link>
                 <Link
-                  href="/ppdb"
+                  href="/spmb"
                   className="w-full inline-flex items-center justify-center gap-2 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 px-4 py-2 text-xs font-semibold text-[#062940] transition-colors"
                 >
                   <span>Lihat Alur &amp; Jadwal SPMB</span>
@@ -419,7 +419,7 @@ export function AcademicProgramDetailView({ program }: { program: AcademicProgra
                     <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
                   </Link>
                   <Link
-                    href={`/ppdb/daftar?program=${encodeURIComponent(other.ppdbCode)}`}
+                    href={`/spmb/daftar?program=${encodeURIComponent(other.ppdbCode)}`}
                     className="text-xs font-bold text-[#C89332] hover:text-[#B57C23]"
                   >
                     Daftar SPMB

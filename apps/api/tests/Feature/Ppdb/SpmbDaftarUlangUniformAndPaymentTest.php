@@ -82,20 +82,20 @@ class SpmbDaftarUlangUniformAndPaymentTest extends TestCase
 
         // Aktifkan modul seragam pada jadwal agar alur bukti & verifikasi seragam dapat diuji.
         $this->actingAs($this->admin, 'sanctum')
-            ->putJson('/api/v1/ppdb/schedule', ['uniform_enabled' => true])
+            ->putJson('/api/v1/spmb/schedule', ['uniform_enabled' => true])
             ->assertOk();
     }
 
     public function test_schedule_exposes_default_bni_va_and_persists_dpp_and_uniform_bank_configs(): void
     {
-        $publicDefault = $this->getJson('/api/v1/public/ppdb/schedule');
+        $publicDefault = $this->getJson('/api/v1/public/spmb/schedule');
         $publicDefault->assertOk()
             ->assertJsonPath('data.payment_bank_name', 'Bank BNI')
             ->assertJsonPath('data.payment_va_number', '9888855521030001')
             ->assertJsonPath('data.payment_account_name', 'SMP LAB UM MALANG');
 
         $update = $this->actingAs($this->admin, 'sanctum')
-            ->putJson('/api/v1/ppdb/schedule', [
+            ->putJson('/api/v1/spmb/schedule', [
                 'dpp_va_portal_url' => 'https://va.um.ac.id/tagihan-dpp',
                 'dpp_fee_note' => 'Generate VA lewat portal UM',
                 'uniform_bank_name' => 'Bank BNI',
@@ -115,7 +115,7 @@ class SpmbDaftarUlangUniformAndPaymentTest extends TestCase
     {
         // 1. Admin creates 2 uniform items in Sub-Menu Seragam
         $itemBatikRes = $this->actingAs($this->admin, 'sanctum')
-            ->postJson('/api/v1/ppdb/uniform-items', [
+            ->postJson('/api/v1/spmb/uniform-items', [
                 'name' => 'Seragam Batik Khas Sekolah',
                 'code' => 'SRG-BTK',
                 'category' => 'Seragam Harian',
@@ -127,7 +127,7 @@ class SpmbDaftarUlangUniformAndPaymentTest extends TestCase
         $batikId = $itemBatikRes->json('data.id');
 
         $itemOlahragaRes = $this->actingAs($this->admin, 'sanctum')
-            ->postJson('/api/v1/ppdb/uniform-items', [
+            ->postJson('/api/v1/spmb/uniform-items', [
                 'name' => 'Seragam Olahraga',
                 'code' => 'SRG-OR',
                 'category' => 'Seragam Khusus',
@@ -139,7 +139,7 @@ class SpmbDaftarUlangUniformAndPaymentTest extends TestCase
         $olahragaId = $itemOlahragaRes->json('data.id');
 
         // 2. Stage 1 Public Register with Ibu, Ayah, and Wali
-        $regRes = $this->post('/api/v1/public/ppdb/initial-register', [
+        $regRes = $this->post('/api/v1/public/spmb/initial-register', [
             'full_name' => 'FIKTIF RAKA PRATAMA',
             'gender' => 'L',
             'nisn' => '0099112233',
@@ -162,11 +162,11 @@ class SpmbDaftarUlangUniformAndPaymentTest extends TestCase
 
         // Issue applicant account & mark selection passed
         $this->actingAs($this->admin, 'sanctum')
-            ->postJson("/api/v1/ppdb/applications/{$applicantId}/issue-account", ['action' => 'approve'])
+            ->postJson("/api/v1/spmb/applications/{$applicantId}/issue-account", ['action' => 'approve'])
             ->assertOk();
 
         $this->actingAs($this->admin, 'sanctum')
-            ->patchJson("/api/v1/ppdb/applications/{$applicantId}/selection-stage", [
+            ->patchJson("/api/v1/spmb/applications/{$applicantId}/selection-stage", [
                 'selection_status' => 'passed',
                 'exam_score' => 88,
                 'interview_score' => 90,
@@ -178,7 +178,7 @@ class SpmbDaftarUlangUniformAndPaymentTest extends TestCase
 
         // 3. Stage 3 Daftar Ulang: Section D.1-D.5 (Mutasi example) + split DPP & Uniform proofs + uniform size selections
         $reRegRes = $this->actingAs($applicantUser, 'sanctum')
-            ->post("/api/v1/ppdb/applications/{$applicantId}/re-registration-data", [
+            ->post("/api/v1/spmb/applications/{$applicantId}/re-registration-data", [
                 'is_draft' => '0',
                 'dpp_amount' => '3500000',
                 'dpp_payment_proof' => UploadedFile::fake()->image('bukti-dpp.jpg'),
@@ -238,12 +238,12 @@ class SpmbDaftarUlangUniformAndPaymentTest extends TestCase
 
         // Digital receipt must be blocked (422) before admin verifies checkbox
         $this->actingAs($applicantUser, 'sanctum')
-            ->get("/api/v1/ppdb/applications/{$applicantId}/digital-receipt/dpp")
+            ->get("/api/v1/spmb/applications/{$applicantId}/digital-receipt/dpp")
             ->assertStatus(422);
 
         // 4. Admin checks DPP checkbox ONLY first
         $dppVerifyRes = $this->actingAs($this->admin, 'sanctum')
-            ->patchJson("/api/v1/ppdb/applications/{$applicantId}/re-registration-payments", [
+            ->patchJson("/api/v1/spmb/applications/{$applicantId}/re-registration-payments", [
                 'dpp_paid_verified' => true,
                 'dpp_amount' => 3500000,
                 'uniform_paid_verified' => false,
@@ -257,16 +257,16 @@ class SpmbDaftarUlangUniformAndPaymentTest extends TestCase
 
         // DPP digital PDF works, uniform still blocked
         $this->actingAs($applicantUser, 'sanctum')
-            ->get("/api/v1/ppdb/applications/{$applicantId}/digital-receipt/dpp")
+            ->get("/api/v1/spmb/applications/{$applicantId}/digital-receipt/dpp")
             ->assertOk()
             ->assertHeader('content-type', 'application/pdf');
         $this->actingAs($applicantUser, 'sanctum')
-            ->get("/api/v1/ppdb/applications/{$applicantId}/digital-receipt/uniform")
+            ->get("/api/v1/spmb/applications/{$applicantId}/digital-receipt/uniform")
             ->assertStatus(422);
 
         // Now verify Uniform checkbox & complete Tahap 3 approval
         $uniVerifyRes = $this->actingAs($this->admin, 'sanctum')
-            ->patchJson("/api/v1/ppdb/applications/{$applicantId}/re-registration-payments", [
+            ->patchJson("/api/v1/spmb/applications/{$applicantId}/re-registration-payments", [
                 'uniform_paid_verified' => true,
                 'uniform_amount' => 1250000,
             ]);
@@ -275,7 +275,7 @@ class SpmbDaftarUlangUniformAndPaymentTest extends TestCase
         $this->assertStringStartsWith('KW-SRG-', $uniVerifyRes->json('data.re_registration.uniform_receipt_no'));
 
         $this->actingAs($this->admin, 'sanctum')
-            ->patchJson("/api/v1/ppdb/applications/{$applicantId}/re-registration/verify", [
+            ->patchJson("/api/v1/spmb/applications/{$applicantId}/re-registration/verify", [
                 'decision' => 'approve',
                 'dpp_paid_verified' => true,
                 'uniform_paid_verified' => true,
@@ -284,7 +284,7 @@ class SpmbDaftarUlangUniformAndPaymentTest extends TestCase
 
         // 5. Enroll student & check Buku Induk Section D.1-D.5 mapping
         $enrollRes = $this->actingAs($this->admin, 'sanctum')
-            ->postJson("/api/v1/ppdb/applications/{$applicantId}/enroll", []);
+            ->postJson("/api/v1/spmb/applications/{$applicantId}/enroll", []);
         $enrollRes->assertOk();
 
         $studentId = $enrollRes->json('data.student.id');
@@ -305,7 +305,7 @@ class SpmbDaftarUlangUniformAndPaymentTest extends TestCase
         // 6. Admin Uniform Delivery Checklist & Shortage Recap
         // Before delivery: both items needed_qty=1, delivered_qty=0, shortage_qty=1
         $recapBefore = $this->actingAs($this->admin, 'sanctum')
-            ->getJson('/api/v1/ppdb/uniform-distributions');
+            ->getJson('/api/v1/spmb/uniform-distributions');
         $recapBefore->assertOk()
             ->assertJsonPath('data.totals.total_needed_qty', 2)
             ->assertJsonPath('data.totals.total_delivered_qty', 0)
@@ -313,7 +313,7 @@ class SpmbDaftarUlangUniformAndPaymentTest extends TestCase
 
         // Deliver Batik ONLY, leave Olahraga undelivered
         $deliverRes = $this->actingAs($this->admin, 'sanctum')
-            ->patchJson("/api/v1/ppdb/applications/{$applicantId}/uniforms", [
+            ->patchJson("/api/v1/spmb/applications/{$applicantId}/uniforms", [
                 'items' => [
                     [
                         'uniform_item_id' => $batikId,
@@ -333,7 +333,7 @@ class SpmbDaftarUlangUniformAndPaymentTest extends TestCase
         $deliverRes->assertOk();
 
         $recapAfter = $this->actingAs($this->admin, 'sanctum')
-            ->getJson('/api/v1/ppdb/uniform-distributions');
+            ->getJson('/api/v1/spmb/uniform-distributions');
         $recapAfter->assertOk()
             ->assertJsonPath('data.totals.total_needed_qty', 2)
             ->assertJsonPath('data.totals.total_delivered_qty', 1)
@@ -365,7 +365,7 @@ class SpmbDaftarUlangUniformAndPaymentTest extends TestCase
 
         // Guardian downloads official digital receipt PDF
         $this->actingAs($guardianUser, 'sanctum')
-            ->get("/api/v1/ppdb/applications/{$applicantId}/digital-receipt/uniform")
+            ->get("/api/v1/spmb/applications/{$applicantId}/digital-receipt/uniform")
             ->assertOk()
             ->assertHeader('content-type', 'application/pdf');
 
@@ -382,12 +382,12 @@ class SpmbDaftarUlangUniformAndPaymentTest extends TestCase
             ->getJson("/api/v1/me/children/{$studentId}/spmb-summary")
             ->assertForbidden();
         $this->actingAs($otherGuardian, 'sanctum')
-            ->get("/api/v1/ppdb/applications/{$applicantId}/digital-receipt/dpp")
+            ->get("/api/v1/spmb/applications/{$applicantId}/digital-receipt/dpp")
             ->assertForbidden();
 
         // Admin cleanup check on uniform item delete
         $this->actingAs($this->admin, 'sanctum')
-            ->deleteJson("/api/v1/ppdb/uniform-items/{$olahragaId}")
+            ->deleteJson("/api/v1/spmb/uniform-items/{$olahragaId}")
             ->assertOk();
         $this->assertNull(PPDBUniformItem::find($olahragaId));
     }
@@ -405,7 +405,7 @@ class SpmbDaftarUlangUniformAndPaymentTest extends TestCase
         ]);
 
         // Stage 1: applicant starts in pending selection
-        $regRes = $this->post('/api/v1/public/ppdb/initial-register', [
+        $regRes = $this->post('/api/v1/public/spmb/initial-register', [
             'full_name' => 'FIKTIF GUARD TEST',
             'gender' => 'P',
             'nisn' => '0099118877',
@@ -419,7 +419,7 @@ class SpmbDaftarUlangUniformAndPaymentTest extends TestCase
         $applicantId = $regRes->json('data.id');
 
         $this->actingAs($this->admin, 'sanctum')
-            ->postJson("/api/v1/ppdb/applications/{$applicantId}/issue-account", ['action' => 'approve'])
+            ->postJson("/api/v1/spmb/applications/{$applicantId}/issue-account", ['action' => 'approve'])
             ->assertOk();
 
         $applicant = Applicant::findOrFail($applicantId);
@@ -428,7 +428,7 @@ class SpmbDaftarUlangUniformAndPaymentTest extends TestCase
         // Attempt bypass during revision while selection_status != passed
         $applicant->update(['status' => 'revision', 'selection_status' => 'pending']);
         $this->actingAs($applicantUser, 'sanctum')
-            ->post("/api/v1/ppdb/applications/{$applicantId}/re-registration-data", [
+            ->post("/api/v1/spmb/applications/{$applicantId}/re-registration-data", [
                 'is_draft' => '0',
                 'personal' => json_encode(['full_name' => 'FIKTIF GUARD TEST']),
             ], ['Accept' => 'application/json'])
@@ -436,7 +436,7 @@ class SpmbDaftarUlangUniformAndPaymentTest extends TestCase
 
         // Pass selection properly
         $this->actingAs($this->admin, 'sanctum')
-            ->patchJson("/api/v1/ppdb/applications/{$applicantId}/selection-stage", [
+            ->patchJson("/api/v1/spmb/applications/{$applicantId}/selection-stage", [
                 'selection_status' => 'passed',
                 'exam_score' => 85,
                 'interview_score' => 85,
@@ -445,7 +445,7 @@ class SpmbDaftarUlangUniformAndPaymentTest extends TestCase
 
         // Cross-school uniform_item_id must be rejected (422)
         $this->actingAs($applicantUser, 'sanctum')
-            ->post("/api/v1/ppdb/applications/{$applicantId}/re-registration-data", [
+            ->post("/api/v1/spmb/applications/{$applicantId}/re-registration-data", [
                 'is_draft' => '1',
                 'uniform_selections' => json_encode([
                     ['uniform_item_id' => $otherSchoolItem->id, 'size' => 'M', 'quantity' => 1],
@@ -455,7 +455,7 @@ class SpmbDaftarUlangUniformAndPaymentTest extends TestCase
 
         // Upload DPP & verify DPP
         $this->actingAs($applicantUser, 'sanctum')
-            ->post("/api/v1/ppdb/applications/{$applicantId}/re-registration-data", [
+            ->post("/api/v1/spmb/applications/{$applicantId}/re-registration-data", [
                 'is_draft' => '0',
                 'dpp_amount' => '3000000',
                 'dpp_payment_proof' => UploadedFile::fake()->image('dpp-asli.jpg'),
@@ -463,7 +463,7 @@ class SpmbDaftarUlangUniformAndPaymentTest extends TestCase
             ->assertOk();
 
         $this->actingAs($this->admin, 'sanctum')
-            ->patchJson("/api/v1/ppdb/applications/{$applicantId}/re-registration-payments", [
+            ->patchJson("/api/v1/spmb/applications/{$applicantId}/re-registration-payments", [
                 'dpp_paid_verified' => true,
                 'dpp_amount' => 3000000,
             ])
@@ -471,7 +471,7 @@ class SpmbDaftarUlangUniformAndPaymentTest extends TestCase
 
         // Attempting to upload a replacement DPP proof after verified must fail (422)
         $this->actingAs($applicantUser, 'sanctum')
-            ->post("/api/v1/ppdb/applications/{$applicantId}/re-registration-data", [
+            ->post("/api/v1/spmb/applications/{$applicantId}/re-registration-data", [
                 'is_draft' => '1',
                 'dpp_payment_proof' => UploadedFile::fake()->image('dpp-palsu.jpg'),
             ], ['Accept' => 'application/json'])
@@ -479,7 +479,7 @@ class SpmbDaftarUlangUniformAndPaymentTest extends TestCase
 
         // Attempting to tamper dpp_amount silently keeps verified 3000000
         $this->actingAs($applicantUser, 'sanctum')
-            ->post("/api/v1/ppdb/applications/{$applicantId}/re-registration-data", [
+            ->post("/api/v1/spmb/applications/{$applicantId}/re-registration-data", [
                 'is_draft' => '1',
                 'dpp_amount' => '99999999',
             ], ['Accept' => 'application/json'])
@@ -489,13 +489,13 @@ class SpmbDaftarUlangUniformAndPaymentTest extends TestCase
 
         // Once accepted_final, re-submitting re-registration-data cannot downgrade status (422)
         $this->actingAs($this->admin, 'sanctum')
-            ->patchJson("/api/v1/ppdb/applications/{$applicantId}/re-registration/verify", [
+            ->patchJson("/api/v1/spmb/applications/{$applicantId}/re-registration/verify", [
                 'decision' => 'approve',
             ])
             ->assertOk();
 
         $this->actingAs($applicantUser, 'sanctum')
-            ->post("/api/v1/ppdb/applications/{$applicantId}/re-registration-data", [
+            ->post("/api/v1/spmb/applications/{$applicantId}/re-registration-data", [
                 'is_draft' => '0',
             ], ['Accept' => 'application/json'])
             ->assertStatus(422);

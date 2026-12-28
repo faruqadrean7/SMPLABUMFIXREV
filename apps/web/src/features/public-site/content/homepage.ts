@@ -33,7 +33,7 @@ export const HERO_CONTENT = {
     'SMP Laboratorium menyelenggarakan modul pembelajaran inovatif, Lesson Study, dan wawasan global di bawah naungan P2LP Universitas Negeri Malang untuk melahirkan lulusan unggul.',
   ctaPrimary: {
     label: 'Pendaftaran SPMB 2027/2028',
-    href: '/ppdb',
+    href: '/spmb',
   },
   ctaSecondary: {
     label: 'Kenali Sekolah Kami',
@@ -140,11 +140,11 @@ export const PPDB_BANNER_CONTENT = {
     'Sistem pendaftaran daring satu pintu untuk jalur Reguler, ICP, Tahfiz, dan Inklusi. Kuota terbatas untuk memastikan rasio pembelajaran optimal.',
   ctaRegister: {
     label: 'Daftar Akun Calon Murid',
-    href: '/ppdb/daftar',
+    href: '/spmb/daftar',
   },
   ctaInfo: {
     label: 'Pelajari Jalur & Jadwal SPMB',
-    href: '/ppdb',
+    href: '/spmb',
   },
   ctaHelp: {
     label: 'Hubungi Panitia SPMB',

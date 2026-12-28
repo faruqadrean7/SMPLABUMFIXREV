@@ -91,7 +91,7 @@ Untuk memungkinkan Next.js Middleware melakukan proteksi dan redirect UX yang mu
    ```mermaid
    flowchart TD
      Req[Permintaan Rute Navigasi] --> Matcher{Apakah Rute Terproteksi?}
-     Matcher -- Tidak (/masuk, /ppdb, aset, dll.) --> MasukCheck{Apakah Rute /masuk?}
+     Matcher -- Tidak (/masuk, /spmb, aset, dll.) --> MasukCheck{Apakah Rute /masuk?}
      Matcher -- Ya (/portal/* atau /admin/*) --> SessionCheck{Ada cookie sistlabum_session?}
      
      SessionCheck -- Tidak --> RedirectLogin["Redirect ke /masuk?redirect=<encodedPath>"]

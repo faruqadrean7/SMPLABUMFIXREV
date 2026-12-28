@@ -6,7 +6,7 @@ info:
 servers:
   - url: /
 paths:
-  /api/v1/ppdb/schedule:
+  /api/v1/spmb/schedule:
     put:
       summary: Update the public SPMB timeline and operational flags
       security: [{ bearerAuth: [] }]
@@ -32,7 +32,7 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '422': { $ref: '#/components/responses/ValidationError' }
-  /api/v1/ppdb/applications/{id}/document-deadline/extend:
+  /api/v1/spmb/applications/{id}/document-deadline/extend:
     patch:
       summary: Extend document submission deadline once
       security: [{ bearerAuth: [] }]
@@ -43,7 +43,7 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '422': { $ref: '#/components/responses/ValidationError' }
-  /api/v1/ppdb/re-registration/export:
+  /api/v1/spmb/re-registration/export:
     get:
       summary: Export re-registration applicants as CSV or XLSX
       security: [{ bearerAuth: [] }]
@@ -58,7 +58,7 @@ paths:
             application/vnd.openxmlformats-officedocument.spreadsheetml.sheet: { schema: { type: string, format: binary } }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
-  /api/v1/ppdb/exports/applications:
+  /api/v1/spmb/exports/applications:
     get:
       summary: Export applicants for a SPMB stage as CSV or XLSX
       security: [{ bearerAuth: [] }]
@@ -80,7 +80,7 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '422': { $ref: '#/components/responses/ValidationError' }
-  /api/v1/ppdb/selection-stage/bulk:
+  /api/v1/spmb/selection-stage/bulk:
     post:
       summary: Schedule or update selection stage for multiple applicants
       security: [{ bearerAuth: [] }]

@@ -21,7 +21,7 @@ const STAGES = [
     key: 'payment',
     step: '01',
     title: 'Verifikasi Pembayaran',
-    href: '/admin/ppdb/pembayaran',
+    href: '/admin/spmb/pembayaran',
     desc: 'Periksa bukti pembayaran formulir, lalu terbitkan akun calon murid.',
     accent: 'border-amber-300 bg-amber-50 text-amber-900',
   },
@@ -29,7 +29,7 @@ const STAGES = [
     key: 'selection',
     step: '02',
     title: 'Seleksi Ujian & Wawancara',
-    href: '/admin/ppdb/seleksi',
+    href: '/admin/spmb/seleksi',
     desc: 'Atur jadwal ujian/wawancara, masukkan nilai, tetapkan lulus atau tidak.',
     accent: 'border-blue-300 bg-blue-50 text-blue-900',
   },
@@ -37,7 +37,7 @@ const STAGES = [
     key: 're_registration',
     step: '03',
     title: 'Verifikasi Daftar Ulang',
-    href: '/admin/ppdb/daftar-ulang',
+    href: '/admin/spmb/daftar-ulang',
     desc: 'Periksa data lengkap, berkas, dan bukti pembayaran daftar ulang.',
     accent: 'border-purple-300 bg-purple-50 text-purple-900',
   },
@@ -45,7 +45,7 @@ const STAGES = [
     key: 'activation',
     step: '04',
     title: 'Aktivasi & Master Data',
-    href: '/admin/ppdb/aktivasi',
+    href: '/admin/spmb/aktivasi',
     desc: 'Aktifkan akun murid dan orang tua, kirim WhatsApp, masukkan ke master data.',
     accent: 'border-emerald-300 bg-emerald-50 text-emerald-900',
   },
@@ -53,7 +53,7 @@ const STAGES = [
     key: 'uniform',
     step: '05',
     title: 'Seragam & Perlengkapan',
-    href: '/admin/ppdb/seragam',
+    href: '/admin/spmb/seragam',
     desc: 'Kelola item seragam, checklist seragam diterimakan ke orang tua, & rekap kekurangan.',
     accent: 'border-teal-300 bg-teal-50 text-teal-900',
   },
@@ -76,7 +76,7 @@ function PpdbOverview() {
     let active = true;
     (async () => {
       try {
-        const res = await apiFetch('/api/v1/ppdb/applications?limit=200');
+        const res = await apiFetch('/api/v1/spmb/applications?limit=200');
         const json = await res.json();
         if (!res.ok) throw new Error(json.message ?? 'Gagal memuat data pendaftar.');
         const data = Array.isArray(json.data) ? json.data : (json.data?.data ?? []);
@@ -121,13 +121,13 @@ function PpdbOverview() {
         </div>
         <div className="flex flex-wrap gap-2">
           <Link
-            href="/admin/ppdb/jadwal"
+            href="/admin/spmb/jadwal"
             className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
           >
             Atur Jadwal, Kuota &amp; Program
           </Link>
           <Link
-            href="/ppdb"
+            href="/spmb"
             target="_blank"
             rel="noopener noreferrer"
             className="rounded-lg bg-blue-600 px-3 py-2 text-xs font-semibold text-white hover:bg-blue-700"

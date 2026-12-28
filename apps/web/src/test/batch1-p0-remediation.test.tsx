@@ -85,7 +85,7 @@ describe('BATCH 1 P0 Security & Architecture Remediation', () => {
       }
     });
 
-    it('propagates Authorization Bearer header to /ppdb/me requests via apiClient interceptor without mock', async () => {
+    it('propagates Authorization Bearer header to /spmb/me requests via apiClient interceptor without mock', async () => {
       const sampleToken = 'valid-ppdb-bearer-token-abc';
       tokenStorage.setAccessToken(sampleToken);
 

@@ -5,7 +5,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { ppdbApi } from '@/features/ppdb/ppdb-api';
 import { apiClient } from '@/lib/api/api-client';
 import { tokenStorage } from '@/lib/auth/token-storage';
-import ApplicantDashboardPage from '@/app/(ppdb)/ppdb/dashboard/page';
+import ApplicantDashboardPage from '@/app/(spmb)/spmb/dashboard/page';
 
 // Mock useRouter
 const pushMock = vi.fn();
@@ -34,7 +34,7 @@ describe('BATCH 3: PPDB End-to-End Remediation & Re-registration Suite', () => {
   });
 
   describe('1. ppdbApi API Client Extensions (GAP-PPDB-02 & BE-PPDB-08/09)', () => {
-    it('calls POST /api/v1/ppdb/applications/{id}/re-register for applicant re-registration', async () => {
+    it('calls POST /api/v1/spmb/applications/{id}/re-register for applicant re-registration', async () => {
       const postSpy = vi.spyOn(apiClient, 'post').mockResolvedValueOnce({
         data: {
           code: 'SUCCESS',
@@ -48,13 +48,13 @@ describe('BATCH 3: PPDB End-to-End Remediation & Re-registration Suite', () => {
 
       const result = await ppdbApi.reRegister('app-789', { notes: 'Bersedia mematuhi tata tertib' });
 
-      expect(postSpy).toHaveBeenCalledWith('/ppdb/applications/app-789/re-register', {
+      expect(postSpy).toHaveBeenCalledWith('/spmb/applications/app-789/re-register', {
         notes: 'Bersedia mematuhi tata tertib',
       });
       expect(result.re_registration.id).toBe('reg-123');
     });
 
-    it('calls GET /api/v1/ppdb/applications/{id}/receipt for official registration receipt data', async () => {
+    it('calls GET /api/v1/spmb/applications/{id}/receipt for official registration receipt data', async () => {
       const getSpy = vi.spyOn(apiClient, 'get').mockResolvedValueOnce({
         data: {
           code: 'SUCCESS',
@@ -68,11 +68,11 @@ describe('BATCH 3: PPDB End-to-End Remediation & Re-registration Suite', () => {
 
       const result = await ppdbApi.getReceiptData('app-789');
 
-      expect(getSpy).toHaveBeenCalledWith('/ppdb/applications/app-789/receipt');
+      expect(getSpy).toHaveBeenCalledWith('/spmb/applications/app-789/receipt');
       expect(result.registration_no).toBe('PPDB-2026-001');
     });
 
-    it('calls GET /api/v1/ppdb/applications/{id}/receipt?format=pdf for official PDF receipt download', async () => {
+    it('calls GET /api/v1/spmb/applications/{id}/receipt?format=pdf for official PDF receipt download', async () => {
       const mockBlob = new Blob(['%PDF-1.4 dummy pdf'], { type: 'application/pdf' });
       const getSpy = vi.spyOn(apiClient, 'get').mockResolvedValueOnce({
         data: mockBlob,
@@ -81,7 +81,7 @@ describe('BATCH 3: PPDB End-to-End Remediation & Re-registration Suite', () => {
       const result = await ppdbApi.downloadReceiptPdf('app-789');
 
       expect(getSpy).toHaveBeenCalledWith(
-        '/ppdb/applications/app-789/receipt?format=pdf',
+        '/spmb/applications/app-789/receipt?format=pdf',
         expect.objectContaining({
           responseType: 'blob',
           headers: expect.objectContaining({ Accept: 'application/pdf' }),

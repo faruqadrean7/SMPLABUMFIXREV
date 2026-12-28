@@ -281,7 +281,7 @@ class ReportTest extends TestCase
             'score' => 60.0,
         ]);
 
-        $res = $this->getJson('/api/v1/reports/ppdb');
+        $res = $this->getJson('/api/v1/reports/spmb');
         $res->assertStatus(200)
             ->assertJsonPath('data.summary.total_applicants', 2)
             ->assertJsonPath('data.summary.by_status.verified', 1)

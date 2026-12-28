@@ -120,11 +120,11 @@ class PPDBApplicationTest extends TestCase
 
     public function test_be_ppdb_03_unauthenticated_cannot_access_applications(): void
     {
-        $this->getJson('/api/v1/ppdb/applications')->assertUnauthorized();
-        $this->postJson('/api/v1/ppdb/applications', [])->assertUnauthorized();
-        $this->getJson('/api/v1/ppdb/applications/'.Str::uuid())->assertUnauthorized();
-        $this->patchJson('/api/v1/ppdb/applications/'.Str::uuid().'/steps/personal', [])->assertUnauthorized();
-        $this->postJson('/api/v1/ppdb/applications/'.Str::uuid().'/submit')->assertUnauthorized();
+        $this->getJson('/api/v1/spmb/applications')->assertUnauthorized();
+        $this->postJson('/api/v1/spmb/applications', [])->assertUnauthorized();
+        $this->getJson('/api/v1/spmb/applications/'.Str::uuid())->assertUnauthorized();
+        $this->patchJson('/api/v1/spmb/applications/'.Str::uuid().'/steps/personal', [])->assertUnauthorized();
+        $this->postJson('/api/v1/spmb/applications/'.Str::uuid().'/submit')->assertUnauthorized();
     }
 
     public function test_be_ppdb_03_applicant_can_create_initial_draft_application(): void
@@ -138,7 +138,7 @@ class PPDBApplicationTest extends TestCase
         ];
 
         $response = $this->actingAs($this->applicantUser1)
-            ->postJson('/api/v1/ppdb/applications', $payload);
+            ->postJson('/api/v1/spmb/applications', $payload);
 
         $response->assertStatus(201)
             ->assertJsonPath('data.status', 'draft')
@@ -188,7 +188,7 @@ class PPDBApplicationTest extends TestCase
             'quota' => 10,
         ]);
 
-        $resClosed = $this->actingAs($this->applicantUser1)->postJson('/api/v1/ppdb/applications', [
+        $resClosed = $this->actingAs($this->applicantUser1)->postJson('/api/v1/spmb/applications', [
             'wave_id' => $closedWave->id,
             'track_id' => $trackClosed->id,
             'nik' => '3579012345672222',
@@ -211,7 +211,7 @@ class PPDBApplicationTest extends TestCase
         ]);
 
         // Second user tries same NIK
-        $resDuplicateNik = $this->actingAs($this->applicantUser2)->postJson('/api/v1/ppdb/applications', [
+        $resDuplicateNik = $this->actingAs($this->applicantUser2)->postJson('/api/v1/spmb/applications', [
             'wave_id' => $this->activeWave->id,
             'track_id' => $this->trackZonasi->id,
             'nik' => '3579012345673333',
@@ -239,7 +239,7 @@ class PPDBApplicationTest extends TestCase
 
         // Step 1: Personal Data
         $resStep1 = $this->actingAs($this->applicantUser1)
-            ->patchJson('/api/v1/ppdb/applications/'.$applicant->id.'/steps/personal', [
+            ->patchJson('/api/v1/spmb/applications/'.$applicant->id.'/steps/personal', [
                 'full_name' => 'Faris Pratama Al-Ghifari',
                 'gender' => 'L',
                 'birth_place' => 'Malang',
@@ -254,7 +254,7 @@ class PPDBApplicationTest extends TestCase
 
         // Step 2: Parent Data
         $resStep2 = $this->actingAs($this->applicantUser1)
-            ->patchJson('/api/v1/ppdb/applications/'.$applicant->id.'/steps/parent', [
+            ->patchJson('/api/v1/spmb/applications/'.$applicant->id.'/steps/parent', [
                 'parents' => [
                     [
                         'parent_type' => 'ayah',
@@ -285,7 +285,7 @@ class PPDBApplicationTest extends TestCase
 
         // Step 3: School Data
         $resStep3 = $this->actingAs($this->applicantUser1)
-            ->patchJson('/api/v1/ppdb/applications/'.$applicant->id.'/steps/school', [
+            ->patchJson('/api/v1/spmb/applications/'.$applicant->id.'/steps/school', [
                 'school' => [
                     'name' => 'SMP Negeri 1 Malang',
                     'npsn' => '20533001',
@@ -298,7 +298,7 @@ class PPDBApplicationTest extends TestCase
 
         // Step 4: Track switch
         $resStep4 = $this->actingAs($this->applicantUser1)
-            ->patchJson('/api/v1/ppdb/applications/'.$applicant->id.'/steps/track', [
+            ->patchJson('/api/v1/spmb/applications/'.$applicant->id.'/steps/track', [
                 'track_id' => $this->trackPrestasi->id,
                 'major_choice' => 'MIPA',
             ]);
@@ -333,7 +333,7 @@ class PPDBApplicationTest extends TestCase
         ]);
 
         $resSubmit = $this->actingAs($this->applicantUser1)
-            ->postJson('/api/v1/ppdb/applications/'.$applicant->id.'/submit');
+            ->postJson('/api/v1/spmb/applications/'.$applicant->id.'/submit');
 
         $resSubmit->assertOk()
             ->assertJsonPath('data.status', 'submitted');
@@ -375,7 +375,7 @@ class PPDBApplicationTest extends TestCase
 
         // 1. Attempt edit while status is 'submitted' -> 400
         $resBlocked = $this->actingAs($this->applicantUser1)
-            ->patchJson('/api/v1/ppdb/applications/'.$applicant->id.'/steps/personal', [
+            ->patchJson('/api/v1/spmb/applications/'.$applicant->id.'/steps/personal', [
                 'full_name' => 'Reza Ganti Nama',
             ]);
 
@@ -389,7 +389,7 @@ class PPDBApplicationTest extends TestCase
 
         // 3. Edit should now succeed
         $resAllowed = $this->actingAs($this->applicantUser1)
-            ->patchJson('/api/v1/ppdb/applications/'.$applicant->id.'/steps/personal', [
+            ->patchJson('/api/v1/spmb/applications/'.$applicant->id.'/steps/personal', [
                 'full_name' => 'Reza Revisi Berhasil',
             ]);
 
@@ -412,13 +412,13 @@ class PPDBApplicationTest extends TestCase
 
         // User 2 attempts to view User 1's application -> 403
         $this->actingAs($this->applicantUser2)
-            ->getJson('/api/v1/ppdb/applications/'.$applicantUser1->id)
+            ->getJson('/api/v1/spmb/applications/'.$applicantUser1->id)
             ->assertStatus(403)
             ->assertJsonPath('error.code', 'FORBIDDEN');
 
         // User 2 attempts to patch User 1's application -> 403
         $this->actingAs($this->applicantUser2)
-            ->patchJson('/api/v1/ppdb/applications/'.$applicantUser1->id.'/steps/personal', [
+            ->patchJson('/api/v1/spmb/applications/'.$applicantUser1->id.'/steps/personal', [
                 'full_name' => 'Hacked Name',
             ])
             ->assertStatus(403)
@@ -426,7 +426,7 @@ class PPDBApplicationTest extends TestCase
 
         // Admin can view User 1's application -> 200 OK
         $this->actingAs($this->adminUser)
-            ->getJson('/api/v1/ppdb/applications/'.$applicantUser1->id)
+            ->getJson('/api/v1/spmb/applications/'.$applicantUser1->id)
             ->assertOk()
             ->assertJsonPath('data.id', $applicantUser1->id);
     }
@@ -459,11 +459,11 @@ class PPDBApplicationTest extends TestCase
             'step_data' => ['parent' => ['filled' => true]],
         ]);
 
-        $res1 = $this->actingAs($this->applicantUser1)->postJson('/api/v1/ppdb/applications/'.$app1->id.'/submit');
+        $res1 = $this->actingAs($this->applicantUser1)->postJson('/api/v1/spmb/applications/'.$app1->id.'/submit');
         $res1->assertOk();
         $regNo1 = $res1->json('data.registration_no');
 
-        $res2 = $this->actingAs($this->applicantUser2)->postJson('/api/v1/ppdb/applications/'.$app2->id.'/submit');
+        $res2 = $this->actingAs($this->applicantUser2)->postJson('/api/v1/spmb/applications/'.$app2->id.'/submit');
         $res2->assertOk();
         $regNo2 = $res2->json('data.registration_no');
 

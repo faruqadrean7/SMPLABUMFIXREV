@@ -88,7 +88,7 @@ class PpdbAutosaveAndEnrollmentTier2ATest extends TestCase
     {
         // Buat draf awal
         $createRes = $this->actingAs($this->applicantUser, 'sanctum')
-            ->postJson('/api/v1/ppdb/applications', [
+            ->postJson('/api/v1/spmb/applications', [
                 'wave_id' => $this->wave->id,
                 'track_id' => $this->track->id,
                 'full_name' => 'Calon Siswa Fiktif',
@@ -101,7 +101,7 @@ class PpdbAutosaveAndEnrollmentTier2ATest extends TestCase
 
         // Step 1: personal (termasuk nisn & pembaruan nik tanpa membocorkan plaintext nik ke step_data)
         $this->actingAs($this->applicantUser, 'sanctum')
-            ->patchJson("/api/v1/ppdb/applications/{$appId}/steps/personal", [
+            ->patchJson("/api/v1/spmb/applications/{$appId}/steps/personal", [
                 'full_name' => 'Calon Siswa Fiktif',
                 'nik' => '3573011205120002',
                 'nisn' => '0012345678',
@@ -115,7 +115,7 @@ class PpdbAutosaveAndEnrollmentTier2ATest extends TestCase
 
         // Step 2: parent (format flat FE + partial parent)
         $this->actingAs($this->applicantUser, 'sanctum')
-            ->patchJson("/api/v1/ppdb/applications/{$appId}/steps/parent", [
+            ->patchJson("/api/v1/spmb/applications/{$appId}/steps/parent", [
                 'father_name' => 'Budi Fiktif',
                 'father_job' => 'Wiraswasta',
                 'father_phone' => '081234567890',
@@ -132,7 +132,7 @@ class PpdbAutosaveAndEnrollmentTier2ATest extends TestCase
 
         // Step 3: school (flat origin_school, npsn, graduation_year, average_score, rapor_details)
         $this->actingAs($this->applicantUser, 'sanctum')
-            ->patchJson("/api/v1/ppdb/applications/{$appId}/steps/school", [
+            ->patchJson("/api/v1/spmb/applications/{$appId}/steps/school", [
                 'origin_school' => 'SDN Fiktif Malang 1',
                 'npsn' => '20530001',
                 'graduation_year' => '2026',
@@ -148,7 +148,7 @@ class PpdbAutosaveAndEnrollmentTier2ATest extends TestCase
 
         // Step 4: track (wave_id, track_id, notes)
         $this->actingAs($this->applicantUser, 'sanctum')
-            ->patchJson("/api/v1/ppdb/applications/{$appId}/steps/track", [
+            ->patchJson("/api/v1/spmb/applications/{$appId}/steps/track", [
                 'wave_id' => $this->wave->id,
                 'track_id' => $this->track->id,
                 'notes' => 'Juara Olimpiade Matematika Kota',
@@ -214,7 +214,7 @@ class PpdbAutosaveAndEnrollmentTier2ATest extends TestCase
 
         // 1. Panitia mengeksekusi promosi waitlist
         $this->actingAs($this->committeeUser, 'sanctum')
-            ->postJson("/api/v1/ppdb/waves/{$this->wave->id}/escalate-waitlist", ['confirmed' => true])
+            ->postJson("/api/v1/spmb/waves/{$this->wave->id}/escalate-waitlist", ['confirmed' => true])
             ->assertStatus(200);
 
         $waitlistCandidate->refresh();
@@ -224,7 +224,7 @@ class PpdbAutosaveAndEnrollmentTier2ATest extends TestCase
 
         // 2. Kandidat cadangan yang dipromosikan BERHASIL konfirmasi daftar ulang (tidak lagi 422 deadlock!)
         $this->actingAs($this->applicantUser, 'sanctum')
-            ->postJson("/api/v1/ppdb/applications/{$waitlistCandidate->id}/re-register", [
+            ->postJson("/api/v1/spmb/applications/{$waitlistCandidate->id}/re-register", [
                 'notes' => 'Siap mendaftar ulang setelah promosi cadangan',
             ])
             ->assertStatus(200);
@@ -248,14 +248,14 @@ class PpdbAutosaveAndEnrollmentTier2ATest extends TestCase
 
         // 4. Panitia konversi menjadi siswa -> NIS harus {$year}00006 (bukan 00002), dan pemanggilan ulang bersifat idempoten
         $enroll1 = $this->actingAs($this->committeeUser, 'sanctum')
-            ->postJson("/api/v1/ppdb/applications/{$waitlistCandidate->id}/enroll", [])
+            ->postJson("/api/v1/spmb/applications/{$waitlistCandidate->id}/enroll", [])
             ->assertStatus(200);
 
         $this->assertSame($year.'00006', $enroll1->json('data.student.nis'));
         $studentId = $enroll1->json('data.student.id');
 
         $enroll2 = $this->actingAs($this->committeeUser, 'sanctum')
-            ->postJson("/api/v1/ppdb/applications/{$waitlistCandidate->id}/enroll", [])
+            ->postJson("/api/v1/spmb/applications/{$waitlistCandidate->id}/enroll", [])
             ->assertStatus(200)
             ->assertJsonPath('data.is_idempotent', true)
             ->assertJsonPath('data.student.id', $studentId);

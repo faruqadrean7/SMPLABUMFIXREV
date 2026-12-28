@@ -954,7 +954,7 @@ export default function HomePage() {
 
             <div className="pt-2 flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
               <Link
-                href="/ppdb/daftar"
+                href="/spmb/daftar"
                 className="bg-[#C89332] hover:bg-[#B57C23] text-white font-bold text-xs sm:text-base py-3 px-6 rounded-lg shadow-md transition-all inline-flex items-center justify-center gap-2 focus:outline-none focus:ring-2 focus:ring-[#C89332] focus:ring-offset-2 focus:ring-offset-[#062940]"
               >
                 <span>Daftar Sekarang</span>
@@ -962,7 +962,7 @@ export default function HomePage() {
                 <span aria-hidden="true">→</span>
               </Link>
               <Link
-                href="/ppdb"
+                href="/spmb"
                 className="bg-transparent hover:bg-white/10 text-white border border-white/40 hover:border-white font-semibold text-xs sm:text-base py-3 px-5 rounded-lg transition-colors inline-flex items-center justify-center gap-2 focus:outline-none focus:ring-2 focus:ring-[#C89332] focus:ring-offset-2 focus:ring-offset-[#062940]"
               >
                 <span>Lihat Jalur &amp; Syarat</span>

@@ -18,7 +18,7 @@ Mengisi CMS dan fallback website publik dengan konten yang bersumber dari situs 
 - Maulid Nabi Muhammad 1446: `https://smplab-um.sch.id/maulid-nabi-muhammad-1446/`
 - ICP Camp “Kindness Keeps Nation”: `https://smplab-um.sch.id/icp-camp-kindness-keeps-nation/`
 - Peningkatan Kualitas Diri: `https://smplab-um.sch.id/peningkatan-kualitas-diri-dimulai-dari-sekarang-untuk-manfaat-yang-akan-datang/`
-- PPDB 2025/2026: `https://smplab-um.sch.id/ppdb-tahun-ajaran-2025-2026/`
+- PPDB 2025/2026: `https://smplab-um.sch.id/spmb-tahun-ajaran-2025-2026/`
 
 ## Privasi dan lisensi
 

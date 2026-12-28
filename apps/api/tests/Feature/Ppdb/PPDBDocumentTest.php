@@ -134,10 +134,10 @@ class PPDBDocumentTest extends TestCase
         $appId = $this->applicant1->id;
         $docId = Str::uuid()->toString();
 
-        $this->getJson("/api/v1/ppdb/applications/{$appId}/documents")->assertUnauthorized();
-        $this->postJson("/api/v1/ppdb/applications/{$appId}/documents", [])->assertUnauthorized();
-        $this->deleteJson("/api/v1/ppdb/applications/{$appId}/documents/{$docId}")->assertUnauthorized();
-        $this->getJson("/api/v1/ppdb/applications/{$appId}/documents/{$docId}/download")->assertUnauthorized();
+        $this->getJson("/api/v1/spmb/applications/{$appId}/documents")->assertUnauthorized();
+        $this->postJson("/api/v1/spmb/applications/{$appId}/documents", [])->assertUnauthorized();
+        $this->deleteJson("/api/v1/spmb/applications/{$appId}/documents/{$docId}")->assertUnauthorized();
+        $this->getJson("/api/v1/spmb/applications/{$appId}/documents/{$docId}/download")->assertUnauthorized();
     }
 
     public function test_be_ppdb_04_applicant_can_upload_pdf_document_with_private_visibility(): void
@@ -145,7 +145,7 @@ class PPDBDocumentTest extends TestCase
         $file = UploadedFile::fake()->create('kartu_keluarga.pdf', 350, 'application/pdf');
 
         $response = $this->actingAs($this->applicantUser1)
-            ->postJson("/api/v1/ppdb/applications/{$this->applicant1->id}/documents", [
+            ->postJson("/api/v1/spmb/applications/{$this->applicant1->id}/documents", [
                 'document_type' => 'kartu_keluarga',
                 'file' => $file,
             ]);
@@ -187,7 +187,7 @@ class PPDBDocumentTest extends TestCase
         $fileJpg = UploadedFile::fake()->create('akta_kelahiran.jpg', 500, 'image/jpeg');
 
         $resJpg = $this->actingAs($this->applicantUser1)
-            ->postJson("/api/v1/ppdb/applications/{$this->applicant1->id}/documents", [
+            ->postJson("/api/v1/spmb/applications/{$this->applicant1->id}/documents", [
                 'document_type' => 'akta_kelahiran',
                 'file' => $fileJpg,
             ]);
@@ -199,7 +199,7 @@ class PPDBDocumentTest extends TestCase
         $filePng = UploadedFile::fake()->create('sertifikat_lomba.png', 800, 'image/png');
 
         $resPng = $this->actingAs($this->applicantUser1)
-            ->postJson("/api/v1/ppdb/applications/{$this->applicant1->id}/documents", [
+            ->postJson("/api/v1/spmb/applications/{$this->applicant1->id}/documents", [
                 'document_type' => 'sertifikat',
                 'file' => $filePng,
             ]);
@@ -215,7 +215,7 @@ class PPDBDocumentTest extends TestCase
         $largeFile = UploadedFile::fake()->create('dokumen_besar.pdf', 2500, 'application/pdf');
 
         $resLarge = $this->actingAs($this->applicantUser1)
-            ->postJson("/api/v1/ppdb/applications/{$this->applicant1->id}/documents", [
+            ->postJson("/api/v1/spmb/applications/{$this->applicant1->id}/documents", [
                 'document_type' => 'rapor',
                 'file' => $largeFile,
             ]);
@@ -227,7 +227,7 @@ class PPDBDocumentTest extends TestCase
         $txtFile = UploadedFile::fake()->create('dokumen.txt', 100, 'text/plain');
 
         $resTxt = $this->actingAs($this->applicantUser1)
-            ->postJson("/api/v1/ppdb/applications/{$this->applicant1->id}/documents", [
+            ->postJson("/api/v1/spmb/applications/{$this->applicant1->id}/documents", [
                 'document_type' => 'rapor',
                 'file' => $txtFile,
             ]);
@@ -245,7 +245,7 @@ class PPDBDocumentTest extends TestCase
         // 1. Initial upload
         $file1 = UploadedFile::fake()->create('akta_lama.pdf', 300, 'application/pdf');
         $res1 = $this->actingAs($this->applicantUser1)
-            ->postJson("/api/v1/ppdb/applications/{$this->applicant1->id}/documents", [
+            ->postJson("/api/v1/spmb/applications/{$this->applicant1->id}/documents", [
                 'document_type' => 'akta_kelahiran',
                 'file' => $file1,
             ]);
@@ -262,7 +262,7 @@ class PPDBDocumentTest extends TestCase
         // 2. Re-upload on revision
         $file2 = UploadedFile::fake()->create('akta_baru.pdf', 400, 'application/pdf');
         $res2 = $this->actingAs($this->applicantUser1)
-            ->postJson("/api/v1/ppdb/applications/{$this->applicant1->id}/documents", [
+            ->postJson("/api/v1/spmb/applications/{$this->applicant1->id}/documents", [
                 'document_type' => 'akta_kelahiran',
                 'file' => $file2,
             ]);
@@ -287,7 +287,7 @@ class PPDBDocumentTest extends TestCase
 
         // Upload blocked
         $resUpload = $this->actingAs($this->applicantUser1)
-            ->postJson("/api/v1/ppdb/applications/{$this->applicant1->id}/documents", [
+            ->postJson("/api/v1/spmb/applications/{$this->applicant1->id}/documents", [
                 'document_type' => 'kartu_keluarga',
                 'file' => $file,
             ]);
@@ -315,7 +315,7 @@ class PPDBDocumentTest extends TestCase
 
         // Delete blocked
         $resDelete = $this->actingAs($this->applicantUser1)
-            ->deleteJson("/api/v1/ppdb/applications/{$this->applicant1->id}/documents/{$dummyDoc->id}");
+            ->deleteJson("/api/v1/spmb/applications/{$this->applicant1->id}/documents/{$dummyDoc->id}");
 
         $resDelete->assertStatus(400)
             ->assertJsonPath('error.code', 'VALIDATION_FAILED')
@@ -327,7 +327,7 @@ class PPDBDocumentTest extends TestCase
         $file = UploadedFile::fake()->create('sertifikat.pdf', 250, 'application/pdf');
 
         $uploadRes = $this->actingAs($this->applicantUser1)
-            ->postJson("/api/v1/ppdb/applications/{$this->applicant1->id}/documents", [
+            ->postJson("/api/v1/spmb/applications/{$this->applicant1->id}/documents", [
                 'document_type' => 'sertifikat',
                 'file' => $file,
             ]);
@@ -338,7 +338,7 @@ class PPDBDocumentTest extends TestCase
         $objectKey = $uploadRes->json('data.file.object_key');
 
         $deleteRes = $this->actingAs($this->applicantUser1)
-            ->deleteJson("/api/v1/ppdb/applications/{$this->applicant1->id}/documents/{$docId}");
+            ->deleteJson("/api/v1/spmb/applications/{$this->applicant1->id}/documents/{$docId}");
 
         $deleteRes->assertOk();
 
@@ -359,7 +359,7 @@ class PPDBDocumentTest extends TestCase
 
         // User 1 uploads document
         $uploadRes = $this->actingAs($this->applicantUser1)
-            ->postJson("/api/v1/ppdb/applications/{$this->applicant1->id}/documents", [
+            ->postJson("/api/v1/spmb/applications/{$this->applicant1->id}/documents", [
                 'document_type' => 'kartu_keluarga',
                 'file' => $file,
             ]);
@@ -367,14 +367,14 @@ class PPDBDocumentTest extends TestCase
 
         // User 2 attempts to view User 1's documents list -> 403
         $this->actingAs($this->applicantUser2)
-            ->getJson("/api/v1/ppdb/applications/{$this->applicant1->id}/documents")
+            ->getJson("/api/v1/spmb/applications/{$this->applicant1->id}/documents")
             ->assertStatus(403)
             ->assertJsonPath('error.code', 'FORBIDDEN');
 
         // User 2 attempts to upload into User 1's application -> 403
         $otherFile = UploadedFile::fake()->create('hacked.pdf', 100, 'application/pdf');
         $this->actingAs($this->applicantUser2)
-            ->postJson("/api/v1/ppdb/applications/{$this->applicant1->id}/documents", [
+            ->postJson("/api/v1/spmb/applications/{$this->applicant1->id}/documents", [
                 'document_type' => 'hacked',
                 'file' => $otherFile,
             ])
@@ -383,18 +383,18 @@ class PPDBDocumentTest extends TestCase
 
         // User 2 attempts to download User 1's document -> 403
         $this->actingAs($this->applicantUser2)
-            ->getJson("/api/v1/ppdb/applications/{$this->applicant1->id}/documents/{$docId}/download")
+            ->getJson("/api/v1/spmb/applications/{$this->applicant1->id}/documents/{$docId}/download")
             ->assertStatus(403)
             ->assertJsonPath('error.code', 'FORBIDDEN');
 
         // Committee (Admin) can list and download User 1's document
         $this->actingAs($this->adminUser)
-            ->getJson("/api/v1/ppdb/applications/{$this->applicant1->id}/documents")
+            ->getJson("/api/v1/spmb/applications/{$this->applicant1->id}/documents")
             ->assertOk()
             ->assertJsonPath('data.0.id', $docId);
 
         $downloadRes = $this->actingAs($this->adminUser)
-            ->getJson("/api/v1/ppdb/applications/{$this->applicant1->id}/documents/{$docId}/download");
+            ->getJson("/api/v1/spmb/applications/{$this->applicant1->id}/documents/{$docId}/download");
         $downloadRes->assertOk();
     }
 }

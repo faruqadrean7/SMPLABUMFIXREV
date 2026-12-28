@@ -78,7 +78,7 @@ export const FOOTER_QUICK_LINKS: QuickLinkItem[] = [
   { label: 'Pusat Unduhan', href: '/unduhan' },
   { label: 'Buletin & Majalah', href: '/buletin' },
   { label: 'Layanan Pengaduan & Lapor Bullying', href: '/lapor' },
-  { label: 'Pendaftaran Murid Baru (SPMB)', href: '/ppdb' },
+  { label: 'Pendaftaran Murid Baru (SPMB)', href: '/spmb' },
 ];
 
 /**
@@ -89,5 +89,5 @@ export const FOOTER_PORTAL_LINKS: QuickLinkItem[] = [
   { label: 'Portal Siswa', href: '/portal/siswa' },
   { label: 'Portal Guru & Staf', href: '/portal/guru' },
   { label: 'Portal Orang Tua', href: '/portal/ortu' },
-  { label: 'Informasi SPMB Online', href: '/ppdb' },
+  { label: 'Informasi SPMB Online', href: '/spmb' },
 ];

@@ -1,7 +1,7 @@
 import React from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
-import PpdbInitialRegisterPage from '@/app/(ppdb)/ppdb/daftar/page';
+import PpdbInitialRegisterPage from '@/app/(spmb)/spmb/daftar/page';
 
 let mockSearchParams = new URLSearchParams('program=reguler');
 
@@ -9,12 +9,12 @@ vi.mock('next/navigation', () => ({
   useSearchParams: () => mockSearchParams,
 }));
 
-describe('SPMB Initial Register Form (/ppdb/daftar)', () => {
+describe('SPMB Initial Register Form (/spmb/daftar)', () => {
   beforeEach(() => {
     mockSearchParams = new URLSearchParams('program=reguler');
     globalThis.fetch = vi.fn((input: RequestInfo | URL) => {
       const url = String(input);
-      if (url.includes('/public/ppdb/programs')) {
+      if (url.includes('/public/spmb/programs')) {
         return Promise.resolve({
           ok: true,
           json: () =>
@@ -28,7 +28,7 @@ describe('SPMB Initial Register Form (/ppdb/daftar)', () => {
             }),
         } as Response);
       }
-      if (url.includes('/public/ppdb/schedule')) {
+      if (url.includes('/public/spmb/schedule')) {
         return Promise.resolve({
           ok: true,
           json: () =>
@@ -66,7 +66,7 @@ describe('SPMB Initial Register Form (/ppdb/daftar)', () => {
     await waitFor(() => {
       expect(screen.getByText('Reguler')).toBeInTheDocument();
     });
-    expect(screen.getByRole('link', { name: /Ubah program/i })).toHaveAttribute('href', '/ppdb#program-pendaftaran');
+    expect(screen.getByRole('link', { name: /Ubah program/i })).toHaveAttribute('href', '/spmb#program-pendaftaran');
 
     expect(screen.getByLabelText(/Nomor HP \/ WhatsApp Ortu Aktif/i)).toBeInTheDocument();
     expect(screen.getByLabelText(/Nama Ibu Kandung/i)).toBeInTheDocument();
@@ -77,7 +77,7 @@ describe('SPMB Initial Register Form (/ppdb/daftar)', () => {
     mockSearchParams = new URLSearchParams('program=icp');
     globalThis.fetch = vi.fn((input: RequestInfo | URL) => {
       const url = String(input);
-      if (url.includes('/public/ppdb/programs')) {
+      if (url.includes('/public/spmb/programs')) {
         return Promise.resolve({
           ok: true,
           json: () =>
@@ -86,7 +86,7 @@ describe('SPMB Initial Register Form (/ppdb/daftar)', () => {
             }),
         } as Response);
       }
-      if (url.includes('/public/ppdb/schedule')) {
+      if (url.includes('/public/spmb/schedule')) {
         return Promise.resolve({
           ok: true,
           json: () =>

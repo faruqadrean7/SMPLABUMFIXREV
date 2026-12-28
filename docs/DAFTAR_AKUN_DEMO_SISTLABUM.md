@@ -105,7 +105,7 @@ Mencakup seluruh unit operasional tata usaha, fasilitas, kesiswaan, humas, dan s
 |:---:|---|---|---|---|:---:|
 | **1** | `staf.tu` *(alt: `admintu`)* | Staf Tata Usaha Sekolah | Bagian Tata Usaha (Kaur TU) | Master data rombel, data pokok siswa, penugasan guru, persuratan. | `/admin` & `/portal/staf` |
 | **2** | `staf.sarpras` *(alt: `stafsarpras`)* | Staf Sarana & Prasarana | Bagian Sarpras & Aset | Booking fasilitas sekolah, inventaris aset QR Code, disposisi tiket perbaikan. | `/admin/facilities` |
-| **3** | `staf.ppdb` *(alt: `panitiappdb`)* | Panitia PPDB Sekolah | Panitia Penerimaan Siswa Baru | Pengaturan kuota gelombang, verifikasi berkas KK/rapor, seleksi otomatis. | `/admin/ppdb` |
+| **3** | `staf.ppdb` *(alt: `panitiappdb`)* | Panitia PPDB Sekolah | Panitia Penerimaan Siswa Baru | Pengaturan kuota gelombang, verifikasi berkas KK/rapor, seleksi otomatis. | `/admin/spmb` |
 | **4** | `staf.perpustakaan` *(alt: `pustakawan`)* | Pustakawan Sekolah | Perpustakaan Digital | Katalog buku, peminjaman sirkulasi, manajemen denda, dan e-book. | `/admin/library` |
 | **5** | `staf.keuangan` *(alt: `bendahara`)* | Bendahara Sekolah | Bagian Keuangan | Penerbitan invoice SPP, verifikasi bukti bayar Bank Jatim, slip honorarium. | `/admin/finance` |
 | **6** | `staf.kesiswaan` *(alt: `stafkesiswaan`)* | Staf Kesiswaan & OSIS | Bagian Kesiswaan | Pencatatan poin kedisiplinan/pelanggaran, pembinaan ekskul, lomba. | `/admin/student-affairs` |

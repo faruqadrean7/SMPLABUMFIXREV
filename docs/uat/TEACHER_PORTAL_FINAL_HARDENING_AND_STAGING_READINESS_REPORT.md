@@ -26,7 +26,7 @@ Laporan ini mendokumentasikan tindakan pengerasan teknis (*final hardening*) dan
    - 14/14 tests lulus pada web UI & API client tests (`portal-guru-homeroom-ui.test.tsx` & `portal-guru-gap-remediation.test.ts`).
    - TypeScript Typecheck `apps/web` dan `apps/portal`: **0 errors**.
    - Standar formatting Laravel Pint: **0 violations (PASSED)**.
-3. **Preservasi Repositori 100%:** Seluruh modifikasi lokal pengembang (termasuk staging PPDB `(ppdb)/ppdb` dan header publik) tetap utuh tanpa ada file yang tertimpa atau hilang.
+3. **Preservasi Repositori 100%:** Seluruh modifikasi lokal pengembang (termasuk staging PPDB `(ppdb)/spmb` dan header publik) tetap utuh tanpa ada file yang tertimpa atau hilang.
 
 ---
 
@@ -36,7 +36,7 @@ Laporan ini mendokumentasikan tindakan pengerasan teknis (*final hardening*) dan
 - **Branch:** `fix/teacher-gaps`
 - **Commit HEAD:** `ca7ed5b` (`merge: integrate portal application updates from origin/develop`)
 - **Upstream:** `origin/develop` (synced at `7a6c378`)
-- **Status Staged:** Rename rute PPDB `apps/web/src/app/(public)/ppdb/...` -> `apps/web/src/app/(ppdb)/ppdb/...` (terpelihara).
+- **Status Staged:** Rename rute PPDB `apps/web/src/app/(public)/spmb/...` -> `apps/web/src/app/(ppdb)/spmb/...` (terpelihara).
 
 ### 2.2 Kondisi Akhir
 - **Working Tree:** Terjaga bersih dari operasi destruktif; tidak ada `git commit`, `git push`, `git reset`, atau `git clean` yang dijalankan.

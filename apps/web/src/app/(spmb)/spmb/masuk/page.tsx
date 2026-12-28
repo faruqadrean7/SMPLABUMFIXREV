@@ -60,7 +60,7 @@ export default function PPDBLoginPage() {
       }
 
       // Berhasil -> redirect ke dashboard pendaftar
-      router.push('/ppdb/dashboard');
+      router.push('/spmb/dashboard');
     } catch (err: any) {
       const code = err.response?.data?.error?.code || err.response?.data?.code;
       const msg = err.response?.data?.error?.message || err.response?.data?.message || err.message;
@@ -85,7 +85,7 @@ export default function PPDBLoginPage() {
         {/* Header Branding */}
         <div className="text-center mb-8">
           <Link
-            href="/ppdb"
+            href="/spmb"
             className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-blue-100/80 text-brand-blue text-xs font-semibold mb-4 hover:bg-blue-200/80 transition-colors"
           >
             <School className="h-4 w-4" />
@@ -177,13 +177,13 @@ export default function PPDBLoginPage() {
           <div className="mt-6 pt-5 border-t border-slate-100 space-y-3 text-center">
             <p className="text-xs text-slate-600">
               Belum mendaftar SPMB?{' '}
-              <Link href="/ppdb#program-pendaftaran" className="text-brand-blue font-semibold hover:underline">
+              <Link href="/spmb#program-pendaftaran" className="text-brand-blue font-semibold hover:underline">
                 Pilih Program &amp; Daftar Sekarang
               </Link>
             </p>
 
             <div className="flex items-center justify-center gap-4 text-xs text-slate-500 pt-1">
-              <Link href="/ppdb#cek-pengumuman" className="hover:text-brand-blue hover:underline">
+              <Link href="/spmb#cek-pengumuman" className="hover:text-brand-blue hover:underline">
                 Cek Hasil Tanpa Login
               </Link>
               <span>•</span>

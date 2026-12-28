@@ -40,7 +40,7 @@ Semua pengujian dilakukan dengan prinsip **read-only audit, verifikasi kode nyat
 | **2. Portal Guru** | `(portal)/portal/guru/*`<br>`/api/v1/me/teacher/*` | `verifyClassAccess()`, `verifySubjectAccess()`, `resolveScheduleForTeacher()` dinamis | **Aman**<br>Hardcoded `sub-mat` tereliminasi, validasi ganda pada `scheduleId` & penugasan mengajar | `MeTeacherJournalApiTest`: 14/14 ✅<br>`portal-guru-subject-selection`: 20/20 ✅ |
 | **3. Portal Siswa** | `(portal)/portal/siswa/*`<br>`/api/v1/me/*` (dashboard, schedule, tasks, grades, exams) | Scoped ketat ke `$student->id` dari pengguna login (`Auth::user()->student`) | **Aman**<br>Tidak ada akses lintas siswa; unenrollment langsung memblokir tugas | `MeStudentGuardianStaffPortalApiTest`: 10/10 ✅ |
 | **4. Portal Ortu** | `(portal)/portal/ortu/*`<br>`/api/v1/me/children/*` | Gate `view-child` dievaluasi dinamis via `GuardianChildPolicy` memeriksa relasi database | **Aman**<br>Akses anak lain menghasilkan `403 Forbidden`, pencabutan relasi seketika efektif | `MePortalApiTest`: 19/19 ✅<br>`MeStudentGuardianStaffPortalApiTest`: GAP-08 & Revocation ✅ |
-| **5. PPDB & Publik** | `(marketing)/ppdb/*`<br>`/api/v1/ppdb/*`<br>Portal Publik Sekolah | Public rate limiting, registrasi anonim terisolasi, enkripsi NIK calon siswa | **Aman**<br>Data pendaftaran terisolasi per akun pendaftar | Next.js Build 95/95 ✅<br>API Routes terproteksi ✅ |
+| **5. PPDB & Publik** | `(marketing)/spmb/*`<br>`/api/v1/spmb/*`<br>Portal Publik Sekolah | Public rate limiting, registrasi anonim terisolasi, enkripsi NIK calon siswa | **Aman**<br>Data pendaftaran terisolasi per akun pendaftar | Next.js Build 95/95 ✅<br>API Routes terproteksi ✅ |
 
 ---
 

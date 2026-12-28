@@ -104,10 +104,10 @@ class PPDBSelectionTest extends TestCase
         $waveId = $this->wave->id;
         $appId = Str::uuid()->toString();
 
-        $this->postJson("/api/v1/ppdb/waves/{$waveId}/rank")->assertUnauthorized();
-        $this->getJson("/api/v1/ppdb/waves/{$waveId}/rankings")->assertUnauthorized();
-        $this->patchJson("/api/v1/ppdb/applications/{$appId}/decision", [])->assertUnauthorized();
-        $this->postJson("/api/v1/ppdb/waves/{$waveId}/publish-results")->assertUnauthorized();
+        $this->postJson("/api/v1/spmb/waves/{$waveId}/rank")->assertUnauthorized();
+        $this->getJson("/api/v1/spmb/waves/{$waveId}/rankings")->assertUnauthorized();
+        $this->patchJson("/api/v1/spmb/applications/{$appId}/decision", [])->assertUnauthorized();
+        $this->postJson("/api/v1/spmb/waves/{$waveId}/publish-results")->assertUnauthorized();
     }
 
     public function test_be_ppdb_06_unauthorized_user_cannot_run_selection(): void
@@ -116,15 +116,15 @@ class PPDBSelectionTest extends TestCase
         $appId = Str::uuid()->toString();
 
         $this->actingAs($this->applicantUser)
-            ->postJson("/api/v1/ppdb/waves/{$waveId}/rank")
+            ->postJson("/api/v1/spmb/waves/{$waveId}/rank")
             ->assertForbidden();
 
         $this->actingAs($this->applicantUser)
-            ->patchJson("/api/v1/ppdb/applications/{$appId}/decision", ['decision' => 'diterima', 'reason' => 'Test'])
+            ->patchJson("/api/v1/spmb/applications/{$appId}/decision", ['decision' => 'diterima', 'reason' => 'Test'])
             ->assertForbidden();
 
         $this->actingAs($this->applicantUser)
-            ->postJson("/api/v1/ppdb/waves/{$waveId}/publish-results")
+            ->postJson("/api/v1/spmb/waves/{$waveId}/publish-results")
             ->assertForbidden();
     }
 
@@ -158,7 +158,7 @@ class PPDBSelectionTest extends TestCase
 
         // Run auto-ranking with waitlist_quota = 1
         $response = $this->actingAs($this->adminUser)
-            ->postJson("/api/v1/ppdb/waves/{$this->wave->id}/rank", [
+            ->postJson("/api/v1/spmb/waves/{$this->wave->id}/rank", [
                 'track_id' => $this->track->id,
                 'waitlist_quota' => 1,
             ]);
@@ -253,7 +253,7 @@ class PPDBSelectionTest extends TestCase
         ]);
 
         $this->actingAs($this->adminUser)
-            ->postJson("/api/v1/ppdb/waves/{$this->wave->id}/rank")
+            ->postJson("/api/v1/spmb/waves/{$this->wave->id}/rank")
             ->assertOk();
 
         // Older should get Rank 1, younger Rank 2
@@ -277,7 +277,7 @@ class PPDBSelectionTest extends TestCase
         ]);
 
         $response = $this->actingAs($this->adminUser)
-            ->getJson("/api/v1/ppdb/waves/{$this->wave->id}/rankings");
+            ->getJson("/api/v1/spmb/waves/{$this->wave->id}/rankings");
 
         $response->assertOk()
             ->assertJsonPath('data.wave_id', $this->wave->id)
@@ -304,7 +304,7 @@ class PPDBSelectionTest extends TestCase
 
         // Missing reason should fail validation
         $failRes = $this->actingAs($this->adminUser)
-            ->patchJson("/api/v1/ppdb/applications/{$applicant->id}/decision", [
+            ->patchJson("/api/v1/spmb/applications/{$applicant->id}/decision", [
                 'decision' => 'diterima',
             ]);
         $failRes->assertStatus(400)
@@ -312,7 +312,7 @@ class PPDBSelectionTest extends TestCase
 
         // Override decision with valid reason
         $response = $this->actingAs($this->adminUser)
-            ->patchJson("/api/v1/ppdb/applications/{$applicant->id}/decision", [
+            ->patchJson("/api/v1/spmb/applications/{$applicant->id}/decision", [
                 'decision' => 'diterima',
                 'reason' => 'Pengalihan kuota afirmasi yang tidak terisi ke jalur prestasi',
             ]);
@@ -360,7 +360,7 @@ class PPDBSelectionTest extends TestCase
         ]);
 
         $response = $this->actingAs($this->adminUser)
-            ->postJson("/api/v1/ppdb/waves/{$this->wave->id}/publish-results");
+            ->postJson("/api/v1/spmb/waves/{$this->wave->id}/publish-results");
 
         $response->assertOk()
             ->assertJsonPath('data.wave_id', $this->wave->id)
@@ -400,7 +400,7 @@ class PPDBSelectionTest extends TestCase
 
         // 90 * 0.60 + 80 * 0.40 = 54 + 32 = 86.00
         $response = $this->actingAs($this->adminUser)
-            ->postJson("/api/v1/ppdb/waves/{$this->wave->id}/rank", [
+            ->postJson("/api/v1/spmb/waves/{$this->wave->id}/rank", [
                 'scores' => [
                     [
                         'applicant_id' => $app->id,
@@ -453,7 +453,7 @@ class PPDBSelectionTest extends TestCase
 
         // Dry-run preview
         $previewResponse = $this->actingAs($this->adminUser)
-            ->postJson("/api/v1/ppdb/waves/{$this->wave->id}/escalate-waitlist", [
+            ->postJson("/api/v1/spmb/waves/{$this->wave->id}/escalate-waitlist", [
                 'confirmed' => false,
             ]);
 
@@ -467,7 +467,7 @@ class PPDBSelectionTest extends TestCase
 
         // Confirmed execution
         $confirmedResponse = $this->actingAs($this->adminUser)
-            ->postJson("/api/v1/ppdb/waves/{$this->wave->id}/escalate-waitlist", [
+            ->postJson("/api/v1/spmb/waves/{$this->wave->id}/escalate-waitlist", [
                 'confirmed' => true,
             ]);
 
@@ -493,7 +493,7 @@ class PPDBSelectionTest extends TestCase
         ]);
 
         $response = $this->actingAs($this->adminUser)
-            ->postJson("/api/v1/ppdb/waves/{$this->wave->id}/escalate-waitlist", [
+            ->postJson("/api/v1/spmb/waves/{$this->wave->id}/escalate-waitlist", [
                 'confirmed' => true,
             ]);
 
@@ -502,7 +502,7 @@ class PPDBSelectionTest extends TestCase
 
         // Can bypass with force: true
         $forceResponse = $this->actingAs($this->adminUser)
-            ->postJson("/api/v1/ppdb/waves/{$this->wave->id}/escalate-waitlist", [
+            ->postJson("/api/v1/spmb/waves/{$this->wave->id}/escalate-waitlist", [
                 'confirmed' => true,
                 'force' => true,
             ]);

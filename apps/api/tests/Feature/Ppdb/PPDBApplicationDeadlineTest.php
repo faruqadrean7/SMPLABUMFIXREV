@@ -93,7 +93,7 @@ class PPDBApplicationDeadlineTest extends TestCase
         $applicant = $this->createReadyDraftApplicant();
 
         $response = $this->actingAs($this->applicantUser)
-            ->postJson("/api/v1/ppdb/applications/{$applicant->id}/submit");
+            ->postJson("/api/v1/spmb/applications/{$applicant->id}/submit");
 
         $response->assertOk()
             ->assertJsonPath('data.status', 'submitted');
@@ -113,7 +113,7 @@ class PPDBApplicationDeadlineTest extends TestCase
         Carbon::setTestNow($this->wave->close_at->copy()->addMinute());
 
         $response = $this->actingAs($this->applicantUser)
-            ->postJson("/api/v1/ppdb/applications/{$applicant->id}/submit");
+            ->postJson("/api/v1/spmb/applications/{$applicant->id}/submit");
 
         $response->assertStatus(400)
             ->assertJsonPath('error.message', 'Gelombang pendaftaran telah ditutup atau sedang tidak aktif');
@@ -135,7 +135,7 @@ class PPDBApplicationDeadlineTest extends TestCase
         Carbon::setTestNow($this->wave->open_at->copy()->subMinute());
 
         $response = $this->actingAs($this->applicantUser)
-            ->postJson("/api/v1/ppdb/applications/{$applicant->id}/submit");
+            ->postJson("/api/v1/spmb/applications/{$applicant->id}/submit");
 
         $response->assertStatus(400)
             ->assertJsonPath('error.message', 'Gelombang pendaftaran telah ditutup atau sedang tidak aktif');
@@ -153,7 +153,7 @@ class PPDBApplicationDeadlineTest extends TestCase
         $applicant = $this->createReadyDraftApplicant();
 
         $response = $this->actingAs($this->applicantUser)
-            ->postJson("/api/v1/ppdb/applications/{$applicant->id}/submit");
+            ->postJson("/api/v1/spmb/applications/{$applicant->id}/submit");
 
         $response->assertStatus(400)
             ->assertJsonPath('error.message', 'Gelombang pendaftaran telah ditutup atau sedang tidak aktif');
@@ -170,7 +170,7 @@ class PPDBApplicationDeadlineTest extends TestCase
         $applicant = $this->createReadyDraftApplicant();
 
         $response = $this->actingAs($this->applicantUser)
-            ->postJson("/api/v1/ppdb/applications/{$applicant->id}/submit");
+            ->postJson("/api/v1/spmb/applications/{$applicant->id}/submit");
 
         $response->assertStatus(400)
             ->assertJsonPath('error.message', 'Gelombang pendaftaran telah ditutup atau sedang tidak aktif');
@@ -187,7 +187,7 @@ class PPDBApplicationDeadlineTest extends TestCase
         $applicant = $this->createReadyDraftApplicant();
 
         $response = $this->actingAs($this->applicantUser)
-            ->postJson("/api/v1/ppdb/applications/{$applicant->id}/submit");
+            ->postJson("/api/v1/spmb/applications/{$applicant->id}/submit");
 
         $response->assertStatus(400)
             ->assertJsonPath('error.message', 'Gelombang pendaftaran telah ditutup atau sedang tidak aktif');
@@ -206,7 +206,7 @@ class PPDBApplicationDeadlineTest extends TestCase
         Carbon::setTestNow($this->wave->close_at->copy());
 
         $response = $this->actingAs($this->applicantUser)
-            ->postJson("/api/v1/ppdb/applications/{$applicant->id}/submit");
+            ->postJson("/api/v1/spmb/applications/{$applicant->id}/submit");
 
         $response->assertOk()
             ->assertJsonPath('data.status', 'submitted');
@@ -230,7 +230,7 @@ class PPDBApplicationDeadlineTest extends TestCase
         Carbon::setTestNow(Carbon::now()->addDays(10));
 
         $response = $this->actingAs($this->applicantUser)
-            ->postJson("/api/v1/ppdb/applications/{$applicant->id}/submit");
+            ->postJson("/api/v1/spmb/applications/{$applicant->id}/submit");
 
         $response->assertStatus(400)
             ->assertJsonPath('error.message', 'Gelombang pendaftaran telah ditutup atau sedang tidak aktif');

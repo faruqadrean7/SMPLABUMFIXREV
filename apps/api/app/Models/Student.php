@@ -176,6 +176,11 @@ class Student extends Model
         return $this->hasMany(StudentDocument::class, 'student_id');
     }
 
+    public function sourceSnapshots(): HasMany
+    {
+        return $this->hasMany(StudentSourceSnapshot::class, 'student_id');
+    }
+
     public function guardians(): BelongsToMany
     {
         return $this->belongsToMany(Guardian::class, 'student_guardians', 'student_id', 'guardian_id')

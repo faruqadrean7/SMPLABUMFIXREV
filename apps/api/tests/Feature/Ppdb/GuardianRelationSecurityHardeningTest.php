@@ -141,13 +141,13 @@ class GuardianRelationSecurityHardeningTest extends TestCase
 
         // Panitia sekolah B tidak boleh meng-enroll pendaftar sekolah A -> 403
         $this->actingAs($this->ppdbCommitteeB, 'sanctum')
-            ->postJson("/api/v1/ppdb/applications/{$applicant->id}/enroll")
+            ->postJson("/api/v1/spmb/applications/{$applicant->id}/enroll")
             ->assertStatus(403);
 
         // Panitia sekolah A meng-enroll pendaftar -> 200
         $this->app['auth']->forgetGuards();
         $resp = $this->actingAs($this->ppdbCommitteeA, 'sanctum')
-            ->postJson("/api/v1/ppdb/applications/{$applicant->id}/enroll")
+            ->postJson("/api/v1/spmb/applications/{$applicant->id}/enroll")
             ->assertStatus(200);
 
         $newStudentId = $resp->json('data.student.id');
@@ -254,7 +254,7 @@ class GuardianRelationSecurityHardeningTest extends TestCase
 
         // Panitia sekolah B -> 403
         $this->actingAs($this->ppdbCommitteeB, 'sanctum')
-            ->postJson("/api/v1/ppdb/waves/{$this->waveA->id}/escalate-waitlist", [
+            ->postJson("/api/v1/spmb/waves/{$this->waveA->id}/escalate-waitlist", [
                 'confirmed' => true,
                 'track_id' => $this->trackZonasi->id,
             ])
@@ -263,7 +263,7 @@ class GuardianRelationSecurityHardeningTest extends TestCase
         // Panitia sekolah A menjalankan eskalasi HANYA untuk jalur Zonasi
         $this->app['auth']->forgetGuards();
         $this->actingAs($this->ppdbCommitteeA, 'sanctum')
-            ->postJson("/api/v1/ppdb/waves/{$this->waveA->id}/escalate-waitlist", [
+            ->postJson("/api/v1/spmb/waves/{$this->waveA->id}/escalate-waitlist", [
                 'confirmed' => true,
                 'track_id' => $this->trackZonasi->id,
             ])

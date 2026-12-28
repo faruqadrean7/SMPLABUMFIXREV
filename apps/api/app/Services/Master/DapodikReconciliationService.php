@@ -6,6 +6,7 @@ use App\Models\AuditLog;
 use App\Models\DapodikImport;
 use App\Models\DapodikRecord;
 use App\Models\Student;
+use App\Models\StudentSourceSnapshot;
 use App\Models\User;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
@@ -111,7 +112,7 @@ class DapodikReconciliationService
             }
         }
 
-        return DB::transaction(function () use ($rows, $headerRowIdx, $colMap, $byNipd, $byNisn, $file, $schoolId, $user, $downloadedAt, $request, $students) {
+        return DB::transaction(function () use ($rows, $headerRowIdx, $header, $colMap, $byNipd, $byNisn, $file, $schoolId, $user, $downloadedAt, $request, $students) {
             $import = DapodikImport::create([
                 'school_id' => $schoolId,
                 'academic_year_id' => $request->input('academic_year_id'),
@@ -158,7 +159,7 @@ class DapodikReconciliationService
                     $student = $nisnStudent;
                 }
 
-                $diffFields ??= [];
+                $diffFields = [];
                 $reconcileStatus = 'unmatched';
 
                 if ($student && ! $identityConflict) {
@@ -179,6 +180,15 @@ class DapodikReconciliationService
                     $unmatchedRows++;
                 }
 
+                $rawPayload = array_merge($mapped, [
+                    '_source' => [
+                        'sheet' => 'Dapodik',
+                        'header' => array_values($header),
+                        'values' => array_values($rawRow),
+                        'column_count' => max(count($header), count($rawRow)),
+                    ],
+                ]);
+
                 DapodikRecord::create([
                     'import_id' => $import->id,
                     'school_id' => $schoolId,
@@ -187,17 +197,26 @@ class DapodikReconciliationService
                     'nisn' => $mapped['nisn'] ?: null,
                     'nik_enc' => $mapped['nik'] ?: null,
                     'kk_number_enc' => $mapped['kk_number'] ?: null,
-                    'full_name' => $mapped['full_name'] ?: '-',
+                    'full_name' => $mapped['full_name'] ?: null,
                     'gender' => $mapped['gender'] ?: null,
                     'birth_place' => $mapped['birth_place'] ?: null,
                     'birth_date' => $mapped['birth_date'] ?: null,
                     'religion' => $mapped['religion'] ?: null,
                     'rombel_name' => $mapped['rombel_name'] ?: null,
-                    'raw_payload_enc' => $mapped,
+                    'raw_payload_enc' => $rawPayload,
                     'matched_student_id' => $student?->id,
                     'reconcile_status' => $reconcileStatus,
                     'diff_fields' => $diffFields,
                 ]);
+
+                $this->captureSourceSnapshot(
+                    $schoolId,
+                    $student?->id,
+                    $rowIdx + 1,
+                    $header,
+                    $rawRow,
+                    $reconcileStatus === 'unmatched' ? ['Baris tidak dapat dicocokkan ke siswa aktif.'] : []
+                );
             }
 
             $activeNotInDapodik = $students
@@ -726,6 +745,56 @@ class DapodikReconciliationService
             'siblings_count' => is_numeric($get(['jml. saudara kandung', 'jumlah saudara kandung'])) ? (int) $get(['jml. saudara kandung', 'jumlah saudara kandung']) : null,
             'distance_km' => is_numeric($get(['jarak rumah ke sekolah (km)'])) ? (float) $get(['jarak rumah ke sekolah (km)']) : null,
         ];
+    }
+
+    protected function captureSourceSnapshot(
+        ?string $schoolId,
+        ?string $studentId,
+        int $rowNumber,
+        array $header,
+        array $row,
+        array $warnings = []
+    ): void {
+        $columnCount = max(count($header), count($row));
+        $columns = [];
+        for ($index = 0; $index < $columnCount; $index++) {
+            $columns[] = [
+                'index' => $index,
+                'header' => (string) ($header[$index] ?? ''),
+                'value' => (string) ($row[$index] ?? ''),
+            ];
+        }
+        $headerHash = hash('sha256', json_encode(array_values($header), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));
+        $rowHash = hash('sha256', json_encode(array_column($columns, 'value'), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));
+
+        StudentSourceSnapshot::where('source_type', 'dapodik')
+            ->where('source_sheet', 'Dapodik')
+            ->where('source_row_number', $rowNumber)
+            ->where('row_hash', '!=', $rowHash)
+            ->update(['is_current' => false]);
+
+        StudentSourceSnapshot::updateOrCreate(
+            [
+                'source_type' => 'dapodik',
+                'source_sheet' => 'Dapodik',
+                'source_row_number' => $rowNumber,
+                'row_hash' => $rowHash,
+            ],
+            [
+                'school_id' => $schoolId,
+                'student_id' => $studentId,
+                'column_count' => $columnCount,
+                'header_hash' => $headerHash,
+                'payload_enc' => [
+                    'columns' => $columns,
+                    'header' => array_values($header),
+                    'values' => array_values($row),
+                ],
+                'mapping_status' => $studentId ? 'mapped' : 'captured_only',
+                'warnings' => $warnings,
+                'is_current' => true,
+            ]
+        );
     }
 
     protected function parseDateValue(string $val): ?string

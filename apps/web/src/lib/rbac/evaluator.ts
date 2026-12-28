@@ -200,7 +200,7 @@ export function getDestinationPath(destination: PortalDestination | string | nul
     case 'admin':
       return '/admin';
     case 'ppdb':
-      return '/ppdb/dashboard';
+      return '/spmb/dashboard';
     case 'portal':
       return '/portal';
     default:

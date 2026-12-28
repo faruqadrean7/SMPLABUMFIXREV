@@ -22,7 +22,7 @@ Audit independen terhadap repositori **SISTLABUM** mengidentifikasi sejumlah kes
 
 3. **Cacat Autentikasi SPMB/PPDB (Token Storage Key Mismatch):**
    - Halaman login dan aktivasi PPDB (`ppdb/masuk/page.tsx:48` & `ppdb/daftar/page.tsx:180`) menyimpan token ke `localStorage.setItem('auth_token', ...)`.
-   - Namun Axios HTTP client (`api-client.ts:55`) mengambil token dari `tokenStorage.getAccessToken()` (`token-storage.ts`) yang membaca `sessionStorage.getItem('sistlabum_access_token')`. Akibatnya, pada runtime riil, pemanggilan endpoint privat pendaftar (`/api/v1/ppdb/me`) ditolak dengan HTTP 401 Unauthenticated.
+   - Namun Axios HTTP client (`api-client.ts:55`) mengambil token dari `tokenStorage.getAccessToken()` (`token-storage.ts`) yang membaca `sessionStorage.getItem('sistlabum_access_token')`. Akibatnya, pada runtime riil, pemanggilan endpoint privat pendaftar (`/api/v1/spmb/me`) ditolak dengan HTTP 401 Unauthenticated.
 
 4. **Kondisi Keamanan Login Admin:**
    - Tidak ada link langsung ke `/admin` di header/footer publik (aman secara tampilan).
@@ -81,10 +81,10 @@ flowchart TD
 | | `/galeri` | `(public)/galeri/page.tsx` | Publik | Header, Footer |
 | | `/kontak` | `(public)/kontak/page.tsx` | Publik | Header, Footer |
 | **Auth** | `/masuk` | `(auth)/masuk/page.tsx` | Publik (Guest) | Tidak ada di Header langsung |
-| **PPDB** | `/ppdb` | `(ppdb)/ppdb/page.tsx` | Publik | Header CTA, Footer |
-| | `/ppdb/daftar` | `(ppdb)/ppdb/daftar/page.tsx` | Publik | PPDB Hero CTA |
-| | `/ppdb/masuk` | `(ppdb)/ppdb/masuk/page.tsx` | Publik | PPDB Header Nav |
-| | `/ppdb/dashboard` | `(ppdb)/ppdb/dashboard/page.tsx` | Calon Siswa (Role: `guest`) | PPDB Masuk |
+| **PPDB** | `/spmb` | `(ppdb)/spmb/page.tsx` | Publik | Header CTA, Footer |
+| | `/spmb/daftar` | `(ppdb)/spmb/daftar/page.tsx` | Publik | PPDB Hero CTA |
+| | `/spmb/masuk` | `(ppdb)/spmb/masuk/page.tsx` | Publik | PPDB Header Nav |
+| | `/spmb/dashboard` | `(ppdb)/spmb/dashboard/page.tsx` | Calon Siswa (Role: `guest`) | PPDB Masuk |
 | **Portal Hub** | `/portal` | `(portal)/portal/page.tsx` | Authenticated (Multi-peran) | Role Switcher |
 | | `/portal/notifikasi` | `(portal)/portal/notifikasi/page.tsx` | Authenticated | Topbar Bell Icon |
 | **Portal Siswa** | `/portal/siswa` | `(portal)/portal/siswa/page.tsx` | Role: `student` | Portal Navbar |
@@ -136,9 +136,9 @@ flowchart TD
 | | `/admin/cbt/questions` | `(admin)/admin/cbt/questions/page.tsx` | `cbt.bank.write` | Admin Sidebar |
 | | `/admin/cbt/exams` | `(admin)/admin/cbt/exams/page.tsx` | `cbt.exam.manage` | Admin Sidebar |
 | | `/admin/cbt/monitor` | `(admin)/admin/cbt/monitor/page.tsx` | `cbt.exam.read` | Admin Sidebar |
-| | `/admin/ppdb/waves` | `(admin)/admin/ppdb/waves/page.tsx` | `ppdb.wave.manage` | Admin Sidebar |
-| | `/admin/ppdb/applicants` | `(admin)/admin/ppdb/applicants/page.tsx` | `ppdb.applicant.verify` | Admin Sidebar |
-| | `/admin/ppdb/selection` | `(admin)/admin/ppdb/selection/page.tsx` | `ppdb.selection.run` | Admin Sidebar |
+| | `/admin/spmb/waves` | `(admin)/admin/spmb/waves/page.tsx` | `ppdb.wave.manage` | Admin Sidebar |
+| | `/admin/spmb/applicants` | `(admin)/admin/spmb/applicants/page.tsx` | `ppdb.applicant.verify` | Admin Sidebar |
+| | `/admin/spmb/selection` | `(admin)/admin/spmb/selection/page.tsx` | `ppdb.selection.run` | Admin Sidebar |
 | | `/admin/student-affairs/points` | `(admin)/admin/student-affairs/points/page.tsx` | `student.point.read` | Admin Sidebar |
 | | `/admin/student-affairs/extracurriculars` | `(admin)/admin/student-affairs/extracurriculars/page.tsx` | `student.point.read` | Admin Sidebar |
 | | `/admin/student-affairs/competitions` | `(admin)/admin/student-affairs/competitions/page.tsx` | `student.point.read` | Admin Sidebar |
@@ -305,45 +305,45 @@ sequenceDiagram
   autonumber
   actor Pendaftar as Calon Siswa / Ortu
   participant Web as Frontend PPDB (apps/web)
-  participant API as Backend (Laravel /api/v1/ppdb)
+  participant API as Backend (Laravel /api/v1/spmb)
   actor Admin as Panitia PPDB (Back-Office)
 
-  Pendaftar->>Web: Akses /ppdb (Katalog Gelombang & Jalur Aktif)
-  Web->>API: GET /public/ppdb/waves/active & /public/ppdb/tracks
+  Pendaftar->>Web: Akses /spmb (Katalog Gelombang & Jalur Aktif)
+  Web->>API: GET /public/spmb/waves/active & /public/spmb/tracks
   API-->>Web: Informasi Gelombang, Jalur, Kuota, Bobot Nilai
 
-  Pendaftar->>Web: Akses /ppdb/daftar (Form Akun Baru)
-  Web->>API: POST /ppdb/register (Nama, Email, No. HP, Password)
+  Pendaftar->>Web: Akses /spmb/daftar (Form Akun Baru)
+  Web->>API: POST /spmb/register (Nama, Email, No. HP, Password)
   API-->>Web: Akun dibuat (Status: pending), Kirim 6-digit OTP
 
   Pendaftar->>Web: Masukkan OTP 6 Digit
-  Web->>API: POST /ppdb/verify-otp
+  Web->>API: POST /spmb/verify-otp
   API-->>Web: Status: active, Terbitkan Token Akses
 
   Note over Web: [BUG KRITIS] Token disimpan ke auth_token di localStorage,<br>namun Axios membaca sistlabum_access_token di sessionStorage
 
-  Pendaftar->>Web: Dashboard /ppdb/dashboard (Isi Formulir 4 Langkah)
-  Web->>API: POST /ppdb/applications (Buat Draf)
-  Web->>API: PATCH /ppdb/applications/{id}/steps/{personal|parent|school|track}
-  Web->>API: POST /ppdb/applications/{id}/documents (Upload Berkas KK, Akta, dll)
-  Web->>API: POST /ppdb/applications/{id}/submit (Kunci Berkas)
+  Pendaftar->>Web: Dashboard /spmb/dashboard (Isi Formulir 4 Langkah)
+  Web->>API: POST /spmb/applications (Buat Draf)
+  Web->>API: PATCH /spmb/applications/{id}/steps/{personal|parent|school|track}
+  Web->>API: POST /spmb/applications/{id}/documents (Upload Berkas KK, Akta, dll)
+  Web->>API: POST /spmb/applications/{id}/submit (Kunci Berkas)
   API-->>Web: Status: submitted (Menunggu Verifikasi)
 
-  Admin->>Web: Masuk ke /admin/ppdb/applicants
-  Admin->>API: PATCH /ppdb/documents/{id}/verify (valid / ditolak + alasan)
-  Admin->>API: PATCH /ppdb/applications/{id}/verify (verified / revision)
+  Admin->>Web: Masuk ke /admin/spmb/applicants
+  Admin->>API: PATCH /spmb/documents/{id}/verify (valid / ditolak + alasan)
+  Admin->>API: PATCH /spmb/applications/{id}/verify (verified / revision)
 
-  Admin->>Web: Masuk ke /admin/ppdb/selection (Perankingan)
-  Admin->>API: POST /ppdb/waves/{id}/rank (Hitung Bobot Rapor + Tes)
-  Admin->>API: POST /ppdb/waves/{id}/publish-results (Umumkan Hasil)
+  Admin->>Web: Masuk ke /admin/spmb/selection (Perankingan)
+  Admin->>API: POST /spmb/waves/{id}/rank (Hitung Bobot Rapor + Tes)
+  Admin->>API: POST /spmb/waves/{id}/publish-results (Umumkan Hasil)
 
-  Pendaftar->>Web: Cek Hasil di Dashboard /ppdb/dashboard atau /ppdb#cek-pengumuman
+  Pendaftar->>Web: Cek Hasil di Dashboard /spmb/dashboard atau /spmb#cek-pengumuman
   API-->>Web: Keputusan: diterima / cadangan / ditolak
 
   Note over Web: [GAP FUNGSIONAL] Tidak ada tombol 'Daftar Ulang' (Re-register)<br>pada Dashboard Calon Siswa yang Diterima
 
-  Admin->>Web: Akses EnrollmentDialog di /admin/ppdb/selection
-  Admin->>API: POST /ppdb/applications/{id}/enroll (NIS, NISN, Rombel Kelas)
+  Admin->>Web: Akses EnrollmentDialog di /admin/spmb/selection
+  Admin->>API: POST /spmb/applications/{id}/enroll (NIS, NISN, Rombel Kelas)
   API-->>Web: Konversi Sukses: Buat User + Siswa Aktif (Status: enrolled)
 ```
 
@@ -355,12 +355,12 @@ sequenceDiagram
    - Akibatnya, pada lingkungan tanpa mock (`NODE_ENV=production` atau `NEXT_PUBLIC_MOCK_MODE=false`), pemanggilan `ppdbApi.getMe()` di dashboard pendaftar gagal dengan HTTP 401 Unauthenticated dan memantul kembali ke layar login.
 
 2. **Ketiadaan Antarmuka Daftar Ulang Mandiri (Re-Registration UI):**
-   - Backend Laravel menyediakan endpoint `POST /api/v1/ppdb/applications/{id}/re-register` (`api.php:712`) dan `ppdbApi.reRegister` di frontend.
+   - Backend Laravel menyediakan endpoint `POST /api/v1/spmb/applications/{id}/re-register` (`api.php:712`) dan `ppdbApi.reRegister` di frontend.
    - Namun pada `ppdb/dashboard/page.tsx`, ketika status pendaftar adalah `decision === 'diterima'`, **tidak ada tombol atau modal** bagi pendaftar untuk melakukan registrasi ulang atau mengunggah surat pernyataan kesanggupan. Pendaftar hanya melihat badge hijau statis.
 
 3. **Cetak Bukti Pendaftaran Mengandalkan `window.print()` Browser:**
    - Pada `ppdb/dashboard/page.tsx:422`, tombol "Cetak Tanda Bukti" langsung memanggil `window.print()`, yang hanya mencetak tampilan DOM browser dengan layout seadanya.
-   - Backend sebenarnya menyediakan endpoint tanda bukti kanonis ber-QR code `GET /api/v1/ppdb/applications/{id}/receipt` (`api.php:719`), namun tidak dipanggil oleh frontend.
+   - Backend sebenarnya menyediakan endpoint tanda bukti kanonis ber-QR code `GET /api/v1/spmb/applications/{id}/receipt` (`api.php:719`), namun tidak dipanggil oleh frontend.
 
 4. **Input Nilai Rapor Masih Tunggal (`average_score`):**
    - Pada form pendaftaran langkah 3 (`ppdb/dashboard/page.tsx:155`), calon siswa hanya mengisi satu field teks rata-rata nilai rapor.
@@ -480,7 +480,7 @@ flowchart TD
 #### GAP-PPDB-01: Token Storage Key Mismatch pada Modul PPDB (P0 - Kritis)
 - **Lokasi Kode:** `ppdb/masuk/page.tsx:48`, `ppdb/daftar/page.tsx:180`, `api-client.ts:55`, `token-storage.ts:29`
 - **Deskripsi:** Form masuk/daftar PPDB menyimpan token ke key `auth_token` di `localStorage`. Sebaliknya, `apiClient` mengambil token dari `tokenStorage.getAccessToken()` yang membaca key `sistlabum_access_token` di `sessionStorage`.
-- **Risiko:** Pemanggilan API privat calon siswa (`GET /api/v1/ppdb/me`) selalu gagal dengan HTTP 401 Unauthenticated pada browser tanpa mode mock, mengunci pendaftar di luar sistem.
+- **Risiko:** Pemanggilan API privat calon siswa (`GET /api/v1/spmb/me`) selalu gagal dengan HTTP 401 Unauthenticated pada browser tanpa mode mock, mengunci pendaftar di luar sistem.
 - **Rekomendasi:** Selaraskan login PPDB agar menyimpan token melalui `tokenStorage.setTokens(res.accessToken, res.refreshToken)` standar sistem.
 
 #### GAP-ARCH-01: Dual Frontend & Desinkronisasi Port 3001 (P0 - Kritis)
@@ -496,7 +496,7 @@ flowchart TD
 
 #### GAP-PPDB-02: Ketiadaan Antarmuka Daftar Ulang Online (P1 - Tinggi)
 - **Lokasi Kode:** `ppdb/dashboard/page.tsx:380-450`
-- **Deskripsi:** Dashboard pendaftar yang berstatus diterima (`decision === 'diterima'`) tidak menampilkan antarmuka atau formulir konfirmasi daftar ulang, padahal API backend `POST /api/v1/ppdb/applications/{id}/re-register` telah tersedia.
+- **Deskripsi:** Dashboard pendaftar yang berstatus diterima (`decision === 'diterima'`) tidak menampilkan antarmuka atau formulir konfirmasi daftar ulang, padahal API backend `POST /api/v1/spmb/applications/{id}/re-register` telah tersedia.
 - **Rekomendasi:** Tambahkan card dan modal konfirmasi pendaftaran ulang pada dashboard pendaftar yang lolos seleksi.
 
 #### GAP-NAV-01: Rute Yatim Navigasi Admin & Siswa (P1 - Tinggi)
@@ -554,7 +554,7 @@ flowchart LR
 - **Tujuan:** Menuntaskan alur pendaftaran siswa baru hingga tahap daftar ulang.
 - **Cakupan Pekerjaan:**
   1. Bangun komponen antarmuka *Daftar Ulang (Re-Registration)* pada `ppdb/dashboard/page.tsx` yang terhubung ke `ppdbApi.reRegister()`.
-  2. Hubungkan tombol "Cetak Bukti Pendaftaran" dengan pemanggilan endpoint PDF/bukti resmi server `GET /api/v1/ppdb/applications/{id}/receipt`.
+  2. Hubungkan tombol "Cetak Bukti Pendaftaran" dengan pemanggilan endpoint PDF/bukti resmi server `GET /api/v1/spmb/applications/{id}/receipt`.
   3. Tambahkan validasi ukuran file ($\le 2$ MB) dan tipe ekstensi pada komponen upload berkas, serta lengkapi dengan notifikasi error inline yang informatif.
   4. Perluas form nilai rapor (langkah 3) agar dapat menampung nilai per mata pelajaran untuk mendukung perankingan otomatis jalur prestasi.
 

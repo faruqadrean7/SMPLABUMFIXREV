@@ -53,14 +53,14 @@ describe('Public HomePage Tests (WEB-HOME-01)', () => {
     expect(screen.getByText(/terakreditasi a \(unggul\)/i)).toBeInTheDocument();
   });
 
-  it('merender tombol aksi utama PPDB menuju /ppdb dan sekunder ke /profil', () => {
+  it('merender tombol aksi utama PPDB menuju /spmb dan sekunder ke /profil', () => {
     vi.spyOn(publicApi, 'getLatestPosts').mockResolvedValue([]);
     vi.spyOn(publicApi, 'getActiveWave').mockResolvedValue(null);
 
     renderWithClient(<HomePage />);
 
     const ppdbBtn = screen.getByRole('link', { name: /pendaftaran (ppdb|spmb) 2027\/2028/i });
-    expect(ppdbBtn).toHaveAttribute('href', '/ppdb');
+    expect(ppdbBtn).toHaveAttribute('href', '/spmb');
 
     const profilBtn = screen.getByRole('link', { name: /kenali (profil sekolah|sekolah kami)/i });
     expect(profilBtn).toHaveAttribute('href', '/profil');
@@ -178,10 +178,10 @@ describe('Public HomePage Tests (WEB-HOME-01)', () => {
     });
 
     const registerCta = screen.getByRole('link', { name: /daftar akun calon murid/i });
-    expect(registerCta).toHaveAttribute('href', '/ppdb/daftar');
+    expect(registerCta).toHaveAttribute('href', '/spmb/daftar');
 
     const infoCta = screen.getByRole('link', { name: /pelajari jalur & jadwal spmb/i });
-    expect(infoCta).toHaveAttribute('href', '/ppdb');
+    expect(infoCta).toHaveAttribute('href', '/spmb');
   });
 
   it('merender seksi bantuan kontak dengan nomor telepon dan WhatsApp resmi terverifikasi', () => {

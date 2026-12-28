@@ -100,8 +100,8 @@ Pemeriksaan pada `apps/web/src/lib/api/mock-mode.ts` membuktikan bahwa utilitas 
   - *Proteksi Peran:* Dilindungi oleh `RoleGuard(portal='kepsek')` khusus untuk peran `principal` dan `vice_principal`.
 - **Kesiapan Operasional:** **SANGAT TINGGI (READY)**.
 
-### 3.6 Web Publik & PPDB Online (`/*`, `/ppdb/*`)
-- **Rute Utama:** `/`, `/profil`, `/akademik`, `/berita`, `/berita/[slug]`, `/galeri`, `/kontak`, `/ppdb`, `/ppdb/daftar`, `/ppdb/masuk`, `/ppdb/dashboard`.
+### 3.6 Web Publik & PPDB Online (`/*`, `/spmb/*`)
+- **Rute Utama:** `/`, `/profil`, `/akademik`, `/berita`, `/berita/[slug]`, `/galeri`, `/kontak`, `/spmb`, `/spmb/daftar`, `/spmb/masuk`, `/spmb/dashboard`.
 - **Integrasi Backend:** `PostController.php`, `PPDBApplicationController.php`, `PPDBDocumentController.php`, `PublicVerificationController.php`.
 - **Temuan Fungsional:**
   - *Portal Informasi Publik:* Profil sekolah, agenda kalender, galeri foto terkurasi, dan form kontak pengaduan masyarakat berfungsi dengan baik dan memenuhi standar aksesibilitas WCAG 2.1 AA.
@@ -110,7 +110,7 @@ Pemeriksaan pada `apps/web/src/lib/api/mock-mode.ts` membuktikan bahwa utilitas 
 - **Kesiapan Operasional:** **SANGAT TINGGI (READY)**.
 
 ### 3.7 Admin Back-Office Shell (`/admin/*`)
-- **Rute Utama:** Seluruh modul master data (`/admin/master/*`), akademik (`/admin/academic/*`), CBT (`/admin/cbt/*`), PPDB (`/admin/ppdb/*`), kesiswaan (`/admin/student-affairs/*`), BK (`/admin/counseling/*`), sarpras (`/admin/facilities/*`, `/admin/assets`, `/admin/tickets`, `/admin/library`), humas (`/admin/public-relations`), laporan (`/admin/reports`), dan pengaturan sistem (`/admin/settings/*`).
+- **Rute Utama:** Seluruh modul master data (`/admin/master/*`), akademik (`/admin/academic/*`), CBT (`/admin/cbt/*`), PPDB (`/admin/spmb/*`), kesiswaan (`/admin/student-affairs/*`), BK (`/admin/counseling/*`), sarpras (`/admin/facilities/*`, `/admin/assets`, `/admin/tickets`, `/admin/library`), humas (`/admin/public-relations`), laporan (`/admin/reports`), dan pengaturan sistem (`/admin/settings/*`).
 - **Integrasi Backend:** Seluruh Controller administratif dengan middleware `permission:*` dan pencatatan `AuditLog`.
 - **Kesiapan Operasional:** **SANGAT TINGGI (READY)**.
 

@@ -146,7 +146,7 @@ try {
         /** @var PPDBEnrollmentService $service */
         $service = $app->make(PPDBEnrollmentService::class);
         $actor = User::findOrFail($payload['actor_id']);
-        $request = Request::create('/api/v1/ppdb/applicants/'.$payload['applicant_id'].'/enroll', 'POST');
+        $request = Request::create('/api/v1/spmb/applicants/'.$payload['applicant_id'].'/enroll', 'POST');
         $request->setUserResolver(fn () => $actor);
         $enrolled = $service->enrollApplicant($payload['applicant_id'], ['force_enroll' => false], $request);
         $result = [

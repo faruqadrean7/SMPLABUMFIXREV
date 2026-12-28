@@ -117,21 +117,21 @@
 | `BE-PPDB-07` | BE | Pengumuman Kelulusan & Penetapan Hasil | P0 | **PASS** | `PPDBResultController.php` | Penguncian status diterima/cadangan/ditolak. |
 | `BE-PPDB-08` | BE | Alur Konfirmasi Daftar Ulang Calon Siswa | P0 | **PASS** | `PPDBEnrollmentController.php` | Pernyataan daftar ulang dan komitmen siswa baru. |
 | `BE-PPDB-09` | BE | Cetak Bukti Pendaftaran & Statistik PPDB | P1 | **PASS** | `PPDBReceiptAndStatsController.php`| Lembar bukti ber-QR code dan rekap kuota jalur. |
-| `WEB-PPDB-01`| WEB | Informasi Brosur, Kuota & Syarat Jalur | P0 | **PASS** | `(public)/ppdb/page.tsx` | Panduan langkah dan persyaratan pendaftaran. |
-| `WEB-PPDB-02`| WEB | Pendaftaran Akun Baru Calon Siswa | P0 | **PASS** | `(public)/ppdb/daftar/page.tsx` | Pengecekan NIK dan verifikasi nomor WhatsApp/OTP. |
-| `WEB-PPDB-03`| WEB | Autentikasi Masuk Portal Pendaftar | P0 | **PASS** | `(public)/ppdb/masuk/page.tsx` | Login calon siswa dengan nomor registrasi / email. |
-| `WEB-PPDB-04`| WEB | Formulir Multi-Langkah Biodata Calon Siswa| P0 | **PASS** | `(public)/ppdb/dashboard/page.tsx` | Pengisian data pribadi, orang tua, dan asal sekolah. |
-| `WEB-PPDB-05`| WEB | Unggah Berkas & Pratinjau Dokumen | P0 | **PASS** | `(public)/ppdb/dashboard` (Dokumen)| Pengunggahan berkas KK, Akta, Nilai Rapor. |
-| `WEB-PPDB-06`| WEB | Penguncian Final Formulir Pendaftaran | P0 | **PASS** | `(public)/ppdb/dashboard` (Submit) | Finalisasi data permanen sebelum diverifikasi panitia. |
+| `WEB-PPDB-01`| WEB | Informasi Brosur, Kuota & Syarat Jalur | P0 | **PASS** | `(public)/spmb/page.tsx` | Panduan langkah dan persyaratan pendaftaran. |
+| `WEB-PPDB-02`| WEB | Pendaftaran Akun Baru Calon Siswa | P0 | **PASS** | `(public)/spmb/daftar/page.tsx` | Pengecekan NIK dan verifikasi nomor WhatsApp/OTP. |
+| `WEB-PPDB-03`| WEB | Autentikasi Masuk Portal Pendaftar | P0 | **PASS** | `(public)/spmb/masuk/page.tsx` | Login calon siswa dengan nomor registrasi / email. |
+| `WEB-PPDB-04`| WEB | Formulir Multi-Langkah Biodata Calon Siswa| P0 | **PASS** | `(public)/spmb/dashboard/page.tsx` | Pengisian data pribadi, orang tua, dan asal sekolah. |
+| `WEB-PPDB-05`| WEB | Unggah Berkas & Pratinjau Dokumen | P0 | **PASS** | `(public)/spmb/dashboard` (Dokumen)| Pengunggahan berkas KK, Akta, Nilai Rapor. |
+| `WEB-PPDB-06`| WEB | Penguncian Final Formulir Pendaftaran | P0 | **PASS** | `(public)/spmb/dashboard` (Submit) | Finalisasi data permanen sebelum diverifikasi panitia. |
 | `WEB-PPDB-07`| WEB | Cetak Lembar Kartu Tanda Peserta PPDB | P0 | **PASS** | `ppdb.test.ts`, `ppdbApi` | Cetak kartu ujian seleksi ber-barcode resmi. |
-| `WEB-PPDB-08`| WEB | Pengecekan Hasil Kelulusan Seleksi Publik| P0 | **PASS** | `(public)/ppdb` (#cek-pengumuman) | Cek pengumuman mandiri menggunakan nomor registrasi. |
-| `WEB-PPDB-09`| WEB | Formulir Konfirmasi Daftar Ulang Online | P1 | **PASS** | `(public)/ppdb/dashboard` (Daftar) | Unggah bukti pernyataan daftar ulang siswa baru. |
+| `WEB-PPDB-08`| WEB | Pengecekan Hasil Kelulusan Seleksi Publik| P0 | **PASS** | `(public)/spmb` (#cek-pengumuman) | Cek pengumuman mandiri menggunakan nomor registrasi. |
+| `WEB-PPDB-09`| WEB | Formulir Konfirmasi Daftar Ulang Online | P1 | **PASS** | `(public)/spmb/dashboard` (Daftar) | Unggah bukti pernyataan daftar ulang siswa baru. |
 | `WEB-PPDB-10`| WEB | Unduhan Bukti Tanda Terima Pendaftaran | P1 | **PASS** | `ppdbApi.downloadReceipt` | Lembar tanda terima berkas pendaftaran calon siswa. |
-| `ADM-PPDB-01`| ADM | Konfigurasi Gelombang & Penetapan Kuota | P0 | **PASS** | `admin/ppdb/waves/page.tsx` | Setup kuota per jalur (Zonasi, Prestasi, Afirmasi). |
-| `ADM-PPDB-02`| ADM | Verifikasi Dokumen & Administrasi Berkas | P0 | **PASS** | `admin/ppdb/applicants/page.tsx` | Tinjauan visual dokumen dan pemberian status verifikasi. |
-| `ADM-PPDB-03`| ADM | Eksekusi Mesin Perangkingan Otomatis | P0 | **PASS** | `admin/ppdb/selection/page.tsx` | Perangkingan nilai komposit berdasarkan kuota pagu. |
-| `ADM-PPDB-04`| ADM | Hak Diskresi Penetapan Status (Override) | P0 | **PASS** | `admin/ppdb/selection` (Override) | Diskresi panitia dengan catatan wajib audit log. |
-| `ADM-PPDB-05`| ADM | Rekapitulasi Calon Siswa Terdaftar Ulang | P0 | **PASS** | `admin/ppdb/selection` (Enrolled) | Konfirmasi data siswa baru menuju master data. |
+| `ADM-PPDB-01`| ADM | Konfigurasi Gelombang & Penetapan Kuota | P0 | **PASS** | `admin/spmb/waves/page.tsx` | Setup kuota per jalur (Zonasi, Prestasi, Afirmasi). |
+| `ADM-PPDB-02`| ADM | Verifikasi Dokumen & Administrasi Berkas | P0 | **PASS** | `admin/spmb/applicants/page.tsx` | Tinjauan visual dokumen dan pemberian status verifikasi. |
+| `ADM-PPDB-03`| ADM | Eksekusi Mesin Perangkingan Otomatis | P0 | **PASS** | `admin/spmb/selection/page.tsx` | Perangkingan nilai komposit berdasarkan kuota pagu. |
+| `ADM-PPDB-04`| ADM | Hak Diskresi Penetapan Status (Override) | P0 | **PASS** | `admin/spmb/selection` (Override) | Diskresi panitia dengan catatan wajib audit log. |
+| `ADM-PPDB-05`| ADM | Rekapitulasi Calon Siswa Terdaftar Ulang | P0 | **PASS** | `admin/spmb/selection` (Enrolled) | Konfirmasi data siswa baru menuju master data. |
 | `ADM-PPDB-06`| ADM | Ekspor Rekapitulasi Data Calon Siswa (Excel)| P1 | **PASS** | `ppdbApi.exportApplicants` | Ekspor spreadsheet data pendaftar lengkap. |
 
 ---

@@ -45,7 +45,7 @@ export function PpdbScheduleBanner() {
 
   useEffect(() => {
     let active = true;
-    fetch('/api/v1/public/ppdb/schedule', { headers: { Accept: 'application/json' } })
+    fetch('/api/v1/public/spmb/schedule', { headers: { Accept: 'application/json' } })
       .then((res) => (res.ok ? res.json() : null))
       .then((json) => {
         if (active) setSchedule(json?.data ?? null);

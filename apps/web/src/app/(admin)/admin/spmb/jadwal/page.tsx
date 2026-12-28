@@ -141,7 +141,7 @@ function PpdbScheduleForm() {
     setLoading(true);
     setError(null);
     try {
-      const res = await apiFetch('/api/v1/ppdb/schedule');
+      const res = await apiFetch('/api/v1/spmb/schedule');
       const json = await res.json();
       if (!res.ok) throw new Error(json.message ?? 'Gagal memuat timeline SPMB.');
       const incoming = json.data ?? {};
@@ -195,7 +195,7 @@ function PpdbScheduleForm() {
         }));
       const sanitizedSteps = form.flow_steps.filter((s) => s.title.trim() !== '');
 
-      const res = await apiFetch('/api/v1/ppdb/schedule', {
+      const res = await apiFetch('/api/v1/spmb/schedule', {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({

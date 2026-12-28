@@ -1,8 +1,8 @@
 import React from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
-import PpdbInitialRegisterPage from '@/app/(ppdb)/ppdb/daftar/page';
-import AdminPpdbSeragamPage from '@/app/(admin)/admin/ppdb/seragam/page';
+import PpdbInitialRegisterPage from '@/app/(spmb)/spmb/daftar/page';
+import AdminPpdbSeragamPage from '@/app/(admin)/admin/spmb/seragam/page';
 import { ParentSpmbSummaryCard } from '@/features/portal/ortu/parent-spmb-summary-card';
 
 const mockApiFetch = vi.fn();
@@ -24,16 +24,16 @@ describe('SPMB Daftar Ulang, Bukti Digital & Sub-Menu Seragam', () => {
     vi.clearAllMocks();
   });
 
-  it('menampilkan default VA Statis Bank BNI serta input Ibu, Ayah, dan Wali di /ppdb/daftar', async () => {
+  it('menampilkan default VA Statis Bank BNI serta input Ibu, Ayah, dan Wali di /spmb/daftar', async () => {
     globalThis.fetch = vi.fn((input: RequestInfo | URL) => {
       const url = String(input);
-      if (url.includes('/public/ppdb/programs')) {
+      if (url.includes('/public/spmb/programs')) {
         return Promise.resolve({
           ok: true,
           json: () => Promise.resolve({ data: [{ code: 'reguler', label: 'Reguler' }] }),
         } as Response);
       }
-      if (url.includes('/public/ppdb/schedule')) {
+      if (url.includes('/public/spmb/schedule')) {
         return Promise.resolve({
           ok: true,
           json: () => Promise.resolve({ data: {} }),
@@ -128,13 +128,13 @@ describe('SPMB Daftar Ulang, Bukti Digital & Sub-Menu Seragam', () => {
     };
 
     mockApiFetch.mockImplementation((url: string, init?: RequestInit) => {
-      if (url.includes('/ppdb/uniform-distributions')) {
+      if (url.includes('/spmb/uniform-distributions')) {
         return Promise.resolve({
           ok: true,
           json: () => Promise.resolve({ data: sampleDistributions }),
         } as Response);
       }
-      if (url.includes('/ppdb/applications/app-1/uniforms') && init?.method === 'PATCH') {
+      if (url.includes('/spmb/applications/app-1/uniforms') && init?.method === 'PATCH') {
         return Promise.resolve({
           ok: true,
           json: () => Promise.resolve({ message: 'Status penerimaan seragam berhasil diperbarui.', data: [] }),
@@ -155,7 +155,7 @@ describe('SPMB Daftar Ulang, Bukti Digital & Sub-Menu Seragam', () => {
 
     await waitFor(() => {
       expect(mockApiFetch).toHaveBeenCalledWith(
-        '/api/v1/ppdb/applications/app-1/uniforms',
+        '/api/v1/spmb/applications/app-1/uniforms',
         expect.objectContaining({ method: 'PATCH' })
       );
     });

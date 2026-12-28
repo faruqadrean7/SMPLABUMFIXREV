@@ -39,7 +39,7 @@ Sebelum memulai pengujian bersama pengguna sekolah, tim teknis wajib memverifika
 
 | No | Persona Pengguna | Akun Email / Username Uji | Role Sistem | Destinasi Login | Cakupan Otorisasi |
 |:--:|---|---|---|:---:|---|
-| 1 | **Calon Siswa PPDB** | `pendaftar.ppdb@labum.sch.id` | Akun Pendaftar | `/ppdb/dashboard` | Pengisian formulir, upload KK/Akta, cetak kartu bukti |
+| 1 | **Calon Siswa PPDB** | `pendaftar.ppdb@labum.sch.id` | Akun Pendaftar | `/spmb/dashboard` | Pengisian formulir, upload KK/Akta, cetak kartu bukti |
 | 2 | **Siswa Aktif (Kelas 7A)**| `siswa.ahmad@labum.sch.id` | `student` | `/portal/siswa` | Jadwal 7A, tugas, nilai sendiri, CBT, poin, konseling |
 | 3 | **Siswa Aktif (Kelas 8B)**| `siswa.zahra@labum.sch.id` | `student` | `/portal/siswa` | Jadwal 8B, ujian CBT, buku nilai sendiri |
 | 4 | **Orang Tua / Wali 1** | `wali.budi@labum.sch.id` | `guardian` | `/portal/ortu` | Hanya anak perwalian sah (`Ahmad Fauzi`) |
@@ -63,18 +63,18 @@ Sebelum memulai pengujian bersama pengguna sekolah, tim teknis wajib memverifika
 ### ALUR 01: Penerimaan Peserta Didik Baru (PPDB Online End-to-End)
 - **Penanggung Jawab:** Panitia PPDB & Perwakilan Orang Tua Calon Siswa
 - **Langkah & Verifikasi Kasus Uji:**
-  - [ ] **TC-PPDB-01 (Informasi Publik):** Buka `/ppdb`, verifikasi rincian kuota jalur Zonasi (50%), Prestasi (30%), Afirmasi (15%), dan Mutasi (5%).
-  - [ ] **TC-PPDB-02 (Registrasi Akun Baru):** Buka `/ppdb/daftar`, daftarkan akun dengan NIK 16 digit valid, nama lengkap, dan nomor WhatsApp. Pastikan kode OTP terkirim dan terverifikasi.
+  - [ ] **TC-PPDB-01 (Informasi Publik):** Buka `/spmb`, verifikasi rincian kuota jalur Zonasi (50%), Prestasi (30%), Afirmasi (15%), dan Mutasi (5%).
+  - [ ] **TC-PPDB-02 (Registrasi Akun Baru):** Buka `/spmb/daftar`, daftarkan akun dengan NIK 16 digit valid, nama lengkap, dan nomor WhatsApp. Pastikan kode OTP terkirim dan terverifikasi.
   - [ ] **TC-PPDB-03 (Uji Validasi NIK Ganda):** Coba daftarkan kembali NIK yang sama. Pastikan sistem menolak dengan pesan error yang jelas (*Validation Error: NIK sudah terdaftar*).
-  - [ ] **TC-PPDB-04 (Pengisian Formulir Bertahap):** Login ke `/ppdb/dashboard`, isi formulir multi-langkah (biodata, kontak orang tua, asal sekolah, nilai rapor). Verifikasi fitur simpan draf otomatis berjalan lancar tanpa kehilangan data input saat refresh halaman.
+  - [ ] **TC-PPDB-04 (Pengisian Formulir Bertahap):** Login ke `/spmb/dashboard`, isi formulir multi-langkah (biodata, kontak orang tua, asal sekolah, nilai rapor). Verifikasi fitur simpan draf otomatis berjalan lancar tanpa kehilangan data input saat refresh halaman.
   - [ ] **TC-PPDB-05 (Unggah Berkas Persyaratan):** Unggah dokumen KK dan Akta Kelahiran berformat PDF (< 2 MB). Pastikan pratinjau dokumen muncul.
   - [ ] **TC-PPDB-06 (Uji Negatif Upload Berkas):** Unggah berkas ilegal (ekstensi `.exe` atau ukuran > 2 MB). Pastikan sistem menolak di sisi klien dan server dengan pesan informatif Bahasa Indonesia.
   - [ ] **TC-PPDB-07 (Finalisasi Pendaftaran):** Lakukan kunci submit pendaftaran. Pastikan muncul dialog konfirmasi dan formulir terkunci (*read-only*).
   - [ ] **TC-PPDB-08 (Cetak Kartu Tanda Peserta):** Unduh dan cetak kartu bukti pendaftaran ber-QR code.
-  - [ ] **TC-PPDB-09 (Verifikasi Panitia Back-Office):** Panitia login ke `/admin/ppdb/applicants`, buka detail berkas calon siswa, periksa dokumen PDF, dan ubah status verifikasi menjadi *Terverifikasi Sah*.
-  - [ ] **TC-PPDB-10 (Mesin Perangkingan Otomatis):** Panitia membuka `/admin/ppdb/selection`, jalankan perangkingan otomatis. Verifikasi urutan peringkat mematuhi pembobotan nilai komposit dan kuota pagu jalur.
-  - [ ] **TC-PPDB-11 (Pengumuman Hasil Mandiri):** Calon siswa membuka `/ppdb#cek-pengumuman`, masukkan nomor registrasi. Pastikan status kelulusan (*Diterima*) muncul dengan benar.
-  - [ ] **TC-PPDB-12 (Konfirmasi Daftar Ulang):** Calon siswa yang diterima mengisi form daftar ulang online pada `/ppdb/dashboard` dan mengunggah surat pernyataan komitmen. Panitia mengonfirmasi status menjadi *Terdaftar Ulang*.
+  - [ ] **TC-PPDB-09 (Verifikasi Panitia Back-Office):** Panitia login ke `/admin/spmb/applicants`, buka detail berkas calon siswa, periksa dokumen PDF, dan ubah status verifikasi menjadi *Terverifikasi Sah*.
+  - [ ] **TC-PPDB-10 (Mesin Perangkingan Otomatis):** Panitia membuka `/admin/spmb/selection`, jalankan perangkingan otomatis. Verifikasi urutan peringkat mematuhi pembobotan nilai komposit dan kuota pagu jalur.
+  - [ ] **TC-PPDB-11 (Pengumuman Hasil Mandiri):** Calon siswa membuka `/spmb#cek-pengumuman`, masukkan nomor registrasi. Pastikan status kelulusan (*Diterima*) muncul dengan benar.
+  - [ ] **TC-PPDB-12 (Konfirmasi Daftar Ulang):** Calon siswa yang diterima mengisi form daftar ulang online pada `/spmb/dashboard` dan mengunggah surat pernyataan komitmen. Panitia mengonfirmasi status menjadi *Terdaftar Ulang*.
 
 ---
 

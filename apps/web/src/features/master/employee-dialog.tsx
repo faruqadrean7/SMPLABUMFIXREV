@@ -76,7 +76,9 @@ const emptyDefaults = (): EmployeeFormValues => ({
   home_phone: '',
   email: '',
   bank_name: '',
+  bank_account_holder: '',
   bank_account_no: '',
+  work_location: '',
   tax_name: '',
   npwp: '',
   bpjs_kesehatan: '',
@@ -244,7 +246,9 @@ export function EmployeeDialog({
       home_phone: toNullStr(form.home_phone),
       email: toNullStr(form.email),
       bank_name: toNullStr(form.bank_name),
+      bank_account_holder: toNullStr(form.bank_account_holder),
       bank_account_no: toNullStr(form.bank_account_no),
+      work_location: toNullStr(form.work_location),
       tax_name: toNullStr(form.tax_name),
       npwp: toNullStr(form.npwp),
       bpjs_kesehatan: toNullStr(form.bpjs_kesehatan),
@@ -730,8 +734,19 @@ export function EmployeeDialog({
                   <Input value={form.bank_account_no ?? ''} onChange={(e) => setField('bank_account_no', e.target.value)} className="h-9 text-xs font-mono" disabled={disabled} />
                 </div>
                 <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">Nama Pemilik Rekening</label>
+                  <Input value={form.bank_account_holder ?? ''} onChange={(e) => setField('bank_account_holder', e.target.value)} className="h-9 text-xs" disabled={disabled} />
+                </div>
+                <div>
                   <label className="block text-xs font-semibold text-slate-700 mb-1">Nama Wajib Pajak (Sesuai NPWP)</label>
                   <Input value={form.tax_name ?? ''} onChange={(e) => setField('tax_name', e.target.value)} className="h-9 text-xs" disabled={disabled} />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">Lokasi Kerja</label>
+                  <Input value={form.work_location ?? ''} onChange={(e) => setField('work_location', e.target.value)} className="h-9 text-xs" disabled={disabled} />
                 </div>
               </div>
 

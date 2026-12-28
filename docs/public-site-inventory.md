@@ -165,4 +165,4 @@ Untuk mematuhi Larangan Mutlak No. 7 (*"Jangan mengarang identitas sekolah, foto
    - `src/components/shell/public/PublicFooter.tsx`: Footer 4-kolom institusional dengan kontak resmi dan copyright terverifikasi.
    - `src/components/shell/public/SkipLink.tsx`: Tautan aksesibilitas navigasi cepat ke `#main-content`.
 4. **Layout Publik Terpadu**:
-   - `src/app/(public)/layout.tsx`: Membungkus seluruh rute publik termasuk sub-rute PPDB yang sudah ada (`/ppdb`, `/ppdb/daftar`, `/ppdb/masuk`, `/ppdb/dashboard`), memastikan header dan footer menyatu tanpa merusak form atau guard yang berjalan.
+   - `src/app/(public)/layout.tsx`: Membungkus seluruh rute publik termasuk sub-rute PPDB yang sudah ada (`/spmb`, `/spmb/daftar`, `/spmb/masuk`, `/spmb/dashboard`), memastikan header dan footer menyatu tanpa merusak form atau guard yang berjalan.

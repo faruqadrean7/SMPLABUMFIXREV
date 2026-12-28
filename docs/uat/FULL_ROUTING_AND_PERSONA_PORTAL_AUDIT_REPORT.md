@@ -19,7 +19,7 @@
 | **Guru BK (Konseling)** | `counselor` | `/admin/counseling` | `AVAILABLE` | Tidak | Memiliki modul khusus terisolasi kerahasiaan konseling di `/admin/counseling`. |
 | **Kepala Sekolah** | `principal` | `/admin` | `AVAILABLE` | Tidak | Tetap di Shell Admin (`/admin/executive`, `/admin/reports`). |
 | **Wakil Kepala Sekolah** | `vice_principal` | `/admin` | `AVAILABLE` | Tidak | Tetap di Shell Admin (`/admin/academic`, `/admin/cbt`). |
-| **Panitia PPDB** | `ppdb_committee` | `/admin/ppdb` | `AVAILABLE` | Tidak | Tetap di Shell Admin (`/admin/ppdb/applicants`, dll.). |
+| **Panitia PPDB** | `ppdb_committee` | `/admin/spmb` | `AVAILABLE` | Tidak | Tetap di Shell Admin (`/admin/spmb/applicants`, dll.). |
 | **Staf Kesiswaan** | `student_affairs` | `/admin/student-affairs` | `AVAILABLE` | Tidak | Tetap di Shell Admin (`/admin/student-affairs/points`). |
 | **Staf Humas** | `public_relations` | `/admin/public-relations` | `AVAILABLE` | Tidak | Tetap di Shell Admin (`/admin/public-relations`). |
 | **Operator CMS** | `operator_cms` | `/admin/cms` | `AVAILABLE` | Tidak | Tetap di Shell Admin (`/admin/cms`). |
@@ -129,7 +129,7 @@ Hasil pemindaian rekursif terhadap `apps/web/src/app/`:
 - Master Data (6 halaman): `/admin/master/academic-years`, `students`, `teachers`, `guardians`, `classes`, `subjects`.
 - Akademik & KBM Sekolah (12 halaman): `/admin/academic/schedules`, `journals`, `attendance`, `grades`, `progress-reports`, `report-cards`, `teaching-materials`, `assignments`, `leave-requests`, `staff-attendance`, `character-notes`.
 - CBT Lab Back-Office (4 halaman): `/admin/cbt`, `/admin/cbt/questions`, `/admin/cbt/exams`, `/admin/cbt/monitor`.
-- PPDB Panitia (4 halaman): `/admin/ppdb`, `/admin/ppdb/waves`, `/admin/ppdb/applicants`, `/admin/ppdb/selection`.
+- PPDB Panitia (4 halaman): `/admin/spmb`, `/admin/spmb/waves`, `/admin/spmb/applicants`, `/admin/spmb/selection`.
 - Kesiswaan & Disiplin (4 halaman): `/admin/student-affairs`, `points`, `extracurriculars`, `competitions`.
 - Konseling BK Khusus (2 halaman): `/admin/counseling`, `/admin/counseling/early-warnings`.
 - Sarpras & Pustaka (5 halaman): `/admin/facilities`, `/admin/assets`, `/admin/tickets`, `/admin/library`, `/admin/facilities/library`.
@@ -144,7 +144,7 @@ Hasil pemindaian rekursif terhadap `apps/web/src/app/`:
 - `/masuk`: Formulir login terpadu satu pintu.
 - `/`: Landing page profil sekolah.
 - `/akademik`, `/berita`, `/berita/[slug]`, `/galeri`, `/kontak`, `/profil`.
-- `/ppdb`, `/ppdb/daftar`, `/ppdb/masuk`, `/ppdb/dashboard`.
+- `/spmb`, `/spmb/daftar`, `/spmb/masuk`, `/spmb/dashboard`.
 
 ---
 

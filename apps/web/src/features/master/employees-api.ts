@@ -117,7 +117,9 @@ export interface EmployeeFormValues {
   home_phone?: string | null;
   email?: string | null;
   bank_name?: string | null;
+  bank_account_holder?: string | null;
   bank_account_no?: string | null;
+  work_location?: string | null;
   tax_name?: string | null;
   npwp?: string | null;
   bpjs_kesehatan?: string | null;

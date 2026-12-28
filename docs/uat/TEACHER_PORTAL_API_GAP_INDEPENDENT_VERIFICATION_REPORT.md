@@ -24,10 +24,10 @@ Semua perubahan lokal pengembang tetap dipertahankan (*uncommitted*), tanpa adan
 
 ```
 Changes to be committed:
-  renamed:    apps/web/src/app/(public)/ppdb/daftar/page.tsx -> apps/web/src/app/(ppdb)/ppdb/daftar/page.tsx
-  renamed:    apps/web/src/app/(public)/ppdb/dashboard/page.tsx -> apps/web/src/app/(ppdb)/ppdb/dashboard/page.tsx
-  renamed:    apps/web/src/app/(public)/ppdb/masuk/page.tsx -> apps/web/src/app/(ppdb)/ppdb/masuk/page.tsx
-  renamed:    apps/web/src/app/(public)/ppdb/page.tsx -> apps/web/src/app/(ppdb)/ppdb/page.tsx
+  renamed:    apps/web/src/app/(public)/spmb/daftar/page.tsx -> apps/web/src/app/(ppdb)/spmb/daftar/page.tsx
+  renamed:    apps/web/src/app/(public)/spmb/dashboard/page.tsx -> apps/web/src/app/(ppdb)/spmb/dashboard/page.tsx
+  renamed:    apps/web/src/app/(public)/spmb/masuk/page.tsx -> apps/web/src/app/(ppdb)/spmb/masuk/page.tsx
+  renamed:    apps/web/src/app/(public)/spmb/page.tsx -> apps/web/src/app/(ppdb)/spmb/page.tsx
 
 Changes not staged for commit:
   modified:   apps/api/app/Http/Controllers/Api/V1/MeTeacherController.php

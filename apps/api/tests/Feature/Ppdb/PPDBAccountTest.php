@@ -48,7 +48,7 @@ class PPDBAccountTest extends TestCase
             'password_confirmation' => 'BudiRahasia123!',
         ];
 
-        $response = $this->postJson('/api/v1/ppdb/register', $payload);
+        $response = $this->postJson('/api/v1/spmb/register', $payload);
 
         $response->assertStatus(201)
             ->assertJsonPath('data.email', 'budi.santoso@example.com')
@@ -90,7 +90,7 @@ class PPDBAccountTest extends TestCase
             'password_confirmation' => 'Secret123!',
         ];
 
-        $response = $this->postJson('/api/v1/ppdb/register', $payload);
+        $response = $this->postJson('/api/v1/spmb/register', $payload);
 
         $response->assertStatus(400)
             ->assertJsonPath('error.code', 'VALIDATION_FAILED');
@@ -143,7 +143,7 @@ class PPDBAccountTest extends TestCase
             'nik' => '3579012345670001',
         ];
 
-        $response = $this->postJson('/api/v1/ppdb/register', $payload);
+        $response = $this->postJson('/api/v1/spmb/register', $payload);
 
         $response->assertStatus(400)
             ->assertJsonPath('error.code', 'VALIDATION_FAILED')
@@ -152,7 +152,7 @@ class PPDBAccountTest extends TestCase
 
     public function test_be_ppdb_02_verify_otp_fails_with_invalid_or_expired_code(): void
     {
-        $regRes = $this->postJson('/api/v1/ppdb/register', [
+        $regRes = $this->postJson('/api/v1/spmb/register', [
             'full_name' => 'Siti Nurhaliza',
             'email' => 'siti@example.com',
             'phone' => '081234567800',
@@ -162,7 +162,7 @@ class PPDBAccountTest extends TestCase
         $regRes->assertStatus(201);
 
         // Wrong code
-        $verifyRes = $this->postJson('/api/v1/ppdb/verify-otp', [
+        $verifyRes = $this->postJson('/api/v1/spmb/verify-otp', [
             'email' => 'siti@example.com',
             'otp' => '000000',
         ]);
@@ -173,7 +173,7 @@ class PPDBAccountTest extends TestCase
 
     public function test_be_ppdb_02_verify_otp_succeeds_activates_account_and_returns_token(): void
     {
-        $regRes = $this->postJson('/api/v1/ppdb/register', [
+        $regRes = $this->postJson('/api/v1/spmb/register', [
             'full_name' => 'Citra Lestari',
             'email' => 'citra@example.com',
             'phone' => '081234567811',
@@ -184,7 +184,7 @@ class PPDBAccountTest extends TestCase
         $otp = $regRes->json('data.otp');
         $userId = $regRes->json('data.user_id');
 
-        $verifyRes = $this->postJson('/api/v1/ppdb/verify-otp', [
+        $verifyRes = $this->postJson('/api/v1/spmb/verify-otp', [
             'email' => 'citra@example.com',
             'otp' => $otp,
         ]);
@@ -209,7 +209,7 @@ class PPDBAccountTest extends TestCase
 
     public function test_be_ppdb_02_resend_otp_enforces_cooldown_and_provides_new_code(): void
     {
-        $regRes = $this->postJson('/api/v1/ppdb/register', [
+        $regRes = $this->postJson('/api/v1/spmb/register', [
             'full_name' => 'Doni Kusuma',
             'email' => 'doni@example.com',
             'phone' => '081234567822',
@@ -219,7 +219,7 @@ class PPDBAccountTest extends TestCase
         $oldOtp = $regRes->json('data.otp');
 
         // Immediate resend should be blocked by 60s cooldown (429)
-        $resendBlocked = $this->postJson('/api/v1/ppdb/resend-otp', [
+        $resendBlocked = $this->postJson('/api/v1/spmb/resend-otp', [
             'email' => 'doni@example.com',
         ]);
         $resendBlocked->assertStatus(429)
@@ -228,7 +228,7 @@ class PPDBAccountTest extends TestCase
         // Simulate cooldown expiry
         Cache::forget('ppdb_otp_cooldown:doni@example.com');
 
-        $resendSuccess = $this->postJson('/api/v1/ppdb/resend-otp', [
+        $resendSuccess = $this->postJson('/api/v1/spmb/resend-otp', [
             'email' => 'doni@example.com',
         ]);
         $resendSuccess->assertOk()
@@ -262,7 +262,7 @@ class PPDBAccountTest extends TestCase
         ]);
 
         // 1. Unregistered NIK
-        $resAvailable = $this->postJson('/api/v1/ppdb/check-nik', [
+        $resAvailable = $this->postJson('/api/v1/spmb/check-nik', [
             'nik' => '3579012345679999',
             'wave_id' => $wave->id,
         ]);
@@ -291,7 +291,7 @@ class PPDBAccountTest extends TestCase
         ]);
 
         // 3. Now check again (P0-22: tidak boleh membocorkan existing_registration_no/status pendaftar lain)
-        $resUnavailable = $this->postJson('/api/v1/ppdb/check-nik', [
+        $resUnavailable = $this->postJson('/api/v1/spmb/check-nik', [
             'nik' => '3579012345679999',
             'wave_id' => $wave->id,
         ]);
@@ -305,7 +305,7 @@ class PPDBAccountTest extends TestCase
     public function test_be_ppdb_02_authenticated_applicant_can_access_me(): void
     {
         // Unauthenticated
-        $this->getJson('/api/v1/ppdb/me')->assertUnauthorized();
+        $this->getJson('/api/v1/spmb/me')->assertUnauthorized();
 
         // Authenticated applicant
         $user = User::create([
@@ -344,7 +344,7 @@ class PPDBAccountTest extends TestCase
             'status' => 'draft',
         ]);
 
-        $response = $this->actingAs($user)->getJson('/api/v1/ppdb/me');
+        $response = $this->actingAs($user)->getJson('/api/v1/spmb/me');
         $response->assertOk()
             ->assertJsonPath('data.email', 'applicant.budi@example.com')
             ->assertJsonPath('data.applications.0.registration_no', 'REG-2026-1234')
@@ -363,7 +363,7 @@ class PPDBAccountTest extends TestCase
         ]);
         $user->roles()->attach($this->guestRole->id);
 
-        $response = $this->postJson('/api/v1/ppdb/login', [
+        $response = $this->postJson('/api/v1/spmb/login', [
             'identifier' => 'login.test@example.com',
             'password' => 'PasswordKu123!',
         ]);
@@ -420,7 +420,7 @@ class PPDBAccountTest extends TestCase
         ]);
 
         // Login using registration_no instead of email
-        $response = $this->postJson('/api/v1/ppdb/login', [
+        $response = $this->postJson('/api/v1/spmb/login', [
             'identifier' => 'REG-2026-8888',
             'password' => 'RegSecret123!',
         ]);
@@ -441,7 +441,7 @@ class PPDBAccountTest extends TestCase
         ]);
         $user->roles()->attach($this->guestRole->id);
 
-        $response = $this->postJson('/api/v1/ppdb/login', [
+        $response = $this->postJson('/api/v1/spmb/login', [
             'identifier' => '081277778888',
             'password' => 'PhoneSecret123!',
         ]);
@@ -460,7 +460,7 @@ class PPDBAccountTest extends TestCase
             'status' => 'active',
         ]);
 
-        $response = $this->postJson('/api/v1/ppdb/login', [
+        $response = $this->postJson('/api/v1/spmb/login', [
             'identifier' => 'wrong.pw@example.com',
             'password' => 'WrongPassword!',
         ]);
@@ -479,7 +479,7 @@ class PPDBAccountTest extends TestCase
             'status' => 'pending',
         ]);
 
-        $response = $this->postJson('/api/v1/ppdb/login', [
+        $response = $this->postJson('/api/v1/spmb/login', [
             'identifier' => 'pending.user@example.com',
             'password' => 'PendingSecret123!',
         ]);

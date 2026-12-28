@@ -151,8 +151,8 @@ class PPDBVerificationTest extends TestCase
         $docId = $this->docKK->id;
         $appId = $this->submittedApplicant->id;
 
-        $this->patchJson("/api/v1/ppdb/documents/{$docId}/verify", ['status' => 'valid'])->assertUnauthorized();
-        $this->patchJson("/api/v1/ppdb/applications/{$appId}/verify", ['status' => 'verified'])->assertUnauthorized();
+        $this->patchJson("/api/v1/spmb/documents/{$docId}/verify", ['status' => 'valid'])->assertUnauthorized();
+        $this->patchJson("/api/v1/spmb/applications/{$appId}/verify", ['status' => 'verified'])->assertUnauthorized();
     }
 
     public function test_be_ppdb_05_unauthorized_user_cannot_verify(): void
@@ -161,18 +161,18 @@ class PPDBVerificationTest extends TestCase
         $appId = $this->submittedApplicant->id;
 
         $this->actingAs($this->regularApplicant)
-            ->patchJson("/api/v1/ppdb/documents/{$docId}/verify", ['status' => 'valid'])
+            ->patchJson("/api/v1/spmb/documents/{$docId}/verify", ['status' => 'valid'])
             ->assertForbidden();
 
         $this->actingAs($this->regularApplicant)
-            ->patchJson("/api/v1/ppdb/applications/{$appId}/verify", ['status' => 'verified'])
+            ->patchJson("/api/v1/spmb/applications/{$appId}/verify", ['status' => 'verified'])
             ->assertForbidden();
     }
 
     public function test_be_ppdb_05_committee_can_verify_document_as_valid(): void
     {
         $response = $this->actingAs($this->committeeUser)
-            ->patchJson("/api/v1/ppdb/documents/{$this->docKK->id}/verify", [
+            ->patchJson("/api/v1/spmb/documents/{$this->docKK->id}/verify", [
                 'status' => 'valid',
             ]);
 
@@ -198,7 +198,7 @@ class PPDBVerificationTest extends TestCase
     {
         // 1. Missing reject reason when rejecting should fail validation (400)
         $failRes = $this->actingAs($this->committeeUser)
-            ->patchJson("/api/v1/ppdb/documents/{$this->docKK->id}/verify", [
+            ->patchJson("/api/v1/spmb/documents/{$this->docKK->id}/verify", [
                 'status' => 'ditolak',
             ]);
         $failRes->assertStatus(400)
@@ -206,7 +206,7 @@ class PPDBVerificationTest extends TestCase
 
         // 2. Reject with reason should succeed
         $response = $this->actingAs($this->committeeUser)
-            ->patchJson("/api/v1/ppdb/documents/{$this->docKK->id}/verify", [
+            ->patchJson("/api/v1/spmb/documents/{$this->docKK->id}/verify", [
                 'status' => 'ditolak',
                 'reject_reason' => 'Scan KK buram dan NIK tidak terbaca jelas',
             ]);
@@ -244,13 +244,13 @@ class PPDBVerificationTest extends TestCase
 
         // Attempt verify draft document
         $this->actingAs($this->committeeUser)
-            ->patchJson("/api/v1/ppdb/documents/{$draftDoc->id}/verify", ['status' => 'valid'])
+            ->patchJson("/api/v1/spmb/documents/{$draftDoc->id}/verify", ['status' => 'valid'])
             ->assertStatus(400)
             ->assertJsonPath('error.code', 'VALIDATION_FAILED');
 
         // Attempt verify draft application
         $this->actingAs($this->committeeUser)
-            ->patchJson("/api/v1/ppdb/applications/{$draftApplicant->id}/verify", ['status' => 'verified'])
+            ->patchJson("/api/v1/spmb/applications/{$draftApplicant->id}/verify", ['status' => 'verified'])
             ->assertStatus(400)
             ->assertJsonPath('error.code', 'VALIDATION_FAILED');
     }
@@ -264,7 +264,7 @@ class PPDBVerificationTest extends TestCase
         ]);
 
         $res1 = $this->actingAs($this->committeeUser)
-            ->patchJson("/api/v1/ppdb/applications/{$this->submittedApplicant->id}/verify", [
+            ->patchJson("/api/v1/spmb/applications/{$this->submittedApplicant->id}/verify", [
                 'status' => 'verified',
             ]);
 
@@ -282,7 +282,7 @@ class PPDBVerificationTest extends TestCase
         $this->docKK->update(['status' => 'valid']);
 
         $res2 = $this->actingAs($this->committeeUser)
-            ->patchJson("/api/v1/ppdb/applications/{$this->submittedApplicant->id}/verify", [
+            ->patchJson("/api/v1/spmb/applications/{$this->submittedApplicant->id}/verify", [
                 'status' => 'verified',
             ]);
 
@@ -293,7 +293,7 @@ class PPDBVerificationTest extends TestCase
     public function test_be_ppdb_05_verify_application_as_verified_succeeds_and_sends_notification(): void
     {
         $response = $this->actingAs($this->committeeUser)
-            ->patchJson("/api/v1/ppdb/applications/{$this->submittedApplicant->id}/verify", [
+            ->patchJson("/api/v1/spmb/applications/{$this->submittedApplicant->id}/verify", [
                 'status' => 'verified',
                 'note' => 'Seluruh berkas persyaratan telah lengkap dan memenuhi syarat.',
             ]);
@@ -338,7 +338,7 @@ class PPDBVerificationTest extends TestCase
         ]);
 
         $response = $this->actingAs($this->committeeUser)
-            ->patchJson("/api/v1/ppdb/applications/{$this->submittedApplicant->id}/verify", [
+            ->patchJson("/api/v1/spmb/applications/{$this->submittedApplicant->id}/verify", [
                 'status' => 'revision',
                 'note' => 'Harap mengunggah kembali berkas Kartu Keluarga asli yang terbaca jelas.',
             ]);
@@ -378,11 +378,11 @@ class PPDBVerificationTest extends TestCase
         $otherSchoolUser->roles()->attach($this->committeeRole->id);
 
         $this->actingAs($otherSchoolUser)
-            ->patchJson("/api/v1/ppdb/documents/{$this->docKK->id}/verify", ['status' => 'valid'])
+            ->patchJson("/api/v1/spmb/documents/{$this->docKK->id}/verify", ['status' => 'valid'])
             ->assertForbidden();
 
         $this->actingAs($otherSchoolUser)
-            ->patchJson("/api/v1/ppdb/applications/{$this->submittedApplicant->id}/verify", ['status' => 'verified'])
+            ->patchJson("/api/v1/spmb/applications/{$this->submittedApplicant->id}/verify", ['status' => 'verified'])
             ->assertForbidden();
     }
 }

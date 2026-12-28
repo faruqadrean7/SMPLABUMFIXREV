@@ -90,10 +90,10 @@ describe('Public Shell & Accessibility Tests (Langkah 1)', () => {
       expect(within(nav).getByRole('link', { name: /agenda sekolah/i })).toHaveAttribute('href', '/agenda');
     });
 
-    it('merender tombol aksi cepat SPMB Online menuju /ppdb dengan target _blank', () => {
+    it('merender tombol aksi cepat SPMB Online menuju /spmb dengan target _blank', () => {
       render(<PublicHeader />);
       const cta = screen.getAllByRole('link', { name: /spmb online/i })[0];
-      expect(cta).toHaveAttribute('href', '/ppdb');
+      expect(cta).toHaveAttribute('href', '/spmb');
       expect(cta).toHaveAttribute('target', '_blank');
       expect(cta).toHaveAttribute('rel', 'noopener noreferrer');
     });

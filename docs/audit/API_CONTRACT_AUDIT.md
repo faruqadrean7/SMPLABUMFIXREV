@@ -88,7 +88,7 @@ Standard HTTP status codes verified across controllers:
 
 ### 3.3 PPDB Admission Portal (`BE-PPDB-01` – `BE-PPDB-09`)
 - **Step Autosave:** Applicant multi-step wizard supports partial draft saves per section (`personal_info`, `parent_info`, `academic_info`, `documents`).
-- **Submission Hard Deadline (`SEC-BL-01`):** `POST /api/v1/ppdb/applications/{id}/submit` strictly asserts that the associated wave is active and `now() <= wave.close_at`. Returns HTTP 400 if wave is closed.
+- **Submission Hard Deadline (`SEC-BL-01`):** `POST /api/v1/spmb/applications/{id}/submit` strictly asserts that the associated wave is active and `now() <= wave.close_at`. Returns HTTP 400 if wave is closed.
 - **Document Upload Whitelist:** Allows only `pdf`, `jpg`, `jpeg`, `png` up to 2MB, validated via MIME type and magic bytes.
 - **Verification Workflow:** Verification officers can approve, reject, or request revisions with mandatory review notes.
 - **Score Calculation & Ranking:** Dynamic ranking algorithm calculates weighted academic, achievement, and zonasi points.

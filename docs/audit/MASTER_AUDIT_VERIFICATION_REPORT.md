@@ -169,7 +169,7 @@ Perintah ini akan secara atomik:
 | 1 | **AUTH** | Login multi-identitas, refresh token, RBAC, session revocation | `/masuk` | `/api/v1/auth/*` | Public / Auth | `users`, `user_roles`, `roles`, `permissions`, `refresh_tokens` | `LoginTest`, `SessionTest`, `RbacTest` (42 tests) | **`IMPLEMENTED & VERIFIED`** |
 | 2 | **MST** | Master Tahun Ajaran, Siswa, Guru, Wali, Rombel, Mapel | `/admin/master/*` | `/api/v1/academic-years`, `/students`, `/teachers`, `/guardians`, `/classes`, `/subjects` | `master.*` | `academic_years`, `students`, `teachers`, `guardians`, `classes`, `subjects` | `AcademicYearTest`, `StudentTest`, `TeacherTest` (68 tests) | **`IMPLEMENTED & VERIFIED`** |
 | 3 | **CMS** | Berita, Halaman Statis, Kalender Agenda, Galeri, Unduhan | `/admin/cms`, `/` | `/api/v1/posts`, `/pages`, `/events`, `/albums`, `/downloads` | `cms.*` | `posts`, `pages`, `events`, `albums`, `downloads` | `PostTest`, `CmsTest` (20 tests) | **`IMPLEMENTED & VERIFIED`** |
-| 4 | **PPDB** | Pendaftaran multi-tahap, verifikasi berkas, seleksi kuota, daftar ulang, konversi siswa | `/admin/ppdb/*`, `/ppdb` | `/api/v1/ppdb/*` | `ppdb.*` | `ppdb_waves`, `ppdb_tracks`, `applicants`, `applicant_documents`, `ppdb_re_registrations` | `PPDBSelectionTest`, `PPDBEnrollmentTest` (85 tests) | **`IMPLEMENTED & VERIFIED`** |
+| 4 | **PPDB** | Pendaftaran multi-tahap, verifikasi berkas, seleksi kuota, daftar ulang, konversi siswa | `/admin/spmb/*`, `/spmb` | `/api/v1/spmb/*` | `ppdb.*` | `ppdb_waves`, `ppdb_tracks`, `applicants`, `applicant_documents`, `ppdb_re_registrations` | `PPDBSelectionTest`, `PPDBEnrollmentTest` (85 tests) | **`IMPLEMENTED & VERIFIED`** |
 | 5 | **GUEST** | Buku Tamu Kiosk Digital, Pengaduan Whistleblowing Anonim | `/admin/public-relations` | `/api/v1/guests`, `/complaints` | `guest.book.*`, `complaint.*` | `guests`, `complaints` | `GuestTest`, `ComplaintTest` (18 tests) | **`IMPLEMENTED & VERIFIED`** |
 | 6 | **ACD** | Jadwal Pelajaran, Jurnal Guru, Presensi KBM & Staf, Bahan Ajar, Tugas LMS | `/admin/academic/*`, `/portal/*` | `/api/v1/schedules`, `/journals`, `/attendances`, `/materials`, `/assignments` | `academic.*` | `schedules`, `teaching_journals`, `attendances`, `staff_attendances`, `materials`, `assignments` | `AttendanceTest`, `LmsTest`, `StaffAttendanceTest` (72 tests) | **`IMPLEMENTED & VERIFIED`** |
 | 7 | **GRD** | Buku Nilai Mapel, Progress Report, E-Rapor Semester, Verifikasi QR Token | `/admin/academic/grades`, `/reports`, `/public/verify/*` | `/api/v1/grades`, `/progress-reports`, `/report-cards`, `/public/verify/{token}` | `academic.grade.*`, `academic.report.*` | `grades`, `grade_components`, `progress_reports`, `report_cards` | `GradeTest`, `ReportCardTest`, `ProgressReportTest` (45 tests) | **`IMPLEMENTED & VERIFIED`** |
@@ -229,7 +229,7 @@ Perintah ini akan secara atomik:
 | **Pustakawan** | Dibuat oleh Admin TU | `/admin/settings/users` | `staff` | `librarian` | Shell Admin | Akses terbatas katalog buku & sirkulasi |
 | **Siswa Aktif** | Konversi PPDB / Master Siswa | `/admin/master/students` | `students` | `student` | Portal Siswa (`/portal/siswa`) | Username `sis_<slug>_<rand>`, login via NIS/NISN |
 | **Orang Tua / Wali** | Otomatis dari PPDB / Master Wali | `/admin/master/guardians` | `guardians` | `guardian` | Portal Ortu (`/portal/ortu`) | Token aktivasi mandiri (berlaku 7 hari di cache) |
-| **Calon Siswa / Tamu** | Registrasi Mandiri Publik | `/ppdb`, `/masuk` | `applicants` / `guests` | `guest` | Portal Publik / Kiosk | Password yang ditentukan pendaftar saat registrasi |
+| **Calon Siswa / Tamu** | Registrasi Mandiri Publik | `/spmb`, `/masuk` | `applicants` / `guests` | `guest` | Portal Publik / Kiosk | Password yang ditentukan pendaftar saat registrasi |
 
 ### 2. Aturan Pengamanan Akun & Hak Akses
 1. **Pencegahan Self-Deactivation**: Administrator dilarang menonaktifkan atau menangguhkan akun miliknya sendiri (`UserService` baris 157).
@@ -423,7 +423,7 @@ Perintah ini akan secara atomik:
 - **Manual Administratif**: Melalui menu `/admin/settings/users` menggunakan form `StoreUserRequest` untuk menambahkan pengguna, memilih role (misal: `teacher`, `counselor`, `facility_staff`), dan menetapkan password sementara.
 - **Otomatis via Modul**: 
   - Akun Guru dibuat saat pendaftaran data guru di `/admin/master/teachers`.
-  - Akun Siswa & Wali Murid dibuat otomatis saat pendaftar PPDB dikonversi menjadi siswa aktif pada menu `/admin/ppdb/applicants` atau diimpor melalui master data.
+  - Akun Siswa & Wali Murid dibuat otomatis saat pendaftar PPDB dikonversi menjadi siswa aktif pada menu `/admin/spmb/applicants` atau diimpor melalui master data.
 - **Pemberian Akses Portal**: Destinasi portal ditentukan otomatis oleh sistem evaluasi peran (`resolveUserDestination`), membedakan akses ke `/admin`, `/portal/siswa`, atau `/portal/ortu`.
 
 ### 6. Flow mana yang sudah lengkap dan mana yang putus?

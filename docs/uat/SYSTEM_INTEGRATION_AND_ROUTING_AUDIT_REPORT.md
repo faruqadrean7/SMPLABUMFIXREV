@@ -80,7 +80,7 @@ Total **93 rute halaman Next.js** telah diverifikasi, terkompilasi dalam mode pr
 - **Master Data:** `/admin/master`, `/admin/master/academic-years`, `/admin/master/classes`, `/admin/master/guardians`, `/admin/master/students`, `/admin/master/subjects`, `/admin/master/teachers`.
 - **KBM & Akademik:** `/admin/academic`, `/admin/academic/assignments`, `/admin/academic/attendance`, `/admin/academic/character-notes`, `/admin/academic/grades`, `/admin/academic/journals`, `/admin/academic/leave-requests`, `/admin/academic/progress-reports`, `/admin/academic/report-cards`, `/admin/academic/schedules`, `/admin/academic/staff-attendance`, `/admin/academic/teaching-materials`.
 - **CBT:** `/admin/cbt`, `/admin/cbt/exams`, `/admin/cbt/monitor`, `/admin/cbt/questions`.
-- **PPDB:** `/admin/ppdb`, `/admin/ppdb/applicants`, `/admin/ppdb/selection`, `/admin/ppdb/waves`.
+- **PPDB:** `/admin/spmb`, `/admin/spmb/applicants`, `/admin/spmb/selection`, `/admin/spmb/waves`.
 - **Kesiswaan:** `/admin/student-affairs`, `/admin/student-affairs/competitions`, `/admin/student-affairs/extracurriculars`, `/admin/student-affairs/points`.
 - **BK:** `/admin/counseling`, `/admin/counseling/early-warnings`.
 - **Sarpras & Fasilitas:** `/admin/facilities`, `/admin/facilities/library`, `/admin/assets`, `/admin/library`, `/admin/tickets`.
@@ -91,7 +91,7 @@ Total **93 rute halaman Next.js** telah diverifikasi, terkompilasi dalam mode pr
 
 ### 3.3 Rute Publik & Auth (14 Halaman)
 - **Publik:** `/`, `/akademik`, `/berita`, `/berita/[slug]`, `/galeri`, `/kontak`, `/profil`.
-- **PPDB Publik:** `/ppdb`, `/ppdb/daftar`, `/ppdb/masuk`, `/ppdb/dashboard`.
+- **PPDB Publik:** `/spmb`, `/spmb/daftar`, `/spmb/masuk`, `/spmb/dashboard`.
 - **Autentikasi:** `/masuk`.
 
 ---

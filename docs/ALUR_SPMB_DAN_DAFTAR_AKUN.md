@@ -8,67 +8,67 @@ Dokumen ini merangkum alur lengkap **Sistem Penerimaan Murid Baru (SPMB)** untuk
 
 ```mermaid
 flowchart TD
-  A["1. Calon Siswa Daftar Awal (/ppdb/daftar)<br/>Isi biodata + pilih program + upload bukti bayar formulir"] --> B["2. Admin Verifikasi Pembayaran (/admin/ppdb/pembayaran)<br/>Setujui pembayaran -> terbit akun login & catat kas Keuangan"]
-  B --> C["3. Admin Atur & Nilai Seleksi (/admin/ppdb/seleksi)<br/>Jadwal tes/wawancara + input skor + status passed/failed/waiting_list"]
+  A["1. Calon Siswa Daftar Awal (/spmb/daftar)<br/>Isi biodata + pilih program + upload bukti bayar formulir"] --> B["2. Admin Verifikasi Pembayaran (/admin/spmb/pembayaran)<br/>Setujui pembayaran -> terbit akun login & catat kas Keuangan"]
+  B --> C["3. Admin Atur & Nilai Seleksi (/admin/spmb/seleksi)<br/>Jadwal tes/wawancara + input skor + status passed/failed/waiting_list"]
   C --> D{"Lulus Seleksi?"}
   D -- Tidak --> D1["Selesai / Waiting List"]
-  D -- Ya --> E["4. Calon Siswa Daftar Ulang (/ppdb/dashboard)<br/>Lengkapi biodata, data ortu/wali, dokumen, & bukti bayar daftar ulang"]
-  E --> F["5. Admin Verifikasi Daftar Ulang (/admin/ppdb/daftar-ulang)<br/>Verifikasi berkas & pembayaran -> catat kas Keuangan"]
-  F --> G["6. Admin Aktivasi & Master Data (/admin/ppdb/aktivasi)<br/>Enroll ke tabel Siswa/Ortu + aktivasi akun Portal Siswa & Orang Tua"]
+  D -- Ya --> E["4. Calon Siswa Daftar Ulang (/spmb/dashboard)<br/>Lengkapi biodata, data ortu/wali, dokumen, & bukti bayar daftar ulang"]
+  E --> F["5. Admin Verifikasi Daftar Ulang (/admin/spmb/daftar-ulang)<br/>Verifikasi berkas & pembayaran -> catat kas Keuangan"]
+  F --> G["6. Admin Aktivasi & Master Data (/admin/spmb/aktivasi)<br/>Enroll ke tabel Siswa/Ortu + aktivasi akun Portal Siswa & Orang Tua"]
 ```
 
 ---
 
 ## 2. Alur Calon Siswa (Portal Publik & Dashboard SPMB)
 
-1. **Halaman Informasi & Jadwal (`/ppdb`)**
+1. **Halaman Informasi & Jadwal (`/spmb`)**
    - Melihat informasi gelombang aktif, pilihan program (`reguler`, `icp`, `tahfidz`, `inklusi`), kuota, jadwal pendaftaran, serta nomor Virtual Account (VA) / rekening pembayaran formulir.
-   - Sumber API publik: `GET /api/v1/public/ppdb/programs`, `GET /api/v1/public/ppdb/schedule`, `GET /api/v1/public/ppdb/waves/active`.
+   - Sumber API publik: `GET /api/v1/public/spmb/programs`, `GET /api/v1/public/spmb/schedule`, `GET /api/v1/public/spmb/waves/active`.
 
-2. **Pendaftaran Awal & Upload Bukti Bayar Formulir (`/ppdb/daftar`)**
+2. **Pendaftaran Awal & Upload Bukti Bayar Formulir (`/spmb/daftar`)**
    - Calon siswa mengisi biodata singkat (nama lengkap, jenis kelamin, NISN, asal sekolah, pilihan program, nomor WhatsApp, nama ibu kandung) dan mengunggah bukti transfer biaya formulir.
-   - API: `POST /api/v1/public/ppdb/initial-register`.
+   - API: `POST /api/v1/public/spmb/initial-register`.
    - Status awal pendaftar: `payment_status = pending`, `selection_status = pending`.
 
-3. **Login Portal Calon Siswa (`/ppdb/masuk`)**
-   - Setelah pembayaran formulir diverifikasi oleh admin, calon siswa login menggunakan nomor pendaftaran/username dan password yang diterbitkan panitia (`POST /api/v1/ppdb/login`).
+3. **Login Portal Calon Siswa (`/spmb/masuk`)**
+   - Setelah pembayaran formulir diverifikasi oleh admin, calon siswa login menggunakan nomor pendaftaran/username dan password yang diterbitkan panitia (`POST /api/v1/spmb/login`).
 
-4. **Pantau Seleksi & Pengajuan Daftar Ulang (`/ppdb/dashboard`)**
-   - Melihat status verifikasi pembayaran formulir, jadwal ujian/wawancara, serta hasil seleksi (`GET /api/v1/ppdb/student/selection-dashboard`).
+4. **Pantau Seleksi & Pengajuan Daftar Ulang (`/spmb/dashboard`)**
+   - Melihat status verifikasi pembayaran formulir, jadwal ujian/wawancara, serta hasil seleksi (`GET /api/v1/spmb/student/selection-dashboard`).
    - Jika `selection_status = passed`, calon siswa membuka form **Daftar Ulang** untuk melengkapi:
      - Data lengkap siswa (NIK, KK, alamat KTP/domisili + koordinat peta, riwayat kesehatan & sekolah asal),
      - Data orang tua/wali (`ayah`, `ibu`, `wali`),
-     - Dokumen persyaratan (`POST /api/v1/ppdb/applications/{id}/documents`),
+     - Dokumen persyaratan (`POST /api/v1/spmb/applications/{id}/documents`),
      - Bukti pembayaran daftar ulang.
-   - API submit daftar ulang: `POST /api/v1/ppdb/applications/{id}/re-registration-data`.
+   - API submit daftar ulang: `POST /api/v1/spmb/applications/{id}/re-registration-data`.
 
 ---
 
-## 3. Alur Admin / Panitia SPMB (`/admin/ppdb`)
+## 3. Alur Admin / Panitia SPMB (`/admin/spmb`)
 
-Menu Admin SPMB terdiri dari 4 tahap utama (ditambah pengaturan jadwal di `/admin/ppdb/jadwal`):
+Menu Admin SPMB terdiri dari 4 tahap utama (ditambah pengaturan jadwal di `/admin/spmb/jadwal`):
 
-1. **Tahap 01 — Verifikasi Pembayaran (`/admin/ppdb/pembayaran`)**
-   - Admin memeriksa bukti bayar formulir pendaftar (`GET /api/v1/ppdb/applications`).
-   - Jika valid, admin menyetujui pembayaran dan menerbitkan akun login calon siswa (`POST /api/v1/ppdb/applications/{id}/issue-account`).
+1. **Tahap 01 — Verifikasi Pembayaran (`/admin/spmb/pembayaran`)**
+   - Admin memeriksa bukti bayar formulir pendaftar (`GET /api/v1/spmb/applications`).
+   - Jika valid, admin menyetujui pembayaran dan menerbitkan akun login calon siswa (`POST /api/v1/spmb/applications/{id}/issue-account`).
    - **Otomatisasi:**
      - `payment_status` berubah menjadi `verified` (atau `rejected` jika ditolak).
      - Pemasukan biaya formulir otomatis dicatat ke modul **Keuangan Sekolah** (`FinanceCashTransaction`).
 
-2. **Tahap 02 — Seleksi Ujian & Wawancara (`/admin/ppdb/seleksi`)**
+2. **Tahap 02 — Seleksi Ujian & Wawancara (`/admin/spmb/seleksi`)**
    - Admin menetapkan jadwal ujian/wawancara, menginput nilai seleksi, dan menentukan hasil seleksi (`passed`, `failed`, atau `waiting_list`).
-   - API: `PATCH /api/v1/ppdb/applications/{id}/selection-stage` (serta dukungan ranking gelombang di `/ppdb/waves/{id}/rank` & `/ppdb/waves/{id}/publish-results`).
-   - Jika `passed`, sistem membuka akses daftar ulang bagi calon siswa di `/ppdb/dashboard`.
+   - API: `PATCH /api/v1/spmb/applications/{id}/selection-stage` (serta dukungan ranking gelombang di `/spmb/waves/{id}/rank` & `/spmb/waves/{id}/publish-results`).
+   - Jika `passed`, sistem membuka akses daftar ulang bagi calon siswa di `/spmb/dashboard`.
 
-3. **Tahap 03 — Verifikasi Daftar Ulang (`/admin/ppdb/daftar-ulang`)**
+3. **Tahap 03 — Verifikasi Daftar Ulang (`/admin/spmb/daftar-ulang`)**
    - Admin meninjau kelengkapan biodata, dokumen persyaratan, dan bukti pembayaran daftar ulang.
-   - API: `PATCH /api/v1/ppdb/applications/{id}/re-registration/verify`.
+   - API: `PATCH /api/v1/spmb/applications/{id}/re-registration/verify`.
    - **Otomatisasi:**
      - Jika disetujui (`payment_status = verified`), pemasukan biaya daftar ulang otomatis dicatat ke **Keuangan Sekolah** (`FinanceCashTransaction`).
 
-4. **Tahap 04 — Aktivasi & Master Data (`/admin/ppdb/aktivasi`)**
+4. **Tahap 04 — Aktivasi & Master Data (`/admin/spmb/aktivasi`)**
    - Admin melakukan finalisasi penerimaan peserta didik ke Master Data (`students`, `guardians`, `student_guardians`), mengaktifkan akun Portal Siswa & Orang Tua, serta mengirim kredensial portal.
-   - API: `POST /api/v1/ppdb/applications/{id}/enroll` dan `POST /api/v1/ppdb/applications/{id}/send-portal-accounts`.
+   - API: `POST /api/v1/spmb/applications/{id}/enroll` dan `POST /api/v1/spmb/applications/{id}/send-portal-accounts`.
 
 ---
 

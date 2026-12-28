@@ -146,7 +146,7 @@ describe('Public Academic Page Tests (WEB-ACA-01)', () => {
     const ppdbLinks = screen.getAllByRole('link', { name: /SPMB|PPDB|Daftar/i });
     expect(ppdbLinks.length).toBeGreaterThan(0);
     ppdbLinks.forEach((link) => {
-      expect(link).toHaveAttribute('href', '/ppdb');
+      expect(link).toHaveAttribute('href', '/spmb');
     });
 
     const profilLink = screen.getByRole('link', { name: /Profil & Visi Sekolah/i });

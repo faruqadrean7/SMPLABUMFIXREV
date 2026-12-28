@@ -1,6 +1,6 @@
 # 05. PRD Website Publik + Portal PPDB
 
-Platform: Next.js (SSR/ISR) + Tailwind + shadcn/ui. Konsumsi: endpoint `/public/*` dan `/ppdb/*`.
+Platform: Next.js (SSR/ISR) + Tailwind + shadcn/ui. Konsumsi: endpoint `/public/*` dan `/spmb/*`.
 Format ID: `WEB-{MODUL}-{NN}`.
 
 ## 1. Tujuan
@@ -48,10 +48,10 @@ flowchart TD
 | `/layanan/buku-tamu` | Form tamu | CSR form |
 | `/layanan/aspirasi`, `/layanan/aspirasi/lacak` | Form + lacak | CSR |
 | `/kontak` | Kontak + peta | ISR |
-| `/ppdb` | Info PPDB | ISR |
-| `/ppdb/daftar`, `/ppdb/masuk` | Registrasi/login | CSR |
-| `/ppdb/dashboard/*` | Area pendaftar | CSR (auth) |
-| `/ppdb/pengumuman` | Cek hasil | CSR |
+| `/spmb` | Info PPDB | ISR |
+| `/spmb/daftar`, `/spmb/masuk` | Registrasi/login | CSR |
+| `/spmb/dashboard/*` | Area pendaftar | CSR (auth) |
+| `/spmb/pengumuman` | Cek hasil | CSR |
 | `/verifikasi/{token}` | Verifikasi keaslian dokumen QR | SSR |
 | `/masuk` | Pintu login portal terpadu (Siswa, Guru, Ortu, Admin/Staf) & tautan unduh APK Mobile | Statis / CSR |
 
@@ -137,25 +137,25 @@ Jalur dan syarat (akordeon), kuota, jadwal (timeline), biaya, FAQ, alur pendafta
 
 ### WEB-PPDB-02: Registrasi & Login Calon Siswa [P0]
 Alur pendaftaran mandiri calon siswa berbasis akun:
-1. **Registrasi Akun Baru (`/ppdb/daftar`)**:
+1. **Registrasi Akun Baru (`/spmb/daftar`)**:
    - Kolom: Nama Lengkap Calon Siswa, Email Aktif, Nomor WhatsApp/HP, Password (minimal 8 karakter), dan Konfirmasi Password.
-   - Pengecekan NIK unik (`POST /api/v1/ppdb/check-nik`) mencegah 1 anak memiliki 2 pendaftaran aktif.
-   - Mengirim permintaan registrasi ke `POST /api/v1/ppdb/register`.
+   - Pengecekan NIK unik (`POST /api/v1/spmb/check-nik`) mencegah 1 anak memiliki 2 pendaftaran aktif.
+   - Mengirim permintaan registrasi ke `POST /api/v1/spmb/register`.
    - Mengirim kode OTP 6-digit (kedaluwarsa 15 menit, cooldown 60 detik).
 2. **Verifikasi OTP**:
    - Input modal/halaman kode OTP 6-digit.
-   - Mengirim ke `POST /api/v1/ppdb/verify-otp`.
+   - Mengirim ke `POST /api/v1/spmb/verify-otp`.
    - Sukses → akun menjadi `active` dan menerbitkan token Sanctum (Bearer Token) serta profil pendaftar.
-3. **Portal Masuk Pendaftar (`/ppdb/masuk`)**:
-   - Mendukung **Multi-Identifier Login** (`POST /api/v1/ppdb/login`):
+3. **Portal Masuk Pendaftar (`/spmb/masuk`)**:
+   - Mendukung **Multi-Identifier Login** (`POST /api/v1/spmb/login`):
      - Masuk dengan **Alamat Email**,
      - Masuk dengan **Nomor WhatsApp / HP**,
      - Masuk dengan **Nomor Registrasi PPDB** (misal: `REG-2026-0001`).
    - Rate limiting: Maksimal 5 kali percobaan gagal per 15 menit untuk mitigasi brute force.
-   - Sukses → redirect otomatis ke `/ppdb/dashboard`.
+   - Sukses → redirect otomatis ke `/spmb/dashboard`.
 
 ### WEB-PPDB-03: Dashboard Pendaftar [P0]
-Area personal calon siswa (`/ppdb/dashboard`):
+Area personal calon siswa (`/spmb/dashboard`):
 - **Kartu Ringkasan Status**:
   - Nomor Registrasi resmi, Jalur Pilihan, Gelombang Aktif.
   - Status badge: `draft` (Draf Belum Submit), `submitted` (Menunggu Verifikasi Berkas), `revision` (Perlu Revisi Berkas), `verified` (Berkas Valid / Siap Seleksi), `accepted` (Diterima), `waitlist` (Cadangan), `rejected` (Belum Diterima).
@@ -180,26 +180,26 @@ Area personal calon siswa (`/ppdb/dashboard`):
 | 4. Pilihan | Jalur, jurusan/peminatan, prestasi (bila jalur prestasi) |
 | 5. Berkas | Unggah KK, akta, ijazah/SKL, rapor, foto, sertifikat sesuai syarat |
 AC:
-- Draf otomatis tersimpan setiap pindah langkah (`PATCH /api/v1/ppdb/applications/{id}/steps/{step}`).
+- Draf otomatis tersimpan setiap pindah langkah (`PATCH /api/v1/spmb/applications/{id}/steps/{step}`).
 - Validasi sisi klien (Zod) dan pesan error dari server ditampilkan per field.
 - Tidak bisa submit jika berkas wajib belum lengkap.
-- Layar konfirmasi merangkum seluruh data sebelum submit final (`POST /api/v1/ppdb/applications/{id}/submit`).
+- Layar konfirmasi merangkum seluruh data sebelum submit final (`POST /api/v1/spmb/applications/{id}/submit`).
 
 ### WEB-PPDB-05: Upload berkas [P0]
 Drag-drop, pratinjau, validasi tipe/ukuran di klien (PDF/JPG/PNG maks 2MB), progress bar, ganti berkas, status per berkas (menunggu/valid/ditolak + alasan).
-Endpoint: `POST /api/v1/ppdb/applications/{id}/documents`.
+Endpoint: `POST /api/v1/spmb/applications/{id}/documents`.
 
 ### WEB-PPDB-06: Cek status & revisi [P0]
 Status jelas dengan warna dan teks; bila revisi: berkas/kolom yang perlu diperbaiki disorot dengan peringatan khusus.
 
 ### WEB-PPDB-07: Pengumuman hasil [P0]
-Form nomor pendaftaran + tanggal lahir → hasil (diterima/cadangan/tidak) dengan pesan dan langkah selanjutnya. Muncul hanya setelah waktu publikasi. Perlindungan rate limit + captcha. Endpoint: `POST /api/v1/public/ppdb/results/check`.
+Form nomor pendaftaran + tanggal lahir → hasil (diterima/cadangan/tidak) dengan pesan dan langkah selanjutnya. Muncul hanya setelah waktu publikasi. Perlindungan rate limit + captcha. Endpoint: `POST /api/v1/public/spmb/results/check`.
 
 ### WEB-PPDB-08: Daftar ulang [P0]
-Konfirmasi kesediaan, unggah berkas tambahan, pilih jadwal verifikasi (bila ada), status konfirmasi. Endpoint: `POST /api/v1/ppdb/applications/{id}/re-register`.
+Konfirmasi kesediaan, unggah berkas tambahan, pilih jadwal verifikasi (bila ada), status konfirmasi. Endpoint: `POST /api/v1/spmb/applications/{id}/re-register`.
 
 ### WEB-PPDB-09: Cetak bukti & kartu [P1]
-Unduh PDF bukti pendaftaran (QR) dan bukti penerimaan. Endpoint: `GET /api/v1/ppdb/applications/{id}/receipt`.
+Unduh PDF bukti pendaftaran (QR) dan bukti penerimaan. Endpoint: `GET /api/v1/spmb/applications/{id}/receipt`.
 
 ### WEB-PPDB-10: Notifikasi [P1]
 Email/WA otomatis: pendaftaran masuk, kode OTP, berkas ditolak, hasil seleksi, jadwal daftar ulang.
@@ -223,7 +223,7 @@ Token desain: warna brand dari logo sekolah (primary/secondary/accent), tipograf
 - Data fetching: Server Components + `fetch` dengan tag revalidate; klien memakai TanStack Query.
 - Klien API memakai paket `api-client` hasil generate OpenAPI.
 - Form: React Hook Form + Zod (skema dibagi dari `packages/shared`).
-- Auth PPDB: cookie HttpOnly; middleware melindungi `/ppdb/dashboard`.
+- Auth PPDB: cookie HttpOnly; middleware melindungi `/spmb/dashboard`.
 - Proteksi form publik: captcha (hCaptcha/Turnstile), honeypot, rate limit server.
 - Analytics: Plausible/GA (patuh privasi), tanpa melacak data anak.
 - Error tracking: Sentry.

@@ -188,7 +188,7 @@ export function SpmbTracksSection({ schedule }: { schedule: PublicSpmbSchedule |
 
                   <div className="px-6 py-4 border-t border-gray-100 flex items-center justify-between gap-3">
                     <Link
-                      href={`/ppdb/daftar?program=${encodeURIComponent((track.code || 'reguler').toLowerCase())}`}
+                      href={`/spmb/daftar?program=${encodeURIComponent((track.code || 'reguler').toLowerCase())}`}
                       className={`inline-flex items-center gap-1.5 text-xs font-bold tracking-wide transition-colors ${style.ctaText}`}
                     >
                       <span>{track.cta_label || 'DAFTAR'}</span>

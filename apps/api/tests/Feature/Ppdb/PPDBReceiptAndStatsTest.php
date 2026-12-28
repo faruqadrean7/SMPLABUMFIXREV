@@ -158,7 +158,7 @@ class PPDBReceiptAndStatsTest extends TestCase
     public function test_be_ppdb_09_candidate_can_get_receipt_json(): void
     {
         $response = $this->actingAs($this->candidateUser)
-            ->getJson("/api/v1/ppdb/applications/{$this->submittedApplicant->id}/receipt");
+            ->getJson("/api/v1/spmb/applications/{$this->submittedApplicant->id}/receipt");
 
         $response->assertStatus(200)
             ->assertJsonPath('data.registration_no', 'REG-2026-09001')
@@ -180,7 +180,7 @@ class PPDBReceiptAndStatsTest extends TestCase
     public function test_be_ppdb_09_candidate_can_download_receipt_pdf(): void
     {
         $response = $this->actingAs($this->candidateUser)
-            ->get("/api/v1/ppdb/applications/{$this->submittedApplicant->id}/receipt?format=pdf");
+            ->get("/api/v1/spmb/applications/{$this->submittedApplicant->id}/receipt?format=pdf");
 
         $response->assertStatus(200)
             ->assertHeader('Content-Type', 'application/pdf');
@@ -200,7 +200,7 @@ class PPDBReceiptAndStatsTest extends TestCase
     public function test_be_ppdb_09_cannot_get_receipt_for_draft_application(): void
     {
         $response = $this->actingAs($this->candidateUser)
-            ->getJson("/api/v1/ppdb/applications/{$this->draftApplicant->id}/receipt");
+            ->getJson("/api/v1/spmb/applications/{$this->draftApplicant->id}/receipt");
 
         $response->assertStatus(422)
             ->assertJsonPath('error.code', 'UNPROCESSABLE_ENTITY');
@@ -212,7 +212,7 @@ class PPDBReceiptAndStatsTest extends TestCase
     public function test_be_ppdb_09_cannot_access_other_candidate_receipt_idor(): void
     {
         $response = $this->actingAs($this->otherCandidateUser)
-            ->getJson("/api/v1/ppdb/applications/{$this->submittedApplicant->id}/receipt");
+            ->getJson("/api/v1/spmb/applications/{$this->submittedApplicant->id}/receipt");
 
         $response->assertStatus(403)
             ->assertJsonPath('error.code', 'FORBIDDEN');
@@ -224,7 +224,7 @@ class PPDBReceiptAndStatsTest extends TestCase
     public function test_be_ppdb_09_admin_can_access_any_applicant_receipt(): void
     {
         $response = $this->actingAs($this->adminUser)
-            ->getJson("/api/v1/ppdb/applications/{$this->submittedApplicant->id}/receipt");
+            ->getJson("/api/v1/spmb/applications/{$this->submittedApplicant->id}/receipt");
 
         $response->assertStatus(200)
             ->assertJsonPath('data.registration_no', 'REG-2026-09001');
@@ -235,7 +235,7 @@ class PPDBReceiptAndStatsTest extends TestCase
      */
     public function test_be_ppdb_09_unauthenticated_cannot_access_receipt(): void
     {
-        $response = $this->getJson("/api/v1/ppdb/applications/{$this->submittedApplicant->id}/receipt");
+        $response = $this->getJson("/api/v1/spmb/applications/{$this->submittedApplicant->id}/receipt");
 
         $response->assertStatus(401);
     }
@@ -259,7 +259,7 @@ class PPDBReceiptAndStatsTest extends TestCase
         ]);
 
         $response = $this->actingAs($this->adminUser)
-            ->getJson('/api/v1/ppdb/stats');
+            ->getJson('/api/v1/spmb/stats');
 
         $response->assertStatus(200)
             ->assertJsonStructure([
@@ -283,7 +283,7 @@ class PPDBReceiptAndStatsTest extends TestCase
      */
     public function test_be_ppdb_09_get_ppdb_stats_public_without_pii(): void
     {
-        $response = $this->getJson('/api/v1/public/ppdb/stats');
+        $response = $this->getJson('/api/v1/public/spmb/stats');
 
         $response->assertStatus(200)
             ->assertJsonStructure([
@@ -326,7 +326,7 @@ class PPDBReceiptAndStatsTest extends TestCase
         ]);
 
         // Filter for wave 2 only
-        $response = $this->getJson("/api/v1/public/ppdb/stats?wave_id={$this->wave2->id}");
+        $response = $this->getJson("/api/v1/public/spmb/stats?wave_id={$this->wave2->id}");
 
         $response->assertStatus(200);
         $this->assertEquals(1, $response->json('data.summary.total_applicants'));

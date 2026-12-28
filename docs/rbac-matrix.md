@@ -47,9 +47,9 @@ Dokumen ini mendefinisikan pemetaan resmi antara **Peran Pengguna (Role)**, **Me
 | **CBT: Bank Soal** | `/admin/cbt/questions` | `cbt.bank.write`, `cbt.bank.read` | `super_admin`, `admin_tu`, `principal` |
 | **CBT: Paket & Jadwal Ujian** | `/admin/cbt/exams` | `cbt.exam.manage` | `super_admin`, `admin_tu`, `principal` |
 | **CBT: Live Monitor Lab** | `/admin/cbt/monitor` | `cbt.exam.read` | `super_admin`, `admin_tu`, `principal` |
-| **PPDB: Gelombang & Jalur** | `/admin/ppdb/waves` | `ppdb.wave.manage` | `super_admin`, `ppdb_committee`, `principal` |
-| **PPDB: Verifikasi Berkas** | `/admin/ppdb/applicants` | `ppdb.applicant.verify`, `ppdb.applicant.read` | `super_admin`, `ppdb_committee`, `treasurer` |
-| **PPDB: Seleksi Otomatis** | `/admin/ppdb/selection` | `ppdb.selection.run` | `super_admin`, `ppdb_committee`, `principal` |
+| **PPDB: Gelombang & Jalur** | `/admin/spmb/waves` | `ppdb.wave.manage` | `super_admin`, `ppdb_committee`, `principal` |
+| **PPDB: Verifikasi Berkas** | `/admin/spmb/applicants` | `ppdb.applicant.verify`, `ppdb.applicant.read` | `super_admin`, `ppdb_committee`, `treasurer` |
+| **PPDB: Seleksi Otomatis** | `/admin/spmb/selection` | `ppdb.selection.run` | `super_admin`, `ppdb_committee`, `principal` |
 | **Kesiswaan: Poin Disiplin** | `/admin/student-affairs/points` | `student.point.write`, `student.point.read` | `super_admin`, `student_affairs`, `counselor` |
 | **Kesiswaan: Ekstrakurikuler** | `/admin/student-affairs/extracurriculars` | `student.point.write` | `super_admin`, `student_affairs` |
 | **Kesiswaan: Prestasi & Lomba** | `/admin/student-affairs/competitions` | `student.point.write` | `super_admin`, `student_affairs` |

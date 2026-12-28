@@ -168,7 +168,7 @@ describe('Public School Profile Page Tests (WEB-PRF-01 & INT-02)', () => {
     const ppdbLinks = screen.getAllByRole('link', { name: /SPMB|PPDB|Pendaftaran/i });
     expect(ppdbLinks.length).toBeGreaterThan(0);
     ppdbLinks.forEach((link) => {
-      expect(link).toHaveAttribute('href', '/ppdb');
+      expect(link).toHaveAttribute('href', '/spmb');
     });
 
     const kontakLinks = screen.getAllByRole('link', { name: /Hubungi Kami/i });

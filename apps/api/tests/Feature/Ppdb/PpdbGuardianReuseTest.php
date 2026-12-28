@@ -91,7 +91,7 @@ class PpdbGuardianReuseTest extends TestCase
         $adik = $this->makeApplicant('Aisyah Fauzi', 'REG-WALI-002', $parentName, $phone);
 
         $service = app(PPDBEnrollmentService::class);
-        $request = Request::create('/api/v1/ppdb/enroll', 'POST');
+        $request = Request::create('/api/v1/spmb/enroll', 'POST');
         $request->setUserResolver(fn () => $this->adminUser);
 
         $hasilKakak = $service->enrollApplicant($kakak->id, ['force_enroll' => true], $request);
@@ -114,7 +114,7 @@ class PpdbGuardianReuseTest extends TestCase
         $keluargaB = $this->makeApplicant('Citra Dewi', 'REG-WALI-004', 'Bapak Wijaya', $phone);
 
         $service = app(PPDBEnrollmentService::class);
-        $request = Request::create('/api/v1/ppdb/enroll', 'POST');
+        $request = Request::create('/api/v1/spmb/enroll', 'POST');
         $request->setUserResolver(fn () => $this->adminUser);
 
         $hasilA = $service->enrollApplicant($keluargaA->id, ['force_enroll' => true], $request);

@@ -190,57 +190,57 @@
 | `DELETE` | `/api/v1/pages/{id}` | `-` | `PageController@destroy` | `api, auth:sanctum, permission:cms.page.manage` | auth:sanctum | `-` | `BE-CMS-05` | `PASS_VERIFIED` |
 | `GET` | `/api/v1/navigation-menu` | `-` | `NavigationMenuController@show` | `api, auth:sanctum, permission:cms.page.manage` | auth:sanctum | `-` | `BE-CMS-07` | `PASS_VERIFIED` |
 | `PUT` | `/api/v1/navigation-menu` | `-` | `NavigationMenuController@update` | `api, auth:sanctum, permission:cms.page.manage` | auth:sanctum | `-` | `BE-CMS-07` | `PASS_VERIFIED` |
-| `GET` | `/api/v1/public/ppdb/waves` | `-` | `PPDBWaveController@publicIndex` | `api` | Public (Guest) | `-` | `BE-PPDB-01` | `PASS_VERIFIED` |
-| `GET` | `/api/v1/public/ppdb/waves/active` | `-` | `PPDBWaveController@active` | `api` | Public (Guest) | `-` | `BE-PPDB-01` | `PASS_VERIFIED` |
-| `GET` | `/api/v1/public/ppdb/waves/{id}` | `-` | `PPDBWaveController@publicShow` | `api` | Public (Guest) | `-` | `BE-PPDB-01` | `PASS_VERIFIED` |
-| `GET` | `/api/v1/public/ppdb/tracks` | `-` | `PPDBTrackController@publicIndex` | `api` | Public (Guest) | `-` | `BE-PPDB-01` | `PASS_VERIFIED` |
-| `GET` | `/api/v1/public/ppdb/tracks/{id}` | `-` | `PPDBTrackController@publicShow` | `api` | Public (Guest) | `-` | `BE-PPDB-01` | `PASS_VERIFIED` |
-| `POST` | `/api/v1/public/ppdb/results/check` | `-` | `PPDBResultController@check` | `api` | Public (Guest) | `-` | `BE-PPDB-07` | `PASS_VERIFIED` |
-| `GET` | `/api/v1/public/ppdb/stats` | `-` | `PPDBReceiptAndStatsController@stats` | `api` | Public (Guest) | `-` | `BE-PPDB-09` | `PASS_VERIFIED` |
+| `GET` | `/api/v1/public/spmb/waves` | `-` | `PPDBWaveController@publicIndex` | `api` | Public (Guest) | `-` | `BE-PPDB-01` | `PASS_VERIFIED` |
+| `GET` | `/api/v1/public/spmb/waves/active` | `-` | `PPDBWaveController@active` | `api` | Public (Guest) | `-` | `BE-PPDB-01` | `PASS_VERIFIED` |
+| `GET` | `/api/v1/public/spmb/waves/{id}` | `-` | `PPDBWaveController@publicShow` | `api` | Public (Guest) | `-` | `BE-PPDB-01` | `PASS_VERIFIED` |
+| `GET` | `/api/v1/public/spmb/tracks` | `-` | `PPDBTrackController@publicIndex` | `api` | Public (Guest) | `-` | `BE-PPDB-01` | `PASS_VERIFIED` |
+| `GET` | `/api/v1/public/spmb/tracks/{id}` | `-` | `PPDBTrackController@publicShow` | `api` | Public (Guest) | `-` | `BE-PPDB-01` | `PASS_VERIFIED` |
+| `POST` | `/api/v1/public/spmb/results/check` | `-` | `PPDBResultController@check` | `api` | Public (Guest) | `-` | `BE-PPDB-07` | `PASS_VERIFIED` |
+| `GET` | `/api/v1/public/spmb/stats` | `-` | `PPDBReceiptAndStatsController@stats` | `api` | Public (Guest) | `-` | `BE-PPDB-09` | `PASS_VERIFIED` |
 | `POST` | `/api/v1/public/guests` | `-` | `GuestController@register` | `api` | Public (Guest) | `-` | `BE-GUEST-01` | `PASS_VERIFIED` |
 | `POST` | `/api/v1/public/guests/{id}/signature` | `-` | `GuestController@uploadSignature` | `api` | Public (Guest) | `-` | `BE-GUEST-01` | `PASS_VERIFIED` |
 | `POST` | `/api/v1/public/complaints` | `-` | `ComplaintController@submit` | `api` | Public (Guest) | `-` | `BE-GUEST-02` | `PASS_VERIFIED` |
 | `GET` | `/api/v1/public/complaints/{code}` | `-` | `ComplaintController@track` | `api` | Public (Guest) | `-` | `BE-GUEST-02` | `PASS_VERIFIED` |
-| `GET` | `/api/v1/ppdb/waves` | `-` | `PPDBWaveController@index` | `api, auth:sanctum, permission:ppdb.wave.manage` | auth:sanctum | `-` | `BE-PPDB-01` | `PASS_VERIFIED` |
-| `POST` | `/api/v1/ppdb/waves` | `-` | `PPDBWaveController@store` | `api, auth:sanctum, permission:ppdb.wave.manage` | auth:sanctum | `-` | `BE-PPDB-01` | `PASS_VERIFIED` |
-| `GET` | `/api/v1/ppdb/waves/{id}` | `-` | `PPDBWaveController@show` | `api, auth:sanctum, permission:ppdb.wave.manage` | auth:sanctum | `-` | `BE-PPDB-01` | `PASS_VERIFIED` |
-| `PUT` | `/api/v1/ppdb/waves/{id}` | `-` | `PPDBWaveController@update` | `api, auth:sanctum, permission:ppdb.wave.manage` | auth:sanctum | `-` | `BE-PPDB-01` | `PASS_VERIFIED` |
-| `DELETE` | `/api/v1/ppdb/waves/{id}` | `-` | `PPDBWaveController@destroy` | `api, auth:sanctum, permission:ppdb.wave.manage` | auth:sanctum | `-` | `BE-PPDB-01` | `PASS_VERIFIED` |
-| `GET` | `/api/v1/ppdb/tracks` | `-` | `PPDBTrackController@index` | `api, auth:sanctum, permission:ppdb.wave.manage` | auth:sanctum | `-` | `BE-PPDB-01` | `PASS_VERIFIED` |
-| `POST` | `/api/v1/ppdb/tracks` | `-` | `PPDBTrackController@store` | `api, auth:sanctum, permission:ppdb.wave.manage` | auth:sanctum | `-` | `BE-PPDB-01` | `PASS_VERIFIED` |
-| `GET` | `/api/v1/ppdb/tracks/{id}` | `-` | `PPDBTrackController@show` | `api, auth:sanctum, permission:ppdb.wave.manage` | auth:sanctum | `-` | `BE-PPDB-01` | `PASS_VERIFIED` |
-| `PUT` | `/api/v1/ppdb/tracks/{id}` | `-` | `PPDBTrackController@update` | `api, auth:sanctum, permission:ppdb.wave.manage` | auth:sanctum | `-` | `BE-PPDB-01` | `PASS_VERIFIED` |
-| `DELETE` | `/api/v1/ppdb/tracks/{id}` | `-` | `PPDBTrackController@destroy` | `api, auth:sanctum, permission:ppdb.wave.manage` | auth:sanctum | `-` | `BE-PPDB-01` | `PASS_VERIFIED` |
-| `GET` | `/api/v1/ppdb/requirements` | `-` | `PPDBRequirementController@index` | `api, auth:sanctum, permission:ppdb.wave.manage` | auth:sanctum | `-` | `BE-PPDB-01` | `PASS_VERIFIED` |
-| `POST` | `/api/v1/ppdb/requirements` | `-` | `PPDBRequirementController@store` | `api, auth:sanctum, permission:ppdb.wave.manage` | auth:sanctum | `-` | `BE-PPDB-01` | `PASS_VERIFIED` |
-| `GET` | `/api/v1/ppdb/requirements/{id}` | `-` | `PPDBRequirementController@show` | `api, auth:sanctum, permission:ppdb.wave.manage` | auth:sanctum | `-` | `BE-PPDB-01` | `PASS_VERIFIED` |
-| `PUT` | `/api/v1/ppdb/requirements/{id}` | `-` | `PPDBRequirementController@update` | `api, auth:sanctum, permission:ppdb.wave.manage` | auth:sanctum | `-` | `BE-PPDB-01` | `PASS_VERIFIED` |
-| `DELETE` | `/api/v1/ppdb/requirements/{id}` | `-` | `PPDBRequirementController@destroy` | `api, auth:sanctum, permission:ppdb.wave.manage` | auth:sanctum | `-` | `BE-PPDB-01` | `PASS_VERIFIED` |
-| `POST` | `/api/v1/ppdb/register` | `-` | `PPDBAccountController@register` | `api` | Public (Guest) | `-` | `BE-PPDB-01` | `PASS_VERIFIED` |
-| `POST` | `/api/v1/ppdb/verify-otp` | `-` | `PPDBAccountController@verifyOtp` | `api` | Public (Guest) | `-` | `BE-PPDB-01` | `PASS_VERIFIED` |
-| `POST` | `/api/v1/ppdb/resend-otp` | `-` | `PPDBAccountController@resendOtp` | `api` | Public (Guest) | `-` | `BE-PPDB-01` | `PASS_VERIFIED` |
-| `POST` | `/api/v1/ppdb/check-nik` | `-` | `PPDBAccountController@checkNik` | `api` | Public (Guest) | `-` | `BE-PPDB-01` | `PASS_VERIFIED` |
-| `GET` | `/api/v1/ppdb/me` | `-` | `PPDBAccountController@me` | `api, auth:sanctum` | auth:sanctum | `-` | `BE-PPDB-01` | `PASS_VERIFIED` |
-| `GET` | `/api/v1/ppdb/applications` | `-` | `PPDBApplicationController@index` | `api, auth:sanctum` | auth:sanctum | `-` | `BE-PPDB-03` | `PASS_VERIFIED` |
-| `POST` | `/api/v1/ppdb/applications` | `-` | `PPDBApplicationController@store` | `api, auth:sanctum` | auth:sanctum | `-` | `BE-PPDB-03` | `PASS_VERIFIED` |
-| `GET` | `/api/v1/ppdb/applications/{id}` | `-` | `PPDBApplicationController@show` | `api, auth:sanctum` | auth:sanctum | `-` | `BE-PPDB-03` | `PASS_VERIFIED` |
-| `PATCH` | `/api/v1/ppdb/applications/{id}/steps/{step}` | `-` | `PPDBApplicationController@updateStep` | `api, auth:sanctum` | auth:sanctum | `-` | `BE-PPDB-03` | `PASS_VERIFIED` |
-| `POST` | `/api/v1/ppdb/applications/{id}/submit` | `-` | `PPDBApplicationController@submit` | `api, auth:sanctum` | auth:sanctum | `-` | `BE-PPDB-03` | `PASS_VERIFIED` |
-| `GET` | `/api/v1/ppdb/applications/{id}/documents` | `-` | `PPDBDocumentController@index` | `api, auth:sanctum` | auth:sanctum | `-` | `BE-PPDB-04` | `PASS_VERIFIED` |
-| `POST` | `/api/v1/ppdb/applications/{id}/documents` | `-` | `PPDBDocumentController@store` | `api, auth:sanctum` | auth:sanctum | `-` | `BE-PPDB-04` | `PASS_VERIFIED` |
-| `DELETE` | `/api/v1/ppdb/applications/{id}/documents/{documentId}` | `-` | `PPDBDocumentController@destroy` | `api, auth:sanctum` | auth:sanctum | `-` | `BE-PPDB-04` | `PASS_VERIFIED` |
-| `GET` | `/api/v1/ppdb/applications/{id}/documents/{documentId}/download` | `-` | `PPDBDocumentController@download` | `api, auth:sanctum` | auth:sanctum | `-` | `BE-PPDB-04` | `PASS_VERIFIED` |
-| `PATCH` | `/api/v1/ppdb/documents/{id}/verify` | `-` | `PPDBVerificationController@verifyDocument` | `api, auth:sanctum, permission:ppdb.applicant.verify` | auth:sanctum | `-` | `BE-PPDB-04` | `PASS_VERIFIED` |
-| `PATCH` | `/api/v1/ppdb/applications/{id}/verify` | `-` | `PPDBVerificationController@verifyApplication` | `api, auth:sanctum, permission:ppdb.applicant.verify` | auth:sanctum | `-` | `BE-PPDB-03` | `PASS_VERIFIED` |
-| `POST` | `/api/v1/ppdb/waves/{id}/rank` | `-` | `PPDBSelectionController@rank` | `api, auth:sanctum, permission:ppdb.selection.run` | auth:sanctum | `-` | `BE-PPDB-01` | `PASS_VERIFIED` |
-| `GET` | `/api/v1/ppdb/waves/{id}/rankings` | `-` | `PPDBSelectionController@rankings` | `api, auth:sanctum, permission:ppdb.selection.run` | auth:sanctum | `-` | `BE-PPDB-01` | `PASS_VERIFIED` |
-| `PATCH` | `/api/v1/ppdb/applications/{id}/decision` | `-` | `PPDBSelectionController@overrideDecision` | `api, auth:sanctum, permission:ppdb.selection.run` | auth:sanctum | `-` | `BE-PPDB-03` | `PASS_VERIFIED` |
-| `POST` | `/api/v1/ppdb/waves/{id}/publish-results` | `-` | `PPDBSelectionController@publishResults` | `api, auth:sanctum, permission:ppdb.selection.run` | auth:sanctum | `-` | `BE-PPDB-01` | `PASS_VERIFIED` |
-| `POST` | `/api/v1/ppdb/waves/{id}/escalate-waitlist` | `-` | `PPDBSelectionController@escalateWaitlist` | `api, auth:sanctum, permission:ppdb.selection.run` | auth:sanctum | `-` | `BE-PPDB-01` | `PASS_VERIFIED` |
-| `POST` | `/api/v1/ppdb/applications/{id}/re-register` | `-` | `PPDBEnrollmentController@reRegister` | `api, auth:sanctum` | auth:sanctum | `-` | `BE-PPDB-03` | `PASS_VERIFIED` |
-| `POST` | `/api/v1/ppdb/applications/{id}/enroll` | `-` | `PPDBEnrollmentController@enroll` | `api, auth:sanctum, permission:ppdb.applicant.verify` | auth:sanctum | `-` | `BE-PPDB-03` | `PASS_VERIFIED` |
-| `GET` | `/api/v1/ppdb/applications/{id}/receipt` | `-` | `PPDBReceiptAndStatsController@receipt` | `api, auth:sanctum` | auth:sanctum | `-` | `BE-PPDB-09` | `PASS_VERIFIED` |
-| `GET` | `/api/v1/ppdb/stats` | `-` | `PPDBReceiptAndStatsController@stats` | `api, auth:sanctum` | auth:sanctum | `-` | `BE-PPDB-09` | `PASS_VERIFIED` |
+| `GET` | `/api/v1/spmb/waves` | `-` | `PPDBWaveController@index` | `api, auth:sanctum, permission:ppdb.wave.manage` | auth:sanctum | `-` | `BE-PPDB-01` | `PASS_VERIFIED` |
+| `POST` | `/api/v1/spmb/waves` | `-` | `PPDBWaveController@store` | `api, auth:sanctum, permission:ppdb.wave.manage` | auth:sanctum | `-` | `BE-PPDB-01` | `PASS_VERIFIED` |
+| `GET` | `/api/v1/spmb/waves/{id}` | `-` | `PPDBWaveController@show` | `api, auth:sanctum, permission:ppdb.wave.manage` | auth:sanctum | `-` | `BE-PPDB-01` | `PASS_VERIFIED` |
+| `PUT` | `/api/v1/spmb/waves/{id}` | `-` | `PPDBWaveController@update` | `api, auth:sanctum, permission:ppdb.wave.manage` | auth:sanctum | `-` | `BE-PPDB-01` | `PASS_VERIFIED` |
+| `DELETE` | `/api/v1/spmb/waves/{id}` | `-` | `PPDBWaveController@destroy` | `api, auth:sanctum, permission:ppdb.wave.manage` | auth:sanctum | `-` | `BE-PPDB-01` | `PASS_VERIFIED` |
+| `GET` | `/api/v1/spmb/tracks` | `-` | `PPDBTrackController@index` | `api, auth:sanctum, permission:ppdb.wave.manage` | auth:sanctum | `-` | `BE-PPDB-01` | `PASS_VERIFIED` |
+| `POST` | `/api/v1/spmb/tracks` | `-` | `PPDBTrackController@store` | `api, auth:sanctum, permission:ppdb.wave.manage` | auth:sanctum | `-` | `BE-PPDB-01` | `PASS_VERIFIED` |
+| `GET` | `/api/v1/spmb/tracks/{id}` | `-` | `PPDBTrackController@show` | `api, auth:sanctum, permission:ppdb.wave.manage` | auth:sanctum | `-` | `BE-PPDB-01` | `PASS_VERIFIED` |
+| `PUT` | `/api/v1/spmb/tracks/{id}` | `-` | `PPDBTrackController@update` | `api, auth:sanctum, permission:ppdb.wave.manage` | auth:sanctum | `-` | `BE-PPDB-01` | `PASS_VERIFIED` |
+| `DELETE` | `/api/v1/spmb/tracks/{id}` | `-` | `PPDBTrackController@destroy` | `api, auth:sanctum, permission:ppdb.wave.manage` | auth:sanctum | `-` | `BE-PPDB-01` | `PASS_VERIFIED` |
+| `GET` | `/api/v1/spmb/requirements` | `-` | `PPDBRequirementController@index` | `api, auth:sanctum, permission:ppdb.wave.manage` | auth:sanctum | `-` | `BE-PPDB-01` | `PASS_VERIFIED` |
+| `POST` | `/api/v1/spmb/requirements` | `-` | `PPDBRequirementController@store` | `api, auth:sanctum, permission:ppdb.wave.manage` | auth:sanctum | `-` | `BE-PPDB-01` | `PASS_VERIFIED` |
+| `GET` | `/api/v1/spmb/requirements/{id}` | `-` | `PPDBRequirementController@show` | `api, auth:sanctum, permission:ppdb.wave.manage` | auth:sanctum | `-` | `BE-PPDB-01` | `PASS_VERIFIED` |
+| `PUT` | `/api/v1/spmb/requirements/{id}` | `-` | `PPDBRequirementController@update` | `api, auth:sanctum, permission:ppdb.wave.manage` | auth:sanctum | `-` | `BE-PPDB-01` | `PASS_VERIFIED` |
+| `DELETE` | `/api/v1/spmb/requirements/{id}` | `-` | `PPDBRequirementController@destroy` | `api, auth:sanctum, permission:ppdb.wave.manage` | auth:sanctum | `-` | `BE-PPDB-01` | `PASS_VERIFIED` |
+| `POST` | `/api/v1/spmb/register` | `-` | `PPDBAccountController@register` | `api` | Public (Guest) | `-` | `BE-PPDB-01` | `PASS_VERIFIED` |
+| `POST` | `/api/v1/spmb/verify-otp` | `-` | `PPDBAccountController@verifyOtp` | `api` | Public (Guest) | `-` | `BE-PPDB-01` | `PASS_VERIFIED` |
+| `POST` | `/api/v1/spmb/resend-otp` | `-` | `PPDBAccountController@resendOtp` | `api` | Public (Guest) | `-` | `BE-PPDB-01` | `PASS_VERIFIED` |
+| `POST` | `/api/v1/spmb/check-nik` | `-` | `PPDBAccountController@checkNik` | `api` | Public (Guest) | `-` | `BE-PPDB-01` | `PASS_VERIFIED` |
+| `GET` | `/api/v1/spmb/me` | `-` | `PPDBAccountController@me` | `api, auth:sanctum` | auth:sanctum | `-` | `BE-PPDB-01` | `PASS_VERIFIED` |
+| `GET` | `/api/v1/spmb/applications` | `-` | `PPDBApplicationController@index` | `api, auth:sanctum` | auth:sanctum | `-` | `BE-PPDB-03` | `PASS_VERIFIED` |
+| `POST` | `/api/v1/spmb/applications` | `-` | `PPDBApplicationController@store` | `api, auth:sanctum` | auth:sanctum | `-` | `BE-PPDB-03` | `PASS_VERIFIED` |
+| `GET` | `/api/v1/spmb/applications/{id}` | `-` | `PPDBApplicationController@show` | `api, auth:sanctum` | auth:sanctum | `-` | `BE-PPDB-03` | `PASS_VERIFIED` |
+| `PATCH` | `/api/v1/spmb/applications/{id}/steps/{step}` | `-` | `PPDBApplicationController@updateStep` | `api, auth:sanctum` | auth:sanctum | `-` | `BE-PPDB-03` | `PASS_VERIFIED` |
+| `POST` | `/api/v1/spmb/applications/{id}/submit` | `-` | `PPDBApplicationController@submit` | `api, auth:sanctum` | auth:sanctum | `-` | `BE-PPDB-03` | `PASS_VERIFIED` |
+| `GET` | `/api/v1/spmb/applications/{id}/documents` | `-` | `PPDBDocumentController@index` | `api, auth:sanctum` | auth:sanctum | `-` | `BE-PPDB-04` | `PASS_VERIFIED` |
+| `POST` | `/api/v1/spmb/applications/{id}/documents` | `-` | `PPDBDocumentController@store` | `api, auth:sanctum` | auth:sanctum | `-` | `BE-PPDB-04` | `PASS_VERIFIED` |
+| `DELETE` | `/api/v1/spmb/applications/{id}/documents/{documentId}` | `-` | `PPDBDocumentController@destroy` | `api, auth:sanctum` | auth:sanctum | `-` | `BE-PPDB-04` | `PASS_VERIFIED` |
+| `GET` | `/api/v1/spmb/applications/{id}/documents/{documentId}/download` | `-` | `PPDBDocumentController@download` | `api, auth:sanctum` | auth:sanctum | `-` | `BE-PPDB-04` | `PASS_VERIFIED` |
+| `PATCH` | `/api/v1/spmb/documents/{id}/verify` | `-` | `PPDBVerificationController@verifyDocument` | `api, auth:sanctum, permission:ppdb.applicant.verify` | auth:sanctum | `-` | `BE-PPDB-04` | `PASS_VERIFIED` |
+| `PATCH` | `/api/v1/spmb/applications/{id}/verify` | `-` | `PPDBVerificationController@verifyApplication` | `api, auth:sanctum, permission:ppdb.applicant.verify` | auth:sanctum | `-` | `BE-PPDB-03` | `PASS_VERIFIED` |
+| `POST` | `/api/v1/spmb/waves/{id}/rank` | `-` | `PPDBSelectionController@rank` | `api, auth:sanctum, permission:ppdb.selection.run` | auth:sanctum | `-` | `BE-PPDB-01` | `PASS_VERIFIED` |
+| `GET` | `/api/v1/spmb/waves/{id}/rankings` | `-` | `PPDBSelectionController@rankings` | `api, auth:sanctum, permission:ppdb.selection.run` | auth:sanctum | `-` | `BE-PPDB-01` | `PASS_VERIFIED` |
+| `PATCH` | `/api/v1/spmb/applications/{id}/decision` | `-` | `PPDBSelectionController@overrideDecision` | `api, auth:sanctum, permission:ppdb.selection.run` | auth:sanctum | `-` | `BE-PPDB-03` | `PASS_VERIFIED` |
+| `POST` | `/api/v1/spmb/waves/{id}/publish-results` | `-` | `PPDBSelectionController@publishResults` | `api, auth:sanctum, permission:ppdb.selection.run` | auth:sanctum | `-` | `BE-PPDB-01` | `PASS_VERIFIED` |
+| `POST` | `/api/v1/spmb/waves/{id}/escalate-waitlist` | `-` | `PPDBSelectionController@escalateWaitlist` | `api, auth:sanctum, permission:ppdb.selection.run` | auth:sanctum | `-` | `BE-PPDB-01` | `PASS_VERIFIED` |
+| `POST` | `/api/v1/spmb/applications/{id}/re-register` | `-` | `PPDBEnrollmentController@reRegister` | `api, auth:sanctum` | auth:sanctum | `-` | `BE-PPDB-03` | `PASS_VERIFIED` |
+| `POST` | `/api/v1/spmb/applications/{id}/enroll` | `-` | `PPDBEnrollmentController@enroll` | `api, auth:sanctum, permission:ppdb.applicant.verify` | auth:sanctum | `-` | `BE-PPDB-03` | `PASS_VERIFIED` |
+| `GET` | `/api/v1/spmb/applications/{id}/receipt` | `-` | `PPDBReceiptAndStatsController@receipt` | `api, auth:sanctum` | auth:sanctum | `-` | `BE-PPDB-09` | `PASS_VERIFIED` |
+| `GET` | `/api/v1/spmb/stats` | `-` | `PPDBReceiptAndStatsController@stats` | `api, auth:sanctum` | auth:sanctum | `-` | `BE-PPDB-09` | `PASS_VERIFIED` |
 | `GET` | `/api/v1/guests` | `-` | `GuestController@index` | `api, auth:sanctum` | auth:sanctum | `-` | `BE-GUEST-01` | `PASS_VERIFIED` |
 | `GET` | `/api/v1/guests/{id}` | `-` | `GuestController@show` | `api, auth:sanctum` | auth:sanctum | `-` | `BE-GUEST-01` | `PASS_VERIFIED` |
 | `GET` | `/api/v1/guests/{id}/signature` | `-` | `GuestController@getSignature` | `api, auth:sanctum` | auth:sanctum | `-` | `BE-GUEST-01` | `PASS_VERIFIED` |
@@ -563,7 +563,7 @@
 The following 79 endpoints are publicly accessible without Bearer token authentication by architectural design:
 
 1. **CMS Public Portal (`/api/v1/posts/*`, `/api/v1/albums/*`, `/api/v1/events/*`, `/api/v1/downloads/*`, `/api/v1/bulletins/*`, `/api/v1/pages/*`, `/api/v1/site-settings`, `/api/v1/public/navigation-menu`):** School promotional and informational portal accessed by prospective students, parents, and public visitors without requiring authentication.
-2. **PPDB Registration & Public Waves (`/api/v1/ppdb/waves`, `/api/v1/ppdb/tracks`, `/api/v1/ppdb/requirements`, `/api/v1/ppdb/auth/*`):** Public inquiry into open admission waves, tracks, and criteria, and self-registration of prospective applicant accounts.
+2. **PPDB Registration & Public Waves (`/api/v1/spmb/waves`, `/api/v1/spmb/tracks`, `/api/v1/spmb/requirements`, `/api/v1/spmb/auth/*`):** Public inquiry into open admission waves, tracks, and criteria, and self-registration of prospective applicant accounts.
 3. **Authentication Handshake (`/api/v1/auth/login`, `/api/v1/auth/refresh`, `/api/v1/auth/forgot-password`, `/api/v1/auth/reset-password`):** Required for obtaining or refreshing user tokens and self-service account recovery.
 4. **Public Verification (`/api/v1/public/verify/{token}`):** Public QR-code validation of issued student diplomas, report cards, and official verification letters.
 5. **Guest Kiosk & Whistleblower System (`/api/v1/guests`, `/api/v1/complaints`):** Public front-desk visitor registration and anonymous public whistleblowing/complaint submissions with tracking tokens.

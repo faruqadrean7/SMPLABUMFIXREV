@@ -200,7 +200,7 @@ class PPDBEnrollmentTest extends TestCase
     public function test_be_ppdb_08_candidate_can_confirm_re_registration(): void
     {
         $response = $this->actingAs($this->candidateUser)
-            ->postJson("/api/v1/ppdb/applications/{$this->acceptedApplicant->id}/re-register", [
+            ->postJson("/api/v1/spmb/applications/{$this->acceptedApplicant->id}/re-register", [
                 'notes' => 'Konfirmasi daftar ulang dan pemesanan seragam ukuran L.',
             ]);
 
@@ -238,7 +238,7 @@ class PPDBEnrollmentTest extends TestCase
         ]);
 
         $response = $this->actingAs($this->candidateUser)
-            ->postJson("/api/v1/ppdb/applications/{$unacceptedApplicant->id}/re-register", [
+            ->postJson("/api/v1/spmb/applications/{$unacceptedApplicant->id}/re-register", [
                 'notes' => 'Mencoba daftar ulang',
             ]);
 
@@ -252,7 +252,7 @@ class PPDBEnrollmentTest extends TestCase
     public function test_be_ppdb_08_cannot_re_register_other_applicant_without_permission_idor(): void
     {
         $response = $this->actingAs($this->otherCandidateUser)
-            ->postJson("/api/v1/ppdb/applications/{$this->acceptedApplicant->id}/re-register", [
+            ->postJson("/api/v1/spmb/applications/{$this->acceptedApplicant->id}/re-register", [
                 'notes' => 'Mencoba membajak konfirmasi',
             ]);
 
@@ -273,7 +273,7 @@ class PPDBEnrollmentTest extends TestCase
         ]);
 
         $response = $this->actingAs($this->adminUser)
-            ->postJson("/api/v1/ppdb/applications/{$this->acceptedApplicant->id}/enroll", [
+            ->postJson("/api/v1/spmb/applications/{$this->acceptedApplicant->id}/enroll", [
                 'nis' => '20260001',
                 'entry_date' => '2026-07-15',
                 'notes' => 'Konversi pendaftar ke siswa baru resmi',
@@ -326,7 +326,7 @@ class PPDBEnrollmentTest extends TestCase
         ]);
 
         $response = $this->actingAs($this->adminUser)
-            ->postJson("/api/v1/ppdb/applications/{$this->acceptedApplicant->id}/enroll");
+            ->postJson("/api/v1/spmb/applications/{$this->acceptedApplicant->id}/enroll");
 
         $response->assertStatus(200);
 
@@ -359,7 +359,7 @@ class PPDBEnrollmentTest extends TestCase
         ]);
 
         $response = $this->actingAs($this->adminUser)
-            ->postJson("/api/v1/ppdb/applications/{$this->acceptedApplicant->id}/enroll", [
+            ->postJson("/api/v1/spmb/applications/{$this->acceptedApplicant->id}/enroll", [
                 'class_id' => $this->schoolClass->id,
             ]);
 
@@ -387,7 +387,7 @@ class PPDBEnrollmentTest extends TestCase
 
         // 1st Execution
         $firstResponse = $this->actingAs($this->adminUser)
-            ->postJson("/api/v1/ppdb/applications/{$this->acceptedApplicant->id}/enroll", [
+            ->postJson("/api/v1/spmb/applications/{$this->acceptedApplicant->id}/enroll", [
                 'class_id' => $this->schoolClass->id,
             ]);
 
@@ -401,7 +401,7 @@ class PPDBEnrollmentTest extends TestCase
 
         // 2nd Execution (re-run)
         $secondResponse = $this->actingAs($this->adminUser)
-            ->postJson("/api/v1/ppdb/applications/{$this->acceptedApplicant->id}/enroll", [
+            ->postJson("/api/v1/spmb/applications/{$this->acceptedApplicant->id}/enroll", [
                 'class_id' => $this->schoolClass->id,
             ]);
 
@@ -433,7 +433,7 @@ class PPDBEnrollmentTest extends TestCase
         ]);
 
         $response = $this->actingAs($this->adminUser)
-            ->postJson("/api/v1/ppdb/applications/{$waitlistApplicant->id}/enroll");
+            ->postJson("/api/v1/spmb/applications/{$waitlistApplicant->id}/enroll");
 
         $response->assertStatus(422)
             ->assertJsonPath('error.code', 'UNPROCESSABLE_ENTITY');
@@ -451,7 +451,7 @@ class PPDBEnrollmentTest extends TestCase
         ]);
 
         $response = $this->actingAs($this->candidateUser)
-            ->postJson("/api/v1/ppdb/applications/{$this->acceptedApplicant->id}/enroll");
+            ->postJson("/api/v1/spmb/applications/{$this->acceptedApplicant->id}/enroll");
 
         $response->assertStatus(403);
     }
@@ -463,14 +463,14 @@ class PPDBEnrollmentTest extends TestCase
     {
         // Re-registration not confirmed yet
         $response = $this->actingAs($this->adminUser)
-            ->postJson("/api/v1/ppdb/applications/{$this->acceptedApplicant->id}/enroll");
+            ->postJson("/api/v1/spmb/applications/{$this->acceptedApplicant->id}/enroll");
 
         $response->assertStatus(422)
             ->assertJsonPath('error.message', 'Calon siswa belum melakukan konfirmasi daftar ulang');
 
         // Can bypass with force_enroll: true
         $forceResponse = $this->actingAs($this->adminUser)
-            ->postJson("/api/v1/ppdb/applications/{$this->acceptedApplicant->id}/enroll", [
+            ->postJson("/api/v1/spmb/applications/{$this->acceptedApplicant->id}/enroll", [
                 'force_enroll' => true,
             ]);
 
@@ -489,7 +489,7 @@ class PPDBEnrollmentTest extends TestCase
         ]);
 
         $response = $this->actingAs($this->candidateUser)
-            ->postJson("/api/v1/ppdb/applications/{$this->acceptedApplicant->id}/re-register", [
+            ->postJson("/api/v1/spmb/applications/{$this->acceptedApplicant->id}/re-register", [
                 'notes' => 'Konfirmasi terlambat',
             ]);
 
@@ -499,7 +499,7 @@ class PPDBEnrollmentTest extends TestCase
 
         // Admin with permission can still process re-registration override
         $adminOverrideResponse = $this->actingAs($this->adminUser)
-            ->postJson("/api/v1/ppdb/applications/{$this->acceptedApplicant->id}/re-register", [
+            ->postJson("/api/v1/spmb/applications/{$this->acceptedApplicant->id}/re-register", [
                 'notes' => 'Disetujui panitia lewat tenggat',
             ]);
 
@@ -512,7 +512,7 @@ class PPDBEnrollmentTest extends TestCase
     public function test_be_ppdb_08_guardian_account_generated_with_activation_token(): void
     {
         $response = $this->actingAs($this->adminUser)
-            ->postJson("/api/v1/ppdb/applications/{$this->acceptedApplicant->id}/enroll", [
+            ->postJson("/api/v1/spmb/applications/{$this->acceptedApplicant->id}/enroll", [
                 'force_enroll' => true,
             ]);
 

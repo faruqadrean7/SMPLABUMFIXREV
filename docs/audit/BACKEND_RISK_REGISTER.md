@@ -52,9 +52,9 @@
           // CATATAN AUDIT: Tidak ada pengecekan status $applicant->wave atau waktu close_at!
   ```
 - **Prasyarat & Reproduksi Aman:**
-  1. Calon siswa membuat draf pendaftaran saat gelombang PPDB berstatus `aktif` (`POST /api/v1/ppdb/applications`).
+  1. Calon siswa membuat draf pendaftaran saat gelombang PPDB berstatus `aktif` (`POST /api/v1/spmb/applications`).
   2. Panitia menutup gelombang atau jadwal `close_at` terlampaui (status gelombang berubah menjadi `selesai`).
-  3. Siswa mengirimkan permohonan finalisasi via `POST /api/v1/ppdb/applications/{id}/submit`.
+  3. Siswa mengirimkan permohonan finalisasi via `POST /api/v1/spmb/applications/{id}/submit`.
   4. Server mengembalikan status 200 OK dan menerbitkan nomor registrasi definitif (`PPDB-2026-XXXXX`), membobol batas penutupan pendaftaran.
 - **Dampak Teknis & Bisnis:** Integritas seleksi PPDB rusak; siswa yang terlambat dapat masuk ke tahap verifikasi berkas dan seleksi nilai rapor, melanggar transparansi dan regulasi dinas pendidikan.
 - **Aktor:** Calon siswa atau wali murid yang memiliki draf formulir.

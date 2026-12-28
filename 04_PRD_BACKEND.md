@@ -146,11 +146,11 @@ Halaman custom dan pengaturan navigasi.
 ### BE-PPDB-01: Konfigurasi PPDB [P0]
 Gelombang (tanggal buka/tutup), jalur (zonasi, prestasi, afirmasi, mutasi, reguler, dsb), kuota per jalur/jurusan, daftar syarat berkas per jalur, biaya (info).
 Aturan: pendaftaran hanya dalam gelombang aktif; kuota tidak boleh melampaui kapasitas.
-Endpoint: `/ppdb/waves`, `/ppdb/tracks`, `/ppdb/requirements`.
+Endpoint: `/spmb/waves`, `/spmb/tracks`, `/spmb/requirements`.
 
 ### BE-PPDB-02: Akun calon siswa [P0]
 Registrasi dengan email/nomor WA + verifikasi OTP; 1 NIK = 1 pendaftaran aktif.
-Endpoint: `POST /ppdb/register`, `POST /ppdb/verify-otp`.
+Endpoint: `POST /spmb/register`, `POST /spmb/verify-otp`.
 
 ### BE-PPDB-03: Form pendaftaran bertahap [P0]
 Langkah: data diri → orang tua → asal sekolah → pilihan jalur/jurusan → berkas → konfirmasi. Simpan draf tiap langkah; submit mengunci data.
@@ -159,32 +159,32 @@ AC:
 - Draf bisa dilanjutkan di perangkat lain.
 - Submit menghasilkan nomor pendaftaran unik.
 - Setelah submit, data hanya dapat diubah bila status `revision`.
-Endpoint: `/ppdb/applications`, `PATCH /ppdb/applications/{id}/steps/{step}`, `POST /ppdb/applications/{id}/submit`.
+Endpoint: `/spmb/applications`, `PATCH /spmb/applications/{id}/steps/{step}`, `POST /spmb/applications/{id}/submit`.
 
 ### BE-PPDB-04: Upload berkas [P0]
 Tipe PDF/JPG/PNG maks 2 MB; berkas privat; tiap berkas punya status (menunggu/valid/ditolak + alasan).
-Endpoint: `POST /ppdb/applications/{id}/documents`.
+Endpoint: `POST /spmb/applications/{id}/documents`.
 
 ### BE-PPDB-05: Verifikasi berkas [P0]
 Panitia menandai valid/ditolak per berkas; ditolak → notifikasi revisi. Catatan verifikasi tersimpan.
-Endpoint: `PATCH /ppdb/documents/{id}/verify`, `PATCH /ppdb/applications/{id}/verify`.
+Endpoint: `PATCH /spmb/documents/{id}/verify`, `PATCH /spmb/applications/{id}/verify`.
 
 ### BE-PPDB-06: Seleksi & ranking [P0]
 Skor dihitung sesuai rumus per jalur (konfigurasi); ranking otomatis; penetapan diterima sesuai kuota; cadangan (waitlist). Penetapan dapat dikunci dan dibatalkan dengan alasan tercatat.
-Endpoint: `POST /ppdb/waves/{id}/rank`, `POST /ppdb/waves/{id}/publish-results`.
+Endpoint: `POST /spmb/waves/{id}/rank`, `POST /spmb/waves/{id}/publish-results`.
 
 ### BE-PPDB-07: Pengumuman hasil [P0]
 Publik cek hasil dengan nomor pendaftaran + tanggal lahir. Dibatasi rate limit. Tampil setelah waktu publish.
-Endpoint: `POST /public/ppdb/results/check`.
+Endpoint: `POST /public/spmb/results/check`.
 
 ### BE-PPDB-08: Daftar ulang & konversi ke siswa [P0]
 Diterima mengonfirmasi daftar ulang; admin memvalidasi → sistem membuat data siswa, akun siswa & ortu, dan menempatkan di kelas (manual/otomatis).
 Aturan: konversi idempoten; tidak membuat duplikat siswa.
-Endpoint: `POST /ppdb/applications/{id}/re-register`, `POST /ppdb/applications/{id}/enroll`.
+Endpoint: `POST /spmb/applications/{id}/re-register`, `POST /spmb/applications/{id}/enroll`.
 
 ### BE-PPDB-09: Bukti pendaftaran & statistik [P1]
 PDF bukti (QR), statistik pendaftar per jalur/hari (publik opsional).
-Endpoint: `GET /ppdb/applications/{id}/receipt`, `GET /ppdb/stats`.
+Endpoint: `GET /spmb/applications/{id}/receipt`, `GET /spmb/stats`.
 
 ---
 

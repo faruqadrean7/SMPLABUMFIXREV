@@ -11,7 +11,7 @@
 ## 1. Rangkuman Arsitektur Navigasi & Shell
 
 Sistem Portal Sekolah Satu Pintu (SISTLABUM) membagi akses antarmuka ke dalam 7 lingkungan (*shells / persona spaces*):
-1. **Web Publik & PPDB** (`/*`, `/ppdb/*`): Akses terbuka untuk calon siswa, orang tua calon siswa, dan masyarakat umum.
+1. **Web Publik & PPDB** (`/*`, `/spmb/*`): Akses terbuka untuk calon siswa, orang tua calon siswa, dan masyarakat umum.
 2. **Portal Siswa** (`/portal/siswa/*`, alias `/siswa/*`): Layanan mandiri siswa aktif (jadwal, tugas, nilai, CBT, poin, konseling).
 3. **Portal Orang Tua / Wali** (`/portal/ortu/*`, alias `/ortu/*`): Monitoring akademik anak perwalian sah dengan proteksi anti-IDOR.
 4. **Portal Guru** (`/portal/guru/*`, alias `/guru/*`): Manajemen KBM harian (presensi kelas, jurnal, materi, tugas, nilai, ujian, slip gaji).
@@ -73,10 +73,10 @@ Sistem Portal Sekolah Satu Pintu (SISTLABUM) membagi akses antarmuka ke dalam 7 
 | `/berita/[slug]` | `(public)/berita/[slug]/page.tsx` | Publik | `GET /api/v1/posts/{slug}` | Detail berita, dokumentasi foto, dan artikel mading |
 | `/galeri` | `(public)/galeri/page.tsx` | Publik | `GET /api/v1/albums` | Galeri dokumentasi visual fasilitas dan prestasi sekolah |
 | `/kontak` | `(public)/kontak/page.tsx` | Publik | `POST /api/v1/guests`, `POST /api/v1/complaints` | Buku tamu umum dan form pengaduan masyarakat / whistleblowing |
-| `/ppdb` | `(public)/ppdb/page.tsx` | Publik | `GET /api/v1/ppdb/waves`, `GET /api/v1/ppdb/tracks` | Informasi alur, kuota, syarat berkas, dan cek pengumuman hasil |
-| `/ppdb/daftar` | `(public)/ppdb/daftar/page.tsx` | Publik | `POST /api/v1/ppdb/register` | Formulir registrasi akun pendaftar calon siswa baru |
-| `/ppdb/masuk` | `(public)/ppdb/masuk/page.tsx` | Publik | `POST /api/v1/ppdb/login` | Login akun calon siswa (Email / No. HP / No. Registrasi) |
-| `/ppdb/dashboard` | `(public)/ppdb/dashboard/page.tsx` | Auth Token PPDB | `GET /api/v1/ppdb/me`, `PATCH /steps`, `POST /documents` | Dashboard pendaftar: isi berkas bertahap, upload syarat, kartu bukti |
+| `/spmb` | `(public)/spmb/page.tsx` | Publik | `GET /api/v1/spmb/waves`, `GET /api/v1/spmb/tracks` | Informasi alur, kuota, syarat berkas, dan cek pengumuman hasil |
+| `/spmb/daftar` | `(public)/spmb/daftar/page.tsx` | Publik | `POST /api/v1/spmb/register` | Formulir registrasi akun pendaftar calon siswa baru |
+| `/spmb/masuk` | `(public)/spmb/masuk/page.tsx` | Publik | `POST /api/v1/spmb/login` | Login akun calon siswa (Email / No. HP / No. Registrasi) |
+| `/spmb/dashboard` | `(public)/spmb/dashboard/page.tsx` | Auth Token PPDB | `GET /api/v1/spmb/me`, `PATCH /steps`, `POST /documents` | Dashboard pendaftar: isi berkas bertahap, upload syarat, kartu bukti |
 
 ### B. Rute Portal Siswa (`(portal)/portal/siswa`)
 | Rute Halaman | Komponen Page | RoleGuard | Sumber Data API | Deskripsi Fungsional |
@@ -153,9 +153,9 @@ Sistem Portal Sekolah Satu Pintu (SISTLABUM) membagi akses antarmuka ke dalam 7 
 | `/admin/cbt/questions` | `cbt/questions/page.tsx` | `cbt.bank.write` | `super_admin`, `admin_tu` | Bank butir soal ujian pilihan ganda & uraian |
 | `/admin/cbt/exams` | `cbt/exams/page.tsx` | `cbt.exam.manage` | `super_admin`, `admin_tu` | Pengaturan paket ujian, jadwal, dan token ruang |
 | `/admin/cbt/monitor` | `cbt/monitor/page.tsx` | `cbt.exam.read` | `super_admin`, `admin_tu` | Live monitor ruang lab ujian CBT & aksi pengawas |
-| `/admin/ppdb/waves` | `ppdb/waves/page.tsx` | `ppdb.wave.manage` | `super_admin`, `ppdb_committee` | Pengaturan gelombang pendaftaran & kuota jalur |
-| `/admin/ppdb/applicants` | `ppdb/applicants/page.tsx` | `ppdb.applicant.verify` | `super_admin`, `ppdb_committee` | Verifikasi berkas administrasi calon siswa baru |
-| `/admin/ppdb/selection` | `ppdb/selection/page.tsx` | `ppdb.selection.run` | `super_admin`, `ppdb_committee` | Perangkingan otomatis, penetapan hasil, daftar ulang |
+| `/admin/spmb/waves` | `ppdb/waves/page.tsx` | `ppdb.wave.manage` | `super_admin`, `ppdb_committee` | Pengaturan gelombang pendaftaran & kuota jalur |
+| `/admin/spmb/applicants` | `ppdb/applicants/page.tsx` | `ppdb.applicant.verify` | `super_admin`, `ppdb_committee` | Verifikasi berkas administrasi calon siswa baru |
+| `/admin/spmb/selection` | `ppdb/selection/page.tsx` | `ppdb.selection.run` | `super_admin`, `ppdb_committee` | Perangkingan otomatis, penetapan hasil, daftar ulang |
 | `/admin/student-affairs/points` | `student-affairs/points/page.tsx` | `student.point.write` | `super_admin`, `student_affairs` | Rekapitulasi poin prestasi dan pelanggaran tata tertib |
 | `/admin/student-affairs/extracurriculars`| `extracurriculars/page.tsx`| `student.point.write` | `super_admin`, `student_affairs` | Pendaftaran dan jadwal pembinaan ekstrakurikuler |
 | `/admin/student-affairs/competitions` | `competitions/page.tsx` | `student.point.write` | `super_admin`, `student_affairs` | Delegasi lomba dan arsip kejuaraan siswa |

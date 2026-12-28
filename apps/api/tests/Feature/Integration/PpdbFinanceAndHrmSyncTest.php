@@ -102,7 +102,7 @@ class PpdbFinanceAndHrmSyncTest extends TestCase
         ]);
 
         // 1. Verifikasi pembayaran formulir -> otomatis tercatat di kas_masuk Keuangan
-        $this->actingAs($admin)->postJson("/api/v1/ppdb/applications/{$applicant->id}/issue-account", [
+        $this->actingAs($admin)->postJson("/api/v1/spmb/applications/{$applicant->id}/issue-account", [
             'action' => 'approve',
             'payment_amount' => 250000,
         ])->assertStatus(200);
@@ -123,7 +123,7 @@ class PpdbFinanceAndHrmSyncTest extends TestCase
             'payment_status' => 'pending',
         ]);
 
-        $this->actingAs($admin)->patchJson("/api/v1/ppdb/applications/{$applicant->id}/re-registration/verify", [
+        $this->actingAs($admin)->patchJson("/api/v1/spmb/applications/{$applicant->id}/re-registration/verify", [
             'decision' => 'approve',
         ])->assertStatus(200);
 

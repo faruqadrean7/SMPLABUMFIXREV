@@ -36,15 +36,15 @@ class PpdbFlowHardeningTest extends TestCase
 
     public function test_ppdb_export_requires_auth_and_school_scope(): void
     {
-        $this->getJson('/api/v1/ppdb/exports/applications?stage=re_registration')->assertUnauthorized();
-        $this->getJson('/api/v1/ppdb/re-registration/export')->assertUnauthorized();
+        $this->getJson('/api/v1/spmb/exports/applications?stage=re_registration')->assertUnauthorized();
+        $this->getJson('/api/v1/spmb/re-registration/export')->assertUnauthorized();
 
         $user = $this->makeUser('export_no_school', null, ['ppdb.applicant.read']);
         $this->actingAs($user, 'sanctum')
-            ->getJson('/api/v1/ppdb/exports/applications?stage=re_registration')
+            ->getJson('/api/v1/spmb/exports/applications?stage=re_registration')
             ->assertForbidden();
         $this->actingAs($user, 'sanctum')
-            ->get('/api/v1/ppdb/re-registration/export')
+            ->get('/api/v1/spmb/re-registration/export')
             ->assertForbidden();
     }
 
@@ -53,7 +53,7 @@ class PpdbFlowHardeningTest extends TestCase
         $user = $this->makeUser('list_no_school', null, ['ppdb.applicant.read']);
 
         $this->actingAs($user, 'sanctum')
-            ->getJson('/api/v1/ppdb/applications?stage=selection')
+            ->getJson('/api/v1/spmb/applications?stage=selection')
             ->assertOk()
             ->assertJsonPath('data', []);
     }
@@ -70,7 +70,7 @@ class PpdbFlowHardeningTest extends TestCase
         ]);
 
         $response = $this->actingAs($user, 'sanctum')
-            ->get('/api/v1/ppdb/exports/applications?stage=re_registration')
+            ->get('/api/v1/spmb/exports/applications?stage=re_registration')
             ->assertOk();
 
         $content = $response->getContent();
@@ -79,7 +79,7 @@ class PpdbFlowHardeningTest extends TestCase
         $this->assertStringNotContainsString('Siswa Sekolah B', $content);
 
         $reRegistrationContent = $this->actingAs($user, 'sanctum')
-            ->get('/api/v1/ppdb/re-registration/export?wave_id='.$this->waveA->id)
+            ->get('/api/v1/spmb/re-registration/export?wave_id='.$this->waveA->id)
             ->assertOk()
             ->getContent();
         $this->assertIsString($reRegistrationContent);
@@ -97,11 +97,11 @@ class PpdbFlowHardeningTest extends TestCase
         ]);
 
         $this->actingAs($admin, 'sanctum')
-            ->patchJson("/api/v1/ppdb/applications/{$applicant->id}/document-deadline/extend")
+            ->patchJson("/api/v1/spmb/applications/{$applicant->id}/document-deadline/extend")
             ->assertOk();
 
         $this->actingAs($admin, 'sanctum')
-            ->patchJson("/api/v1/ppdb/applications/{$applicant->id}/document-deadline/extend")
+            ->patchJson("/api/v1/spmb/applications/{$applicant->id}/document-deadline/extend")
             ->assertStatus(422);
     }
 
@@ -117,7 +117,7 @@ class PpdbFlowHardeningTest extends TestCase
         ]);
 
         $this->actingAs($user, 'sanctum')
-            ->post("/api/v1/ppdb/applications/{$applicant->id}/documents", [
+            ->post("/api/v1/spmb/applications/{$applicant->id}/documents", [
                 'document_type' => 'AKTA_KELAHIRAN',
                 'file' => UploadedFile::fake()->image('akta.jpg'),
             ])
@@ -134,7 +134,7 @@ class PpdbFlowHardeningTest extends TestCase
         ]);
 
         $this->actingAs($admin, 'sanctum')
-            ->postJson('/api/v1/ppdb/selection-stage/bulk', [
+            ->postJson('/api/v1/spmb/selection-stage/bulk', [
                 'items' => [[
                     'applicant_id' => $applicant->id,
                     'selection_status' => 'scheduled',

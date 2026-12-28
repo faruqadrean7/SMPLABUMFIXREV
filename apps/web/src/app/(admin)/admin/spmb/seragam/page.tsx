@@ -124,7 +124,7 @@ function PpdbSeragamManager() {
       const params = new URLSearchParams();
       if (search.trim()) params.set('search', search.trim());
       if (deliveryFilter !== 'all') params.set('delivery_status', deliveryFilter);
-      const res = await apiFetch(`/api/v1/ppdb/uniform-distributions?${params.toString()}`);
+      const res = await apiFetch(`/api/v1/spmb/uniform-distributions?${params.toString()}`);
       const json = await res.json();
       if (!res.ok) throw new Error(json.message ?? 'Gagal memuat data seragam SPMB.');
       setData(json.data);
@@ -183,7 +183,7 @@ function PpdbSeragamManager() {
         };
       });
 
-      const res = await apiFetch(`/api/v1/ppdb/applications/${app.applicant_id}/uniforms`, {
+      const res = await apiFetch(`/api/v1/spmb/applications/${app.applicant_id}/uniforms`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
         body: JSON.stringify({ items: payloadItems }),
@@ -216,8 +216,8 @@ function PpdbSeragamManager() {
         .map((s) => s.trim())
         .filter(Boolean);
       const url = editingItemId
-        ? `/api/v1/ppdb/uniform-items/${editingItemId}`
-        : '/api/v1/ppdb/uniform-items';
+        ? `/api/v1/spmb/uniform-items/${editingItemId}`
+        : '/api/v1/spmb/uniform-items';
       const method = editingItemId ? 'PATCH' : 'POST';
 
       const res = await apiFetch(url, {
@@ -269,7 +269,7 @@ function PpdbSeragamManager() {
     setError(null);
     setFeedback(null);
     try {
-      const res = await apiFetch(`/api/v1/ppdb/uniform-items/${id}`, {
+      const res = await apiFetch(`/api/v1/spmb/uniform-items/${id}`, {
         method: 'DELETE',
         headers: { Accept: 'application/json' },
       });

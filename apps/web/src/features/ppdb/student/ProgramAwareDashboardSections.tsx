@@ -145,7 +145,7 @@ export function ProgramDashboardHero({
               <ExternalLink className="h-3 w-3 opacity-70" aria-hidden="true" />
             </Link>
             <Link
-              href="/ppdb"
+              href="/spmb"
               className="inline-flex items-center gap-1.5 rounded-xl border border-white/25 bg-white/10 px-3.5 py-2 text-xs font-semibold text-white hover:bg-white/20 transition-colors"
             >
               <span>Portal SPMB</span>

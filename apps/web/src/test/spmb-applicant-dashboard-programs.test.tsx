@@ -1,7 +1,7 @@
 import React from 'react';
 import { describe, expect, it, vi, beforeEach } from 'vitest';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
-import ApplicantDashboardPage from '@/app/(ppdb)/ppdb/dashboard/page';
+import ApplicantDashboardPage from '@/app/(spmb)/spmb/dashboard/page';
 import { tokenStorage } from '@/lib/auth/token-storage';
 
 vi.mock('next/navigation', () => ({

@@ -131,7 +131,7 @@ SEKOLAHUM/
 │   │   │   │   └── (admin)/              # Area Back Office / Admin Terpadu (48 Modul)
 │   │   │   │       ├── admin/academic/   # Manajemen Kurikulum, Rombel, Jadwal, Rapor
 │   │   │   │       ├── admin/cbt/        # Bank Soal, Sesi Ujian, Monitoring Kecurangan
-│   │   │   │       ├── admin/ppdb/       # Seleksi Penerimaan Siswa, Kuota, Jalur
+│   │   │   │       ├── admin/spmb/       # Seleksi Penerimaan Siswa, Kuota, Jalur
 │   │   │   │       ├── admin/facilities/ # Sarana Prasarana & Peminjaman Lab/Ruangan
 │   │   │   │       ├── admin/settings/   # Kelola Akun, Role Permission, Log Audit
 │   │   │   │       └── ...
@@ -197,7 +197,7 @@ Halaman representasi institusi resmi dengan desain elegan bertema *Navy Blue & W
 5. **Galeri Dokumentasi (`/galeri`)**: Dokumentasi visual kegiatan siswa dengan modal album foto interaktif.
 6. **Kontak & Lokasi (`/kontak`)**: Peta lokasi kampus Simpang Bogor, nomor telepon kantor, dan tautan langsung ke WhatsApp Admin.
 
-### 5.2 Modul PPDB / SPMB Online (`/ppdb`)
+### 5.2 Modul PPDB / SPMB Online (`/spmb`)
 Layanan penerimaan peserta didik baru tahun ajaran 2026/2027:
 1. **Pendaftaran Akun Calon Siswa**: Registrasi mandiri menggunakan email/NISN dan verifikasi kata sandi aman.
 2. **Formulir Pendaftaran Bertahap**: Pengisian data diri, data orang tua, riwayat nilai rapor SD/MI, serta prestasi pendukung.
@@ -457,7 +457,7 @@ Seluruh akun di bawah ini telah disiapkan oleh `UatStagingSeeder` pada basis dat
 | **Orang Tua / Wali** | `ortu.siswa.001` | `SistLabUM2026!UAT` | `/portal/ortu` |
 | **Staf Tata Usaha** | `tu.staging` | `SistLabUM2026!UAT` | `/portal/staf` |
 | **Staf Sarana Prasarana**| `sarpras.staging` | `SistLabUM2026!UAT` | `/portal/staf` |
-| **Panitia PPDB** | `ppdb.panitia` | `SistLabUM2026!UAT` | `/admin/ppdb` |
+| **Panitia PPDB** | `ppdb.panitia` | `SistLabUM2026!UAT` | `/admin/spmb` |
 | **Kepala Sekolah** | `kepsek.staging` | `SistLabUM2026!UAT` | `/portal/kepsek` |
 | **Super Administrator** | `admin.staging` | `SistLabUM2026!UAT` | `/admin` |
 

@@ -88,14 +88,14 @@ function PpdbInitialRegisterContent() {
   }, [lockedProgram]);
 
   useEffect(() => {
-    fetch('/api/v1/public/ppdb/programs', { headers: { Accept: 'application/json' } })
+    fetch('/api/v1/public/spmb/programs', { headers: { Accept: 'application/json' } })
       .then((res) => (res.ok ? res.json() : null))
       .then((json) => {
         if (Array.isArray(json?.data) && json.data.length > 0) setPrograms(json.data);
       })
       .catch(() => undefined);
 
-    fetch('/api/v1/public/ppdb/schedule', { headers: { Accept: 'application/json' } })
+    fetch('/api/v1/public/spmb/schedule', { headers: { Accept: 'application/json' } })
       .then((res) => (res.ok ? res.json() : null))
       .then((json) => setSchedule(json?.data ?? null))
       .catch(() => undefined);
@@ -140,7 +140,7 @@ function PpdbInitialRegisterContent() {
       }
       formData.append('payment_proof', paymentProof);
 
-      const res = await fetch('/api/v1/public/ppdb/initial-register', {
+      const res = await fetch('/api/v1/public/spmb/initial-register', {
         method: 'POST',
         body: formData,
         headers: { Accept: 'application/json' },
@@ -196,12 +196,12 @@ function PpdbInitialRegisterContent() {
 
             <div className="flex flex-wrap gap-2 pt-2">
               <Link
-                href="/ppdb/masuk"
+                href="/spmb/masuk"
                 className="rounded-lg bg-[#0A3D62] px-4 py-2 text-sm font-semibold text-white hover:bg-[#062940]"
               >
                 Ke Halaman Masuk
               </Link>
-              <Link href="/ppdb" className="rounded-lg border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50">
+              <Link href="/spmb" className="rounded-lg border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50">
                 Kembali ke Portal SPMB
               </Link>
             </div>
@@ -214,7 +214,7 @@ function PpdbInitialRegisterContent() {
   return (
     <div className="mx-auto w-full max-w-6xl px-4 py-10 sm:px-8">
       <div className="mb-6">
-        <Link href="/ppdb" className="text-xs font-semibold text-[#0A3D62] hover:underline">
+        <Link href="/spmb" className="text-xs font-semibold text-[#0A3D62] hover:underline">
           ← Kembali ke Portal SPMB
         </Link>
         <h1 className="mt-2 font-pub-heading text-2xl font-bold text-[#062940] sm:text-3xl">
@@ -358,7 +358,7 @@ function PpdbInitialRegisterContent() {
                       {selectedProgram?.label || lockedProgram}
                     </span>
                     <Link
-                      href="/ppdb#program-pendaftaran"
+                      href="/spmb#program-pendaftaran"
                       className="text-[11px] font-semibold text-[#0A3D62] hover:underline shrink-0"
                     >
                       Ubah program

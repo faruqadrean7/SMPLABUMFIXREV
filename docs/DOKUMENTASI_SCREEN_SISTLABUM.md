@@ -10,7 +10,7 @@
 ## DAFTAR ISI
 1. [Arsitektur Navigasi & Shell Aplikasi](#1-arsitektur-navigasi--shell-aplikasi)
 2. [Layar Website Publik (`/`)](#2-layar-website-publik)
-3. [Layar PPDB Online (`/ppdb`)](#3-layar-ppdb-online)
+3. [Layar PPDB Online (`/spmb`)](#3-layar-ppdb-online)
 4. [Layar Gerbang Autentikasi (`/masuk`)](#4-layar-gerbang-autentikasi)
 5. [Layar Portal Siswa (`/portal/siswa`)](#5-layar-portal-siswa)
 6. [Layar Portal Guru (`/portal/guru`)](#6-layar-portal-guru)
@@ -36,7 +36,7 @@ flowchart TD
   User((Pengguna)) --> AuthCheck{Autentikasi?}
   AuthCheck -- Belum Login --> PubRoutes[Website Publik & PPDB]
   PubRoutes --> Landing["/ (Beranda Publik)"]
-  PubRoutes --> PPDB["/ppdb (Portal PPDB)"]
+  PubRoutes --> PPDB["/spmb (Portal PPDB)"]
   PubRoutes --> Login["/masuk (Login Terpadu)"]
   
   AuthCheck -- Sudah Login --> RoleCheck{Peran Pengguna}
@@ -114,13 +114,13 @@ flowchart TD
 
 ```mermaid
 graph LR
-  P1["/ppdb<br/>Informasi Gelombang"] --> P2["/ppdb/daftar<br/>Formulir Bertahap"]
-  P2 --> P3["/ppdb/masuk<br/>Login Calon Siswa"]
-  P3 --> P4["/ppdb/dashboard<br/>Cek Status & Berkas"]
+  P1["/spmb<br/>Informasi Gelombang"] --> P2["/spmb/daftar<br/>Formulir Bertahap"]
+  P2 --> P3["/spmb/masuk<br/>Login Calon Siswa"]
+  P3 --> P4["/spmb/dashboard<br/>Cek Status & Berkas"]
 ```
 
 ### 3.1. Landing Page PPDB
-- **Rute URL**: `/ppdb`
+- **Rute URL**: `/spmb`
 - **Hak Akses**: Publik / Calon Siswa Baru
 - **Fitur & Interaksi**:
   - Informasi gelombang pendaftaran yang sedang dibuka (Jalur Reguler, Prestasi, Afirmasi).
@@ -129,7 +129,7 @@ graph LR
   - Tombol CTA: *"Daftar Akun Baru"* atau *"Masuk Akun Pendaftar"*.
 
 ### 3.2. Formulir Pendaftaran Bertahap
-- **Rute URL**: `/ppdb/daftar`
+- **Rute URL**: `/spmb/daftar`
 - **Hak Akses**: Publik (Calon Siswa)
 - **Komponen & Interaksi**:
   - **Langkah 1: Akun & Jalur**: NISN, Nama Lengkap, Email, Password, Pilihan Jalur.
@@ -140,14 +140,14 @@ graph LR
   - Validasi ketat format NIK (16 digit) dan NISN (10 digit) dengan pesan error kontekstual.
 
 ### 3.3. Login Akun Pendaftar
-- **Rute URL**: `/ppdb/masuk`
+- **Rute URL**: `/spmb/masuk`
 - **Hak Akses**: Publik / Calon Siswa Terdaftar
 - **Fitur & Interaksi**:
   - Masuk menggunakan Email/NISN dan Kata Sandi pendaftar.
   - Tautan bantuan *"Lupa Password Pendaftaran"* via token email/WA.
 
 ### 3.4. Dashboard Status Pendaftar
-- **Rute URL**: `/ppdb/dashboard`
+- **Rute URL**: `/spmb/dashboard`
 - **Hak Akses**: Calon Siswa Terautentikasi
 - **Fitur & Interaksi**:
   - Lencana Status: `DRAFT`, `BERKAS_LENGKAP`, `DIVERIFIKASI`, `LULUS_SELEKSI`, atau `TIDAK_LULUS`.
@@ -474,9 +474,9 @@ graph TD
 - `/admin/academic/grades` & `report-cards`: Generator rapor digital, cetak buku rapor massal satu angkatan.
 
 ### 10.4. Modul PPDB Administrator
-- `/admin/ppdb/waves`: Buka/tutup gelombang pendaftaran, tentukan kuota penerimaan dan tanggal seleksi.
-- `/admin/ppdb/applicants`: Tabel calon siswa pendaftar, pemeriksaan lampiran berkas asli, tombol ubah status *Verifikasi Diterima* / *Ditolak*.
-- `/admin/ppdb/selection`: Perhitungan bobot nilai pendaftaran (Nilai Rapor + Uji Pemetaan + Prestasi), penetapan nomor keputusan kelulusan.
+- `/admin/spmb/waves`: Buka/tutup gelombang pendaftaran, tentukan kuota penerimaan dan tanggal seleksi.
+- `/admin/spmb/applicants`: Tabel calon siswa pendaftar, pemeriksaan lampiran berkas asli, tombol ubah status *Verifikasi Diterima* / *Ditolak*.
+- `/admin/spmb/selection`: Perhitungan bobot nilai pendaftaran (Nilai Rapor + Uji Pemetaan + Prestasi), penetapan nomor keputusan kelulusan.
 
 ### 10.5. Modul CBT Administrator
 - `/admin/cbt/questions`: Bank soal terpusat seluruh mata pelajaran tingkat sekolah.

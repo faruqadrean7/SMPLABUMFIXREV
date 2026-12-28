@@ -118,7 +118,7 @@ Pengujian server aktif dilakukan secara lokal pada lingkungan sandbox terisolasi
   - `GET http://127.0.0.1:3000/masuk` -> **`HTTP 200 OK`** (Halaman login terpadu)
   - `GET http://127.0.0.1:3000/portal` -> **`HTTP 200 OK`** (Portal shell & pemilih peran)
   - `GET http://127.0.0.1:3000/admin` -> **`HTTP 200 OK`** (Admin dashboard shell)
-  - `GET http://127.0.0.1:3000/ppdb` -> **`HTTP 200 OK`** (Portal publik PPDB)
+  - `GET http://127.0.0.1:3000/spmb` -> **`HTTP 200 OK`** (Portal publik PPDB)
 
 ---
 
@@ -150,7 +150,7 @@ Pengujian dilakukan untuk membuktikan ketahanan sistem terhadap serangan manipul
 | **Siswa Aktif** | Mengecek tugas, mengerjakan ujian CBT, dan mengajukan konseling BK | `/portal/siswa`<br>`/portal/siswa/ujian/[id]`<br>`/portal/siswa/konseling` | `GET /assignments`<br>`POST /exams/{id}/save-answer`<br>`POST /me/counseling-requests` | Ujian berjalan dengan timer server; konseling terkirim ke guru BK | **PASS** |
 | **Orang Tua / Wali** | Memilih anak, memantau kehadiran harian, e-rapor, dan catatan karakter | `/portal/ortu`<br>`/portal/ortu/anak/[id]` | `GET /me/children`<br>`GET /me/children/{id}/attendance`<br>`GET /me/children/{id}/report-cards` | Kartu anak tampil; tab presensi realtime & e-rapor dapat dibaca | **PASS** |
 | **Tenaga Kependidikan** | Presensi kerja mandiri, pengajuan cuti, dan pembuatan tiket helpdesk | `/portal/staf`<br>`/portal/staf/presensi-saya`<br>`/portal/staf/tiket` | `POST /me/staff/self-attendance`<br>`POST /me/staff/leave-requests`<br>`POST /tickets` | Tiket kerusakan sarpras tersimpan ke antrean tim perbaikan | **PASS** |
-| **Calon Siswa PPDB** | Melihat informasi jalur, mendaftar akun, dan cek pengumuman | `/ppdb`<br>`/ppdb/daftar`<br>`/ppdb/masuk` | `POST /ppdb/register`<br>`POST /ppdb/login`<br>`GET /ppdb/me` | Formulir bertahap valid; akun calon siswa terisolasi | **PASS** |
+| **Calon Siswa PPDB** | Melihat informasi jalur, mendaftar akun, dan cek pengumuman | `/spmb`<br>`/spmb/daftar`<br>`/spmb/masuk` | `POST /spmb/register`<br>`POST /spmb/login`<br>`GET /spmb/me` | Formulir bertahap valid; akun calon siswa terisolasi | **PASS** |
 
 ---
 

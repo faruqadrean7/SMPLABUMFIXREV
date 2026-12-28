@@ -151,10 +151,10 @@ Sistem warna menggunakan kombinasi biru akademik Labschool UM dengan aksen moder
 #### 8. Pusat Unduhan (`/unduhan`)
 - Daftar berkas publik (Brosur PPDB, Kalender Pendidikan PDF, Panduan Akademik) dengan counter unduhan.
 
-#### 9. Portal PPDB Online (`/ppdb/*`)
-- **`/ppdb` (Landing Info)**: Persyaratan pendaftaran, jalur seleksi, jadwal gelombang, kuota pendaftaran.
-- **`/ppdb/daftar` & `/ppdb/masuk`**: Form registrasi akun orang tua/calon siswa (Nama, Email/WhatsApp, Password) dan login pendaftar.
-- **`/ppdb/dashboard` (Area Pendaftar)**:
+#### 9. Portal PPDB Online (`/spmb/*`)
+- **`/spmb` (Landing Info)**: Persyaratan pendaftaran, jalur seleksi, jadwal gelombang, kuota pendaftaran.
+- **`/spmb/daftar` & `/spmb/masuk`**: Form registrasi akun orang tua/calon siswa (Nama, Email/WhatsApp, Password) dan login pendaftar.
+- **`/spmb/dashboard` (Area Pendaftar)**:
   - Stepper 4 langkah formulir:
     1. Data Diri Calon Siswa (NISN, Nama, Tempat/Tgl Lahir, Asal Sekolah).
     2. Data Orang Tua / Wali (Nama, NIK, Pekerjaan, Kontak).
@@ -162,7 +162,7 @@ Sistem warna menggunakan kombinasi biru akademik Labschool UM dengan aksen moder
     4. Unggah Dokumen Persyaratan (Kartu Keluarga, Akta Kelahiran, Rapor, Piagam Prestasi).
   - Status Verifikasi Dokumen: *Draft*, *Menunggu Verifikasi*, *Revisi Diperlukan*, *Terverifikasi*.
   - Unduh Bukti Tanda Pendaftaran PPDB ber-QR Code.
-- **`/ppdb/pengumuman`**: Pencarian hasil seleksi berdasarkan Nomor Pendaftaran / NISN. Tampil pengumuman lulus bersyarat dan panduan daftar ulang.
+- **`/spmb/pengumuman`**: Pencarian hasil seleksi berdasarkan Nomor Pendaftaran / NISN. Tampil pengumuman lulus bersyarat dan panduan daftar ulang.
 
 #### 10. Verifikasi Dokumen Publik (`/verifikasi/[token]`)
 - Halaman verifikasi publik keaslian e-rapor dan progress report saat QR code dokumen dipindai. Menampilkan nama siswa, kelas, tanggal pengesahan, dan status valid.
@@ -218,16 +218,16 @@ Web Portal SISTLABUM menggunakan App Router Next.js dengan 3 shell antarmuka ter
 - **Kenaikan Kelas & Kelulusan (`/admin/master/promotions`)**:
   - Wizard proses massal: Pilih kelas asal ➔ Pratinjau syarat kelulusan/kenaikan ➔ Eksekusi massal (bisa dibatalkan sebelum dikunci).
 
-#### 3. Modul PPDB Admin (`/admin/ppdb/*`)
-- **Konfigurasi Gelombang & Jalur (`/admin/ppdb/waves`)**:
+#### 3. Modul PPDB Admin (`/admin/spmb/*`)
+- **Konfigurasi Gelombang & Jalur (`/admin/spmb/waves`)**:
   - Atur gelombang (Reguler, Prestasi, Afirmasi), tanggal buka-tutup, kuota per jalur, biaya pendaftaran.
-- **Verifikasi Berkas Pendaftar (`/admin/ppdb/verification`)**:
+- **Verifikasi Berkas Pendaftar (`/admin/spmb/verification`)**:
   - Split-view UI: Sisi kiri formulir data siswa, sisi kanan pratinjau dokumen PDF/foto.
   - Aksi: *Setujui Berkas* atau *Tolak dengan Catatan Perbaikan* (otomatis kirim WA/email).
-- **Seleksi & Pemeringkatan Nilai (`/admin/ppdb/selection`)**:
+- **Seleksi & Pemeringkatan Nilai (`/admin/spmb/selection`)**:
   - Simulasi perangkingan otomatis berdasarkan formula bobot nilai rapor + poin prestasi.
   - Tombol kunci hasil seleksi dan terbitkan pengumuman.
-- **Daftar Ulang & Konfirmasi Siswa Baru (`/admin/ppdb/enrollment`)**:
+- **Daftar Ulang & Konfirmasi Siswa Baru (`/admin/spmb/enrollment`)**:
   - Pemantauan status daftar ulang, verifikasi pembayaran administrasi, konversi calon siswa menjadi siswa aktif kelas VII/X.
 
 #### 4. Modul Akademik (`/admin/academic/*`)

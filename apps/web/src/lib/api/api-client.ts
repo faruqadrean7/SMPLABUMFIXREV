@@ -169,13 +169,13 @@ apiClient.interceptors.response.use(
     const isLoginEndpoint =
       requestUrl.includes('/auth/login') ||
       requestUrl.includes('/auth/admin/login') ||
-      requestUrl.includes('/ppdb/login');
+      requestUrl.includes('/spmb/login');
     const isRefreshEndpoint = requestUrl.includes('/auth/refresh');
     const isLogoutEndpoint = requestUrl.includes('/auth/logout');
 
     if (status === 401 && !originalRequest._retry && !isLoginEndpoint && !isRefreshEndpoint && !isLogoutEndpoint) {
       const storedRefreshToken = tokenStorage.getRefreshToken();
-      const isPPDBSession = typeof window !== 'undefined' && window.location.pathname.startsWith('/ppdb');
+      const isPPDBSession = typeof window !== 'undefined' && window.location.pathname.startsWith('/spmb');
 
       if (!isPPDBSession) {
         if (isRefreshing) {
@@ -241,7 +241,7 @@ apiClient.interceptors.response.use(
         // Sesi pendaftar PPDB tanpa refresh token
         tokenStorage.clearAll();
         if (typeof window !== 'undefined' && !window.location.pathname.includes('/masuk')) {
-          window.location.href = '/ppdb/masuk?session_expired=1';
+          window.location.href = '/spmb/masuk?session_expired=1';
         }
       }
     }

@@ -9,6 +9,7 @@ use App\Models\School;
 use App\Models\SchoolClass;
 use App\Models\Semester;
 use App\Models\Student;
+use App\Models\StudentSourceSnapshot;
 use App\Models\StudentStatusHistory;
 use App\Models\Teacher;
 use Carbon\Carbon;
@@ -57,7 +58,7 @@ class ImportMasterSiswaSheetCommand extends Command
         $header = $rows[$headerIdx];
         $col = [];
         foreach ($header as $i => $h) {
-            $k = strtolower(trim(preg_replace('/\s+/', ' ', (string) $h)));
+            $k = $this->normalizeHeaderKey((string) $h);
             if ($k !== '' && ! isset($col[$k])) {
                 $col[$k] = $i;
             }
@@ -65,7 +66,7 @@ class ImportMasterSiswaSheetCommand extends Command
 
         $getVal = function (array $row, array $candidates) use ($col): string {
             foreach ($candidates as $c) {
-                $k = strtolower($c);
+                $k = $this->normalizeHeaderKey($c);
                 if (isset($col[$k])) {
                     $v = trim((string) ($row[$col[$k]] ?? ''));
                     if ($v === '#ERROR!' || $v === '#N/A' || $v === '#REF!' || $v === '-') {
@@ -90,8 +91,9 @@ class ImportMasterSiswaSheetCommand extends Command
         $anomalies = [];
         $processed = 0;
         $imported = 0;
+        $snapshots = 0;
 
-        $runImport = function () use ($rows, $headerIdx, $getVal, $dryRun, $schoolId, $academicYearName, $homeroomMap, &$anomalies, &$processed, &$imported) {
+        $runImport = function () use ($rows, $headerIdx, $header, $getVal, $dryRun, $schoolId, $academicYearName, $homeroomMap, &$anomalies, &$processed, &$imported, &$snapshots) {
             $academicYear = null;
             if (! $dryRun) {
                 $academicYear = $this->ensureAcademicPeriod($schoolId, $academicYearName);
@@ -110,11 +112,30 @@ class ImportMasterSiswaSheetCommand extends Command
                     continue;
                 }
                 $processed++;
+                if ($nis === '' || $fullName === '') {
+                    $anomalies[] = "Baris {$rowNum}: identitas wajib (NIPD/NIS dan nama lengkap) tidak lengkap, hanya snapshot sumber yang disimpan.";
+                    if (! $dryRun) {
+                        $this->captureSourceSnapshot(
+                            $schoolId,
+                            null,
+                            'master_siswa',
+                            'Master_Siswa',
+                            $rowNum,
+                            $header,
+                            $row,
+                            $anomalies
+                        );
+                        $snapshots++;
+                    }
+
+                    continue;
+                }
 
                 $kls = strtoupper($getVal($row, ['kls']));
                 $gender = strtoupper($getVal($row, ['jk', '2. jenis kelamin']));
                 if (! in_array($gender, ['L', 'P'], true)) {
-                    $gender = 'L';
+                    $anomalies[] = "Baris {$rowNum} (NIPD {$nis}): jenis kelamin tidak valid, disimpan kosong.";
+                    $gender = null;
                 }
 
                 // Validasi NIK 16 digit & hindari bentrok partial unique nik_hash
@@ -139,7 +160,7 @@ class ImportMasterSiswaSheetCommand extends Command
                 $rawNisn = $this->limitStr($getVal($row, ['3.a nisn', 'nisn']), 30);
                 if ($rawNisn === '' || (isset($seenNisn[$rawNisn]) && $seenNisn[$rawNisn] !== $nis)) {
                     $anomalies[] = "Baris {$rowNum} (NIPD {$nis}): NISN kosong/duplikat.";
-                    $nisn = 'TMP-'.$nis;
+                    $nisn = null;
                 } else {
                     $nisn = $rawNisn;
                     $seenNisn[$nisn] = $nis;
@@ -159,7 +180,6 @@ class ImportMasterSiswaSheetCommand extends Command
                 }
                 if (! $birthDate) {
                     $anomalies[] = "Baris {$rowNum} (NIPD {$nis}): Tanggal lahir tidak valid ({$y}-{$m}-{$d}).";
-                    $birthDate = '2012-01-01';
                 }
 
                 // Tangani schema drift Kelas 9 (kolom email terisi nomor HP tanpa '@')
@@ -183,7 +203,7 @@ class ImportMasterSiswaSheetCommand extends Command
                 };
 
                 $programRaw = strtolower($getVal($row, ['program']));
-                $program = in_array($programRaw, ['reguler', 'tahfidz', 'icp', 'inklusi'], true) ? $programRaw : 'reguler';
+                $program = in_array($programRaw, ['reguler', 'tahfidz', 'icp', 'inklusi'], true) ? $programRaw : null;
 
                 $religion = $this->normalizeReligion($getVal($row, ['8. agama']));
 
@@ -194,11 +214,22 @@ class ImportMasterSiswaSheetCommand extends Command
                 }
 
                 $kkRaw = preg_replace('/\D/', '', $getVal($row, ['6. nomor kartu keluarga']));
-                $entryDate = $this->parseFlexibleDate($getVal($row, ['tanggal diterima di smp lab um'])) ?? now()->toDateString();
+                $entryDate = $this->composeDate(
+                    $getVal($row, ['tgl masuk']),
+                    $getVal($row, ['bulan masuk']),
+                    $getVal($row, ['tahun masuk'])
+                );
+                if (! $entryDate) {
+                    $anomalies[] = "Baris {$rowNum} (NIPD {$nis}): tanggal masuk kosong atau tidak valid, disimpan kosong.";
+                }
 
-                $student = Student::firstOrNew(['nis' => $nis]);
+                $student = Student::query()
+                    ->where('school_id', $schoolId)
+                    ->where('nis', $nis)
+                    ->first() ?? new Student;
                 $student->fill([
                     'school_id' => $schoolId,
+                    'nis' => $nis,
                     'nisn' => $nisn,
                     'nik_enc' => $nikToStore,
                     'kk_number_enc' => $kkRaw !== '' ? $kkRaw : null,
@@ -206,11 +237,11 @@ class ImportMasterSiswaSheetCommand extends Command
                     'full_name' => $fullName ?: $nis,
                     'nickname' => $nickname,
                     'gender' => $gender,
-                    'birth_place' => $this->limitStr($getVal($row, ['4. tempat lahir']), 100) ?: '-',
+                    'birth_place' => $this->limitStr($getVal($row, ['4. tempat lahir']), 100) ?: null,
                     'birth_date' => $birthDate,
                     'religion' => $this->limitStr($religion, 50) ?: null,
                     'special_needs' => $this->limitStr($getVal($row, ['10. berkebutuhan khusus']), 150) ?: null,
-                    'nationality' => $this->limitStr($getVal($row, ['9. kewarganegaraan']), 50) ?: 'WNI',
+                    'nationality' => $this->limitStr($getVal($row, ['9. kewarganegaraan']), 50) ?: null,
                     'child_order' => $this->toIntOrNull($getVal($row, ['11. anak ke'])),
                     'siblings_count' => $this->toIntOrNull($getVal($row, ['12a. jumlah saudara kandung'])),
                     'siblings_step_count' => $this->toIntOrNull($getVal($row, ['12b. jumlah saudara tiri'])),
@@ -223,7 +254,13 @@ class ImportMasterSiswaSheetCommand extends Command
                     'email' => $email,
                     'living_with' => $this->limitStr($getVal($row, ['20. tinggal dengan orang tua / saudara di asrama / kost']), 50) ?: null,
                     'distance_km' => $this->toDecimalOrNull($getVal($row, ['22. jarak tempat tinggal ke sekolah'])),
+                    'travel_time_minutes' => $this->travelTimeMinutes(
+                        $getVal($row, ['waktu tempuh: jam']),
+                        $getVal($row, ['menit'])
+                    ),
                     'transportation_mode' => $this->limitStr($getVal($row, ['22 moda trasportasi ke sekolah']), 80) ?: null,
+                    'medical_history' => $this->limitStr($getVal($row, ['24. penyakit yang pernah diderita tbc / cacar / malaria dll']), 1000) ?: null,
+                    'physical_disability' => $this->limitStr($getVal($row, ['25. kelainan jasmani']), 1000) ?: null,
                     'address' => $getVal($row, ['17. nama jalan (domisili siswa)']) ?: null,
                     'rt_rw' => $this->combineRtRw($getVal($row, ['17. rt (domisili siswa)']), $getVal($row, ['17. rw (domisili siswa)'])),
                     'dusun' => $this->limitStr($getVal($row, ['17. dusun (domisili siswa)']), 100) ?: null,
@@ -243,9 +280,24 @@ class ImportMasterSiswaSheetCommand extends Command
                     'height_cm' => $this->toIntOrNull($getVal($row, ['24. tinggi badan (cm)'])),
                     'weight_kg' => $this->toIntOrNull($getVal($row, ['25. berat badan (kg)'])),
                     'head_circumference_cm' => $this->toIntOrNull($getVal($row, ['26. lingkar kepala (cm)'])),
-                    'origin_school_name' => $this->limitStr($getVal($row, ['lulusan dari sd/mi']), 200) ?: null,
+                    'paud_formal' => $this->toNullableBoolean($getVal($row, ['27 apakah pernah paud formal tk'])),
+                    'paud_nonformal' => $this->toNullableBoolean($getVal($row, ['28 apakah pernah paud non formal kb/tpa/sps'])),
+                    'origin_school_name' => $this->limitStr($getVal($row, ['nama sekolah sd/mi']), 200) ?: null,
                     'origin_school_npsn' => $this->limitStr($getVal($row, ['npsn sd/mi']), 30) ?: null,
+                    'origin_school_address' => $this->limitStr($getVal($row, ['kec. sekolah sd/mi']), 500) ?: null,
+                    'sd_district' => $this->limitStr($getVal($row, ['kec. sekolah sd/mi']), 100) ?: null,
+                    'sd_city' => $this->limitStr($getVal($row, ['kota/kabupaten sd/mi']), 100) ?: null,
+                    'sd_province' => $this->limitStr($getVal($row, ['provinsi sekolah asal sd/mi']), 100) ?: null,
+                    'sd_study_duration_years' => $this->toIntOrNull($getVal($row, ['lama belajar (dalam tahun)'])),
                     'ijazah_number' => $this->limitStr($getVal($row, ['tanggal dan nomer ijazah']), 100) ?: null,
+                    'transfer_from_school' => $this->limitStr($getVal($row, ['dari sekolah smp/mts']), 200) ?: null,
+                    'transfer_from_npsn' => $this->limitStr($getVal($row, ['npsn smp/mts.']), 30) ?: null,
+                    'transfer_from_district' => $this->limitStr($getVal($row, ['kec. smp/mts']), 100) ?: null,
+                    'transfer_from_city' => $this->limitStr($getVal($row, ['kota/kabupaten smp/mts.']), 100) ?: null,
+                    'transfer_from_province' => $this->limitStr($getVal($row, ['provinsi sekolah smp/mts']), 100) ?: null,
+                    'transfer_reason' => $this->limitStr($getVal($row, ['alasan mutasi']), 1000) ?: null,
+                    'admission_type' => $this->limitStr($getVal($row, ['siswa baru/mutasi']), 30) ?: null,
+                    'admission_grade_level' => $this->limitStr($getVal($row, ['di tingkat']), 20) ?: null,
                     'hobby' => $this->limitStr($getVal($row, ['hobby']), 150) ?: null,
                     'aspiration' => $this->limitStr($getVal($row, ['cita-cita']), 150) ?: null,
                     'arts_interest' => $this->limitStr($getVal($row, ['kesenian']), 150) ?: null,
@@ -259,6 +311,18 @@ class ImportMasterSiswaSheetCommand extends Command
                     $student->nik_hash = null;
                 }
                 $student->save();
+
+                $this->captureSourceSnapshot(
+                    $schoolId,
+                    $student->id,
+                    'master_siswa',
+                    'Master_Siswa',
+                    $rowNum,
+                    $header,
+                    $row,
+                    $anomalies
+                );
+                $snapshots++;
 
                 if ($academicYear && $kls !== '') {
                     if (! isset($classCache[$kls])) {
@@ -300,16 +364,25 @@ class ImportMasterSiswaSheetCommand extends Command
                         ->where('class_id', $cls->id)
                         ->exists();
 
+                    $classJoinDate = $entryDate ?? $academicYear->start_date?->format('Y-m-d') ?? now()->toDateString();
                     if (! $existsPivot) {
                         DB::table('class_students')->insert([
                             'id' => Str::uuid()->toString(),
                             'class_id' => $cls->id,
                             'student_id' => $student->id,
-                            'joined_at' => $entryDate,
+                            'joined_at' => $classJoinDate,
                             'left_at' => $status === 'aktif' ? null : now()->toDateString(),
                             'created_at' => now(),
                             'updated_at' => now(),
                         ]);
+                    } else {
+                        DB::table('class_students')
+                            ->where('student_id', $student->id)
+                            ->where('class_id', $cls->id)
+                            ->update([
+                                'left_at' => $status === 'aktif' ? null : now()->toDateString(),
+                                'updated_at' => now(),
+                            ]);
                     }
                 }
 
@@ -321,7 +394,24 @@ class ImportMasterSiswaSheetCommand extends Command
                     $getVal($row, ['nama ayah kandung']),
                     $getVal($row, ['nomer telepon ayah kandung']),
                     $getVal($row, ['pekerjaan ayah kandung']),
-                    $getVal($row, ['pendidikan ayah kandung'])
+                    $getVal($row, ['pendidikan ayah kandung']),
+                    [
+                        'nik' => $getVal($row, ['nik ayah kandung']),
+                        'birth_place' => $getVal($row, ['tempat lahir ayah kandung']),
+                        'religion' => $getVal($row, ['agama ayah kandung']),
+                        'nationality' => $getVal($row, ['kewarganegaraan ayah kandung']),
+                        'income_range' => $getVal($row, ['penghasilan perbulan ayah kandung']),
+                        'special_needs' => $getVal($row, ['berkebutuhan khusus ayah kandung']),
+                        'address' => $getVal($row, ['nama jalan (alamat domisili ayah kandung)']),
+                        'rt' => $getVal($row, ['rt ayah kandung']),
+                        'rw' => $getVal($row, ['rw ayah kandung']),
+                        'dusun' => $getVal($row, ['dusun ayah kandung']),
+                        'village' => $getVal($row, ['kelurahan/desa ayah kandung']),
+                        'district' => $getVal($row, ['kecamatan ayah kandung']),
+                        'city' => $getVal($row, ['kota/kabupaten ayah kandung']),
+                        'province' => $getVal($row, ['provinsi ayah kandung']),
+                        'postal_code' => $getVal($row, ['kodepos ayah kandung']),
+                    ]
                 );
                 $this->upsertParent(
                     $student,
@@ -330,7 +420,24 @@ class ImportMasterSiswaSheetCommand extends Command
                     $getVal($row, ['nama ibu kandung']),
                     $getVal($row, ['nomer telepon ibu kandung']),
                     $getVal($row, ['pekerjaan ibu kandung']),
-                    $getVal($row, ['pendidikan ibu kandung'])
+                    $getVal($row, ['pendidikan ibu kandung']),
+                    [
+                        'nik' => $getVal($row, ['nik ibu kandung']),
+                        'birth_place' => $getVal($row, ['tempat lahir ibu kandung']),
+                        'religion' => $getVal($row, ['agama ibu kandung']),
+                        'nationality' => $getVal($row, ['kewarganegaraan ibu kandung']),
+                        'income_range' => $getVal($row, ['penghasilan perbulan ibu kandung']),
+                        'special_needs' => $getVal($row, ['berkebutuhan khusus ibu kandung']),
+                        'address' => $getVal($row, ['nama jalan (alamat domisili ibu kandung)']),
+                        'rt' => $getVal($row, ['rt ibu kandung']),
+                        'rw' => $getVal($row, ['rw ibu kandung']),
+                        'dusun' => $getVal($row, ['dusun ibu kandung']),
+                        'village' => $getVal($row, ['kelurahan/desa ibu kandung']),
+                        'district' => $getVal($row, ['kecamatan ibu kandung']),
+                        'city' => $getVal($row, ['kota/kabupaten ibu kandung']),
+                        'province' => $getVal($row, ['provinsi ibu kandung']),
+                        'postal_code' => $getVal($row, ['kodepos ibu kandung']),
+                    ]
                 );
 
                 if (! StudentStatusHistory::where('student_id', $student->id)->exists()) {
@@ -338,7 +445,7 @@ class ImportMasterSiswaSheetCommand extends Command
                         'student_id' => $student->id,
                         'status' => $status,
                         'reason' => 'Impor Master_Siswa Google Sheets',
-                        'effective_date' => $entryDate,
+                        'effective_date' => $entryDate ?? $academicYear?->start_date ?? now()->toDateString(),
                     ]);
                 }
 
@@ -352,7 +459,7 @@ class ImportMasterSiswaSheetCommand extends Command
             DB::transaction($runImport);
         }
 
-        $this->info(($dryRun ? '[DRY-RUN] ' : '')."Selesai memproses {$processed} baris ({$imported} diproses). Anomali terdeteksi: ".count($anomalies));
+        $this->info(($dryRun ? '[DRY-RUN] ' : '')."Selesai memproses {$processed} baris ({$imported} diproses). Snapshot sumber: {$snapshots}. Anomali terdeteksi: ".count($anomalies));
         foreach (array_slice($anomalies, 0, 20) as $msg) {
             $this->warn(" - {$msg}");
         }
@@ -437,21 +544,70 @@ class ImportMasterSiswaSheetCommand extends Command
         return $rows;
     }
 
-    protected function upsertParent(Student $student, ?string $schoolId, string $relation, string $name, string $phone, string $occupation, string $education): void
-    {
+    protected function upsertParent(
+        Student $student,
+        ?string $schoolId,
+        string $relation,
+        string $name,
+        string $phone,
+        string $occupation,
+        string $education,
+        array $profile = []
+    ): void {
         $cleanName = $this->limitStr($name, 200);
         if ($cleanName === '') {
             return;
         }
-        $cleanPhone = $this->limitStr($phone, 30) ?: '-';
+        $cleanPhone = $this->limitStr($phone, 30) ?: null;
+        $rawNik = preg_replace('/\D/', '', (string) ($profile['nik'] ?? ''));
+        $nik = preg_match('/^[0-9]{16}$/', $rawNik) ? $rawNik : null;
         $guardian = Guardian::firstOrCreate(
             ['school_id' => $schoolId, 'full_name' => $cleanName, 'phone' => $cleanPhone],
             [
                 'gender' => $relation === 'ayah' ? 'L' : 'P',
                 'occupation' => $this->limitStr($occupation, 100) ?: null,
                 'education' => $this->limitStr($education, 50) ?: null,
+                'nik_enc' => $nik,
+                'nik_hash' => $nik ? Guardian::hashNik($nik) : null,
+                'birth_place' => $this->limitStr((string) ($profile['birth_place'] ?? ''), 100) ?: null,
+                'religion' => $this->normalizeReligion((string) ($profile['religion'] ?? '')) ?: null,
+                'nationality' => $this->limitStr((string) ($profile['nationality'] ?? ''), 50) ?: null,
+                'income_range' => $this->limitStr((string) ($profile['income_range'] ?? ''), 100) ?: null,
+                'special_needs' => $this->limitStr((string) ($profile['special_needs'] ?? ''), 150) ?: null,
+                'address' => $this->limitStr((string) ($profile['address'] ?? ''), 1000) ?: null,
+                'rt_rw' => $this->combineRtRw((string) ($profile['rt'] ?? ''), (string) ($profile['rw'] ?? '')),
+                'dusun' => $this->limitStr((string) ($profile['dusun'] ?? ''), 100) ?: null,
+                'village' => $this->limitStr((string) ($profile['village'] ?? ''), 100) ?: null,
+                'district' => $this->limitStr((string) ($profile['district'] ?? ''), 100) ?: null,
+                'city' => $this->limitStr((string) ($profile['city'] ?? ''), 100) ?: null,
+                'province' => $this->limitStr((string) ($profile['province'] ?? ''), 100) ?: null,
+                'postal_code' => $this->limitStr((string) ($profile['postal_code'] ?? ''), 15) ?: null,
             ]
         );
+
+        $updates = array_filter([
+            'nik_enc' => $nik,
+            'nik_hash' => $nik ? Guardian::hashNik($nik) : null,
+            'occupation' => $this->limitStr($occupation, 100) ?: null,
+            'education' => $this->limitStr($education, 50) ?: null,
+            'birth_place' => $this->limitStr((string) ($profile['birth_place'] ?? ''), 100) ?: null,
+            'religion' => $this->normalizeReligion((string) ($profile['religion'] ?? '')) ?: null,
+            'nationality' => $this->limitStr((string) ($profile['nationality'] ?? ''), 50) ?: null,
+            'income_range' => $this->limitStr((string) ($profile['income_range'] ?? ''), 100) ?: null,
+            'special_needs' => $this->limitStr((string) ($profile['special_needs'] ?? ''), 150) ?: null,
+            'address' => $this->limitStr((string) ($profile['address'] ?? ''), 1000) ?: null,
+            'rt_rw' => $this->combineRtRw((string) ($profile['rt'] ?? ''), (string) ($profile['rw'] ?? '')),
+            'dusun' => $this->limitStr((string) ($profile['dusun'] ?? ''), 100) ?: null,
+            'village' => $this->limitStr((string) ($profile['village'] ?? ''), 100) ?: null,
+            'district' => $this->limitStr((string) ($profile['district'] ?? ''), 100) ?: null,
+            'city' => $this->limitStr((string) ($profile['city'] ?? ''), 100) ?: null,
+            'province' => $this->limitStr((string) ($profile['province'] ?? ''), 100) ?: null,
+            'postal_code' => $this->limitStr((string) ($profile['postal_code'] ?? ''), 15) ?: null,
+        ], fn ($value) => $value !== null && $value !== '');
+        if ($updates !== []) {
+            $guardian->fill($updates);
+            $guardian->save();
+        }
 
         if (! $student->guardians()->where('guardians.id', $guardian->id)->exists()) {
             $student->guardians()->attach($guardian->id, [
@@ -503,6 +659,134 @@ class ImportMasterSiswaSheetCommand extends Command
         } catch (\Throwable) {
             return null;
         }
+    }
+
+    protected function composeDate(string $day, string $month, string $year): ?string
+    {
+        $day = $this->toIntOrNull($day);
+        $month = $this->toIntOrNull($month);
+        $year = $this->toIntOrNull($year);
+        if (! $day || ! $month || ! $year || ! checkdate($month, $day, $year)) {
+            return null;
+        }
+
+        return Carbon::createFromDate($year, $month, $day)->format('Y-m-d');
+    }
+
+    protected function travelTimeMinutes(string $hours, string $minutes): ?int
+    {
+        $hourValue = $this->toIntOrNull($hours);
+        $minuteValue = $this->toIntOrNull($minutes);
+        if ($hourValue === null && $minuteValue === null) {
+            return null;
+        }
+
+        return max(0, ($hourValue ?? 0) * 60 + ($minuteValue ?? 0));
+    }
+
+    protected function toNullableBoolean(string $value): ?bool
+    {
+        $normalized = strtolower(trim($value));
+        if ($normalized === '') {
+            return null;
+        }
+        if (in_array($normalized, ['ya', 'yes', 'y', '1', 'pernah', 'ada'], true)) {
+            return true;
+        }
+        if (in_array($normalized, ['tidak', 'no', 'n', '0', 'belum pernah', 'tidak ada'], true)) {
+            return false;
+        }
+
+        return null;
+    }
+
+    protected function normalizeHeaderKey(string $value): string
+    {
+        return strtolower(trim((string) preg_replace('/\s+/', ' ', $value)));
+    }
+
+    protected function captureSourceSnapshot(
+        ?string $schoolId,
+        ?string $studentId,
+        string $sourceType,
+        string $sourceSheet,
+        int $sourceRowNumber,
+        array $header,
+        array $row,
+        array &$anomalies
+    ): void {
+        $columnCount = max(count($header), count($row));
+        $columns = [];
+        for ($index = 0; $index < $columnCount; $index++) {
+            $columns[] = [
+                'index' => $index,
+                'header' => (string) ($header[$index] ?? ''),
+                'value' => (string) ($row[$index] ?? ''),
+            ];
+        }
+
+        $headerHash = hash('sha256', json_encode(array_values($header), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));
+        $rowHash = hash('sha256', json_encode(array_column($columns, 'value'), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));
+        $warnings = [];
+
+        $klsIndex = $this->findHeaderIndex($header, 'kls');
+        $nicknameIndex = $this->findHeaderIndex($header, '1b. nama panggilan');
+        $consentIndex = $this->findHeaderIndex($header, 'tanggal diterima di smp lab um');
+        $nipdIndex = $this->findHeaderIndex($header, 'nipd/nis');
+        $kls = $klsIndex >= 0 ? strtoupper((string) ($row[$klsIndex] ?? '')) : '';
+        $nickname = $nicknameIndex >= 0 ? (string) ($row[$nicknameIndex] ?? '') : '';
+        if (preg_match('/^9/', $kls) && $nickname !== '' && is_numeric(trim($nickname))) {
+            $warnings[] = 'Kolom 1b berisi angka pada kelas 9 dan tidak dipetakan ke nama panggilan.';
+        }
+        $consent = $consentIndex >= 0 ? (string) ($row[$consentIndex] ?? '') : '';
+        if (preg_match('/setuju/i', $consent)) {
+            $warnings[] = 'Kolom tanggal diterima berisi persetujuan formulir dan tidak dipetakan sebagai tanggal.';
+        }
+        if ($warnings !== []) {
+            $nipd = $nipdIndex >= 0 ? (string) ($row[$nipdIndex] ?? '-') : '-';
+            $anomalies[] = "Baris {$sourceRowNumber} (NIPD {$nipd}): ".implode(' ', $warnings);
+        }
+
+        StudentSourceSnapshot::where('source_type', $sourceType)
+            ->where('source_sheet', $sourceSheet)
+            ->where('source_row_number', $sourceRowNumber)
+            ->where('row_hash', '!=', $rowHash)
+            ->update(['is_current' => false]);
+
+        StudentSourceSnapshot::updateOrCreate(
+            [
+                'source_type' => $sourceType,
+                'source_sheet' => $sourceSheet,
+                'source_row_number' => $sourceRowNumber,
+                'row_hash' => $rowHash,
+            ],
+            [
+                'school_id' => $schoolId,
+                'student_id' => $studentId,
+                'column_count' => $columnCount,
+                'header_hash' => $headerHash,
+                'payload_enc' => [
+                    'columns' => $columns,
+                    'header' => array_values($header),
+                    'values' => array_values($row),
+                ],
+                'mapping_status' => $studentId ? 'mapped' : 'captured_only',
+                'warnings' => $warnings,
+                'is_current' => true,
+            ]
+        );
+    }
+
+    protected function findHeaderIndex(array $header, string $candidate): int
+    {
+        $candidate = $this->normalizeHeaderKey($candidate);
+        foreach ($header as $index => $value) {
+            if ($this->normalizeHeaderKey((string) $value) === $candidate) {
+                return $index;
+            }
+        }
+
+        return -1;
     }
 
     protected function normalizeReligion(string $val): string

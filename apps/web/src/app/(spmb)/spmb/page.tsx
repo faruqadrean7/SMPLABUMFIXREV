@@ -39,7 +39,7 @@ export default function PublicPPDBPage() {
   const { data: publicSchedule } = useQuery<PublicSpmbSchedule | null>({
     queryKey: ['ppdb-public-schedule'],
     queryFn: async () => {
-      const res = await fetch('/api/v1/public/ppdb/schedule', {
+      const res = await fetch('/api/v1/public/spmb/schedule', {
         headers: { Accept: 'application/json' },
       });
       if (!res.ok) return null;
@@ -176,7 +176,7 @@ export default function PublicPPDBPage() {
                   <ArrowRight className="w-4 h-4" aria-hidden="true" />
                 </a>
                 <Link
-                  href="/ppdb/masuk"
+                  href="/spmb/masuk"
                   className="inline-flex items-center gap-2 bg-[#062940] hover:bg-white/10 border border-white/30 text-white font-semibold text-xs sm:text-sm px-4 py-2.5 rounded-xl transition-all focus:outline-none focus:ring-2 focus:ring-[#C89332]"
                 >
                   <span>Masuk Portal Pendaftar</span>
@@ -559,7 +559,7 @@ export default function PublicPPDBPage() {
 
               <div className="flex flex-col sm:flex-row items-center gap-3 shrink-0 w-full sm:w-auto">
                 <Link
-                  href="/ppdb/daftar"
+                  href="/spmb/daftar"
                   className="w-full sm:w-auto text-center bg-[#C89332] hover:bg-[#B57C23] text-white font-bold text-xs sm:text-sm px-6 py-3 rounded-lg shadow-sm hover:shadow transition-all inline-flex items-center justify-center gap-2 focus:outline-none focus:ring-2 focus:ring-white focus:ring-offset-2 focus:ring-offset-[#062940]"
                 >
                   <span>SPMB Online</span>

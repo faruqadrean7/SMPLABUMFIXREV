@@ -131,16 +131,16 @@ describe('ADM-PPDB-01 s/d ADM-PPDB-06 PPDB Module', () => {
       vi.restoreAllMocks();
     });
 
-    it('calls GET /api/v1/ppdb/waves for listing waves', async () => {
+    it('calls GET /api/v1/spmb/waves for listing waves', async () => {
       const mockResponse = { data: { data: [{ id: 'w1', name: 'Gelombang 1' }] } };
       vi.spyOn(apiClient, 'get').mockResolvedValue(mockResponse);
 
       const result = await ppdbApi.listWaves();
-      expect(apiClient.get).toHaveBeenCalledWith('/ppdb/waves', { params: undefined });
+      expect(apiClient.get).toHaveBeenCalledWith('/spmb/waves', { params: undefined });
       expect(result).toEqual([{ id: 'w1', name: 'Gelombang 1' }]);
     });
 
-    it('calls POST /api/v1/ppdb/waves for creating wave', async () => {
+    it('calls POST /api/v1/spmb/waves for creating wave', async () => {
       const payload = {
         name: 'Gelombang Baru',
         open_at: '2026-05-01',
@@ -152,11 +152,11 @@ describe('ADM-PPDB-01 s/d ADM-PPDB-06 PPDB Module', () => {
       vi.spyOn(apiClient, 'post').mockResolvedValue(mockResponse);
 
       const result = await ppdbApi.createWave(payload);
-      expect(apiClient.post).toHaveBeenCalledWith('/ppdb/waves', payload);
+      expect(apiClient.post).toHaveBeenCalledWith('/spmb/waves', payload);
       expect(result.id).toBe('w2');
     });
 
-    it('calls GET /api/v1/ppdb/applications with filter parameters', async () => {
+    it('calls GET /api/v1/spmb/applications with filter parameters', async () => {
       const mockResponse = {
         data: {
           data: [{ id: 'app-1', registration_no: 'REG-2026-001', full_name: 'Budi Santoso' }],
@@ -171,7 +171,7 @@ describe('ADM-PPDB-01 s/d ADM-PPDB-06 PPDB Module', () => {
         status: 'verified',
         search: 'Budi',
       });
-      expect(apiClient.get).toHaveBeenCalledWith('/ppdb/applications', {
+      expect(apiClient.get).toHaveBeenCalledWith('/spmb/applications', {
         params: {
           page: 1,
           limit: 15,
@@ -184,21 +184,21 @@ describe('ADM-PPDB-01 s/d ADM-PPDB-06 PPDB Module', () => {
       expect(result.data[0].full_name).toBe('Budi Santoso');
     });
 
-    it('calls PATCH /api/v1/ppdb/documents/{id}/verify for verifying document', async () => {
+    it('calls PATCH /api/v1/spmb/documents/{id}/verify for verifying document', async () => {
       const mockResponse = {
         data: { data: { id: 'doc-1', status: 'valid', reject_reason: null } },
       };
       vi.spyOn(apiClient, 'patch').mockResolvedValue(mockResponse);
 
       const result = await ppdbApi.verifyDocument('doc-1', { status: 'valid' });
-      expect(apiClient.patch).toHaveBeenCalledWith('/ppdb/documents/doc-1/verify', {
+      expect(apiClient.patch).toHaveBeenCalledWith('/spmb/documents/doc-1/verify', {
         status: 'valid',
         reject_reason: undefined,
       });
       expect(result.status).toBe('valid');
     });
 
-    it('calls PATCH /api/v1/ppdb/applications/{id}/verify for verifying overall application', async () => {
+    it('calls PATCH /api/v1/spmb/applications/{id}/verify for verifying overall application', async () => {
       const mockResponse = {
         data: { data: { id: 'app-1', status: 'verified' } },
       };
@@ -208,14 +208,14 @@ describe('ADM-PPDB-01 s/d ADM-PPDB-06 PPDB Module', () => {
         status: 'verified',
         note: 'Dokumen lengkap',
       });
-      expect(apiClient.patch).toHaveBeenCalledWith('/ppdb/applications/app-1/verify', {
+      expect(apiClient.patch).toHaveBeenCalledWith('/spmb/applications/app-1/verify', {
         status: 'verified',
         note: 'Dokumen lengkap',
       });
       expect(result.status).toBe('verified');
     });
 
-    it('calls POST /api/v1/ppdb/waves/{id}/rank to execute ranking', async () => {
+    it('calls POST /api/v1/spmb/waves/{id}/rank to execute ranking', async () => {
       const mockResponse = {
         data: {
           data: {
@@ -229,11 +229,11 @@ describe('ADM-PPDB-01 s/d ADM-PPDB-06 PPDB Module', () => {
       vi.spyOn(apiClient, 'post').mockResolvedValue(mockResponse);
 
       const result = await ppdbApi.rankWave('w1');
-      expect(apiClient.post).toHaveBeenCalledWith('/ppdb/waves/w1/rank', {});
+      expect(apiClient.post).toHaveBeenCalledWith('/spmb/waves/w1/rank', {});
       expect(result.message).toBe('Perankingan sukses');
     });
 
-    it('calls PATCH /api/v1/ppdb/applications/{id}/decision to override ranking decision', async () => {
+    it('calls PATCH /api/v1/spmb/applications/{id}/decision to override ranking decision', async () => {
       const mockResponse = {
         data: { data: { id: 'app-1', decision: 'diterima', status: 'selected' } },
       };
@@ -243,14 +243,14 @@ describe('ADM-PPDB-01 s/d ADM-PPDB-06 PPDB Module', () => {
         decision: 'diterima',
         reason: 'Rekomendasi beasiswa',
       });
-      expect(apiClient.patch).toHaveBeenCalledWith('/ppdb/applications/app-1/decision', {
+      expect(apiClient.patch).toHaveBeenCalledWith('/spmb/applications/app-1/decision', {
         decision: 'diterima',
         reason: 'Rekomendasi beasiswa',
       });
       expect(result.decision).toBe('diterima');
     });
 
-    it('calls POST /api/v1/ppdb/applications/{id}/enroll to convert applicant into student', async () => {
+    it('calls POST /api/v1/spmb/applications/{id}/enroll to convert applicant into student', async () => {
       const mockResponse = {
         data: { data: { message: 'Siswa berhasil dikonversi', student_id: 'std-1' } },
       };
@@ -260,14 +260,14 @@ describe('ADM-PPDB-01 s/d ADM-PPDB-06 PPDB Module', () => {
         nis: '202601001',
         class_id: 'cls-1',
       });
-      expect(apiClient.post).toHaveBeenCalledWith('/ppdb/applications/app-1/enroll', {
+      expect(apiClient.post).toHaveBeenCalledWith('/spmb/applications/app-1/enroll', {
         nis: '202601001',
         class_id: 'cls-1',
       });
       expect(result.student_id).toBe('std-1');
     });
 
-    it('calls GET /api/v1/ppdb/stats to retrieve statistics summary', async () => {
+    it('calls GET /api/v1/spmb/stats to retrieve statistics summary', async () => {
       const mockResponse = {
         data: {
           data: {
@@ -282,12 +282,12 @@ describe('ADM-PPDB-01 s/d ADM-PPDB-06 PPDB Module', () => {
       vi.spyOn(apiClient, 'get').mockResolvedValue(mockResponse);
 
       const result = await ppdbApi.getStats();
-      expect(apiClient.get).toHaveBeenCalledWith('/ppdb/stats', { params: undefined });
+      expect(apiClient.get).toHaveBeenCalledWith('/spmb/stats', { params: undefined });
       expect(result.total_applicants).toBe(120);
       expect(result.decision_counts.diterima).toBe(60);
     });
 
-    it('calls POST /api/v1/ppdb/waves/{id}/escalate with confirmed flag', async () => {
+    it('calls POST /api/v1/spmb/waves/{id}/escalate with confirmed flag', async () => {
       const mockResponse = {
         data: {
           data: {
@@ -300,38 +300,38 @@ describe('ADM-PPDB-01 s/d ADM-PPDB-06 PPDB Module', () => {
       vi.spyOn(apiClient, 'post').mockResolvedValue(mockResponse);
 
       const result = await ppdbApi.escalateWaitlist('w1', { track_id: 'trk-1', confirmed: true });
-      expect(apiClient.post).toHaveBeenCalledWith('/ppdb/waves/w1/escalate-waitlist', {
+      expect(apiClient.post).toHaveBeenCalledWith('/spmb/waves/w1/escalate-waitlist', {
         track_id: 'trk-1',
         confirmed: true,
       });
       expect(result.escalated_count).toBe(3);
     });
 
-    it('calls GET /api/v1/ppdb/applications/{id}/documents/{docId}/download with responseType blob', async () => {
+    it('calls GET /api/v1/spmb/applications/{id}/documents/{docId}/download with responseType blob', async () => {
       const mockBlob = new Blob(['pdf-content'], { type: 'application/pdf' });
       const mockResponse = { data: mockBlob };
       vi.spyOn(apiClient, 'get').mockResolvedValue(mockResponse);
 
       const result = await ppdbApi.downloadDocument('app-1', 'doc-1');
       expect(apiClient.get).toHaveBeenCalledWith(
-        '/ppdb/applications/app-1/documents/doc-1/download',
+        '/spmb/applications/app-1/documents/doc-1/download',
         { responseType: 'blob' }
       );
       expect(result).toBe(mockBlob);
     });
 
-    it('calls GET /api/v1/public/ppdb/waves/active for public wave info', async () => {
+    it('calls GET /api/v1/public/spmb/waves/active for public wave info', async () => {
       const mockResponse = {
         data: { data: { id: 'w-act', name: 'Gelombang 1 Reguler', status: 'aktif' } },
       };
       vi.spyOn(apiClient, 'get').mockResolvedValue(mockResponse);
 
       const result = await ppdbApi.getActiveWave();
-      expect(apiClient.get).toHaveBeenCalledWith('/public/ppdb/waves/active');
+      expect(apiClient.get).toHaveBeenCalledWith('/public/spmb/waves/active');
       expect(result?.name).toBe('Gelombang 1 Reguler');
     });
 
-    it('calls POST /api/v1/public/ppdb/results/check to check selection result online', async () => {
+    it('calls POST /api/v1/public/spmb/results/check to check selection result online', async () => {
       const mockResponse = {
         data: {
           data: {
@@ -350,7 +350,7 @@ describe('ADM-PPDB-01 s/d ADM-PPDB-06 PPDB Module', () => {
         registration_no: 'REG-202610-001',
         birth_date: '2012-05-10',
       });
-      expect(apiClient.post).toHaveBeenCalledWith('/public/ppdb/results/check', {
+      expect(apiClient.post).toHaveBeenCalledWith('/public/spmb/results/check', {
         registration_no: 'REG-202610-001',
         birth_date: '2012-05-10',
       });
@@ -358,7 +358,7 @@ describe('ADM-PPDB-01 s/d ADM-PPDB-06 PPDB Module', () => {
       expect(result.next_step).toBe('re_registration');
     });
 
-    it('calls GET /api/v1/public/ppdb/stats to retrieve public statistics', async () => {
+    it('calls GET /api/v1/public/spmb/stats to retrieve public statistics', async () => {
       const mockResponse = {
         data: {
           data: {
@@ -373,11 +373,11 @@ describe('ADM-PPDB-01 s/d ADM-PPDB-06 PPDB Module', () => {
       vi.spyOn(apiClient, 'get').mockResolvedValue(mockResponse);
 
       const result = await ppdbApi.getPublicStats();
-      expect(apiClient.get).toHaveBeenCalledWith('/public/ppdb/stats');
+      expect(apiClient.get).toHaveBeenCalledWith('/public/spmb/stats');
       expect(result.total_applicants).toBe(80);
     });
 
-    it('calls POST /api/v1/ppdb/register to register applicant account and send OTP', async () => {
+    it('calls POST /api/v1/spmb/register to register applicant account and send OTP', async () => {
       const mockResponse = {
         data: {
           data: {
@@ -401,12 +401,12 @@ describe('ADM-PPDB-01 s/d ADM-PPDB-06 PPDB Module', () => {
         password_confirmation: 'Password123!',
       };
       const result = await ppdbApi.register(payload);
-      expect(apiClient.post).toHaveBeenCalledWith('/ppdb/register', payload);
+      expect(apiClient.post).toHaveBeenCalledWith('/spmb/register', payload);
       expect(result.user_id).toBe('usr-123');
       expect(result.email).toBe('calon@example.com');
     });
 
-    it('calls POST /api/v1/ppdb/verify-otp to verify OTP code', async () => {
+    it('calls POST /api/v1/spmb/verify-otp to verify OTP code', async () => {
       const mockResponse = {
         data: {
           data: {
@@ -427,12 +427,12 @@ describe('ADM-PPDB-01 s/d ADM-PPDB-06 PPDB Module', () => {
       vi.spyOn(apiClient, 'post').mockResolvedValue(mockResponse);
 
       const result = await ppdbApi.verifyOtp({ email: 'calon@example.com', otp: '123456' });
-      expect(apiClient.post).toHaveBeenCalledWith('/ppdb/verify-otp', { email: 'calon@example.com', otp: '123456' });
+      expect(apiClient.post).toHaveBeenCalledWith('/spmb/verify-otp', { email: 'calon@example.com', otp: '123456' });
       expect(result.accessToken).toBe('sample-bearer-token');
       expect(result.user.status).toBe('active');
     });
 
-    it('calls POST /api/v1/ppdb/login to authenticate applicant with registration_no or email', async () => {
+    it('calls POST /api/v1/spmb/login to authenticate applicant with registration_no or email', async () => {
       const mockResponse = {
         data: {
           data: {
@@ -462,14 +462,14 @@ describe('ADM-PPDB-01 s/d ADM-PPDB-06 PPDB Module', () => {
       vi.spyOn(apiClient, 'post').mockResolvedValue(mockResponse);
 
       const result = await ppdbApi.login({ identifier: 'REG-2026-0001', password: 'Password123!' });
-      expect(apiClient.post).toHaveBeenCalledWith('/ppdb/login', {
+      expect(apiClient.post).toHaveBeenCalledWith('/spmb/login', {
         identifier: 'REG-2026-0001',
         password: 'Password123!',
       });
       expect(result.accessToken).toBe('applicant-session-token');
     });
 
-    it('calls GET /api/v1/ppdb/me to retrieve applicant profile', async () => {
+    it('calls GET /api/v1/spmb/me to retrieve applicant profile', async () => {
       const mockResponse = {
         data: {
           data: {
@@ -493,11 +493,11 @@ describe('ADM-PPDB-01 s/d ADM-PPDB-06 PPDB Module', () => {
       vi.spyOn(apiClient, 'get').mockResolvedValue(mockResponse);
 
       const result = await ppdbApi.getMe();
-      expect(apiClient.get).toHaveBeenCalledWith('/ppdb/me');
+      expect(apiClient.get).toHaveBeenCalledWith('/spmb/me');
       expect(result.applications[0].registration_no).toBe('REG-2026-0001');
     });
 
-    it('calls PATCH /api/v1/ppdb/applications/{id}/steps/{step} to autosave form step', async () => {
+    it('calls PATCH /api/v1/spmb/applications/{id}/steps/{step} to autosave form step', async () => {
       const mockResponse = {
         data: {
           data: { id: 'app-1', status: 'draft', step_data: { personal: { full_name: 'Budi' } } },
@@ -506,11 +506,11 @@ describe('ADM-PPDB-01 s/d ADM-PPDB-06 PPDB Module', () => {
       vi.spyOn(apiClient, 'patch').mockResolvedValue(mockResponse);
 
       const result = await ppdbApi.updateStep('app-1', 'personal', { full_name: 'Budi' });
-      expect(apiClient.patch).toHaveBeenCalledWith('/ppdb/applications/app-1/steps/personal', { full_name: 'Budi' });
+      expect(apiClient.patch).toHaveBeenCalledWith('/spmb/applications/app-1/steps/personal', { full_name: 'Budi' });
       expect(result.id).toBe('app-1');
     });
 
-    it('calls POST /api/v1/ppdb/applications/{id}/submit to submit application', async () => {
+    it('calls POST /api/v1/spmb/applications/{id}/submit to submit application', async () => {
       const mockResponse = {
         data: {
           data: { id: 'app-1', status: 'submitted' },
@@ -519,7 +519,7 @@ describe('ADM-PPDB-01 s/d ADM-PPDB-06 PPDB Module', () => {
       vi.spyOn(apiClient, 'post').mockResolvedValue(mockResponse);
 
       const result = await ppdbApi.submitApplication('app-1');
-      expect(apiClient.post).toHaveBeenCalledWith('/ppdb/applications/app-1/submit');
+      expect(apiClient.post).toHaveBeenCalledWith('/spmb/applications/app-1/submit');
       expect(result.status).toBe('submitted');
     });
   });

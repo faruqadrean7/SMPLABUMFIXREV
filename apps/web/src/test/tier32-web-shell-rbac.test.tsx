@@ -89,7 +89,7 @@ describe('Tier 3-2 Web Shell, RBAC & CMS Navigation', () => {
   });
 
   it('P1-35: AdminSidebar menampilkan 15 modul sekolah termasuk Buku Induk, SPMB, dan auto-expand submenu aktif', () => {
-    vi.mocked(NavigationModule.usePathname).mockReturnValue('/admin/ppdb/pembayaran');
+    vi.mocked(NavigationModule.usePathname).mockReturnValue('/admin/spmb/pembayaran');
 
     const superAdminUser: User = {
       id: 'u-sa',
@@ -125,7 +125,7 @@ describe('Tier 3-2 Web Shell, RBAC & CMS Navigation', () => {
     expect(screen.getByRole('button', { name: /Penerimaan Murid \(SPMB\)/i })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'CMS Portal Sekolah' })).toHaveAttribute('href', '/admin/cms');
     expect(screen.getByRole('button', { name: /UKS dan Kesehatan/i })).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: '1. Verifikasi Pembayaran' })).toHaveAttribute('href', '/admin/ppdb/pembayaran');
+    expect(screen.getByRole('link', { name: '1. Verifikasi Pembayaran' })).toHaveAttribute('href', '/admin/spmb/pembayaran');
   });
 
   it('P0-27 & P1-33 & P1-34: TeacherLayout memakai rute /portal/guru/* lengkap termasuk halaman orphan dan T.A./mapel dinamis tanpa hardcoded Informatika', async () => {

@@ -14,7 +14,7 @@ Dokumen ini mendefinisikan kontrak relasi data dan alur integrasi antar-modul pa
 
 ```text
 [10. PPDB / SPMB]
-   └─► POST /api/v1/ppdb/applications/{id}/enroll (PPDBEnrollmentService::enrollApplicant)
+   └─► POST /api/v1/spmb/applications/{id}/enroll (PPDBEnrollmentService::enrollApplicant)
           ├── users (Akun Siswa berbasis NISN + Akun Wali)
           ├── students (Buku Induk Lengkap)
           ├── guardians + student_guardians (Orang Tua / Wali)

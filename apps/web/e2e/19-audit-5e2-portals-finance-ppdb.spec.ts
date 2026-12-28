@@ -296,13 +296,13 @@ test.describe.serial('BATCH 5E-2: Persona Portals, Keuangan & PPDB', () => {
     test.setTimeout(60000);
 
     // 6.A. PPDB Publik Landing Page
-    await page.goto('/ppdb');
+    await page.goto('/spmb');
     await waitForLoaders(page);
     await expect(page.locator('body')).not.toHaveText(/500 Internal Server Error/i);
     await expect(page.locator('text=/Sistem Penerimaan Murid Baru|PPDB|Laboratorium UM/i').first()).toBeVisible();
 
     // 6.B. PPDB Halaman Masuk Calon Siswa
-    await page.goto('/ppdb/masuk');
+    await page.goto('/spmb/masuk');
     await waitForLoaders(page);
     await expect(page.locator('body')).not.toHaveText(/500 Internal Server Error/i);
     await expect(page.locator('text=/Masuk Akun Pendaftar|Nomor Pendaftaran|Email/i').first()).toBeVisible();
@@ -310,19 +310,19 @@ test.describe.serial('BATCH 5E-2: Persona Portals, Keuangan & PPDB', () => {
     // 6.C. Admin PPDB Gelombang (menggunakan admin session)
     await setupSession(page, adminToken, 'admin_demo', ['super_admin'], true);
 
-    await page.goto('/admin/ppdb/waves');
+    await page.goto('/admin/spmb/waves');
     await waitForLoaders(page);
     await expect(page.locator('body')).not.toHaveText(/500 Internal Server Error/i);
     await expect(page.locator('text=/Konfigurasi Gelombang & Jalur PPDB|Gelombang/i').first()).toBeVisible();
 
     // 6.D. Admin PPDB Pendaftar
-    await page.goto('/admin/ppdb/applicants');
+    await page.goto('/admin/spmb/applicants');
     await waitForLoaders(page);
     await expect(page.locator('body')).not.toHaveText(/500 Internal Server Error/i);
     await expect(page.locator('text=/Verifikasi Berkas Calon Siswa|Calon Siswa/i').first()).toBeVisible();
 
     // 6.E. Admin PPDB Seleksi & Perankingan
-    await page.goto('/admin/ppdb/selection');
+    await page.goto('/admin/spmb/selection');
     await waitForLoaders(page);
     await expect(page.locator('body')).not.toHaveText(/500 Internal Server Error/i);
     await expect(page.locator('text=/Seleksi & Perankingan PPDB|Hasil Seleksi/i').first()).toBeVisible();

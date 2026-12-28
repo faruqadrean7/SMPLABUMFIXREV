@@ -98,10 +98,10 @@ describe('SPMB Wave Schedule, Quota & Program Cards', () => {
 
     const daftarLinks = screen.getAllByRole('link', { name: 'DAFTAR' });
     expect(daftarLinks).toHaveLength(4);
-    expect(daftarLinks[0]).toHaveAttribute('href', '/ppdb/daftar?program=reguler');
-    expect(daftarLinks[1]).toHaveAttribute('href', '/ppdb/daftar?program=icp');
-    expect(daftarLinks[2]).toHaveAttribute('href', '/ppdb/daftar?program=tahfidz');
-    expect(daftarLinks[3]).toHaveAttribute('href', '/ppdb/daftar?program=inklusi');
+    expect(daftarLinks[0]).toHaveAttribute('href', '/spmb/daftar?program=reguler');
+    expect(daftarLinks[1]).toHaveAttribute('href', '/spmb/daftar?program=icp');
+    expect(daftarLinks[2]).toHaveAttribute('href', '/spmb/daftar?program=tahfidz');
+    expect(daftarLinks[3]).toHaveAttribute('href', '/spmb/daftar?program=inklusi');
   });
 
   it('menampilkan kolom nomor Virtual Account yang dapat disalin ke clipboard', async () => {

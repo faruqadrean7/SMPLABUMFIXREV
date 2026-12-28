@@ -442,7 +442,7 @@ function ProofPreviewBox({
 }) {
   return (
     <AuthFilePreviewBox
-      apiUrl={`/api/v1/ppdb/applications/${applicantId}/payment-proof/${type}`}
+      apiUrl={`/api/v1/spmb/applications/${applicantId}/payment-proof/${type}`}
       emptyMessage="Bukti pembayaran belum diunggah atau tidak dapat diakses."
       linkLabel="Buka Bukti Pembayaran di Tab Baru ↗"
     />
@@ -554,7 +554,7 @@ export function PpdbAdminWorkspace({ mode = 'all' }: { mode?: WorkspaceMode }) {
       if (waveFilter !== 'all') params.set('wave_id', waveFilter);
       if (mode === 'payment' && showHistoryInMode) params.set('include_verified', '1');
       if (mode === 'selection' && showHistoryInMode) params.set('include_rejected', '1');
-      const res = await apiFetch(`/api/v1/ppdb/applications?${params.toString()}`, {
+      const res = await apiFetch(`/api/v1/spmb/applications?${params.toString()}`, {
         credentials: 'include',
         headers: { Accept: 'application/json' },
       });
@@ -575,7 +575,7 @@ export function PpdbAdminWorkspace({ mode = 'all' }: { mode?: WorkspaceMode }) {
 
   useEffect(() => {
     let active = true;
-    apiFetch('/api/v1/public/ppdb/schedule', { headers: { Accept: 'application/json' } })
+    apiFetch('/api/v1/public/spmb/schedule', { headers: { Accept: 'application/json' } })
       .then((res) => (res.ok ? res.json() : null))
       .then((json) => {
         if (active && json?.data) {
@@ -592,7 +592,7 @@ export function PpdbAdminWorkspace({ mode = 'all' }: { mode?: WorkspaceMode }) {
 
   useEffect(() => {
     let active = true;
-    apiFetch('/api/v1/ppdb/waves?limit=100', { credentials: 'include', headers: { Accept: 'application/json' } })
+    apiFetch('/api/v1/spmb/waves?limit=100', { credentials: 'include', headers: { Accept: 'application/json' } })
       .then((res) => (res.ok ? res.json() : null))
       .then((json) => {
         if (!active) return;
@@ -686,7 +686,7 @@ export function PpdbAdminWorkspace({ mode = 'all' }: { mode?: WorkspaceMode }) {
         initialPaymentAmount.trim() !== '' && !Number.isNaN(Number(initialPaymentAmount))
           ? Number(initialPaymentAmount)
           : undefined;
-      const res = await apiFetch(`/api/v1/ppdb/applications/${verifyingPayment.id}/issue-account`, {
+      const res = await apiFetch(`/api/v1/spmb/applications/${verifyingPayment.id}/issue-account`, {
         method: 'POST',
         credentials: 'include',
         headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
@@ -715,7 +715,7 @@ export function PpdbAdminWorkspace({ mode = 'all' }: { mode?: WorkspaceMode }) {
     setError(null);
     setFeedback(null);
     try {
-      const res = await apiFetch(`/api/v1/ppdb/applications/${item.id}/document-deadline/extend`, {
+      const res = await apiFetch(`/api/v1/spmb/applications/${item.id}/document-deadline/extend`, {
         method: 'PATCH',
         credentials: 'include',
         headers: { Accept: 'application/json' },
@@ -770,7 +770,7 @@ export function PpdbAdminWorkspace({ mode = 'all' }: { mode?: WorkspaceMode }) {
     setError(null);
     setFeedback(null);
     try {
-      const res = await apiFetch(`/api/v1/ppdb/applications/${editing.id}/selection-stage`, {
+      const res = await apiFetch(`/api/v1/spmb/applications/${editing.id}/selection-stage`, {
         method: 'PATCH',
         credentials: 'include',
         headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
@@ -813,7 +813,7 @@ export function PpdbAdminWorkspace({ mode = 'all' }: { mode?: WorkspaceMode }) {
   async function handleExportSelectionTemplate() {
     setError(null);
     try {
-      const res = await apiFetch('/api/v1/ppdb/selection-stage/template', {
+      const res = await apiFetch('/api/v1/spmb/selection-stage/template', {
         credentials: 'include',
       });
       if (!res.ok) throw new Error('Gagal mengunduh template kelulusan.');
@@ -838,7 +838,7 @@ export function PpdbAdminWorkspace({ mode = 'all' }: { mode?: WorkspaceMode }) {
       params.set('format', 'xlsx');
       if (waveFilter !== 'all') params.set('wave_id', waveFilter);
       const query = params.toString();
-      const res = await apiFetch(`/api/v1/ppdb/re-registration/export${query ? `?${query}` : ''}`, { credentials: 'include' });
+      const res = await apiFetch(`/api/v1/spmb/re-registration/export${query ? `?${query}` : ''}`, { credentials: 'include' });
       if (!res.ok) throw new Error('Gagal mengunduh rekap daftar ulang.');
       const blob = await res.blob();
       const url = URL.createObjectURL(blob);
@@ -861,7 +861,7 @@ export function PpdbAdminWorkspace({ mode = 'all' }: { mode?: WorkspaceMode }) {
       const params = new URLSearchParams({ stage: stageName });
       params.set('format', 'xlsx');
       if (waveFilter !== 'all') params.set('wave_id', waveFilter);
-      const res = await apiFetch(`/api/v1/ppdb/exports/applications?${params.toString()}`, { credentials: 'include' });
+      const res = await apiFetch(`/api/v1/spmb/exports/applications?${params.toString()}`, { credentials: 'include' });
       if (!res.ok) throw new Error('Gagal mengunduh rekap tahap SPMB.');
       const blob = await res.blob();
       const url = URL.createObjectURL(blob);
@@ -891,7 +891,7 @@ export function PpdbAdminWorkspace({ mode = 'all' }: { mode?: WorkspaceMode }) {
     setError(null);
     setFeedback(null);
     try {
-      const res = await apiFetch('/api/v1/ppdb/selection-stage/bulk', {
+      const res = await apiFetch('/api/v1/spmb/selection-stage/bulk', {
         method: 'POST',
         credentials: 'include',
         headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
@@ -958,14 +958,14 @@ export function PpdbAdminWorkspace({ mode = 'all' }: { mode?: WorkspaceMode }) {
         if (!importFile) throw new Error('Silakan pilih berkas Excel (.xlsx), CSV (.csv), atau Word (.docx) terlebih dahulu.');
         const fd = new FormData();
         fd.append('file', importFile);
-        res = await apiFetch('/api/v1/ppdb/selection-stage/import-preview', {
+        res = await apiFetch('/api/v1/spmb/selection-stage/import-preview', {
           method: 'POST',
           credentials: 'include',
           body: fd,
         });
       } else {
         if (!importSheetUrl.trim()) throw new Error('Masukkan tautan Google Sheet terlebih dahulu.');
-        res = await apiFetch('/api/v1/ppdb/selection-stage/import-preview', {
+        res = await apiFetch('/api/v1/spmb/selection-stage/import-preview', {
           method: 'POST',
           credentials: 'include',
           headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
@@ -1029,7 +1029,7 @@ export function PpdbAdminWorkspace({ mode = 'all' }: { mode?: WorkspaceMode }) {
     );
     setReRegDetailLoading(true);
     try {
-      const res = await apiFetch(`/api/v1/ppdb/applications/${item.id}`, {
+      const res = await apiFetch(`/api/v1/spmb/applications/${item.id}`, {
         credentials: 'include',
         headers: { Accept: 'application/json' },
       });
@@ -1065,7 +1065,7 @@ export function PpdbAdminWorkspace({ mode = 'all' }: { mode?: WorkspaceMode }) {
     setError(null);
     setFeedback(null);
     try {
-      const res = await apiFetch(`/api/v1/ppdb/documents/${documentId}/verify`, {
+      const res = await apiFetch(`/api/v1/spmb/documents/${documentId}/verify`, {
         method: 'PATCH',
         credentials: 'include',
         headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
@@ -1135,7 +1135,7 @@ export function PpdbAdminWorkspace({ mode = 'all' }: { mode?: WorkspaceMode }) {
         reRegPaymentAmount.trim() !== '' && !Number.isNaN(Number(reRegPaymentAmount))
           ? Number(reRegPaymentAmount)
           : undefined;
-      const res = await apiFetch(`/api/v1/ppdb/applications/${verifyingReReg.id}/re-registration/verify`, {
+      const res = await apiFetch(`/api/v1/spmb/applications/${verifyingReReg.id}/re-registration/verify`, {
         method: 'PATCH',
         credentials: 'include',
         headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
@@ -1185,7 +1185,7 @@ export function PpdbAdminWorkspace({ mode = 'all' }: { mode?: WorkspaceMode }) {
       const parsedUniform =
         uniformAmountInput.trim() !== '' && !Number.isNaN(Number(uniformAmountInput)) ? Number(uniformAmountInput) : undefined;
 
-      const res = await apiFetch(`/api/v1/ppdb/applications/${verifyingReReg.id}/re-registration-payments`, {
+      const res = await apiFetch(`/api/v1/spmb/applications/${verifyingReReg.id}/re-registration-payments`, {
         method: 'PATCH',
         credentials: 'include',
         headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
@@ -1217,7 +1217,7 @@ export function PpdbAdminWorkspace({ mode = 'all' }: { mode?: WorkspaceMode }) {
     setError(null);
     setFeedback(null);
     try {
-      const res = await apiFetch(`/api/v1/ppdb/applications/${applicantId}/enroll`, {
+      const res = await apiFetch(`/api/v1/spmb/applications/${applicantId}/enroll`, {
         method: 'POST',
         credentials: 'include',
         headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
@@ -1244,7 +1244,7 @@ export function PpdbAdminWorkspace({ mode = 'all' }: { mode?: WorkspaceMode }) {
     setError(null);
     setFeedback(null);
     try {
-      const res = await apiFetch(`/api/v1/ppdb/applications/${applicantId}/send-portal-accounts`, {
+      const res = await apiFetch(`/api/v1/spmb/applications/${applicantId}/send-portal-accounts`, {
         method: 'POST',
         credentials: 'include',
         headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
@@ -2603,7 +2603,7 @@ export function PpdbAdminWorkspace({ mode = 'all' }: { mode?: WorkspaceMode }) {
                           )}
                           {isOpen && (
                             <AuthFilePreviewBox
-                              apiUrl={`/api/v1/ppdb/applications/${verifyingReReg.id}/documents/${doc.id}/download`}
+                              apiUrl={`/api/v1/spmb/applications/${verifyingReReg.id}/documents/${doc.id}/download`}
                               emptyMessage="Berkas tidak ditemukan atau tidak dapat dimuat."
                               linkLabel="Buka Berkas di Tab Baru ↗"
                             />

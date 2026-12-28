@@ -167,9 +167,9 @@ graph LR
 - **Penerbitan E-Rapor:** Finalisasi perhitungan rapor kurikulum nasional dan pencetakan massal PDF rapor resmi.
 
 ### 6.2 Panitia PPDB (`ppdb_committee`)
-- **Gelombang Pendaftaran (`/admin/ppdb/waves`):** Atur kuota penerimaan, tanggal buka/tutup, dan jalur pendaftaran (Reguler, Prestasi, Afirmasi).
-- **Verifikasi Berkas Pendaftar (`/admin/ppdb/applicants`):** Periksa kelengkapan KK, Akta Kelahiran, dan piagam prestasi calon siswa baru.
-- **Seleksi Otomatis (`/admin/ppdb/selection`):** Jalankan perangkingan otomatis berbasis bobot nilai dan aturan seleksi sekolah secara transparan.
+- **Gelombang Pendaftaran (`/admin/spmb/waves`):** Atur kuota penerimaan, tanggal buka/tutup, dan jalur pendaftaran (Reguler, Prestasi, Afirmasi).
+- **Verifikasi Berkas Pendaftar (`/admin/spmb/applicants`):** Periksa kelengkapan KK, Akta Kelahiran, dan piagam prestasi calon siswa baru.
+- **Seleksi Otomatis (`/admin/spmb/selection`):** Jalankan perangkingan otomatis berbasis bobot nilai dan aturan seleksi sekolah secara transparan.
 
 ### 6.3 Pengelola Sarana & Prasarana (`facility_staff`)
 - **Inventaris Aset Ber-QR Code (`/admin/assets`):** Pendaftaran aset sekolah, cetak label QR Code untuk meja/kursi/elektronik, dan pelacakan kondisi barang (Baik, Rusak Ringan, Rusak Berat).

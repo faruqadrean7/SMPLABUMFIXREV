@@ -83,7 +83,7 @@ export function ParentSpmbSummaryCard({ childId }: { childId: string }) {
     setDownloading(kind);
     setDownloadErr(null);
     try {
-      const res = await apiFetch(`/api/v1/ppdb/applications/${summary.applicant_id}/digital-receipt/${kind}`, {
+      const res = await apiFetch(`/api/v1/spmb/applications/${summary.applicant_id}/digital-receipt/${kind}`, {
         headers: { Accept: 'application/pdf' },
       });
       if (!res.ok) {

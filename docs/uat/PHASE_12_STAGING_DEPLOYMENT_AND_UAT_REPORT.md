@@ -163,7 +163,7 @@ Audit keamanan kode terhadap `UatStagingSeeder` memverifikasi fitur proteksi ket
 - **Rute Publik:**
   - `GET /` -> `HTTP 200 OK` (Landing page resmi SMP Lab UM)
   - `GET /masuk` -> `HTTP 200 OK` (Halaman Login Satu Pintu)
-  - `GET /ppdb` -> `HTTP 200 OK` (Portal Informasi & Alur PPDB)
+  - `GET /spmb` -> `HTTP 200 OK` (Portal Informasi & Alur PPDB)
 - **Rute Terproteksi:**
   - Mengharuskan token Sanctum aktif; pengguna tanpa token diredirect ke `/masuk?redirect=...`.
   - Non-aktifnya Mock Mode: `isMockEnabled()` bernilai `false` pada mode produksi terkompilasi.

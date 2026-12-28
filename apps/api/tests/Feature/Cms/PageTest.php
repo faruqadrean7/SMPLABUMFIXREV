@@ -254,7 +254,7 @@ class PageTest extends TestCase
         $customMenu = [
             ['title' => 'Beranda', 'url' => '/', 'target' => '_self', 'is_active' => true],
             ['title' => 'Tentang Kami', 'url' => '/profil', 'target' => '_self', 'is_active' => true],
-            ['title' => 'Portal PPDB', 'url' => '/ppdb', 'target' => '_blank', 'is_active' => true],
+            ['title' => 'Portal PPDB', 'url' => '/spmb', 'target' => '_blank', 'is_active' => true],
         ];
 
         $updateResp = $this->actingAs($this->adminUser)

@@ -163,11 +163,11 @@ describe('WEB-CON-01 & INT-02: Public Contact Page (/kontak)', () => {
     expect(screen.getByText(/Pertanyaan SPMB & Biaya Pendidikan/i)).toBeInTheDocument();
   });
 
-  it('renders Call to Action banners linking to valid internal routes (/ppdb, /profil)', () => {
+  it('renders Call to Action banners linking to valid internal routes (/spmb, /profil)', () => {
     renderWithClient(<ContactPage />);
 
     const ppdbCta = screen.getByRole('link', { name: /Informasi SPMB Online/i });
-    expect(ppdbCta).toHaveAttribute('href', '/ppdb');
+    expect(ppdbCta).toHaveAttribute('href', '/spmb');
 
     const profilCta = screen.getByRole('link', { name: /Lihat Profil Sekolah/i });
     expect(profilCta).toHaveAttribute('href', '/profil');

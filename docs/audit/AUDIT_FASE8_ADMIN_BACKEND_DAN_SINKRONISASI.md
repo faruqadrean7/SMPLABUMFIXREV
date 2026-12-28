@@ -82,7 +82,7 @@ Ini konsisten dengan temuan awal: aman **jika** setiap service menegakkan cek, t
 # Backend
 docker exec -i sistlabum-api php artisan test
 docker exec -i sistlabum-api vendor/bin/pint --test
-# Web (admin/publik/ppdb)
+# Web (admin/publik/spmb)
 cd apps/web && npm run test && ADMIN_LOGIN_PATH=/admin-gate-build npm run build
 # Portal Erik
 cd apps/portal && npm install && npm run build && npm run test

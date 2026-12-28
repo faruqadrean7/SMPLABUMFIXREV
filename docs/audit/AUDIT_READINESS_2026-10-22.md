@@ -280,7 +280,7 @@ Pemeriksaan silang terhadap 69 endpoint pada 32 file feature API di `apps/web`:
 | `/academic-years`, `/activate` | `api/v1/academic-years`, `.../activate` | GET/PATCH | ✅ Cocok | Enforced permission `master.academic_year.manage`. |
 | `/students`, `/import`, `/export` | `api/v1/students`, `/import`, `/export`| GET/POST | ✅ Cocok | Enkripsi NIK at-rest dan pemfilteran NIS/NISN. |
 | `/classes`, `/assign-students` | `api/v1/classes`, `/assign-students` | GET/POST | ✅ Cocok | Batas kapasitas maksimal 36 siswa divalidasi. |
-| `/ppdb/waves`, `/applicants` | `api/v1/ppdb/waves`, `/applicants` | GET/POST | ✅ Cocok | Pendaftaran online & seleksi perankingan kuota. |
+| `/spmb/waves`, `/applicants` | `api/v1/spmb/waves`, `/applicants` | GET/POST | ✅ Cocok | Pendaftaran online & seleksi perankingan kuota. |
 | `/exams`, `/session-questions` | `api/v1/exams`, `/session-questions` | GET/POST | ✅ Cocok | Kunci jawaban dibuang dari respons sesi aktif. |
 | `/me/children/{child}/attendance`| `api/v1/me/children/{child}/attendance`| GET | ✅ Cocok | Dilindungi `GuardianChildPolicy` (anti-IDOR). |
 | `/me/student-dashboard` | `api/v1/me/student-dashboard` | GET | ✅ Cocok | Terikat ke akun siswa login `$request->user()->student`. |

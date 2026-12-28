@@ -340,7 +340,7 @@ class Tier2b5BatchTest extends TestCase
         ]);
 
         // 1. Enroll dua keluarga dengan nomor HP identik -> harus menghasilkan 2 Guardian terisolasi
-        $enrollReq = Request::create('/api/v1/ppdb/enroll', 'POST');
+        $enrollReq = Request::create('/api/v1/spmb/enroll', 'POST');
         $enrollReq->setUserResolver(fn () => $this->adminUser);
 
         $res1 = app(PPDBEnrollmentService::class)->enrollApplicant($app1->id, ['force_enroll' => true], $enrollReq);
@@ -423,7 +423,7 @@ class Tier2b5BatchTest extends TestCase
             'rank' => 1,
         ]);
 
-        $selReq = Request::create('/api/v1/ppdb/escalate', 'POST');
+        $selReq = Request::create('/api/v1/spmb/escalate', 'POST');
         $selReq->setUserResolver(fn () => $this->adminUser);
         app(PPDBSelectionService::class)->escalateWaitlist($wave->id, [
             'confirmed' => true,

@@ -173,6 +173,26 @@ export default function nextConfigFunction(phase) {
         destination: '/portal/kepsek/:path*',
         permanent: false,
       },
+      {
+        source: '/ppdb',
+        destination: '/spmb',
+        permanent: true,
+      },
+      {
+        source: '/ppdb/:path*',
+        destination: '/spmb/:path*',
+        permanent: true,
+      },
+      {
+        source: '/admin/ppdb',
+        destination: '/admin/spmb',
+        permanent: true,
+      },
+      {
+        source: '/admin/ppdb/:path*',
+        destination: '/admin/spmb/:path*',
+        permanent: true,
+      },
     ];
   },
   // Teruskan /api/* ke backend Laravel supaya frontend & API satu origin.

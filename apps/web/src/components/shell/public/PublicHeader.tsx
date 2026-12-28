@@ -287,7 +287,7 @@ export function PublicHeader() {
           {/* Quick Actions Desktop */}
           <div className="hidden lg:flex items-center gap-2.5 shrink-0">
             <Link
-              href="/ppdb"
+              href="/spmb"
               target="_blank"
               rel="noopener noreferrer"
               className="bg-pub-gold hover:bg-pub-gold-hover text-pub-navy-deep font-semibold text-sm px-4 py-2 rounded-[10px] shadow-sm hover:shadow transition-all inline-flex items-center justify-center whitespace-nowrap focus:outline-none focus:ring-2 focus:ring-pub-gold focus:ring-offset-2 focus:ring-offset-pub-navy"
@@ -397,7 +397,7 @@ export function PublicHeader() {
 
             <div className="mt-auto pt-6 border-t border-white/10 flex flex-col gap-3">
               <Link
-                href="/ppdb"
+                href="/spmb"
                 target="_blank"
                 rel="noopener noreferrer"
                 onClick={() => closeMobileMenu(false)}

@@ -548,19 +548,19 @@
 | 316 | `DELETE` | `/api/v1/point-types/{id}` | `Std\PointTypeController@destroyType` | `(none) / auth:sanctum` | `student.point.write` | P0 - Konfigurasi Sanksi & Poin |
 | 317 | `GET` | `/api/v1/point-types/{id}` | `Std\PointTypeController@showType` | `(none) / auth:sanctum` | `student.point.read` | P0 - Konfigurasi Sanksi & Poin |
 | 318 | `PUT` | `/api/v1/point-types/{id}` | `Std\PointTypeController@updateType` | `(none) / auth:sanctum` | `student.point.write` | P0 - Konfigurasi Sanksi & Poin |
-| 319 | `GET` | `/api/v1/ppdb/applications` | `PPDBApplicationController@index` | `(none) / auth:sanctum` | `ppdb.applicant.read` | Operasional - PPDB |
-| 320 | `POST` | `/api/v1/ppdb/applications` | `PPDBApplicationController@store` | `(none) / auth:sanctum` | `ppdb.applicant.read` | Operasional - PPDB |
-| 321 | `GET` | `/api/v1/ppdb/applications/{id}` | `PPDBApplicationController@show` | `(none) / auth:sanctum` | `ppdb.applicant.read` | Operasional - PPDB |
-| 322 | `GET` | `/api/v1/ppdb/applications/{id}/documents` | `PPDBDocumentController@index` | `(none) / auth:sanctum` | `ppdb.applicant.read` | Operasional - PPDB |
-| 323 | `POST` | `/api/v1/ppdb/applications/{id}/documents` | `PPDBDocumentController@store` | `(none) / auth:sanctum` | `ppdb.applicant.read` | Operasional - PPDB |
-| 324 | `DELETE` | `/api/v1/ppdb/applications/{id}/documents/{documentId}` | `PPDBDocumentController@destroy` | `(none) / auth:sanctum` | `ppdb.applicant.read` | Operasional - PPDB |
-| 325 | `GET` | `/api/v1/ppdb/applications/{id}/documents/{documentId}/download` | `PPDBDocumentController@download` | `(none) / auth:sanctum` | `ppdb.applicant.read` | Operasional - PPDB |
-| 326 | `POST` | `/api/v1/ppdb/applications/{id}/re-register` | `PPDBEnrollmentController@reRegister` | `(none) / auth:sanctum` | `ppdb.applicant.read` | Operasional - PPDB |
-| 327 | `GET` | `/api/v1/ppdb/applications/{id}/receipt` | `PPDBReceiptAndStatsController@receipt` | `(none) / auth:sanctum` | `ppdb.applicant.read` | Operasional - PPDB |
-| 328 | `PATCH` | `/api/v1/ppdb/applications/{id}/steps/{step}` | `PPDBApplicationController@updateStep` | `(none) / auth:sanctum` | `ppdb.applicant.read` | Operasional - PPDB |
-| 329 | `POST` | `/api/v1/ppdb/applications/{id}/submit` | `PPDBApplicationController@submit` | `(none) / auth:sanctum` | `ppdb.applicant.read` | Operasional - PPDB |
-| 330 | `GET` | `/api/v1/ppdb/me` | `PPDBAccountController@me` | `(none) / auth:sanctum` | `ppdb.applicant.read` | Operasional - PPDB |
-| 331 | `GET` | `/api/v1/ppdb/stats` | `PPDBReceiptAndStatsController@stats` | `(none) / auth:sanctum` | `ppdb.applicant.read` | Operasional - PPDB |
+| 319 | `GET` | `/api/v1/spmb/applications` | `PPDBApplicationController@index` | `(none) / auth:sanctum` | `ppdb.applicant.read` | Operasional - PPDB |
+| 320 | `POST` | `/api/v1/spmb/applications` | `PPDBApplicationController@store` | `(none) / auth:sanctum` | `ppdb.applicant.read` | Operasional - PPDB |
+| 321 | `GET` | `/api/v1/spmb/applications/{id}` | `PPDBApplicationController@show` | `(none) / auth:sanctum` | `ppdb.applicant.read` | Operasional - PPDB |
+| 322 | `GET` | `/api/v1/spmb/applications/{id}/documents` | `PPDBDocumentController@index` | `(none) / auth:sanctum` | `ppdb.applicant.read` | Operasional - PPDB |
+| 323 | `POST` | `/api/v1/spmb/applications/{id}/documents` | `PPDBDocumentController@store` | `(none) / auth:sanctum` | `ppdb.applicant.read` | Operasional - PPDB |
+| 324 | `DELETE` | `/api/v1/spmb/applications/{id}/documents/{documentId}` | `PPDBDocumentController@destroy` | `(none) / auth:sanctum` | `ppdb.applicant.read` | Operasional - PPDB |
+| 325 | `GET` | `/api/v1/spmb/applications/{id}/documents/{documentId}/download` | `PPDBDocumentController@download` | `(none) / auth:sanctum` | `ppdb.applicant.read` | Operasional - PPDB |
+| 326 | `POST` | `/api/v1/spmb/applications/{id}/re-register` | `PPDBEnrollmentController@reRegister` | `(none) / auth:sanctum` | `ppdb.applicant.read` | Operasional - PPDB |
+| 327 | `GET` | `/api/v1/spmb/applications/{id}/receipt` | `PPDBReceiptAndStatsController@receipt` | `(none) / auth:sanctum` | `ppdb.applicant.read` | Operasional - PPDB |
+| 328 | `PATCH` | `/api/v1/spmb/applications/{id}/steps/{step}` | `PPDBApplicationController@updateStep` | `(none) / auth:sanctum` | `ppdb.applicant.read` | Operasional - PPDB |
+| 329 | `POST` | `/api/v1/spmb/applications/{id}/submit` | `PPDBApplicationController@submit` | `(none) / auth:sanctum` | `ppdb.applicant.read` | Operasional - PPDB |
+| 330 | `GET` | `/api/v1/spmb/me` | `PPDBAccountController@me` | `(none) / auth:sanctum` | `ppdb.applicant.read` | Operasional - PPDB |
+| 331 | `GET` | `/api/v1/spmb/stats` | `PPDBReceiptAndStatsController@stats` | `(none) / auth:sanctum` | `ppdb.applicant.read` | Operasional - PPDB |
 | 332 | `GET` | `/api/v1/progress-reports` | `ProgressReportController@index` | `(none) / auth:sanctum` | `academic.grade.read` | Operasional - Laporan Rapor |
 | 333 | `PATCH` | `/api/v1/progress-reports/bulk-approve` | `ProgressReportController@bulkApprove` | `(none) / auth:sanctum` | `academic.report.generate` | P0 - Nilai & Rapor |
 | 334 | `POST` | `/api/v1/progress-reports/bulk-approve` | `ProgressReportController@bulkApprove` | `(none) / auth:sanctum` | `academic.report.generate` | P0 - Nilai & Rapor |

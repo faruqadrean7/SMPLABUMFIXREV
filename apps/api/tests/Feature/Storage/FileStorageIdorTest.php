@@ -179,7 +179,7 @@ class FileStorageIdorTest extends TestCase
             'owner_id' => $applicant->id,
             'owner_type' => 'Applicant',
             'bucket' => 'private',
-            'object_key' => 'private/ppdb/2026/11/kk.pdf',
+            'object_key' => 'private/spmb/2026/11/kk.pdf',
             'mime_type' => 'application/pdf',
             'size_bytes' => 3000,
             'visibility' => 'privat',

@@ -20,7 +20,7 @@
 | 13 | Mutasi & Kelulusan | `PARTIAL` | `ClassStudent` (`left_at`), `master.promotion.manage` | `/admin/master` | Widget ringkasan mutasi/kelulusan |
 | 14 | Ekstrakurikuler | `EXISTS` | `Extracurricular`, `ExtracurricularMember` | `/admin/student-affairs` | Ringkasan keaktifan ekskul |
 | 15 | Program Khusus | `EXISTS` | `TahfidzRecord`, `Trip` | `/admin/student-affairs` | Ringkasan program khusus |
-| 16 | Administrasi & Dokumen | `PARTIAL` | `Download`, `Bulletin`, `PPDBRequirement` | `/admin/cms`, `/admin/ppdb` | Kelengkapan berkas PPDB/administrasi |
+| 16 | Administrasi & Dokumen | `PARTIAL` | `Download`, `Bulletin`, `PPDBRequirement` | `/admin/cms`, `/admin/spmb` | Kelengkapan berkas PPDB/administrasi |
 | 17 | Sarana & Prasarana | `EXISTS` | `Facility`, `Room`, `Ticket` | `/admin/facilities`, `/admin/tickets` | Tiket kritis & kondisi ruang |
 | 18 | Inventaris | `EXISTS` | `Asset`, `LabEquipment`, `LabLoan` | `/admin/assets` | Aset rusak berat & peminjaman lab |
 | 19 | Booking Fasilitas | `EXISTS` | `Booking`, `BookingItem` | `/admin/facilities` | Antrean approval booking |

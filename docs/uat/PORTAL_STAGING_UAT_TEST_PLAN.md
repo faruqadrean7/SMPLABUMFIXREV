@@ -12,7 +12,7 @@
 
 | Persona Pengguna | Akun Contoh Uji | Role Sistem | Destinasi Awal | Batasan Akses |
 |---|---|---|:---:|---|
-| **Calon Siswa PPDB** | `pendaftar.ppdb@labum.sch.id` | Calon Pendaftar | `/ppdb/dashboard` | Hanya portal PPDB, dilarang masuk shell internal |
+| **Calon Siswa PPDB** | `pendaftar.ppdb@labum.sch.id` | Calon Pendaftar | `/spmb/dashboard` | Hanya portal PPDB, dilarang masuk shell internal |
 | **Siswa Aktif** | `siswa.ahmad@labum.sch.id` | `student` | `/portal/siswa` | Hanya data pribadi siswa bersangkutan |
 | **Orang Tua / Wali** | `wali.budi@labum.sch.id` | `guardian` | `/portal/ortu` | Hanya anak kandung/perwalian sah (Anti-IDOR) |
 | **Guru Pengampu** | `guru.siti@labum.sch.id` | `teacher` | `/portal/guru` | Hanya rombel & mapel yang ditugaskan |
@@ -29,14 +29,14 @@
 ### SKENARIO 01: Alur Pendaftaran & Seleksi Siswa Baru (PPDB End-to-End)
 - **Tujuan:** Memvalidasi seluruh siklus penerimaan siswa dari pendaftaran publik hingga daftar ulang.
 - **Langkah Pengujian:**
-  1. Calon siswa membuka `/ppdb` dan memilih gelombang aktif.
-  2. Buka `/ppdb/daftar`, isi NIK, nama lengkap, nomor WhatsApp, dan selesaikan verifikasi OTP.
-  3. Masuk ke `/ppdb/dashboard`, lengkapi data orang tua, nilai rapor, dan unggah berkas KK serta Akta Kelahiran.
+  1. Calon siswa membuka `/spmb` dan memilih gelombang aktif.
+  2. Buka `/spmb/daftar`, isi NIK, nama lengkap, nomor WhatsApp, dan selesaikan verifikasi OTP.
+  3. Masuk ke `/spmb/dashboard`, lengkapi data orang tua, nilai rapor, dan unggah berkas KK serta Akta Kelahiran.
   4. Lakukan finalisasi submit dan cetak kartu bukti pendaftaran ber-QR.
-  5. Panitia PPDB login ke `/admin/ppdb/applicants`, verifikasi keabsahan dokumen berkas yang diunggah.
-  6. Panitia membuka `/admin/ppdb/selection`, jalankan mesin perangkingan otomatis nilai komposit zonasi & prestasi.
-  7. Calon siswa mengecek hasil kelulusan di `/ppdb#cek-pengumuman` menggunakan nomor registrasi.
-  8. Calon siswa yang diterima mengisi form konfirmasi daftar ulang di `/ppdb/dashboard`.
+  5. Panitia PPDB login ke `/admin/spmb/applicants`, verifikasi keabsahan dokumen berkas yang diunggah.
+  6. Panitia membuka `/admin/spmb/selection`, jalankan mesin perangkingan otomatis nilai komposit zonasi & prestasi.
+  7. Calon siswa mengecek hasil kelulusan di `/spmb#cek-pengumuman` menggunakan nomor registrasi.
+  8. Calon siswa yang diterima mengisi form konfirmasi daftar ulang di `/spmb/dashboard`.
 - **Kriteria Keberhasilan (Pass):** Seluruh status berkas terbarui di database, perangkingan mematuhi pagu kuota, dan data calon siswa berhasil dikonfirmasi ke master data siswa baru.
 
 ---

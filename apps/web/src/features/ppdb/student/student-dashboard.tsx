@@ -376,7 +376,7 @@ export default function StudentPpdbDashboard() {
     setLoading(true);
     setError(null);
     try {
-      const res = await apiFetch('/api/v1/ppdb/student/selection-dashboard', {
+      const res = await apiFetch('/api/v1/spmb/student/selection-dashboard', {
         credentials: 'include',
         headers: { Accept: 'application/json' },
       });
@@ -609,7 +609,7 @@ export default function StudentPpdbDashboard() {
       const fd = new FormData();
       fd.append('document_type', docType);
       fd.append('file', file);
-      const res = await apiFetch(`/api/v1/ppdb/applications/${data.id}/documents`, {
+      const res = await apiFetch(`/api/v1/spmb/applications/${data.id}/documents`, {
         method: 'POST',
         credentials: 'include',
         headers: { Accept: 'application/json' },
@@ -640,7 +640,7 @@ export default function StudentPpdbDashboard() {
       }
 
       // Sinkronkan metadata dashboard (progres/status) tanpa memicu loading spinner atau menimpa state form yang sedang diisi
-      const dashRes = await apiFetch('/api/v1/ppdb/student/selection-dashboard', {
+      const dashRes = await apiFetch('/api/v1/spmb/student/selection-dashboard', {
         credentials: 'include',
         headers: { Accept: 'application/json' },
       });
@@ -720,7 +720,7 @@ export default function StudentPpdbDashboard() {
           transfer_date: originSchool.transfer_date || null,
         })
       );
-      const res = await apiFetch(`/api/v1/ppdb/applications/${data.id}/re-registration-data`, {
+      const res = await apiFetch(`/api/v1/spmb/applications/${data.id}/re-registration-data`, {
         method: 'POST',
         credentials: 'include',
         headers: { Accept: 'application/json' },
@@ -746,7 +746,7 @@ export default function StudentPpdbDashboard() {
     setDownloadingReceipt(kind);
     setError(null);
     try {
-      const res = await apiFetch(`/api/v1/ppdb/applications/${data.id}/digital-receipt/${kind}`, {
+      const res = await apiFetch(`/api/v1/spmb/applications/${data.id}/digital-receipt/${kind}`, {
         headers: { Accept: 'application/pdf' },
       });
       if (!res.ok) {
@@ -815,7 +815,7 @@ export default function StudentPpdbDashboard() {
                   terlebih dahulu.
                 </p>
                 <Link
-                  href="/ppdb/daftar"
+                  href="/spmb/daftar"
                   className="inline-flex rounded-xl bg-rose-600 px-4 py-2 text-xs font-semibold text-white hover:bg-rose-700 transition-colors"
                 >
                   Isi Formulir Pendaftaran Awal

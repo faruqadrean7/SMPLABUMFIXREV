@@ -166,6 +166,7 @@ export default function EmployeeBukuIndukPage() {
             <Row label="SK Pangkat / Penerbit / Pengesah" value={`${data.other_data.rank_sk_number} (${data.other_data.rank_sk_date}) • ${data.other_data.rank_issuer} / ${data.other_data.rank_signer}`} />
             <Row label="No. HP / Telp Rumah / Email" value={`${data.other_data.phone} / ${data.other_data.home_phone} / ${data.other_data.email}`} />
             <Row label="Bank / No. Rekening" value={`${data.other_data.bank_name} / ${data.other_data.bank_account_no}`} />
+            <Row label="Pemilik Rekening / Lokasi Kerja" value={`${data.other_data.bank_account_holder ?? '-'} / ${data.other_data.work_location ?? '-'}`} />
             <Row label="NPWP / Wajib Pajak" value={`${data.other_data.npwp} (${data.other_data.tax_name})`} />
             <Row label="BPJS Kesehatan / TK" value={`${data.other_data.bpjs_kesehatan} / ${data.other_data.bpjs_ketenagakerjaan}`} />
             <Row label="Tinggi / Berat Badan" value={`${data.other_data.height_cm ?? '-'} cm / ${data.other_data.weight_kg ?? '-'} kg`} />

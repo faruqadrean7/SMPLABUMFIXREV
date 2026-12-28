@@ -106,7 +106,7 @@ Tabel ini merupakan Single Source of Truth terkini untuk resolusi login (`resolv
 | `librarian` | Pustakawan | `'staf'` | `/portal/staf` | `staf`, `admin`* | Layanan mandiri di staf; katalog & sirkulasi di admin perpus. |
 | `super_admin` | Super Administrator | `'admin'` | `/admin` | `admin` (bypass semua shell) | Akses konfigurasi menyeluruh back-office. |
 | `operator_cms` | Pengelola Konten Web | `'admin'` | `/admin` | `admin` | Hanya modul `/admin/cms`. |
-| `ppdb_committee` | Panitia PPDB | `'admin'` | `/admin` | `admin` | Hanya modul `/admin/ppdb`. |
+| `ppdb_committee` | Panitia PPDB | `'admin'` | `/admin` | `admin` | Hanya modul `/admin/spmb`. |
 | `counselor` | Guru Bimbingan Konseling | `'admin'` | `/admin` | `admin` | Hanya modul terisolasi `/admin/counseling`. |
 | `committee` | Komite Sekolah (Mitra) | `'portal'` | `/portal` | *Tidak otomatis ke Admin* | Safe notice; akses laporan hanya bila permission diberikan. |
 | `supervisor` | Pengawas Dinas (Mitra) | `'portal'` | `/portal` | *Tidak otomatis ke Admin* | Safe notice; akses laporan hanya bila permission diberikan. |

@@ -99,22 +99,22 @@ class PPDBConfigurationTest extends TestCase
         ]);
 
         // Public index waves
-        $resWaves = $this->getJson('/api/v1/public/ppdb/waves');
+        $resWaves = $this->getJson('/api/v1/public/spmb/waves');
         $resWaves->assertOk()
             ->assertJsonPath('data.0.id', $wave->id);
 
         // Public show wave
-        $resWaveShow = $this->getJson('/api/v1/public/ppdb/waves/'.$wave->id);
+        $resWaveShow = $this->getJson('/api/v1/public/spmb/waves/'.$wave->id);
         $resWaveShow->assertOk()
             ->assertJsonPath('data.name', 'Gelombang 1 Reguler 2026/2027');
 
         // Public index tracks
-        $resTracks = $this->getJson('/api/v1/public/ppdb/tracks?wave_id='.$wave->id);
+        $resTracks = $this->getJson('/api/v1/public/spmb/tracks?wave_id='.$wave->id);
         $resTracks->assertOk()
             ->assertJsonPath('data.0.id', $track->id);
 
         // Public show track
-        $resTrackShow = $this->getJson('/api/v1/public/ppdb/tracks/'.$track->id);
+        $resTrackShow = $this->getJson('/api/v1/public/spmb/tracks/'.$track->id);
         $resTrackShow->assertOk()
             ->assertJsonPath('data.code', 'PRESTASI-AKAD')
             ->assertJsonPath('data.requirements.0.id', $req->id);
@@ -123,7 +123,7 @@ class PPDBConfigurationTest extends TestCase
     public function test_be_ppdb_01_public_can_get_active_wave(): void
     {
         // 1. No active wave
-        $resEmpty = $this->getJson('/api/v1/public/ppdb/waves/active');
+        $resEmpty = $this->getJson('/api/v1/public/spmb/waves/active');
         $resEmpty->assertOk()
             ->assertJsonPath('data', null);
 
@@ -137,7 +137,7 @@ class PPDBConfigurationTest extends TestCase
             'status' => 'aktif',
         ]);
 
-        $resActive = $this->getJson('/api/v1/public/ppdb/waves/active');
+        $resActive = $this->getJson('/api/v1/public/spmb/waves/active');
         $resActive->assertOk()
             ->assertJsonPath('data.id', $activeWave->id)
             ->assertJsonPath('data.name', 'Gelombang Aktif Berjalan');
@@ -145,18 +145,18 @@ class PPDBConfigurationTest extends TestCase
 
     public function test_be_ppdb_01_unauthenticated_user_cannot_manage_ppdb(): void
     {
-        $this->postJson('/api/v1/ppdb/waves', [])->assertUnauthorized();
-        $this->postJson('/api/v1/ppdb/tracks', [])->assertUnauthorized();
-        $this->postJson('/api/v1/ppdb/requirements', [])->assertUnauthorized();
+        $this->postJson('/api/v1/spmb/waves', [])->assertUnauthorized();
+        $this->postJson('/api/v1/spmb/tracks', [])->assertUnauthorized();
+        $this->postJson('/api/v1/spmb/requirements', [])->assertUnauthorized();
     }
 
     public function test_be_ppdb_01_unauthorized_user_cannot_manage_ppdb(): void
     {
         $this->actingAs($this->regularUser);
 
-        $this->postJson('/api/v1/ppdb/waves', [])->assertForbidden();
-        $this->postJson('/api/v1/ppdb/tracks', [])->assertForbidden();
-        $this->postJson('/api/v1/ppdb/requirements', [])->assertForbidden();
+        $this->postJson('/api/v1/spmb/waves', [])->assertForbidden();
+        $this->postJson('/api/v1/spmb/tracks', [])->assertForbidden();
+        $this->postJson('/api/v1/spmb/requirements', [])->assertForbidden();
     }
 
     public function test_be_ppdb_01_wave_validation_rejects_invalid_date_order(): void
@@ -164,7 +164,7 @@ class PPDBConfigurationTest extends TestCase
         $this->actingAs($this->adminUser);
 
         // close_at <= open_at
-        $res1 = $this->postJson('/api/v1/ppdb/waves', [
+        $res1 = $this->postJson('/api/v1/spmb/waves', [
             'name' => 'Gelombang Invalid Tanggal 1',
             'open_at' => '2026-06-10 08:00:00',
             'close_at' => '2026-06-05 17:00:00',
@@ -175,7 +175,7 @@ class PPDBConfigurationTest extends TestCase
             ->assertJsonPath('error.code', 'VALIDATION_FAILED');
 
         // result_publish_at < close_at
-        $res2 = $this->postJson('/api/v1/ppdb/waves', [
+        $res2 = $this->postJson('/api/v1/spmb/waves', [
             'name' => 'Gelombang Invalid Tanggal 2',
             'open_at' => '2026-06-01 08:00:00',
             'close_at' => '2026-06-20 17:00:00',
@@ -191,7 +191,7 @@ class PPDBConfigurationTest extends TestCase
         $this->actingAs($this->adminUser);
 
         // 1. Create
-        $resCreate = $this->postJson('/api/v1/ppdb/waves', [
+        $resCreate = $this->postJson('/api/v1/spmb/waves', [
             'school_id' => $this->schoolId,
             'name' => 'Gelombang 1 2026',
             'open_at' => '2026-05-01 08:00:00',
@@ -218,12 +218,12 @@ class PPDBConfigurationTest extends TestCase
         ]);
 
         // 2. Show
-        $this->getJson('/api/v1/ppdb/waves/'.$waveId)
+        $this->getJson('/api/v1/spmb/waves/'.$waveId)
             ->assertOk()
             ->assertJsonPath('data.name', 'Gelombang 1 2026');
 
         // 3. Update
-        $resUpdate = $this->putJson('/api/v1/ppdb/waves/'.$waveId, [
+        $resUpdate = $this->putJson('/api/v1/spmb/waves/'.$waveId, [
             'name' => 'Gelombang 1 2026 (Diperbarui)',
             'open_at' => '2026-05-01 08:00:00',
             'close_at' => '2026-05-22 17:00:00',
@@ -242,7 +242,7 @@ class PPDBConfigurationTest extends TestCase
         ]);
 
         // 4. Delete
-        $resDelete = $this->deleteJson('/api/v1/ppdb/waves/'.$waveId);
+        $resDelete = $this->deleteJson('/api/v1/spmb/waves/'.$waveId);
         $resDelete->assertOk();
 
         $this->assertDatabaseMissing('ppdb_waves', ['id' => $waveId]);
@@ -277,7 +277,7 @@ class PPDBConfigurationTest extends TestCase
         ]);
 
         // 1. Create track in Wave 1
-        $resTrack1 = $this->postJson('/api/v1/ppdb/tracks', [
+        $resTrack1 = $this->postJson('/api/v1/spmb/tracks', [
             'wave_id' => $wave1->id,
             'code' => 'REGULER',
             'name' => 'Jalur Reguler Tes',
@@ -295,7 +295,7 @@ class PPDBConfigurationTest extends TestCase
         ]);
 
         // 2. Duplicate code in Wave 1 must fail
-        $resDuplicate = $this->postJson('/api/v1/ppdb/tracks', [
+        $resDuplicate = $this->postJson('/api/v1/spmb/tracks', [
             'wave_id' => $wave1->id,
             'code' => 'REGULER',
             'name' => 'Jalur Reguler Duplikat',
@@ -305,7 +305,7 @@ class PPDBConfigurationTest extends TestCase
             ->assertJsonPath('error.code', 'VALIDATION_FAILED');
 
         // 3. Same code in Wave 2 must succeed
-        $resTrackWave2 = $this->postJson('/api/v1/ppdb/tracks', [
+        $resTrackWave2 = $this->postJson('/api/v1/spmb/tracks', [
             'wave_id' => $wave2->id,
             'code' => 'REGULER',
             'name' => 'Jalur Reguler Gelombang 2',
@@ -314,7 +314,7 @@ class PPDBConfigurationTest extends TestCase
         $resTrackWave2->assertStatus(201);
 
         // 4. Update track
-        $resUpdate = $this->putJson('/api/v1/ppdb/tracks/'.$trackId, [
+        $resUpdate = $this->putJson('/api/v1/spmb/tracks/'.$trackId, [
             'name' => 'Jalur Reguler Tes CBT Diperbarui',
             'quota' => 120,
         ]);
@@ -322,7 +322,7 @@ class PPDBConfigurationTest extends TestCase
             ->assertJsonPath('data.quota', 120);
 
         // 5. Delete track
-        $this->deleteJson('/api/v1/ppdb/tracks/'.$trackId)
+        $this->deleteJson('/api/v1/spmb/tracks/'.$trackId)
             ->assertOk();
 
         $this->assertDatabaseMissing('ppdb_tracks', ['id' => $trackId]);
@@ -353,7 +353,7 @@ class PPDBConfigurationTest extends TestCase
         ]);
 
         // 1. Create requirement
-        $resReq = $this->postJson('/api/v1/ppdb/requirements', [
+        $resReq = $this->postJson('/api/v1/spmb/requirements', [
             'track_id' => $track->id,
             'document_type' => 'kartu_kip',
             'is_required' => true,
@@ -372,12 +372,12 @@ class PPDBConfigurationTest extends TestCase
         ]);
 
         // 2. Show requirement
-        $this->getJson('/api/v1/ppdb/requirements/'.$reqId)
+        $this->getJson('/api/v1/spmb/requirements/'.$reqId)
             ->assertOk()
             ->assertJsonPath('data.document_type', 'kartu_kip');
 
         // 3. Update requirement
-        $this->putJson('/api/v1/ppdb/requirements/'.$reqId, [
+        $this->putJson('/api/v1/spmb/requirements/'.$reqId, [
             'is_required' => false,
             'description' => 'Scan Kartu KIP atau SKTM',
         ])->assertOk()
@@ -389,7 +389,7 @@ class PPDBConfigurationTest extends TestCase
         ]);
 
         // 4. Delete requirement
-        $this->deleteJson('/api/v1/ppdb/requirements/'.$reqId)
+        $this->deleteJson('/api/v1/spmb/requirements/'.$reqId)
             ->assertOk();
 
         $this->assertDatabaseMissing('ppdb_requirements', ['id' => $reqId]);
@@ -432,13 +432,13 @@ class PPDBConfigurationTest extends TestCase
         ]);
 
         // Try to delete track -> 409 CONFLICT
-        $resDeleteTrack = $this->deleteJson('/api/v1/ppdb/tracks/'.$track->id);
+        $resDeleteTrack = $this->deleteJson('/api/v1/spmb/tracks/'.$track->id);
         $resDeleteTrack->assertStatus(409)
             ->assertJsonPath('error.code', 'CONFLICT')
             ->assertJsonPath('error.message', 'Jalur pendaftaran tidak dapat dihapus karena sudah memiliki pendaftar.');
 
         // Try to delete wave -> 409 CONFLICT
-        $resDeleteWave = $this->deleteJson('/api/v1/ppdb/waves/'.$wave->id);
+        $resDeleteWave = $this->deleteJson('/api/v1/spmb/waves/'.$wave->id);
         $resDeleteWave->assertStatus(409)
             ->assertJsonPath('error.code', 'CONFLICT')
             ->assertJsonPath('error.message', 'Gelombang tidak dapat dihapus karena sudah memiliki pendaftar.');

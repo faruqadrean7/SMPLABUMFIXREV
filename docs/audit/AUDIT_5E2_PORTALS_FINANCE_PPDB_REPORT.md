@@ -15,7 +15,7 @@ Tahap **5E-2** membuktikan berfungsinya seluruh modul front-facing berbasis pers
 3. **Portal Orang Tua / Wali Murid (`/portal/ortu/*`):** Menguji dashboard perwalian resmi, selector profil anak, serta halaman mendalam anak (`/portal/ortu/anak/:id`) yang mencakup tab presensi, rapor, catatan karakter, perkembangan, dan keuangan.
 4. **Portal Pimpinan Eksekutif / Kepala Sekolah (`/portal/kepsek/*`):** Dashboard KPI pimpinan (tingkat kehadiran siswa 93.73%, kehadiran guru 100%, capaian akademik jenjang VII 86.4/100, target PPDB) dan konsol antrean persetujuan (approvals).
 5. **Modul Keuangan Sekolah (`/admin/finance/*`):** Faktur & piutang tagihan siswa, antrean verifikasi slip bukti bayar pihak ketiga, laporan rekapitulasi tunggakan siswa, dan laporan realisasi pemasukan kas.
-6. **Sistem PPDB Online (`/ppdb/*` & `/admin/ppdb/*`):** Halaman publik PPDB, autentikasi masuk calon siswa, konfigurasi gelombang/jalur pendaftaran, verifikasi berkas pendaftar, dan perankingan seleksi kelulusan.
+6. **Sistem PPDB Online (`/spmb/*` & `/admin/spmb/*`):** Halaman publik PPDB, autentikasi masuk calon siswa, konfigurasi gelombang/jalur pendaftaran, verifikasi berkas pendaftar, dan perankingan seleksi kelulusan.
 
 ---
 
@@ -50,7 +50,7 @@ Running 6 tests using 1 worker
 | **Orang Tua** | `/portal/ortu`<br>`/portal/ortu/anak/:id` | - Sesi wali murid (`ortu_001`)<br>- Kartu identitas anak terhubung (`Ahmad Pratama`)<br>- Rekapitulasi kehadiran ananda<br>- Tab capaian rapor & catatan karakter<br>- Tab tagihan & unggah bukti transfer | **LULUS (100%)** |
 | **Kepala Sekolah** | `/portal/kepsek`<br>`/portal/kepsek/approvals` | - Sesi pimpinan (`kepsek_demo`)<br>- Ringkasan KPI: Presensi siswa 93.73%, Guru 100%, Akademik 86.4<br>- Konsol persetujuan pengajuan (approvals queue) | **LULUS (100%)** |
 | **Bendahara** | `/admin/finance`<br>`/admin/finance/invoices`<br>`/admin/finance/payments`<br>`/admin/finance/arrears`<br>`/admin/finance/reports` | - Sesi keuangan (`bendahara_demo`)<br>- Daftar faktur & status pembayaran tagihan<br>- Antrean verifikasi slip transfer bank<br>- Laporan tunggakan piutang per rombel<br>- Laporan realisasi arus kas pemasukan | **LULUS (100%)** |
-| **PPDB** | `/ppdb`<br>`/ppdb/masuk`<br>`/admin/ppdb/waves`<br>`/admin/ppdb/applicants`<br>`/admin/ppdb/selection` | - Landing page publik PPDB SMP Laboratorium UM<br>- Form login calon peserta didik baru<br>- Panel admin gelombang & jalur pendaftaran<br>- Verifikasi berkas administrasi calon siswa<br>- Konsol seleksi nilai & perankingan kuota | **LULUS (100%)** |
+| **PPDB** | `/spmb`<br>`/spmb/masuk`<br>`/admin/spmb/waves`<br>`/admin/spmb/applicants`<br>`/admin/spmb/selection` | - Landing page publik PPDB SMP Laboratorium UM<br>- Form login calon peserta didik baru<br>- Panel admin gelombang & jalur pendaftaran<br>- Verifikasi berkas administrasi calon siswa<br>- Konsol seleksi nilai & perankingan kuota | **LULUS (100%)** |
 
 ---
 

@@ -158,11 +158,11 @@ class PpdbSelectionBulkAndImportTest extends TestCase
 
     public function test_unauthenticated_and_unauthorized_requests_are_rejected(): void
     {
-        $this->getJson('/api/v1/ppdb/selection-stage/template')->assertStatus(401);
-        $this->postJson('/api/v1/ppdb/selection-stage/bulk', ['items' => []])->assertStatus(401);
+        $this->getJson('/api/v1/spmb/selection-stage/template')->assertStatus(401);
+        $this->postJson('/api/v1/spmb/selection-stage/bulk', ['items' => []])->assertStatus(401);
 
         $this->actingAs($this->studentUser, 'sanctum')
-            ->postJson('/api/v1/ppdb/selection-stage/bulk', [
+            ->postJson('/api/v1/spmb/selection-stage/bulk', [
                 'items' => [
                     ['applicant_id' => $this->app1->id, 'selection_status' => 'passed'],
                 ],
@@ -173,7 +173,7 @@ class PpdbSelectionBulkAndImportTest extends TestCase
     public function test_admin_can_export_selection_template_and_preview_csv_import(): void
     {
         $exportRes = $this->actingAs($this->adminA, 'sanctum')
-            ->get('/api/v1/ppdb/selection-stage/template');
+            ->get('/api/v1/spmb/selection-stage/template');
 
         $exportRes->assertOk();
         $csvText = $exportRes->getContent();
@@ -193,7 +193,7 @@ class PpdbSelectionBulkAndImportTest extends TestCase
         $file = UploadedFile::fake()->createWithContent('rekap-kelulusan.csv', $csvImport);
 
         $previewRes = $this->actingAs($this->adminA, 'sanctum')
-            ->postJson('/api/v1/ppdb/selection-stage/import-preview', ['file' => $file]);
+            ->postJson('/api/v1/spmb/selection-stage/import-preview', ['file' => $file]);
 
         $previewRes->assertOk()
             ->assertJsonPath('data.total_rows', 4)
@@ -223,7 +223,7 @@ class PpdbSelectionBulkAndImportTest extends TestCase
         $xlsxFile = new UploadedFile($xlsxPath, 'rekap.xlsx', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', null, true);
 
         $this->actingAs($this->adminA, 'sanctum')
-            ->postJson('/api/v1/ppdb/selection-stage/import-preview', ['file' => $xlsxFile])
+            ->postJson('/api/v1/spmb/selection-stage/import-preview', ['file' => $xlsxFile])
             ->assertOk()
             ->assertJsonPath('data.source_type', 'xlsx')
             ->assertJsonPath('data.ready_count', 1)
@@ -246,7 +246,7 @@ class PpdbSelectionBulkAndImportTest extends TestCase
         $docxFile = new UploadedFile($docxPath, 'rekap.docx', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', null, true);
 
         $docRes = $this->actingAs($this->adminA, 'sanctum')
-            ->postJson('/api/v1/ppdb/selection-stage/import-preview', ['file' => $docxFile]);
+            ->postJson('/api/v1/spmb/selection-stage/import-preview', ['file' => $docxFile]);
         $this->assertSame(200, $docRes->status(), $docRes->getContent());
         $docRes->assertJsonPath('data.source_type', 'docx')
             ->assertJsonPath('data.ready_count', 1)
@@ -259,7 +259,7 @@ class PpdbSelectionBulkAndImportTest extends TestCase
     {
         // Blokir host non-Google (SSRF defense)
         $this->actingAs($this->adminA, 'sanctum')
-            ->postJson('/api/v1/ppdb/selection-stage/import-preview', [
+            ->postJson('/api/v1/spmb/selection-stage/import-preview', [
                 'sheet_url' => 'https://169.254.169.254/latest/meta-data/',
             ])
             ->assertStatus(422);
@@ -273,7 +273,7 @@ class PpdbSelectionBulkAndImportTest extends TestCase
         ]);
 
         $this->actingAs($this->adminA, 'sanctum')
-            ->postJson('/api/v1/ppdb/selection-stage/import-preview', [
+            ->postJson('/api/v1/spmb/selection-stage/import-preview', [
                 'sheet_url' => 'https://docs.google.com/spreadsheets/d/1AbCdEfGhIjKlMnOpQrStUvWxYz/edit#gid=0',
             ])
             ->assertOk()
@@ -286,7 +286,7 @@ class PpdbSelectionBulkAndImportTest extends TestCase
     {
         // Tolak lintas sekolah
         $this->actingAs($this->adminA, 'sanctum')
-            ->postJson('/api/v1/ppdb/selection-stage/bulk', [
+            ->postJson('/api/v1/spmb/selection-stage/bulk', [
                 'items' => [
                     ['applicant_id' => $this->appOtherSchool->id, 'selection_status' => 'passed'],
                 ],
@@ -295,7 +295,7 @@ class PpdbSelectionBulkAndImportTest extends TestCase
 
         // Bulk update sah untuk 2 siswa sekolah A
         $res = $this->actingAs($this->adminA, 'sanctum')
-            ->postJson('/api/v1/ppdb/selection-stage/bulk', [
+            ->postJson('/api/v1/spmb/selection-stage/bulk', [
                 'items' => [
                     [
                         'applicant_id' => $this->app1->id,
@@ -329,7 +329,7 @@ class PpdbSelectionBulkAndImportTest extends TestCase
         $this->app1->update(['exam_score' => 91.5, 'interview_score' => 88, 'final_selection_score' => 89.75]);
 
         $studentDash = $this->actingAs($this->studentUser, 'sanctum')
-            ->getJson('/api/v1/ppdb/student/selection-dashboard')
+            ->getJson('/api/v1/spmb/student/selection-dashboard')
             ->assertOk();
 
         $studentDash->assertJsonPath('data.selection_status', 'passed')

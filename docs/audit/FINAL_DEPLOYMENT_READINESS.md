@@ -174,7 +174,7 @@ Verifikasi 7 titik kritis segera setelah sistem online:
 1. **Health Check**: `curl -s -i https://api.labschool.sch.id/api/v1/health` (harus `status: healthy`, HTTP 200).
 2. **Autentikasi (Argon2id)**: Test login staf admin via `POST /api/v1/auth/login`.
 3. **Otorisasi RBAC**: Pastikan user non-admin ditolak (HTTP 403) saat mengakses `/api/v1/audit-logs`.
-4. **Alur PPDB**: Pastikan endpoint publik `/api/v1/public/ppdb/waves/active` merespon data gelombang aktif.
+4. **Alur PPDB**: Pastikan endpoint publik `/api/v1/public/spmb/waves/active` merespon data gelombang aktif.
 5. **CBT Engine**: Pastikan sesi ujian `/api/v1/exams` dapat diinisialisasi oleh proctor.
 6. **Presensi Siswa**: Pastikan endpoint presensi hari ini `/api/v1/attendances/today` dapat dibaca guru.
 7. **Isolasi Multi-Sekolah / Akses Antar-Sekolah**: Pastikan data siswa sekolah A tidak bocor ke akun guru sekolah B (tenant isolation).

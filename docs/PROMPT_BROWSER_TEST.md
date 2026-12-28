@@ -32,8 +32,8 @@ KREDENSIAL (dari database/seeders; konfirmasi via grep bila gagal login):
   (Password umum: Admin123!@#, SistLabUM2026!UAT, atau Password123! — cek seeder bila ragu.)
 
 RUTE PER PERAN:
-- Publik (tanpa login): /, /profil, /akademik, /berita, /galeri, /kontak, /ppdb, /ppdb/daftar, /ppdb/masuk
-- Admin: /admin, /admin/master/(students,teachers,classes,subjects), /admin/academic/(schedules,grades,attendance), /admin/ppdb/(applicants,waves,selection), /admin/cbt, /admin/finance/invoices, /admin/reports, /admin/settings/(users,roles,audit-logs)
+- Publik (tanpa login): /, /profil, /akademik, /berita, /galeri, /kontak, /spmb, /spmb/daftar, /spmb/masuk
+- Admin: /admin, /admin/master/(students,teachers,classes,subjects), /admin/academic/(schedules,grades,attendance), /admin/spmb/(applicants,waves,selection), /admin/cbt, /admin/finance/invoices, /admin/reports, /admin/settings/(users,roles,audit-logs)
 - Guru: /guru, /guru/jadwal, /guru/jurnal, /guru/presensi, /guru/nilai, /guru/materi, /guru/tugas, /guru/ujian, /guru/perizinan, /guru/wali-kelas, /guru/sarpras, /guru/slip-gaji, /guru/presensi-saya
 - Siswa: /siswa, /siswa/jadwal, /siswa/nilai, /siswa/tugas, /siswa/cbt, /siswa/konseling, /siswa/poin, /siswa/tagihan
 - Ortu: /ortu, /ortu/anak, /ortu/nilai, /ortu/presensi, /ortu/poin, /ortu/biaya, /ortu/konseling

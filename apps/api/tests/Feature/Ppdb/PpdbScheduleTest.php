@@ -53,14 +53,14 @@ class PpdbScheduleTest extends TestCase
         ];
 
         $this->actingAs($this->admin, 'sanctum')
-            ->putJson('/api/v1/ppdb/schedule', $payload)
+            ->putJson('/api/v1/spmb/schedule', $payload)
             ->assertOk()
             ->assertJsonPath('data.academic_year', '2026/2027')
             ->assertJsonPath('data.exam_time', '08:00')
             ->assertJsonPath('data.is_published', true);
 
         // Landing page publik membaca jadwal yang sama, tanpa login.
-        $this->getJson('/api/v1/public/ppdb/schedule')
+        $this->getJson('/api/v1/public/spmb/schedule')
             ->assertOk()
             ->assertJsonPath('data.exam_date', '2026-03-07')
             ->assertJsonPath('data.exam_location', 'Gedung A SMP Laboratorium UM')
@@ -70,7 +70,7 @@ class PpdbScheduleTest extends TestCase
 
     public function test_jadwal_default_kosong_dan_belum_terbit(): void
     {
-        $this->getJson('/api/v1/public/ppdb/schedule')
+        $this->getJson('/api/v1/public/spmb/schedule')
             ->assertOk()
             ->assertJsonPath('data.has_schedule', false)
             ->assertJsonPath('data.is_published', false);
@@ -79,7 +79,7 @@ class PpdbScheduleTest extends TestCase
     public function test_validasi_urutan_tanggal_ditolak(): void
     {
         $this->actingAs($this->admin, 'sanctum')
-            ->putJson('/api/v1/ppdb/schedule', [
+            ->putJson('/api/v1/spmb/schedule', [
                 'exam_date' => '2026-03-10',
                 'interview_date' => '2026-03-08',
                 'is_published' => true,
@@ -98,7 +98,7 @@ class PpdbScheduleTest extends TestCase
         ]);
 
         $this->actingAs($guru, 'sanctum')
-            ->putJson('/api/v1/ppdb/schedule', ['academic_year' => '2026/2027'])
+            ->putJson('/api/v1/spmb/schedule', ['academic_year' => '2026/2027'])
             ->assertForbidden();
     }
 
@@ -148,7 +148,7 @@ class PpdbScheduleTest extends TestCase
         ]);
 
         $this->actingAs($this->admin, 'sanctum')
-            ->putJson('/api/v1/ppdb/schedule', [
+            ->putJson('/api/v1/spmb/schedule', [
                 'academic_year' => '2026/2027',
                 'wave_name' => 'Gelombang 1 - Reguler & Prestasi',
                 'registration_start' => '2026-05-01',
@@ -200,21 +200,21 @@ class PpdbScheduleTest extends TestCase
         ];
 
         $this->actingAs($this->admin, 'sanctum')
-            ->putJson('/api/v1/ppdb/schedule', $payload)
+            ->putJson('/api/v1/spmb/schedule', $payload)
             ->assertOk()
             ->assertJsonPath('data.flow_title', 'Alur Pendaftaran — 3 Langkah Cepat')
             ->assertJsonCount(3, 'data.flow_steps')
             ->assertJsonCount(1, 'data.track_cards')
             ->assertJsonPath('data.track_cards.0.image_url', '/images/news-lesson-study.jpg');
 
-        $this->getJson('/api/v1/public/ppdb/schedule')
+        $this->getJson('/api/v1/public/spmb/schedule')
             ->assertOk()
             ->assertJsonCount(3, 'data.flow_steps')
             ->assertJsonPath('data.track_cards.0.title', 'Jalur ICP Internasional');
 
         // Tolak URL gambar berbahaya
         $this->actingAs($this->admin, 'sanctum')
-            ->putJson('/api/v1/ppdb/schedule', [
+            ->putJson('/api/v1/spmb/schedule', [
                 'track_cards' => [
                     [
                         'title' => 'Jalur XSS',
@@ -274,7 +274,7 @@ class PpdbScheduleTest extends TestCase
         ]);
 
         $this->actingAs($this->admin, 'sanctum')
-            ->putJson('/api/v1/ppdb/schedule', [
+            ->putJson('/api/v1/spmb/schedule', [
                 'is_published' => true,
                 'payment_bank_name' => 'Bank Jatim Virtual Account',
                 'payment_va_number' => '88100020260001',
@@ -302,7 +302,7 @@ class PpdbScheduleTest extends TestCase
             ->assertJsonPath('data.program_quotas_summary.2.rombel_count', 2)
             ->assertJsonPath('data.program_quotas_summary.2.remaining_quota', 47);
 
-        $this->getJson('/api/v1/public/ppdb/programs')
+        $this->getJson('/api/v1/public/spmb/programs')
             ->assertOk()
             ->assertJsonPath('data.0.code', 'reguler')
             ->assertJsonPath('data.0.rombel_count', 4)

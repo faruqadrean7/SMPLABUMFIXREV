@@ -142,7 +142,7 @@ class PPDBResultTest extends TestCase
             'birth_date' => '2010-03-14',
         ];
 
-        $response = $this->postJson('/api/v1/public/ppdb/results/check', $payload);
+        $response = $this->postJson('/api/v1/public/spmb/results/check', $payload);
 
         $response->assertOk()
             ->assertJsonPath('data.registration_no', 'PPDB-2026-00101')
@@ -190,7 +190,7 @@ class PPDBResultTest extends TestCase
             'decision' => 'diterima',
         ]);
 
-        $response = $this->postJson('/api/v1/public/ppdb/results/check', [
+        $response = $this->postJson('/api/v1/public/spmb/results/check', [
             'registration_no' => 'PPDB-2026-00999',
             'birth_date' => '2010-01-01',
         ]);
@@ -202,7 +202,7 @@ class PPDBResultTest extends TestCase
     public function test_be_ppdb_07_check_result_fails_when_registration_no_or_birth_date_incorrect(): void
     {
         // 1. Wrong registration number
-        $res1 = $this->postJson('/api/v1/public/ppdb/results/check', [
+        $res1 = $this->postJson('/api/v1/public/spmb/results/check', [
             'registration_no' => 'PPDB-2026-99999',
             'birth_date' => '2010-03-14',
         ]);
@@ -210,7 +210,7 @@ class PPDBResultTest extends TestCase
             ->assertJsonPath('error.code', 'NOT_FOUND');
 
         // 2. Correct reg no, wrong birth date
-        $res2 = $this->postJson('/api/v1/public/ppdb/results/check', [
+        $res2 = $this->postJson('/api/v1/public/spmb/results/check', [
             'registration_no' => 'PPDB-2026-00101',
             'birth_date' => '2010-03-15', // Should be 2010-03-14
         ]);
@@ -221,7 +221,7 @@ class PPDBResultTest extends TestCase
     public function test_be_ppdb_07_check_result_returns_appropriate_instruction_for_waitlist_and_rejected(): void
     {
         // 1. Waitlist applicant
-        $resWaitlist = $this->postJson('/api/v1/public/ppdb/results/check', [
+        $resWaitlist = $this->postJson('/api/v1/public/spmb/results/check', [
             'registration_no' => 'PPDB-2026-00102',
             'birth_date' => '2010-06-20',
         ]);
@@ -232,7 +232,7 @@ class PPDBResultTest extends TestCase
             ->assertJsonPath('data.next_step', 'waitlist_monitoring');
 
         // 2. Rejected applicant
-        $resRejected = $this->postJson('/api/v1/public/ppdb/results/check', [
+        $resRejected = $this->postJson('/api/v1/public/spmb/results/check', [
             'registration_no' => 'PPDB-2026-00103',
             'birth_date' => '2010-09-05',
         ]);
@@ -249,14 +249,14 @@ class PPDBResultTest extends TestCase
 
         // 10 failed attempts
         for ($i = 0; $i < 10; $i++) {
-            $this->postJson('/api/v1/public/ppdb/results/check', [
+            $this->postJson('/api/v1/public/spmb/results/check', [
                 'registration_no' => 'PPDB-INVALID',
                 'birth_date' => '2010-01-01',
             ])->assertStatus(404);
         }
 
         // 11th attempt must be blocked by rate limiter (429)
-        $blockedRes = $this->postJson('/api/v1/public/ppdb/results/check', [
+        $blockedRes = $this->postJson('/api/v1/public/spmb/results/check', [
             'registration_no' => 'PPDB-INVALID',
             'birth_date' => '2010-01-01',
         ]);

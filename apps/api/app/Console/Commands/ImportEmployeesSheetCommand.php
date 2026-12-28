@@ -5,9 +5,8 @@ namespace App\Console\Commands;
 use App\Models\EmployeeCareerHistory;
 use App\Models\EmployeeCertification;
 use App\Models\EmployeeEducation;
-use App\Models\EmployeeFamilyMember;
 use App\Models\EmployeeProfile;
-use App\Models\School;
+use App\Models\EmployeeSourceSnapshot;
 use App\Models\Staff;
 use App\Models\Teacher;
 use Carbon\Carbon;
@@ -34,20 +33,66 @@ class ImportEmployeesSheetCommand extends Command
         }
 
         $dryRun = (bool) $this->option('dry-run');
-        $schoolId = $this->option('school-id') ?: School::value('id');
+        $schoolId = $this->option('school-id');
+        if (! is_string($schoolId) || $schoolId === '') {
+            $this->error('Opsi --school-id wajib diisi agar impor tidak masuk ke sekolah yang salah.');
+
+            return self::FAILURE;
+        }
 
         $masterRows = $this->readCsv($masterPath);
         $form1 = $this->indexByName($this->readCsv($dir.DIRECTORY_SEPARATOR.'form1_pendidikan.csv'), 2, 1);
         $form2 = $this->indexByName($this->readCsv($dir.DIRECTORY_SEPARATOR.'form2_kependudukan.csv'), 2, 2);
         $form3 = $this->indexByName($this->readCsv($dir.DIRECTORY_SEPARATOR.'form3_kepegawaian.csv'), 2, 2);
-        $form4 = $this->indexByName($this->readCsv($dir.DIRECTORY_SEPARATOR.'form4_sertifikasi.csv'), 2, 1);
+        $form4 = $this->indexByNameMany($this->readCsv($dir.DIRECTORY_SEPARATOR.'form4_sertifikasi.csv'), 2, 1);
         $sheet3 = $this->indexByName($this->readCsv($dir.DIRECTORY_SEPARATOR.'sheet3_keluarga.csv'), 1, 1);
         $sheet4 = $this->indexByName($this->readCsv($dir.DIRECTORY_SEPARATOR.'sheet4_bank.csv'), 0, 1);
+        $sourceRows = [
+            'Master Database Pegawai' => $masterRows,
+            'Form 1 RIWAYAT PENDIDIKAN' => $this->readCsv($dir.DIRECTORY_SEPARATOR.'form1_pendidikan.csv'),
+            'Form2 DATA KEPENDUDUKAN DAN KELUARGA' => $this->readCsv($dir.DIRECTORY_SEPARATOR.'form2_kependudukan.csv'),
+            'Form3 RIWAYAT KEPEGAWAIAN' => $this->readCsv($dir.DIRECTORY_SEPARATOR.'form3_kepegawaian.csv'),
+            'Form 4 Sertifikasi' => $this->readCsv($dir.DIRECTORY_SEPARATOR.'form4_sertifikasi.csv'),
+            'Sheet3' => $this->readCsv($dir.DIRECTORY_SEPARATOR.'sheet3_keluarga.csv'),
+            'Sheet4' => $this->readCsv($dir.DIRECTORY_SEPARATOR.'sheet4_bank.csv'),
+        ];
+        foreach ([
+            'Full Data' => 'full_data.csv',
+            'Rekap SK GT-PT' => 'rekap_sk_gt_pt.csv',
+            'NIY Yayasan Rev Nov 2026' => 'niy_yayasan.csv',
+            'Statistik' => 'statistik.csv',
+            'Buku Induk & Riwayat Pegawai' => 'buku_induk.csv',
+        ] as $sourceTab => $fileName) {
+            $path = $dir.DIRECTORY_SEPARATOR.$fileName;
+            if (is_file($path)) {
+                $sourceRows[$sourceTab] = $this->readCsv($path);
+            }
+        }
+
+        foreach ([
+            'form1_pendidikan.csv',
+            'form2_kependudukan.csv',
+            'form3_kepegawaian.csv',
+            'form4_sertifikasi.csv',
+            'sheet3_keluarga.csv',
+            'sheet4_bank.csv',
+        ] as $requiredFile) {
+            if (! is_file($dir.DIRECTORY_SEPARATOR.$requiredFile)) {
+                $this->error("Berkas wajib {$requiredFile} tidak ditemukan di {$dir}");
+
+                return self::FAILURE;
+            }
+        }
 
         $anomalies = [];
         $processed = 0;
 
-        $run = function () use ($masterRows, $form1, $form2, $form3, $form4, $sheet3, $sheet4, $schoolId, $dryRun, &$anomalies, &$processed) {
+        $run = function () use ($masterRows, $form1, $form2, $form3, $form4, $sheet3, $sheet4, $sourceRows, $schoolId, $dryRun, &$anomalies, &$processed) {
+            if (! $dryRun) {
+                foreach ($sourceRows as $sourceTab => $rows) {
+                    $this->snapshotSourceRows($schoolId, $sourceTab, $rows);
+                }
+            }
             $existingTeachers = Teacher::when($schoolId, fn ($q) => $q->where('school_id', $schoolId))->get();
             $seenNikHash = EmployeeProfile::whereNotNull('nik_hash')->pluck('full_name', 'nik_hash')->toArray();
 
@@ -63,7 +108,7 @@ class ImportEmployeesSheetCommand extends Command
                 $f1 = $this->lookupByName($form1, $normKey);
                 $f2 = $this->lookupByName($form2, $normKey);
                 $f3 = $this->lookupByName($form3, $normKey);
-                $f4 = $this->lookupByName($form4, $normKey);
+                $f4Rows = $this->lookupRowsMany($form4, $normKey);
                 $s3 = $this->lookupByName($sheet3, $normKey);
                 $s4 = $this->lookupByName($sheet4, $normKey);
 
@@ -90,22 +135,25 @@ class ImportEmployeesSheetCommand extends Command
                 $statusUpt = $this->cleanVal($row[11] ?? ($f3[5] ?? ''));
                 $jobTitle = $this->cleanVal($row[13] ?? ($f3[57] ?? ''));
                 $category = $this->resolveCategory($jobTitle, $statusDapodik);
+                $nipVal = $this->cleanVal($f3[6] ?? '');
+                $nuptkVal = $this->cleanVal($f3[8] ?? '');
+                $niyVal = $this->cleanVal($f3[7] ?? ($row[12] ?? ''));
+                $existingProfile = $this->findProfileByIdentity($schoolId, $rawNik, $niyVal, $nipVal, $nuptkVal);
 
                 if ($dryRun) {
                     continue;
                 }
 
                 // Tautkan ke Teacher atau Staff eksisting (hindari duplikasi 24 wali kelas)
-                $teacherId = null;
-                $staffId = null;
-                $nipVal = $this->cleanVal($f3[6] ?? '');
-                $nuptkVal = $this->cleanVal($f3[8] ?? '');
-                $niyVal = $this->cleanVal($f3[7] ?? ($row[12] ?? ''));
+                $teacherId = $existingProfile?->teacher_id;
+                $staffId = $existingProfile?->staff_id;
                 $empStatusSimple = ($statusUpt === 'GT/PT' || str_contains(strtoupper($statusDapodik), 'GTY'))
                     ? 'tetap'
                     : (str_contains(strtoupper($statusUpt), 'KONTRAK') ? 'kontrak' : 'honorer');
 
-                if ($category === 'guru_kepsek') {
+                if ($existingProfile) {
+                    $fullName = $existingProfile->full_name ?: $fullName;
+                } elseif ($category === 'guru_kepsek') {
                     $matchedTeacher = $this->findMatchingTeacher($existingTeachers, $fullName);
                     if ($matchedTeacher) {
                         $matchedTeacher->update([
@@ -148,11 +196,12 @@ class ImportEmployeesSheetCommand extends Command
                 $bankAccount = $this->cleanVal($f3[23] ?? ($s4[3] ?? ''));
                 $bankName = $this->cleanVal($f3[22] ?? ($s4[2] ?? ''));
 
-                $profile = $teacherId
+                $profile = $existingProfile ?: ($teacherId
                     ? EmployeeProfile::firstOrNew(['teacher_id' => $teacherId])
-                    : EmployeeProfile::firstOrNew(['staff_id' => $staffId]);
+                    : EmployeeProfile::firstOrNew(['staff_id' => $staffId]));
+                $wasActive = $profile->exists ? (bool) $profile->is_active : true;
 
-                $profile->fill([
+                $profileData = [
                     'school_id' => $schoolId,
                     'teacher_id' => $teacherId,
                     'staff_id' => $staffId,
@@ -195,7 +244,9 @@ class ImportEmployeesSheetCommand extends Command
                     'home_phone' => $this->limitStr($this->cleanVal($f3[17] ?? ''), 30) ?: null,
                     'email' => $this->limitStr($this->cleanVal($row[17] ?? ($f3[19] ?? '')), 150) ?: null,
                     'bank_name' => $this->limitStr($bankName, 80) ?: null,
+                    'bank_account_holder' => $this->limitStr($this->cleanVal($s4[4] ?? ''), 200) ?: null,
                     'bank_account_no_enc' => $bankAccount ?: null,
+                    'work_location' => $this->limitStr($this->cleanVal($s4[1] ?? ''), 150) ?: null,
                     'tax_name' => $this->limitStr($this->cleanVal($f3[21] ?? ''), 200) ?: null,
                     'npwp_enc' => $this->cleanVal($f3[20] ?? '') ?: null,
                     'bpjs_kesehatan_enc' => $this->cleanVal($f3[24] ?? '') ?: null,
@@ -206,7 +257,7 @@ class ImportEmployeesSheetCommand extends Command
                     'nip' => $this->limitStr($nipVal, 50) ?: null,
                     'niy_nigk' => $this->limitStr($niyVal, 50) ?: null,
                     'nuptk' => $this->limitStr($nuptkVal, 50) ?: null,
-                    'nrg' => $this->limitStr($this->cleanVal($f3[9] ?? ($f4[9] ?? '')), 50) ?: null,
+                    'nrg' => $this->limitStr($this->cleanVal($f3[9] ?? ($f4Rows[0][9] ?? '')), 50) ?: null,
                     'rank_grade' => $this->limitStr($this->cleanVal($f3[50] ?? ''), 100) ?: null,
                     'rank_sk_number' => $this->limitStr($this->cleanVal($f3[51] ?? ''), 100) ?: null,
                     'rank_sk_date' => $this->parseDate((string) ($f3[52] ?? '')),
@@ -217,25 +268,39 @@ class ImportEmployeesSheetCommand extends Command
                     'latest_education' => $this->limitStr($this->cleanVal($row[9] ?? ($f3[10] ?? '')), 50) ?: null,
                     'job_title' => $this->limitStr($jobTitle, 150) ?: null,
                     'tmt_entry' => $tmtEntry,
-                    'is_certified' => strtolower($this->cleanVal($row[15] ?? ($f3[26] ?? ''))) === 'sudah' || ! empty($f4),
+                    'is_certified' => strtolower($this->cleanVal($row[15] ?? ($f3[26] ?? ''))) === 'sudah' || $f4Rows !== [],
                     'has_principal_license' => strtolower($this->cleanVal($f3[11] ?? '')) === 'ya',
                     'nukks_number' => $this->limitStr($this->cleanVal($f3[12] ?? ''), 100) ?: null,
                     'lab_skill' => $this->limitStr($this->cleanVal($f3[13] ?? ''), 150) ?: null,
                     'abk_skill' => $this->limitStr($this->cleanVal($f3[14] ?? ''), 100) ?: null,
                     'braille_skill' => $this->limitStr($this->cleanVal($f3[15] ?? ''), 50) ?: null,
                     'sign_language_skill' => $this->limitStr($this->cleanVal($f3[16] ?? ''), 50) ?: null,
-                    'is_active' => true,
-                ]);
-                if (! $nikToStore) {
-                    $profile->nik_hash = null;
+                    'additional_duties' => $this->buildAdditionalDuties($f3),
+                    'document_links' => $this->buildDocumentLinks($f1, $f2, $f3, $f4Rows),
+                    'is_active' => $wasActive,
+                ];
+                $profile->fill(array_filter(
+                    $profileData,
+                    static fn (mixed $value): bool => $value !== null && $value !== '',
+                ));
+                if ($nikToStore) {
+                    $profile->nik_hash = EmployeeProfile::hashNik($nikToStore);
                 }
                 $profile->save();
 
                 // Child tables (ganti bersih agar idempoten saat re-impor)
-                $this->syncEducations($profile, $f1);
-                $this->syncCareerHistories($profile, $f3, $statusUpt);
-                $this->syncCertifications($profile, $f4);
-                $this->syncFamilyMembers($profile, $f2, $s3);
+                if ($this->hasAnyValue($f1, [3, 7, 11, 15, 21, 27])) {
+                    $this->syncEducations($profile, $f1);
+                }
+                if ($this->hasAnyValue($f3, range(3, 74))) {
+                    $this->syncCareerHistories($profile, $f3, $statusUpt);
+                }
+                if (array_filter($f4Rows, fn (array $row): bool => $this->hasAnyValue($row, range(3, 12))) !== []) {
+                    $this->syncCertifications($profile, $f4Rows);
+                }
+                if ($this->hasAnyValue($f2, range(3, 80)) || $this->hasAnyValue($s3, range(2, 44))) {
+                    $this->syncFamilyMembers($profile, $f2, $s3);
+                }
             }
         };
 
@@ -255,7 +320,6 @@ class ImportEmployeesSheetCommand extends Command
 
     protected function syncEducations(EmployeeProfile $profile, array $f1): void
     {
-        $profile->educations()->delete();
         if (empty($f1)) {
             return;
         }
@@ -272,8 +336,10 @@ class ImportEmployeesSheetCommand extends Command
             if ($inst === '') {
                 continue;
             }
-            EmployeeEducation::create([
+            EmployeeEducation::updateOrCreate([
                 'employee_profile_id' => $profile->id,
+                'level' => $lv['level'],
+            ], [
                 'level' => $lv['level'],
                 'institution_name' => $this->limitStr($inst, 200),
                 'entry_year' => isset($lv['in']) ? ($this->limitStr($this->cleanVal($f1[$lv['in']] ?? ''), 20) ?: null) : null,
@@ -288,7 +354,6 @@ class ImportEmployeesSheetCommand extends Command
 
     protected function syncCareerHistories(EmployeeProfile $profile, array $f3, string $statusUpt): void
     {
-        $profile->careerHistories()->delete();
         if (empty($f3)) {
             return;
         }
@@ -312,8 +377,10 @@ class ImportEmployeesSheetCommand extends Command
             if ($sk === '' && ! $skDate && $inst === '') {
                 continue;
             }
-            EmployeeCareerHistory::create([
+            EmployeeCareerHistory::updateOrCreate([
                 'employee_profile_id' => $profile->id,
+                'tier_order' => $t['order'],
+            ], [
                 'tier_order' => $t['order'],
                 'tier_name' => $t['name'],
                 'sk_number' => $this->limitStr($sk, 120) ?: null,
@@ -326,58 +393,67 @@ class ImportEmployeesSheetCommand extends Command
         }
     }
 
-    protected function syncCertifications(EmployeeProfile $profile, array $f4): void
+    protected function syncCertifications(EmployeeProfile $profile, array $certificationRows): void
     {
-        $profile->certifications()->delete();
-        if (empty($f4)) {
-            return;
+        foreach ($certificationRows as $f4) {
+            $certNo = $this->cleanVal($f4[8] ?? '');
+            $study = $this->cleanVal($f4[4] ?? '');
+            if ($certNo === '' && $study === '') {
+                continue;
+            }
+            $identity = $certNo !== ''
+                ? ['certificate_number' => $certNo]
+                : [
+                    'certification_type' => $this->cleanVal($f4[5] ?? '') ?: 'Sertifikasi Pendidik',
+                    'study_field' => $study,
+                    'issuing_institution' => $this->cleanVal($f4[3] ?? ''),
+                ];
+            EmployeeCertification::updateOrCreate([
+                'employee_profile_id' => $profile->id,
+                ...$identity,
+            ], [
+                'certification_type' => $this->limitStr($this->cleanVal($f4[5] ?? '') ?: 'Sertifikasi Pendidik', 100),
+                'study_field' => $this->limitStr($study, 150) ?: null,
+                'certificate_number' => $this->limitStr($certNo, 100) ?: null,
+                'nrg' => $this->limitStr($this->cleanVal($f4[9] ?? ''), 80) ?: null,
+                'participant_number' => $this->limitStr($this->cleanVal($f4[10] ?? ''), 80) ?: null,
+                'issuing_institution' => $this->limitStr($this->cleanVal($f4[3] ?? ''), 150) ?: null,
+                'valid_from' => $this->parseDate((string) ($f4[6] ?? '')),
+                'valid_until' => $this->parseDate((string) ($f4[7] ?? '')),
+                'qualification' => $this->limitStr($this->cleanVal($f4[11] ?? ''), 150) ?: null,
+                'document_url' => $this->cleanVal($f4[12] ?? '') ?: null,
+            ]);
         }
-        $certNo = $this->cleanVal($f4[8] ?? '');
-        $study = $this->cleanVal($f4[4] ?? '');
-        if ($certNo === '' && $study === '') {
-            return;
-        }
-        EmployeeCertification::create([
-            'employee_profile_id' => $profile->id,
-            'certification_type' => $this->limitStr($this->cleanVal($f4[5] ?? '') ?: 'Sertifikasi Pendidik', 100),
-            'study_field' => $this->limitStr($study, 150) ?: null,
-            'certificate_number' => $this->limitStr($certNo, 100) ?: null,
-            'nrg' => $this->limitStr($this->cleanVal($f4[9] ?? ''), 80) ?: null,
-            'participant_number' => $this->limitStr($this->cleanVal($f4[10] ?? ''), 80) ?: null,
-            'issuing_institution' => $this->limitStr($this->cleanVal($f4[3] ?? ''), 150) ?: null,
-            'valid_from' => $this->parseDate((string) ($f4[6] ?? '')),
-            'valid_until' => $this->parseDate((string) ($f4[7] ?? '')),
-            'qualification' => $this->limitStr($this->cleanVal($f4[11] ?? ''), 150) ?: null,
-            'document_url' => $this->cleanVal($f4[12] ?? '') ?: null,
-        ]);
     }
 
     protected function syncFamilyMembers(EmployeeProfile $profile, array $f2, array $s3): void
     {
-        $profile->familyMembers()->delete();
         // Anak 1..5 pada Form2 (offset mulai index 31, setiap anak 8 kolom)
         for ($i = 0; $i < 5; $i++) {
             $base = 31 + ($i * 8);
-            $name = $this->cleanVal($f2[$base] ?? '');
+            $fallbackBase = 9 + ($i * 7);
+            $name = $this->cleanVal($f2[$base] ?? ($s3[$fallbackBase + 1] ?? ''));
             if ($name === '') {
                 continue;
             }
-            $nik = preg_replace('/\D/', '', $this->cleanVal($f2[$base + 3] ?? ''));
-            $gRaw = strtoupper($this->cleanVal($f2[$base + 5] ?? ''));
-            EmployeeFamilyMember::create([
-                'employee_profile_id' => $profile->id,
+            $nik = preg_replace('/\D/', '', $this->cleanVal($f2[$base + 3] ?? ($s3[$fallbackBase] ?? '')));
+            $gRaw = strtoupper($this->cleanVal($f2[$base + 5] ?? ($s3[$fallbackBase + 3] ?? '')));
+            $member = $profile->familyMembers()->firstOrNew(['child_order' => $i + 1]);
+            $member->fill([
                 'child_order' => $i + 1,
                 'full_name' => $this->limitStr($name, 200),
-                'relationship' => $this->limitStr($this->cleanVal($f2[$base + 1] ?? '') ?: 'Anak Kandung', 50),
-                'education_level' => $this->limitStr($this->cleanVal($f2[$base + 2] ?? ''), 80) ?: null,
+                'relationship' => $this->limitStr($this->cleanVal($f2[$base + 1] ?? ($s3[$fallbackBase + 2] ?? '')) ?: 'Anak Kandung', 50),
+                'education_level' => $this->limitStr($this->cleanVal($f2[$base + 2] ?? ($s3[$fallbackBase + 5] ?? '')), 80) ?: null,
                 'nik_enc' => $nik ?: null,
                 'nisn' => $this->limitStr($this->cleanVal($f2[$base + 4] ?? ''), 30) ?: null,
                 'gender' => str_starts_with($gRaw, 'P') ? 'P' : ($gRaw !== '' ? 'L' : null),
                 'birth_place' => $this->limitStr($this->cleanVal($f2[$base + 6] ?? ''), 100) ?: null,
                 'birth_date' => $this->parseDate((string) ($f2[$base + 7] ?? '')),
+                'occupation' => $this->limitStr($this->cleanVal($s3[$fallbackBase + 6] ?? ''), 100) ?: null,
                 'parent_name' => $profile->spouse_name,
                 'document_url' => $this->cleanVal($f2[72 + $i] ?? '') ?: null,
             ]);
+            $member->save();
         }
     }
 
@@ -393,6 +469,108 @@ class ImportEmployeesSheetCommand extends Command
         }
 
         return 'tendik';
+    }
+
+    protected function snapshotSourceRows(string $schoolId, string $sourceTab, array $rows): void
+    {
+        foreach ($rows as $index => $row) {
+            $payload = array_map(static fn (mixed $value): string => (string) $value, $row);
+            EmployeeSourceSnapshot::updateOrCreate(
+                [
+                    'school_id' => $schoolId,
+                    'source_tab' => $sourceTab,
+                    'source_row_number' => $index + 1,
+                ],
+                [
+                    'source_checksum' => hash('sha256', json_encode($payload, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)),
+                    'payload' => $payload,
+                    'captured_at' => now(),
+                ],
+            );
+        }
+    }
+
+    protected function buildAdditionalDuties(array $f3): ?array
+    {
+        $duties = [];
+        foreach ([[58, 59, 60, 61, 62, 63, 64], [65, 66, 67, 68, 69, 70, 71]] as $fields) {
+            $values = array_map(fn (int $index): string => $this->cleanVal($f3[$index] ?? ''), $fields);
+            if (implode('', $values) === '') {
+                continue;
+            }
+            $duties[] = [
+                'duty' => $values[0] ?: null,
+                'starts_at' => $this->parseDate($values[1]),
+                'ends_at' => $this->parseDate($values[2]),
+                'sk_number' => $values[3] ?: null,
+                'sk_date' => $this->parseDate($values[4]),
+                'approver' => $values[5] ?: null,
+                'document_url' => $values[6] ?: null,
+            ];
+        }
+
+        return $duties !== [] ? $duties : null;
+    }
+
+    protected function buildDocumentLinks(array $f1, array $f2, array $f3, array $f4Rows): ?array
+    {
+        $links = [];
+        foreach ([6 => 'education_sd', 10 => 'education_smp', 14 => 'education_sma', 20 => 'education_s1', 26 => 'education_s2', 31 => 'education_ppg'] as $index => $key) {
+            $value = $this->cleanVal($f1[$index] ?? '');
+            if ($value !== '') {
+                $links[$key] = $value;
+            }
+        }
+        foreach ([71 => 'kk', 72 => 'child_1_birth_certificate', 73 => 'child_2_birth_certificate', 74 => 'child_3_birth_certificate', 75 => 'child_4_birth_certificate', 76 => 'child_5_birth_certificate', 77 => 'ktp'] as $index => $key) {
+            $value = $this->cleanVal($f2[$index] ?? '');
+            if ($value !== '') {
+                $links[$key] = $value;
+            }
+        }
+        foreach ([32 => 'career_2', 37 => 'career_3', 42 => 'career_4', 47 => 'career_5', 55 => 'rank', 64 => 'additional_duty_1', 71 => 'additional_duty_2', 72 => 'photo', 73 => 'npwp'] as $index => $key) {
+            $value = $this->cleanVal($f3[$index] ?? '');
+            if ($value !== '') {
+                $links[$key] = $value;
+            }
+        }
+        foreach ($f4Rows as $index => $row) {
+            $value = $this->cleanVal($row[12] ?? '');
+            if ($value !== '') {
+                $links['certification_'.($index + 1)] = $value;
+            }
+        }
+
+        return $links !== [] ? $links : null;
+    }
+
+    protected function findProfileByIdentity(
+        string $schoolId,
+        string $nik,
+        string $niy,
+        string $nip,
+        string $nuptk
+    ): ?EmployeeProfile {
+        $identities = array_filter([
+            'niy_nigk' => $niy,
+            'nip' => $nip,
+            'nuptk' => $nuptk,
+        ], static fn (string $value): bool => $value !== '');
+        $hasValidNik = preg_match('/^[0-9]{16}$/', $nik) === 1;
+        if (! $hasValidNik && $identities === []) {
+            return null;
+        }
+
+        return EmployeeProfile::query()
+            ->where('school_id', $schoolId)
+            ->where(function ($query) use ($nik, $identities, $hasValidNik): void {
+                if ($hasValidNik) {
+                    $query->where('nik_hash', EmployeeProfile::hashNik($nik));
+                }
+                foreach ($identities as $column => $value) {
+                    $query->orWhere($column, $value);
+                }
+            })
+            ->first();
     }
 
     protected function findMatchingTeacher($teachers, string $fullName): ?Teacher
@@ -429,6 +607,21 @@ class ImportEmployeesSheetCommand extends Command
         return [];
     }
 
+    protected function lookupRowsMany(array $indexed, string $normKey): array
+    {
+        if (isset($indexed[$normKey])) {
+            return $indexed[$normKey];
+        }
+        $base = $this->stripTitles($normKey);
+        foreach ($indexed as $key => $rows) {
+            if ($base !== '' && $this->stripTitles($key) === $base) {
+                return $rows;
+            }
+        }
+
+        return [];
+    }
+
     protected function indexByName(array $rows, int $nameCol, int $startRow): array
     {
         $map = [];
@@ -437,6 +630,20 @@ class ImportEmployeesSheetCommand extends Command
             if ($name !== '') {
                 $map[$this->normalizePersonName($name)] = $r;
             }
+        }
+
+        return $map;
+    }
+
+    protected function indexByNameMany(array $rows, int $nameCol, int $startRow): array
+    {
+        $map = [];
+        foreach (array_slice($rows, $startRow) as $row) {
+            $name = $this->cleanVal($row[$nameCol] ?? '');
+            if ($name === '') {
+                continue;
+            }
+            $map[$this->normalizePersonName($name)][] = $row;
         }
 
         return $map;
@@ -483,6 +690,17 @@ class ImportEmployeesSheetCommand extends Command
         }
 
         return $s;
+    }
+
+    protected function hasAnyValue(array $row, array $indices): bool
+    {
+        foreach ($indices as $index) {
+            if ($this->cleanVal($row[$index] ?? '') !== '') {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     protected function limitStr(string $val, int $max): string

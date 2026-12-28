@@ -64,22 +64,22 @@
 ### D. Modul PPDB (Penerimaan Peserta Didik Baru)
 | Method | Endpoint URI | Middleware | Controller & Method | Deskripsi Bisnis | Status |
 |:---:|:---|:---|:---|:---|:---:|
-| `GET` | `/api/v1/ppdb/waves` | Public | `PPDBWaveController@index` | Daftar gelombang pendaftaran | `VERIFIED` |
-| `POST` | `/api/v1/ppdb/waves` | `auth:sanctum`, `permission:ppdb.wave.manage` | `PPDBWaveController@store` | Buka gelombang pendaftaran baru | `VERIFIED` |
-| `GET` | `/api/v1/ppdb/tracks` | Public | `PPDBTrackController@index` | Daftar jalur seleksi per gelombang | `VERIFIED` |
-| `POST` | `/api/v1/ppdb/auth/register` | Public | `PPDBAccountController@register` | Registrasi akun calon siswa baru | `VERIFIED` |
-| `POST` | `/api/v1/ppdb/auth/verify-otp` | Public | `PPDBAccountController@verifyOtp` | Verifikasi kode OTP pendaftar | `VERIFIED` |
-| `GET` | `/api/v1/ppdb/applications/{id}/draft` | `auth:sanctum` | `PPDBApplicationController@getDraft` | Ambil formulir draf bertahap pendaftar | `VERIFIED` |
-| `PUT` | `/api/v1/ppdb/applications/{id}/step` | `auth:sanctum` | `PPDBApplicationController@saveStep` | Simpan progres langkah pendaftaran | `VERIFIED` |
-| `POST` | `/api/v1/ppdb/applications/{id}/submit` | `auth:sanctum` | `PPDBApplicationController@submit` | Finalisasi dan submit pendaftaran | `VERIFIED` |
-| `POST` | `/api/v1/ppdb/applications/{id}/documents` | `auth:sanctum` | `PPDBDocumentController@upload` | Unggah berkas persyaratan berkas | `VERIFIED` |
-| `POST` | `/api/v1/ppdb/applications/{id}/verify` | `auth:sanctum`, `permission:ppdb.applicant.verify` | `PPDBVerificationController@verifyApplication` | Verifikasi berkas oleh panitia PPDB | `VERIFIED` |
-| `POST` | `/api/v1/ppdb/selection/run` | `auth:sanctum`, `permission:ppdb.selection.run` | `PPDBSelectionController@runSelection` | Eksekusi seleksi otomatis & ranking kuota | `VERIFIED` |
-| `GET` | `/api/v1/ppdb/results/check` | Public | `PPDBResultController@publicCheck` | Pencarian pengumuman kelulusan publik | `VERIFIED` |
-| `POST` | `/api/v1/ppdb/enrollment/{id}/confirm` | `auth:sanctum` | `PPDBEnrollmentController@enroll` | Konfirmasi daftar ulang online | `VERIFIED` |
-| `POST` | `/api/v1/ppdb/enrollment/{id}/convert-student`| `auth:sanctum`, `permission:ppdb.applicant.verify` | `PPDBEnrollmentController@convertToStudent` | Konversi otomatis calon siswa menjadi siswa aktif | `VERIFIED` |
-| `GET` | `/api/v1/ppdb/applications/{id}/receipt` | `auth:sanctum` | `PPDBReceiptAndStatsController@receiptPdf` | Unduh kuitansi & tanda bukti PPDB | `VERIFIED` |
-| `GET` | `/api/v1/ppdb/stats` | `auth:sanctum`, `permission:ppdb.applicant.read` | `PPDBReceiptAndStatsController@stats` | Statistik tren pendaftaran per jalur/wilayah | `VERIFIED` |
+| `GET` | `/api/v1/spmb/waves` | Public | `PPDBWaveController@index` | Daftar gelombang pendaftaran | `VERIFIED` |
+| `POST` | `/api/v1/spmb/waves` | `auth:sanctum`, `permission:ppdb.wave.manage` | `PPDBWaveController@store` | Buka gelombang pendaftaran baru | `VERIFIED` |
+| `GET` | `/api/v1/spmb/tracks` | Public | `PPDBTrackController@index` | Daftar jalur seleksi per gelombang | `VERIFIED` |
+| `POST` | `/api/v1/spmb/auth/register` | Public | `PPDBAccountController@register` | Registrasi akun calon siswa baru | `VERIFIED` |
+| `POST` | `/api/v1/spmb/auth/verify-otp` | Public | `PPDBAccountController@verifyOtp` | Verifikasi kode OTP pendaftar | `VERIFIED` |
+| `GET` | `/api/v1/spmb/applications/{id}/draft` | `auth:sanctum` | `PPDBApplicationController@getDraft` | Ambil formulir draf bertahap pendaftar | `VERIFIED` |
+| `PUT` | `/api/v1/spmb/applications/{id}/step` | `auth:sanctum` | `PPDBApplicationController@saveStep` | Simpan progres langkah pendaftaran | `VERIFIED` |
+| `POST` | `/api/v1/spmb/applications/{id}/submit` | `auth:sanctum` | `PPDBApplicationController@submit` | Finalisasi dan submit pendaftaran | `VERIFIED` |
+| `POST` | `/api/v1/spmb/applications/{id}/documents` | `auth:sanctum` | `PPDBDocumentController@upload` | Unggah berkas persyaratan berkas | `VERIFIED` |
+| `POST` | `/api/v1/spmb/applications/{id}/verify` | `auth:sanctum`, `permission:ppdb.applicant.verify` | `PPDBVerificationController@verifyApplication` | Verifikasi berkas oleh panitia PPDB | `VERIFIED` |
+| `POST` | `/api/v1/spmb/selection/run` | `auth:sanctum`, `permission:ppdb.selection.run` | `PPDBSelectionController@runSelection` | Eksekusi seleksi otomatis & ranking kuota | `VERIFIED` |
+| `GET` | `/api/v1/spmb/results/check` | Public | `PPDBResultController@publicCheck` | Pencarian pengumuman kelulusan publik | `VERIFIED` |
+| `POST` | `/api/v1/spmb/enrollment/{id}/confirm` | `auth:sanctum` | `PPDBEnrollmentController@enroll` | Konfirmasi daftar ulang online | `VERIFIED` |
+| `POST` | `/api/v1/spmb/enrollment/{id}/convert-student`| `auth:sanctum`, `permission:ppdb.applicant.verify` | `PPDBEnrollmentController@convertToStudent` | Konversi otomatis calon siswa menjadi siswa aktif | `VERIFIED` |
+| `GET` | `/api/v1/spmb/applications/{id}/receipt` | `auth:sanctum` | `PPDBReceiptAndStatsController@receiptPdf` | Unduh kuitansi & tanda bukti PPDB | `VERIFIED` |
+| `GET` | `/api/v1/spmb/stats` | `auth:sanctum`, `permission:ppdb.applicant.read` | `PPDBReceiptAndStatsController@stats` | Statistik tren pendaftaran per jalur/wilayah | `VERIFIED` |
 
 ### E. Modul GUEST (Buku Tamu & Whistleblowing)
 | Method | Endpoint URI | Middleware | Controller & Method | Deskripsi Bisnis | Status |

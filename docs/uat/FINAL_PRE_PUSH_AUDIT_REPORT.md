@@ -67,7 +67,7 @@
 ### 2.3 Audit Autentikasi, Token Storage & Mock Mode
 1. **Token Storage di Frontend:**
    - **Aplikasi Utama (Web & Admin):** Menggunakan `apps/web/src/lib/auth/token-storage.ts` di mana `accessToken` disimpan dalam `sessionStorage` (terisolasi per tab), sedangkan `refreshToken` disimpan di `localStorage`.
-   - **Portal PPDB Publik:** Pada halaman pendaftaran/masuk PPDB (`apps/web/src/app/(public)/ppdb/`), token pemohon guest disimpan di `localStorage` dengan key `auth_token`. Hal ini dicatat sebagai **Risiko Sedang** untuk migrasi ke HttpOnly cookie di masa mendatang.
+   - **Portal PPDB Publik:** Pada halaman pendaftaran/masuk PPDB (`apps/web/src/app/(public)/spmb/`), token pemohon guest disimpan di `localStorage` dengan key `auth_token`. Hal ini dicatat sebagai **Risiko Sedang** untuk migrasi ke HttpOnly cookie di masa mendatang.
 2. **Mock Mode Isolation (GAP-03):**
    - File `apps/web/src/lib/api/mock-mode.ts` mengisolasi mock data secara ketat. Di lingkungan `NODE_ENV === 'production'`, `isMockEnabled()` bernilai `false` mutlak.
    - Jika backend mengembalikan status HTTP resmi (401, 403, 404, 422, 5xx), fungsi `executeWithMockFallback` melempar error dan **dilarang menyamarkan error** dengan data mock.

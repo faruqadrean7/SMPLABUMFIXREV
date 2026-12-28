@@ -84,7 +84,7 @@ class PpdbSecurityHardeningTest extends TestCase
         // 5 percobaan gagal + 1 cocok valid + 4 percobaan gagal = 10 total percobaan
         for ($i = 0; $i < 5; $i++) {
             $this->withServerVariables($clientIp)
-                ->postJson('/api/v1/public/ppdb/results/check', [
+                ->postJson('/api/v1/public/spmb/results/check', [
                     'registration_no' => 'PPDB-2026-SALAH',
                     'birth_date' => '2011-01-01',
                 ])
@@ -93,7 +93,7 @@ class PpdbSecurityHardeningTest extends TestCase
 
         // Kecocokan valid TIDAK boleh me-reset counter rate limiter
         $this->withServerVariables($clientIp)
-            ->postJson('/api/v1/public/ppdb/results/check', [
+            ->postJson('/api/v1/public/spmb/results/check', [
                 'registration_no' => 'PPDB-2026-P0221',
                 'birth_date' => '2011-04-12',
             ])
@@ -101,7 +101,7 @@ class PpdbSecurityHardeningTest extends TestCase
 
         for ($i = 0; $i < 4; $i++) {
             $this->withServerVariables($clientIp)
-                ->postJson('/api/v1/public/ppdb/results/check', [
+                ->postJson('/api/v1/public/spmb/results/check', [
                     'registration_no' => 'PPDB-2026-SALAH',
                     'birth_date' => '2011-01-01',
                 ])
@@ -110,7 +110,7 @@ class PpdbSecurityHardeningTest extends TestCase
 
         // Percobaan ke-11 HARUS diblokir 429 RATE_LIMITED
         $this->withServerVariables($clientIp)
-            ->postJson('/api/v1/public/ppdb/results/check', [
+            ->postJson('/api/v1/public/spmb/results/check', [
                 'registration_no' => 'PPDB-2026-P0221',
                 'birth_date' => '2011-04-12',
             ])
@@ -166,7 +166,7 @@ class PpdbSecurityHardeningTest extends TestCase
         ]);
 
         $this->withServerVariables($clientIp)
-            ->postJson('/api/v1/public/ppdb/results/check', [
+            ->postJson('/api/v1/public/spmb/results/check', [
                 'registration_no' => 'PPDB-2026-FUT22',
                 'birth_date' => '2011-06-20',
             ])
@@ -180,7 +180,7 @@ class PpdbSecurityHardeningTest extends TestCase
         $clientIp = ['REMOTE_ADDR' => '198.51.100.24'];
 
         $reg = $this->withServerVariables($clientIp)
-            ->postJson('/api/v1/ppdb/register', [
+            ->postJson('/api/v1/spmb/register', [
                 'full_name' => 'Peserta Lockout OTP',
                 'email' => 'otp.lockout@example.test',
                 'phone' => '081200220099',
@@ -194,7 +194,7 @@ class PpdbSecurityHardeningTest extends TestCase
         // 4 percobaan salah pertama -> 400 INVALID_OTP
         for ($i = 0; $i < 4; $i++) {
             $this->withServerVariables($clientIp)
-                ->postJson('/api/v1/ppdb/verify-otp', [
+                ->postJson('/api/v1/spmb/verify-otp', [
                     'email' => 'otp.lockout@example.test',
                     'otp' => $wrongOtp,
                 ])
@@ -204,7 +204,7 @@ class PpdbSecurityHardeningTest extends TestCase
 
         // Percobaan ke-5 salah -> 429 RATE_LIMITED & OTP dibatalkan
         $this->withServerVariables($clientIp)
-            ->postJson('/api/v1/ppdb/verify-otp', [
+            ->postJson('/api/v1/spmb/verify-otp', [
                 'email' => 'otp.lockout@example.test',
                 'otp' => $wrongOtp,
             ])
@@ -213,7 +213,7 @@ class PpdbSecurityHardeningTest extends TestCase
 
         // OTP valid sekalipun sekarang ditolak karena lockout & OTP sudah diinvalidasi
         $this->withServerVariables($clientIp)
-            ->postJson('/api/v1/ppdb/verify-otp', [
+            ->postJson('/api/v1/spmb/verify-otp', [
                 'email' => 'otp.lockout@example.test',
                 'otp' => $validOtp,
             ])
@@ -248,7 +248,7 @@ class PpdbSecurityHardeningTest extends TestCase
 
         // Buat draf aplikasi dengan NIK sensitif
         $createResp = $this->actingAs($user1, 'sanctum')
-            ->postJson('/api/v1/ppdb/applications', [
+            ->postJson('/api/v1/spmb/applications', [
                 'wave_id' => $this->publishedWave->id,
                 'track_id' => $this->track->id,
                 'nik' => $secretNik,
@@ -267,7 +267,7 @@ class PpdbSecurityHardeningTest extends TestCase
 
         // 2. Update step personal juga tidak boleh menyimpan NIK plaintext di step_data maupun audit_logs
         $this->actingAs($user1, 'sanctum')
-            ->patchJson("/api/v1/ppdb/applications/{$applicantId}/steps/personal", [
+            ->patchJson("/api/v1/spmb/applications/{$applicantId}/steps/personal", [
                 'nik' => $secretNik,
                 'birth_place' => 'Malang',
             ])
@@ -287,7 +287,7 @@ class PpdbSecurityHardeningTest extends TestCase
         // 3. Pendaftar lain dengan NIK sama ditolak (via nik_hash)
         $this->app['auth']->forgetGuards();
         $this->actingAs($user2, 'sanctum')
-            ->postJson('/api/v1/ppdb/applications', [
+            ->postJson('/api/v1/spmb/applications', [
                 'wave_id' => $this->publishedWave->id,
                 'track_id' => $this->track->id,
                 'nik' => $secretNik,
@@ -298,7 +298,7 @@ class PpdbSecurityHardeningTest extends TestCase
 
         // 4. Endpoint publik check-nik TIDAK membocorkan nomor registrasi maupun status
         $checkResp = $this->withServerVariables($clientIp)
-            ->postJson('/api/v1/ppdb/check-nik', [
+            ->postJson('/api/v1/spmb/check-nik', [
                 'nik' => $secretNik,
                 'wave_id' => $this->publishedWave->id,
             ]);

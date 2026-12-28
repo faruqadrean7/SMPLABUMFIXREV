@@ -23,7 +23,7 @@ test.describe('E2E BATCH 5C - F: PPDB Full Lifecycle End-to-End', () => {
 
   test('1. Alur Lengkap PPDB: Daftar Akun -> OTP -> Form 4 Langkah -> Verifikasi -> Ranking -> Daftar Ulang -> Enroll', async ({ request }) => {
     // 1. Ambil gelombang dan jalur aktif publik
-    const waveRes = await request.get(`${API_BASE_URL}/public/ppdb/waves/active`);
+    const waveRes = await request.get(`${API_BASE_URL}/public/spmb/waves/active`);
     expect(waveRes.status()).toBe(200);
     const waveBody = await waveRes.json();
     const wave = waveBody.data;
@@ -32,7 +32,7 @@ test.describe('E2E BATCH 5C - F: PPDB Full Lifecycle End-to-End', () => {
     expect(waveId).toBeTruthy();
 
     // 2. Daftar akun calon siswa baru
-    const regRes = await request.post(`${API_BASE_URL}/ppdb/register`, {
+    const regRes = await request.post(`${API_BASE_URL}/spmb/register`, {
       data: {
         full_name: 'Budi Santoso Calon Siswa',
         email: testEmail,
@@ -56,7 +56,7 @@ test.describe('E2E BATCH 5C - F: PPDB Full Lifecycle End-to-End', () => {
     expect(otpCode).toBeTruthy();
 
     // 3. Verifikasi OTP
-    const otpRes = await request.post(`${API_BASE_URL}/ppdb/verify-otp`, {
+    const otpRes = await request.post(`${API_BASE_URL}/spmb/verify-otp`, {
       data: {
         email: testEmail,
         otp: otpCode,
@@ -69,7 +69,7 @@ test.describe('E2E BATCH 5C - F: PPDB Full Lifecycle End-to-End', () => {
     expect(applicantToken).toBeTruthy();
 
     // 4. Buat aplikasi formulir pendaftaran
-    const appRes = await request.post(`${API_BASE_URL}/ppdb/applications`, {
+    const appRes = await request.post(`${API_BASE_URL}/spmb/applications`, {
       headers: { Authorization: `Bearer ${applicantToken}` },
       data: {
         wave_id: waveId,
@@ -86,7 +86,7 @@ test.describe('E2E BATCH 5C - F: PPDB Full Lifecycle End-to-End', () => {
     expect(applicationId).toBeTruthy();
 
     // 5. Simpan Step 1 (Data Pribadi)
-    const step1Res = await request.patch(`${API_BASE_URL}/ppdb/applications/${applicationId}/steps/1`, {
+    const step1Res = await request.patch(`${API_BASE_URL}/spmb/applications/${applicationId}/steps/1`, {
       headers: { Authorization: `Bearer ${applicantToken}` },
       data: {
         gender: 'L',
@@ -99,7 +99,7 @@ test.describe('E2E BATCH 5C - F: PPDB Full Lifecycle End-to-End', () => {
     expect(step1Res.status()).toBe(200);
 
     // 6. Simpan Step 2 (Data Orang Tua / Wali)
-    const step2Res = await request.patch(`${API_BASE_URL}/ppdb/applications/${applicationId}/steps/2`, {
+    const step2Res = await request.patch(`${API_BASE_URL}/spmb/applications/${applicationId}/steps/2`, {
       headers: { Authorization: `Bearer ${applicantToken}` },
       data: {
         parents: [
@@ -121,7 +121,7 @@ test.describe('E2E BATCH 5C - F: PPDB Full Lifecycle End-to-End', () => {
     expect(step2Res.status()).toBe(200);
 
     // 7. Simpan Step 3 (Sekolah Asal)
-    const step3Res = await request.patch(`${API_BASE_URL}/ppdb/applications/${applicationId}/steps/3`, {
+    const step3Res = await request.patch(`${API_BASE_URL}/spmb/applications/${applicationId}/steps/3`, {
       headers: { Authorization: `Bearer ${applicantToken}` },
       data: {
         school: {
@@ -134,7 +134,7 @@ test.describe('E2E BATCH 5C - F: PPDB Full Lifecycle End-to-End', () => {
     expect(step3Res.status()).toBe(200);
 
     // 8. Simpan Step 4 (Pilihan Jalur & Jurusan)
-    const step4Res = await request.patch(`${API_BASE_URL}/ppdb/applications/${applicationId}/steps/4`, {
+    const step4Res = await request.patch(`${API_BASE_URL}/spmb/applications/${applicationId}/steps/4`, {
       headers: { Authorization: `Bearer ${applicantToken}` },
       data: {
         track_id: trackId,
@@ -144,7 +144,7 @@ test.describe('E2E BATCH 5C - F: PPDB Full Lifecycle End-to-End', () => {
     expect(step4Res.status()).toBe(200);
 
     // 9. Submit Final Aplikasi Pendaftaran
-    const submitRes = await request.post(`${API_BASE_URL}/ppdb/applications/${applicationId}/submit`, {
+    const submitRes = await request.post(`${API_BASE_URL}/spmb/applications/${applicationId}/submit`, {
       headers: { Authorization: `Bearer ${applicantToken}` },
     });
     expect(submitRes.status()).toBe(200);
@@ -153,7 +153,7 @@ test.describe('E2E BATCH 5C - F: PPDB Full Lifecycle End-to-End', () => {
 
     // 10. Admin Verifikasi Berkas Aplikasi
     const { token: adminToken } = await getAdminToken('admin_demo', 'Password123!');
-    const verifyRes = await request.patch(`${API_BASE_URL}/ppdb/applications/${applicationId}/verify`, {
+    const verifyRes = await request.patch(`${API_BASE_URL}/spmb/applications/${applicationId}/verify`, {
       headers: { Authorization: `Bearer ${adminToken}` },
       data: {
         status: 'verified',
@@ -163,7 +163,7 @@ test.describe('E2E BATCH 5C - F: PPDB Full Lifecycle End-to-End', () => {
     expect(verifyRes.status()).toBe(200);
 
     // 11. Admin Mengambil Keputusan Seleksi (diterima)
-    const decisionRes = await request.patch(`${API_BASE_URL}/ppdb/applications/${applicationId}/decision`, {
+    const decisionRes = await request.patch(`${API_BASE_URL}/spmb/applications/${applicationId}/decision`, {
       headers: { Authorization: `Bearer ${adminToken}` },
       data: {
         decision: 'diterima',
@@ -173,7 +173,7 @@ test.describe('E2E BATCH 5C - F: PPDB Full Lifecycle End-to-End', () => {
     expect(decisionRes.status()).toBe(200);
 
     // 12. Calon Siswa Melakukan Daftar Ulang
-    const reRegRes = await request.post(`${API_BASE_URL}/ppdb/applications/${applicationId}/re-register`, {
+    const reRegRes = await request.post(`${API_BASE_URL}/spmb/applications/${applicationId}/re-register`, {
       headers: { Authorization: `Bearer ${applicantToken}` },
       data: {
         notes: 'Konfirmasi kehadiran dan kesiapan daftar ulang',
@@ -182,7 +182,7 @@ test.describe('E2E BATCH 5C - F: PPDB Full Lifecycle End-to-End', () => {
     expect(reRegRes.status()).toBe(200);
 
     // 13. Admin Menjalankan Enrollment ke Master Siswa
-    const enrollRes = await request.post(`${API_BASE_URL}/ppdb/applications/${applicationId}/enroll`, {
+    const enrollRes = await request.post(`${API_BASE_URL}/spmb/applications/${applicationId}/enroll`, {
       headers: { Authorization: `Bearer ${adminToken}` },
       data: {
         class_id: null,

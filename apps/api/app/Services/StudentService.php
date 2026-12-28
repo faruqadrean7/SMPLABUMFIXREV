@@ -653,10 +653,49 @@ class StudentService
             } elseif (str_starts_with($colName, 'daftar peserta didik')) {
                 $colName = 'no';
             }
+            $sourceHeader = $colName;
             // Strip Master_Siswa numbering prefixes like "1a.", "3.a", "16." followed by dot/space
             $colName = preg_replace('/^\d+(?:\.[a-z]+|[a-z])?\.?\s+/i', '', $colName);
             $colName = preg_replace('/\s*\([^)]*\)/', '', $colName);
             $colName = trim((string) $colName);
+            $sourceHeaderAliases = [
+                '1a. nama lengkap' => 'full_name',
+                '1b. nama panggilan' => 'nickname',
+                '2. jenis kelamin' => 'gender',
+                '3.a nisn' => 'nisn',
+                '4. tempat lahir' => 'birth_place',
+                '4.a tanggal lahir' => 'birth_date_day',
+                '4.b bulan lahir' => 'birth_month',
+                '4c. tahun lahir' => 'birth_year',
+                '5. nik (nomor induk kependudukan)' => 'nik',
+                '6. nomor kartu keluarga' => 'kk_number_enc',
+                '8. agama' => 'religion',
+                '9. kewarganegaraan' => 'nationality',
+                '10. berkebutuhan khusus' => 'special_needs',
+                '11. anak ke' => 'child_order',
+                '12a. jumlah saudara kandung' => 'siblings_count',
+                '12b. jumlah saudara tiri' => 'siblings_step_count',
+                '12c. jumlah saudara angkat' => 'siblings_foster_count',
+                '13. golongan darah' => 'blood_type',
+                '14.  anak yatim / yatim piatu' => 'orphan_status',
+                '15.  bahasa sehari-hari di rumah' => 'home_language',
+                '16. nama jalan ( alamat sesuai dengan kk saat mendaftar)' => 'ktp_address',
+                '17. nama jalan (domisili siswa)' => 'address',
+                '18.  nomor telepon siswa' => 'phone',
+                '19.  email siswa' => 'email',
+                '20. tinggal dengan orang tua / saudara         \ndi asrama / kost' => 'living_with',
+                '22. jarak tempat tinggal ke sekolah' => 'distance_km',
+                '22 moda trasportasi ke sekolah' => 'transportation_mode',
+                'nama sekolah sd/mi' => 'origin_school_name',
+                'program' => 'program_type',
+                'tgl masuk' => 'entry_date',
+                'tanggal diterima di smp lab um' => 'acceptance_note',
+                'nama ayah kandung' => 'father_name',
+                'nomer telepon ayah kandung' => 'father_phone',
+                'nama ibu kandung' => 'mother_name',
+                'nomer telepon ibu kandung' => 'mother_phone',
+            ];
+            $colName = $sourceHeaderAliases[$sourceHeader] ?? $colName;
             if ($colName !== '' && ! isset($headerMap[$colName])) {
                 $headerMap[$colName] = $idx;
             }
@@ -737,6 +776,16 @@ class StudentService
             'wali' => 'guardian_name',
             'hp_wali' => 'guardian_phone',
             'wa_wali' => 'guardian_phone',
+            'program' => 'program_type',
+            'birth_month' => 'birth_month',
+            'birth_year' => 'birth_year',
+            'tanggal_lahir_hari' => 'birth_date_day',
+            'bulan_lahir' => 'birth_month',
+            'tahun_lahir' => 'birth_year',
+            'nama_ayah_kandung' => 'father_name',
+            'nomer_telepon_ayah_kandung' => 'father_phone',
+            'nama_ibu_kandung' => 'mother_name',
+            'nomer_telepon_ibu_kandung' => 'mother_phone',
         ];
 
         $normalizedHeaderMap = [];
@@ -749,6 +798,7 @@ class StudentService
             }
         }
         $headerMap = $normalizedHeaderMap;
+        $allowPartialMasterSource = isset($headerMap['birth_date_day']) || isset($headerMap['acceptance_note']);
 
         $requiredHeaders = $mode === 'upsert'
             ? ['full_name']
@@ -826,20 +876,22 @@ class StudentService
             }
 
             // 2. NISN validation
-            if ($nisnVal === '') {
+            if ($nisnVal === '' && ($mode !== 'upsert' || ! $allowPartialMasterSource)) {
                 $rowErrors[] = 'NISN wajib diisi';
-            } elseif (isset($seenNisn[$nisnVal])) {
+            } elseif ($nisnVal !== '' && isset($seenNisn[$nisnVal])) {
                 $rowErrors[] = "NISN '{$nisnVal}' duplikat di dalam berkas";
-            } else {
+            } elseif ($nisnVal !== '') {
                 $seenNisn[$nisnVal] = true;
             }
 
             $nikVal = trim((string) ($rowData['nik'] ?? ''));
-            if (! preg_match('/^[0-9]{16}$/', $nikVal) || $nikVal === str_repeat('0', 16)) {
+            if ($nikVal === '' && ($mode !== 'upsert' || ! $allowPartialMasterSource)) {
                 $rowErrors[] = 'NIK wajib diisi dengan 16 digit angka';
-            } elseif (isset($seenNik[$nikVal])) {
+            } elseif ($nikVal !== '' && (! preg_match('/^[0-9]{16}$/', $nikVal) || $nikVal === str_repeat('0', 16))) {
+                $rowErrors[] = 'NIK wajib diisi dengan 16 digit angka';
+            } elseif ($nikVal !== '' && isset($seenNik[$nikVal])) {
                 $rowErrors[] = 'NIK duplikat di dalam berkas';
-            } else {
+            } elseif ($nikVal !== '') {
                 $seenNik[$nikVal] = true;
             }
 
@@ -855,19 +907,32 @@ class StudentService
             } elseif (in_array($rawGender, ['P', 'PEREMPUAN', 'WANITA', 'F'], true)) {
                 $gender = 'P';
             } else {
-                $rowErrors[] = 'Jenis kelamin harus L/P atau Laki-laki/Perempuan';
+                if ($mode !== 'upsert' || ! $allowPartialMasterSource) {
+                    $rowErrors[] = 'Jenis kelamin harus L/P atau Laki-laki/Perempuan';
+                }
+                $gender = null;
             }
 
             $parsedBirthDate = $parseFlexibleDate($rowData['birth_date'] ?? '');
-            if (! $parsedBirthDate || $parsedBirthDate >= now()->toDateString()) {
+            if (! $parsedBirthDate && isset($rowData['birth_date_day'], $rowData['birth_month'], $rowData['birth_year'])) {
+                $birthDay = (int) $rowData['birth_date_day'];
+                $birthMonth = (int) $rowData['birth_month'];
+                $birthYear = (int) $rowData['birth_year'];
+                if ($birthDay > 0 && $birthMonth > 0 && $birthYear > 0 && checkdate($birthMonth, $birthDay, $birthYear)) {
+                    $parsedBirthDate = sprintf('%04d-%02d-%02d', $birthYear, $birthMonth, $birthDay);
+                }
+            }
+            if ((! $parsedBirthDate || $parsedBirthDate >= now()->toDateString())
+                && ($mode !== 'upsert' || ! $allowPartialMasterSource)) {
                 $rowErrors[] = 'Tanggal lahir harus valid dan sebelum hari ini';
             }
             $birthPlaceVal = trim((string) ($rowData['birth_place'] ?? ''));
-            if ($birthPlaceVal === '') {
+            if ($birthPlaceVal === '' && ($mode !== 'upsert' || ! $allowPartialMasterSource)) {
                 $rowErrors[] = 'Tempat lahir wajib diisi';
             }
             $parsedEntryDate = $parseFlexibleDate($rowData['entry_date'] ?? '');
-            if (! $parsedEntryDate || ($parsedBirthDate && $parsedEntryDate <= $parsedBirthDate)) {
+            if ((! $parsedEntryDate && ($mode !== 'upsert' || ! $allowPartialMasterSource))
+                || ($parsedBirthDate && $parsedEntryDate && $parsedEntryDate <= $parsedBirthDate)) {
                 $rowErrors[] = 'Tanggal masuk harus valid dan setelah tanggal lahir';
             }
 
@@ -914,9 +979,15 @@ class StudentService
         // Resolve only identities present in this upload. A partial match must never merge two children.
         foreach (array_chunk($recordsToProcess, 500) as $chunk) {
             $matches = Student::query()->where(function ($query) use ($chunk) {
-                $query->whereIn('nis', array_column($chunk, 'nis'))
-                    ->orWhereIn('nisn', array_column($chunk, 'nisn'))
-                    ->orWhereIn('nik_hash', array_map([Student::class, 'hashNik'], array_column($chunk, 'nik')));
+                $query->whereIn('nis', array_column($chunk, 'nis'));
+                $nisnValues = array_values(array_filter(array_column($chunk, 'nisn'), fn ($value) => $value !== null && $value !== ''));
+                if ($nisnValues !== []) {
+                    $query->orWhereIn('nisn', $nisnValues);
+                }
+                $nikValues = array_values(array_filter(array_column($chunk, 'nik'), fn ($value) => $value !== null && $value !== ''));
+                if ($nikValues !== []) {
+                    $query->orWhereIn('nik_hash', array_map([Student::class, 'hashNik'], $nikValues));
+                }
             })->get(['id', 'school_id', 'nis', 'nisn', 'nik_hash']);
             $byNis = $matches->keyBy('nis');
             $byNisn = $matches->keyBy('nisn');
@@ -924,11 +995,20 @@ class StudentService
             foreach ($chunk as $record) {
                 $match = $byNis->get($record['nis']);
                 $other = $byNisn->get($record['nisn']);
-                $identity = $byNik->get(Student::hashNik($record['nik']));
-                if (! $match && ! $other && ! $identity) {
+                $identity = ! empty($record['nik']) ? $byNik->get(Student::hashNik($record['nik'])) : null;
+                $identityMatches = collect([$match, $other, $identity])->filter()->unique('id');
+                if ($identityMatches->isEmpty()) {
                     continue;
                 }
-                if ($mode !== 'upsert' || ! $match || $match !== $other || $match !== $identity || $match->school_id !== $schoolId) {
+                if ($identityMatches->count() > 1 || $identityMatches->first()->school_id !== $schoolId) {
+                    $errors[] = ['row' => $record['row'], 'messages' => ['NIS, NISN atau NIK telah digunakan atau tidak cocok.']];
+
+                    continue;
+                }
+                $resolved = $identityMatches->first();
+                if ($mode !== 'upsert' || $resolved->nis !== $record['nis']
+                    || ($record['nisn'] !== '' && $resolved->nisn !== $record['nisn'])
+                    || ($record['nik'] !== '' && $resolved->nik_hash !== Student::hashNik($record['nik']))) {
                     $errors[] = ['row' => $record['row'], 'messages' => ['NIS, NISN atau NIK telah digunakan atau tidak cocok.']];
                 }
             }
@@ -964,9 +1044,14 @@ class StudentService
                 $existing = null;
                 if ($mode === 'upsert') {
                     $existing = Student::where('school_id', $schoolId)
-                        ->where('nis', $item['nis'])->where('nisn', $item['nisn'])
-                        ->where('nik_hash', Student::hashNik($item['nik']))->lockForUpdate()
+                        ->where('nis', $item['nis'])->lockForUpdate()
                         ->first();
+                    if ($existing && $item['nisn'] !== '' && $existing->nisn !== $item['nisn']) {
+                        throw new HttpException(422, 'NISN tidak cocok dengan NIS pada baris '.$item['row'].'.');
+                    }
+                    if ($existing && $item['nik'] !== '' && $existing->nik_hash !== Student::hashNik($item['nik'])) {
+                        throw new HttpException(422, 'NIK tidak cocok dengan NIS pada baris '.$item['row'].'.');
+                    }
                 }
 
                 if ($existing) {
@@ -991,8 +1076,8 @@ class StudentService
                     $student = Student::create([
                         'school_id' => $schoolId,
                         'nis' => $item['nis'],
-                        'nisn' => $item['nisn'],
-                        'nik_enc' => $item['nik'],
+                        'nisn' => $item['nisn'] !== '' ? $item['nisn'] : null,
+                        'nik_enc' => $item['nik'] !== '' ? $item['nik'] : null,
                         'full_name' => $item['full_name'],
                         'gender' => $item['gender'],
                         'birth_place' => $item['birth_place'],
@@ -1011,12 +1096,14 @@ class StudentService
                         'entry_date' => $item['entry_date'],
                     ]);
 
-                    StudentStatusHistory::create([
-                        'student_id' => $student->id,
-                        'status' => $item['status'],
-                        'reason' => 'Import data siswa',
-                        'effective_date' => $item['entry_date'],
-                    ]);
+                    if ($item['entry_date']) {
+                        StudentStatusHistory::create([
+                            'student_id' => $student->id,
+                            'status' => $item['status'],
+                            'reason' => 'Import data siswa',
+                            'effective_date' => $item['entry_date'],
+                        ]);
+                    }
                     $stats['inserted']++;
                 }
 
@@ -1069,10 +1156,11 @@ class StudentService
                             throw new HttpException(422, 'Siswa sudah terdaftar di kelas lain pada baris '.$item['row'].'. Gunakan menu pindah kelas.');
                         }
 
+                        $joinedAt = $item['entry_date'] ?? AcademicYear::whereKey($class->academic_year_id)->value('start_date') ?? now()->toDateString();
                         ClassStudent::create([
                             'class_id' => $class->id,
                             'student_id' => $student->id,
-                            'joined_at' => $item['entry_date'],
+                            'joined_at' => $joinedAt,
                         ]);
                         $stats['classes_assigned']++;
                     }
@@ -1112,7 +1200,7 @@ class StudentService
                         $guardian = Guardian::create([
                             'school_id' => $schoolId,
                             'full_name' => $spec['name'],
-                            'phone' => $phoneClean !== '' ? $phoneClean : '-',
+                            'phone' => $phoneClean !== '' ? $phoneClean : null,
                             'whatsapp_number' => $phoneClean !== '' ? $phoneClean : null,
                             'address' => $item['address'],
                         ]);

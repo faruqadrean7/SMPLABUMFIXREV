@@ -13,7 +13,7 @@ flowchart TB
     subgraph Clients["Lapisan Klien"]
         WEB_ADMIN["Web Admin & Staf\n(Next.js 14 /admin/*)"]
         WEB_PORTAL["Portal Guru, Siswa, Ortu\n(Next.js 14 /portal/*)"]
-        WEB_PPDB["Portal Publik & SPMB\n(Next.js 14 /ppdb/*)"]
+        WEB_PPDB["Portal Publik & SPMB\n(Next.js 14 /spmb/*)"]
         MOBILE["Aplikasi Mobile\n(Android Kotlin)"]
     end
 
@@ -89,7 +89,7 @@ src/
 ├── app/
 │   ├── (admin)/admin/          # 15 Modul Admin + /admin/modul/[module]/[submodule]
 │   ├── (portal)/portal/        # Portal Guru, Siswa, Orang Tua, Staf, Kepsek
-│   ├── (ppdb)/ppdb/            # Portal SPMB 4 Tahap (Dipertahankan)
+│   ├── (ppdb)/spmb/            # Portal SPMB 4 Tahap (Dipertahankan)
 │   └── (public)/               # Website Publik Sekolah & CMS
 ├── components/
 │   ├── shell/admin/            # AdminSidebar (15 modul), Topbar, Guard

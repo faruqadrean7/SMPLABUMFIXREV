@@ -76,12 +76,12 @@ Setiap fitur Web Admin, Portal Siswa, dan Portal Orang Tua telah dipetakan ke en
 | `ADM-MST-06` | MST | `/api/v1/subjects`, `/teaching-assignments` | GET, POST | `permission:master.subject.manage` | **`READY`** | `SubjectController.php` |
 | `ADM-MST-07` | MST | `/api/v1/rooms` | GET, POST, PUT | `permission:master.room.manage` | **`READY`** | `RoomController.php` |
 | `ADM-MST-08` | MST | `/api/v1/promotion/preview`, `/execute` | GET, POST | `permission:master.promotion.manage` | **`READY`** | `PromotionService.php` |
-| `ADM-PPDB-01` | PPDB | `/api/v1/ppdb/waves`, `/tracks` | GET, POST, PUT | `permission:ppdb.wave.manage` | **`READY`** | `PPDBWaveController.php` |
-| `ADM-PPDB-02` | PPDB | `/api/v1/ppdb/applicants` | GET | `permission:ppdb.applicant.read` | **`READY`** | `PPDBApplicantController.php` |
-| `ADM-PPDB-03` | PPDB | `/api/v1/ppdb/applicants/{id}/verify` | POST | `permission:ppdb.applicant.verify` | **`READY`** | `PPDBVerificationService.php` |
-| `ADM-PPDB-04` | PPDB | `/api/v1/ppdb/selection/run`, `/lock` | POST | `permission:ppdb.selection.run` | **`READY`** | `PPDBSelectionService.php` (Bobot 60:40) |
-| `ADM-PPDB-05` | PPDB | `/api/v1/ppdb/applicants/{id}/enroll` | POST | `permission:ppdb.selection.run` | **`READY`** | `PPDBEnrollmentService.php` (Auto NIS) |
-| `ADM-PPDB-06` | PPDB | `/api/v1/ppdb/reports/summary`, `/export` | GET | `permission:ppdb.applicant.read` | **`READY`** | `PPDBReportService.php` |
+| `ADM-PPDB-01` | PPDB | `/api/v1/spmb/waves`, `/tracks` | GET, POST, PUT | `permission:ppdb.wave.manage` | **`READY`** | `PPDBWaveController.php` |
+| `ADM-PPDB-02` | PPDB | `/api/v1/spmb/applicants` | GET | `permission:ppdb.applicant.read` | **`READY`** | `PPDBApplicantController.php` |
+| `ADM-PPDB-03` | PPDB | `/api/v1/spmb/applicants/{id}/verify` | POST | `permission:ppdb.applicant.verify` | **`READY`** | `PPDBVerificationService.php` |
+| `ADM-PPDB-04` | PPDB | `/api/v1/spmb/selection/run`, `/lock` | POST | `permission:ppdb.selection.run` | **`READY`** | `PPDBSelectionService.php` (Bobot 60:40) |
+| `ADM-PPDB-05` | PPDB | `/api/v1/spmb/applicants/{id}/enroll` | POST | `permission:ppdb.selection.run` | **`READY`** | `PPDBEnrollmentService.php` (Auto NIS) |
+| `ADM-PPDB-06` | PPDB | `/api/v1/spmb/reports/summary`, `/export` | GET | `permission:ppdb.applicant.read` | **`READY`** | `PPDBReportService.php` |
 | `ADM-ACD-01` | ACD | `/api/v1/schedules`, `/matrix` | GET, POST | `permission:academic.schedule.manage` | **`READY`** | `ScheduleController.php` |
 | `ADM-ACD-02` | ACD | `/api/v1/teaching-journals` | GET, POST | `permission:academic.journal.write` | **`READY`** | `JournalController.php` |
 | `ADM-ACD-03` | ACD | `/api/v1/attendance/session`, `/recap` | GET, POST | `permission:academic.attendance.write` | **`READY`** | `AttendanceController.php` |
@@ -277,7 +277,7 @@ flowchart TD
 |---|:---:|:---:|:---:|:---:|:---:|:---:|:---:|:---:|:---:|
 | `/admin/dashboard` | ✅ | ✅ (Eksekutif) | ✅ | ✅ | ✅ | ✅ | ✅ | ❌ | ❌ |
 | `/admin/master/*` | ✅ (Kelola) | 👁️ (Lihat) | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ |
-| `/admin/ppdb/*` | ✅ | 👁️ | ❌ | ❌ | ❌ | ❌ | ✅ (Verifikasi) | ❌ | ❌ |
+| `/admin/spmb/*` | ✅ | 👁️ | ❌ | ❌ | ❌ | ❌ | ✅ (Verifikasi) | ❌ | ❌ |
 | `/admin/academic/schedules` | ✅ | 👁️ | 👁️ | 👁️ | ❌ | ❌ | ❌ | ❌ | ❌ |
 | `/admin/academic/journals` | 👁️ | 👁️ | ✅ (Input KBM) | ✅ (Input KBM) | ❌ | ❌ | ❌ | ❌ | ❌ |
 | `/admin/academic/leave-requests`| 👁️ | 👁️ | ❌ | ✅ (ACC Izin) | ❌ | ❌ | ❌ | ❌ | ❌ |
@@ -393,7 +393,7 @@ Urutan pengembangan di bawah ini telah diselaraskan dengan graf dependensi antar
 1. **Konfirmasi Desain Halaman Penggajian (Slip Gaji)**:
    - *Status*: Telah dikonfirmasi bahwa halaman `slip-gaji.html` pada prototipe **tidak disertakan** ke dalam implementasi Next.js karena berada di luar cakupan v1.
 2. **Konfigurasi Domain Deployment**:
-   - Apakah portal publik (`labschool.sch.id`), portal pendaftaran PPDB (`ppdb.labschool.sch.id`), dan portal admin/siswa (`portal.labschool.sch.id`) akan dideploy dalam satu domain terpadu menggunakan *path-based routing* (`/`, `/ppdb`, `/admin`, `/portal/siswa`, `/portal/ortu`), atau menggunakan *subdomain-based routing*?
+   - Apakah portal publik (`labschool.sch.id`), portal pendaftaran PPDB (`ppdb.labschool.sch.id`), dan portal admin/siswa (`portal.labschool.sch.id`) akan dideploy dalam satu domain terpadu menggunakan *path-based routing* (`/`, `/spmb`, `/admin`, `/portal/siswa`, `/portal/ortu`), atau menggunakan *subdomain-based routing*?
    - *Rekomendasi Arsitektur*: Menggunakan **path-based routing** dalam satu aplikasi Next.js monorepo untuk menyederhanakan manajemen sesi kuki SSO dan sertifikat SSL.
 3. **Penyediaan Server Realtime WebSocket**:
    - Jika sekolah menyediakan server WebSocket (Node.js Socket.IO atau Laravel Reverb), live monitoring CBT dapat ditingkatkan dari polling 5 detik ke full bi-directional push realtime.

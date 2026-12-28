@@ -122,7 +122,7 @@ export const publicApi = {
   },
 
   /**
-   * Mengambil status gelombang PPDB aktif (BE-PPDB-01: GET /api/v1/public/ppdb/waves/active)
+   * Mengambil status gelombang PPDB aktif (BE-PPDB-01: GET /api/v1/public/spmb/waves/active)
    */
   getActiveWave: async (): Promise<PPDBWaveItem | null> => {
     return ppdbApi.getActiveWave();

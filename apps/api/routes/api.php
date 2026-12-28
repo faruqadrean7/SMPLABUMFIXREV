@@ -12,7 +12,9 @@ Route::prefix('v1')->group(function () {
     require __DIR__.'/api/counseling.php';
     require __DIR__.'/api/facilities.php';
     require __DIR__.'/api/cms.php';
+    // Legacy PPDB aliases remain available while SPMB is the canonical route.
     require __DIR__.'/api/ppdb.php';
+    require __DIR__.'/api/spmb.php';
     require __DIR__.'/api/guest.php';
     require __DIR__.'/api/relations.php';
     require __DIR__.'/api/notifications.php';

@@ -12,7 +12,7 @@
 - **Severity:** P0 (Critical)
 - **Problem Statement:** Applications could be submitted after wave closing datetime or when wave status was inactive.
 - **Affected File:** [`app/Services/PPDB/PPDBApplicationService.php`](file:///Users/macbookprom12020/Desktop/Project/SISTLABUM/apps/api/app/Services/PPDB/PPDBApplicationService.php)
-- **Reproduction:** Calling `POST /api/v1/ppdb/applications/{id}/submit` with application bound to an expired wave.
+- **Reproduction:** Calling `POST /api/v1/spmb/applications/{id}/submit` with application bound to an expired wave.
 - **Remediation Implemented:**
   - Added assertion checking `$application->wave->status === 'active'`.
   - Added assertion `now()->lessThanOrEqualTo($application->wave->close_at)`.

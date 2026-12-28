@@ -126,9 +126,9 @@ test.describe.serial('E2E B.1 & BATCH 5C - D: Crawler Peta Rute Seluruh Portal, 
       { route: '/masuk', pattern: /Portal Sekolah Satu Pintu/i },
       { route: '/lupa-password', pattern: /Pemulihan Kata Sandi/i },
       { route: '/reset-password', pattern: /Atur Ulang Kata Sandi/i },
-      { route: '/ppdb', pattern: /Penerimaan Peserta Didik Baru|PPDB/i },
-      { route: '/ppdb/masuk', pattern: /Masuk ke Dashboard Pendaftar/i },
-      { route: '/ppdb/daftar', pattern: /Pendaftaran Akun/i },
+      { route: '/spmb', pattern: /Penerimaan Peserta Didik Baru|PPDB/i },
+      { route: '/spmb/masuk', pattern: /Masuk ke Dashboard Pendaftar/i },
+      { route: '/spmb/daftar', pattern: /Pendaftaran Akun/i },
     ];
 
     for (const item of publicRoutes) {
@@ -398,10 +398,10 @@ test.describe.serial('E2E B.1 & BATCH 5C - D: Crawler Peta Rute Seluruh Portal, 
       '/admin/master/subjects',
       '/admin/master/teachers',
       '/admin/notifications',
-      '/admin/ppdb',
-      '/admin/ppdb/applicants',
-      '/admin/ppdb/selection',
-      '/admin/ppdb/waves',
+      '/admin/spmb',
+      '/admin/spmb/applicants',
+      '/admin/spmb/selection',
+      '/admin/spmb/waves',
       '/admin/public-relations',
       '/admin/reports',
       '/admin/settings',
@@ -423,7 +423,7 @@ test.describe.serial('E2E B.1 & BATCH 5C - D: Crawler Peta Rute Seluruh Portal, 
     }
 
     // PPDB Dashboard (authenticated applicant)
-    visitedPages.add('/ppdb/dashboard');
+    visitedPages.add('/spmb/dashboard');
 
     expect(errorLogs).toEqual([]);
   });
