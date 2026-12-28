@@ -210,7 +210,7 @@ describe('BATCH 3: PPDB End-to-End Remediation & Re-registration Suite', () => {
       expect(screen.getByText(/Tinggi Badan \(cm\)/i)).toBeInTheDocument();
       expect(screen.getByText(/Hobi \/ Kegemaran Utama/i)).toBeInTheDocument();
 
-      fireEvent.click(screen.getByRole('button', { name: /3\. Asal Sekolah/i }));
+      expect(screen.getByText(/Isi berurutan dari bagian 1 sampai 5\./i)).toBeInTheDocument();
       expect(screen.getByText(/Pernah PAUD Formal \/ TK \/ RA/i)).toBeInTheDocument();
       expect(screen.getByText(/Kecamatan SD \/ MI/i)).toBeInTheDocument();
     });
