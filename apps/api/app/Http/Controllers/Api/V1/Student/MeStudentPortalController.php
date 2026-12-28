@@ -209,6 +209,20 @@ class MeStudentPortalController extends Controller
             return $this->errorResponse('Akses ditolak: Profil siswa tidak ditemukan.', 'FORBIDDEN', 403);
         }
 
+        // ERP-06: Filter rentang tanggal SEBELUM membatasi jumlah agar agenda mendatang tidak terpotong data lama.
+        $validated = $request->validate([
+            'start_date' => ['nullable', 'date'],
+            'end_date' => ['nullable', 'date', 'after_or_equal:start_date'],
+        ]);
+        $rangeStart = ! empty($validated['start_date'])
+            ? Carbon::parse($validated['start_date'])->startOfDay()
+            : now()->startOfDay();
+        $rangeEnd = ! empty($validated['end_date'])
+            ? Carbon::parse($validated['end_date'])->endOfDay()
+            : null;
+        $rangeStartDate = $rangeStart->toDateString();
+        $rangeEndDate = $rangeEnd?->toDateString();
+
         $student->loadMissing('activeClasses');
         $classIds = $student->activeClasses->pluck('id')->all();
 
@@ -216,6 +230,11 @@ class MeStudentPortalController extends Controller
 
         $academicCal = AcademicCalendarEvent::query()
             ->when($student->school_id, fn ($q) => $q->where(fn ($sub) => $sub->where('school_id', $student->school_id)->orWhereNull('school_id')))
+            ->where(function ($q) use ($rangeStartDate) {
+                $q->whereDate('end_date', '>=', $rangeStartDate)
+                    ->orWhere(fn ($sub) => $sub->whereNull('end_date')->whereDate('start_date', '>=', $rangeStartDate));
+            })
+            ->when($rangeEndDate, fn ($q) => $q->whereDate('start_date', '<=', $rangeEndDate))
             ->orderBy('start_date')
             ->limit(30)
             ->get();
@@ -233,6 +252,11 @@ class MeStudentPortalController extends Controller
 
         $schoolEvents = SchoolEvent::query()
             ->when($student->school_id, fn ($q) => $q->where(fn ($sub) => $sub->where('school_id', $student->school_id)->orWhereNull('school_id')))
+            ->where(function ($q) use ($rangeStart) {
+                $q->where('end_at', '>=', $rangeStart)
+                    ->orWhere(fn ($sub) => $sub->whereNull('end_at')->where('start_at', '>=', $rangeStart));
+            })
+            ->when($rangeEnd, fn ($q) => $q->where('start_at', '<=', $rangeEnd))
             ->orderBy('start_at')
             ->limit(20)
             ->get();
@@ -256,6 +280,8 @@ class MeStudentPortalController extends Controller
         if (! empty($classIds)) {
             $assignments = Assignment::with('subject')
                 ->whereIn('class_id', $classIds)
+                ->where('due_at', '>=', $rangeStart)
+                ->when($rangeEnd, fn ($q) => $q->where('due_at', '<=', $rangeEnd))
                 ->orderBy('due_at')
                 ->limit(20)
                 ->get();
@@ -273,6 +299,13 @@ class MeStudentPortalController extends Controller
 
         $exams = ExamParticipant::with('exam.subject')
             ->where('student_id', $student->id)
+            ->whereHas('exam', function ($q) use ($rangeStart, $rangeEnd) {
+                $q->where(function ($sub) use ($rangeStart) {
+                    $sub->where('end_at', '>=', $rangeStart)
+                        ->orWhere(fn ($s) => $s->whereNull('end_at')->where('start_at', '>=', $rangeStart));
+                })
+                    ->when($rangeEnd, fn ($sub) => $sub->where('start_at', '<=', $rangeEnd));
+            })
             ->limit(15)
             ->get();
         foreach ($exams as $ep) {

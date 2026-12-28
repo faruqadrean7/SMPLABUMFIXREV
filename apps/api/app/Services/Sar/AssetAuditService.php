@@ -79,6 +79,7 @@ class AssetAuditService
         $schoolId = $data['school_id'] ?? $user?->school_id ?? null;
 
         $audit = DB::transaction(function () use ($data, $user, $status, $schoolId) {
+            $this->checkItems($data['items'] ?? [], $schoolId);
             $audit = AssetAudit::create([
                 'school_id' => $schoolId,
                 'room_id' => $data['room_id'] ?? null,
@@ -100,7 +101,7 @@ class AssetAuditService
                     ]);
 
                     // Jika status audit selesai, sinkronkan kondisi aset terkini
-                    if ($status === 'selesai') {
+                    if ($status === 'selesai' && ($item['is_present'] ?? true)) {
                         Asset::where('id', $item['asset_id'])->update([
                             'asset_condition' => $item['found_condition'],
                         ]);
@@ -133,6 +134,7 @@ class AssetAuditService
         $oldValues = $audit->toArray();
 
         $audit = DB::transaction(function () use ($audit, $data) {
+            $this->checkItems($data['items'] ?? $audit->items->toArray(), $audit->school_id);
             $audit->update([
                 'title' => $data['title'] ?? $audit->title,
                 'audit_date' => $data['audit_date'] ?? $audit->audit_date,
@@ -155,7 +157,7 @@ class AssetAuditService
                     ]);
 
                     // Jika status audit telah selesai, sinkronkan kondisi aset terkini
-                    if ($audit->status === 'selesai') {
+                    if ($audit->status === 'selesai' && ($item['is_present'] ?? true)) {
                         Asset::where('id', $item['asset_id'])->update([
                             'asset_condition' => $item['found_condition'],
                         ]);
@@ -163,7 +165,7 @@ class AssetAuditService
                 }
             } elseif ($audit->status === 'selesai') {
                 // Sinkronkan dari item yang sudah tersimpan
-                foreach ($audit->items as $item) {
+                foreach ($audit->items->where('is_present', true) as $item) {
                     Asset::where('id', $item->asset_id)->update([
                         'asset_condition' => $item->found_condition,
                     ]);
@@ -231,6 +233,21 @@ class AssetAuditService
             ]);
         } catch (\Throwable $e) {
             // Audit log failure must not fail the transaction
+        }
+    }
+
+    private function checkItems(array $items, ?string $schoolId): void
+    {
+        $ids = array_column($items, 'asset_id');
+        if (! $ids) {
+            return;
+        }
+
+        $assets = Asset::whereIn('id', $ids)
+            ->where(fn ($query) => $query->whereNull('school_id')->orWhere('school_id', $schoolId))
+            ->orderBy('id')->lockForUpdate()->get(['id']);
+        if ($assets->count() !== count($items)) {
+            throw new HttpException(422, 'Pastikan setiap aset unik dan tersedia untuk sekolah ini.');
         }
     }
 }

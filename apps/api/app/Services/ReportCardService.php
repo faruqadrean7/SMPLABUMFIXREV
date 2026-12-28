@@ -176,8 +176,6 @@ class ReportCardService
         $results = [];
         $allStudentIds = $students->pluck('id')->all();
 
-        $templatesBySubject = ReportDescriptionTemplate::all()->groupBy('subject_id');
-
         $gradesByStudent = Grade::with(['component.subject'])
             ->whereIn('student_id', $allStudentIds)
             ->where(function ($q) use ($semester) {
@@ -189,6 +187,21 @@ class ReportCardService
             })
             ->get()
             ->groupBy('student_id');
+
+        // ERP-04: Ambil template deskripsi hanya untuk mapel yang relevan pada batch siswa ini,
+        // bukan seluruh tabel lintas sekolah/mapel.
+        $batchSubjectIds = $gradesByStudent
+            ->flatten(1)
+            ->map(fn ($g) => $g->component?->subject_id)
+            ->filter()
+            ->unique()
+            ->values()
+            ->all();
+        $templatesBySubject = empty($batchSubjectIds)
+            ? collect()
+            : ReportDescriptionTemplate::whereIn('subject_id', $batchSubjectIds)
+                ->get()
+                ->groupBy('subject_id');
 
         $attQueryAll = Attendance::whereIn('student_id', $allStudentIds);
         if ($semester->start_date && $semester->end_date) {

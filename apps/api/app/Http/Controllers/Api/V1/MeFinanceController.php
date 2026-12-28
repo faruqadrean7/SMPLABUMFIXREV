@@ -184,7 +184,11 @@ class MeFinanceController extends Controller
      */
     public function paymentProviders(Request $request): JsonResponse
     {
+        $user = $request->user();
         $providers = PaymentProviderSetting::where('is_active', true)
+            ->where(function ($query) use ($user) {
+                $query->where('school_id', $user?->school_id)->orWhereNull('school_id');
+            })
             ->orderBy('name')
             ->get();
 

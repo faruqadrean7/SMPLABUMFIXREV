@@ -609,4 +609,27 @@ class AssetAndAuditTest extends TestCase
             ->assertJsonPath('data.tickets.0.ticket_number', 'TCK-202610-9001')
             ->assertJsonPath('data.tickets.0.status', 'selesai');
     }
+
+    public function test_be_sar_02_missing_asset_keeps_last_known_condition(): void
+    {
+        $asset = Asset::create([
+            'asset_code' => 'INV-TEST-02',
+            'name' => 'Proyektor uji',
+            'category' => 'Elektronik',
+            'asset_condition' => 'rusak_ringan',
+        ]);
+
+        $this->actingAs($this->sarprasUser, 'sanctum')->postJson('/api/v1/asset-audits', [
+            'title' => 'Pemeriksaan',
+            'audit_date' => now()->toDateString(),
+            'status' => 'selesai',
+            'items' => [[
+                'asset_id' => $asset->id,
+                'is_present' => false,
+                'found_condition' => 'baik',
+            ]],
+        ])->assertCreated();
+
+        $this->assertSame('rusak_ringan', $asset->fresh()->asset_condition);
+    }
 }

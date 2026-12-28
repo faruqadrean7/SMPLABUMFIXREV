@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api\V1;
 
 use App\Http\Controllers\Controller;
+use App\Models\Alumni;
 use App\Services\Academic\ReportPdfRenderer;
 use App\Services\StudentAffairs\KesiswaanService;
 use Illuminate\Http\JsonResponse;
@@ -104,7 +105,7 @@ class KesiswaanController extends Controller
             'next_institution' => ['nullable', 'string', 'max:200'],
             'study_program' => ['nullable', 'string', 'max:150'],
             'ijazah_number' => ['nullable', 'string', 'max:100'],
-            'current_status' => ['nullable', 'string', 'max:50'],
+            'current_status' => ['nullable', 'string', 'in:'.implode(',', Alumni::SMP_CURRENT_STATUSES)],
         ]);
 
         return response()->json([
@@ -124,7 +125,7 @@ class KesiswaanController extends Controller
     {
         $validated = $request->validate([
             'graduation_year' => ['nullable', 'integer', 'min:2000', 'max:2100'],
-            'current_status' => ['nullable', 'string', 'max:50'],
+            'current_status' => ['nullable', 'string', 'in:'.implode(',', Alumni::SMP_CURRENT_STATUSES)],
             'next_institution' => ['nullable', 'string', 'max:200'],
             'study_program' => ['nullable', 'string', 'max:150'],
             'occupation' => ['nullable', 'string', 'max:150'],

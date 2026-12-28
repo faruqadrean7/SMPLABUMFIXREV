@@ -29,6 +29,7 @@ use App\Models\StudentProgramProfile;
 use App\Models\TeachingAssignment;
 use App\Models\User;
 use App\Services\AuditLogService;
+use App\Services\Cbt\CbtAccessService;
 use App\Services\LmsService;
 use App\Traits\ApiResponse;
 use Illuminate\Http\JsonResponse;
@@ -606,6 +607,16 @@ class MeStudentController extends Controller
         $student = $this->getStudent($request);
         if (! $student) {
             return $this->errorResponse('Akses ditolak: Profil siswa tidak ditemukan.', 'FORBIDDEN', 403);
+        }
+
+        $access = app(CbtAccessService::class)->status($request->user()?->school_id);
+        if ($access['is_locked']) {
+            return $this->errorResponse(
+                $access['reason'] ?: 'Menu CBT sedang dikunci oleh sekolah.',
+                'CBT_ACCESS_LOCKED',
+                423,
+                ['cbt_access' => $access]
+            );
         }
 
         $participants = ExamParticipant::with(['exam.subject', 'exam.questions', 'examRoom.room'])

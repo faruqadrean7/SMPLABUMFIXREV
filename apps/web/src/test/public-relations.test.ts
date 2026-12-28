@@ -473,7 +473,7 @@ describe('BE-GUEST-01 / ADM-GUEST-01 / BE-GUEST-02 / ADM-GUEST-02 / BE-GUEST-03 
           id: 'alum-1',
           full_name: 'Ahmad Fauzi',
           graduation_year: 2024,
-          current_activity: 'kuliah',
+          current_activity: 'lanjut_studi',
           institution_name: 'Institut Teknologi Sepuluh Nopember',
           is_public: true,
         },

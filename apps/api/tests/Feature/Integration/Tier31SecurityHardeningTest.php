@@ -283,7 +283,7 @@ class Tier31SecurityHardeningTest extends TestCase
         Alumni::create([
             'student_id' => $this->student2->id,
             'graduation_year' => 2026,
-            'current_status' => 'kuliah',
+            'current_status' => 'lanjut_studi',
             'phone' => '081234567890',
             'email' => 'alumni2@test.local',
             'is_public' => true,

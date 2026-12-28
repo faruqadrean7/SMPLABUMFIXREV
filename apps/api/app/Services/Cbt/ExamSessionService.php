@@ -19,14 +19,18 @@ use App\Services\Concerns\GuardsExamOwnership;
 use Carbon\Carbon;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Symfony\Component\HttpKernel\Exception\HttpException;
 
 class ExamSessionService
 {
     use GuardsExamOwnership;
+
+    public function __construct(
+        protected CbtAccessService $cbtAccess
+    ) {}
 
     /**
      * BE-CBT-04: Mulai atau lanjutkan sesi ujian siswa dengan verifikasi token ruang ujian.
@@ -35,6 +39,10 @@ class ExamSessionService
     {
         $user = $request->user();
         $student = $this->resolveStudentForUser($user);
+
+        if ($this->cbtAccess->isLocked($user?->school_id)) {
+            throw new HttpException(423, 'Akses CBT sedang dikunci oleh sekolah.', ['X-Error-Code' => 'CBT_ACCESS_LOCKED']);
+        }
 
         $exam = Exam::with('rooms')->findOrFail($examId);
 

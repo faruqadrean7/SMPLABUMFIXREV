@@ -400,4 +400,82 @@ class TataUsahaTest extends TestCase
             ->assertJsonPath('data.document_type', 'tata_usaha_service')
             ->assertJsonPath('data.applicant.name', 'Nadia Putri');
     }
+
+    /**
+     * ERP-05: Issued TU service certificate freezes school name, principal, and letter metadata
+     * so reprinting or verifying after principal/school profile changes preserves original content.
+     */
+    public function test_erp_05_issued_tu_certificate_snapshot_is_frozen_after_profile_and_principal_change(): void
+    {
+        $school = School::create(['name' => 'SMP Lab Awal', 'npsn' => '20533099']);
+        $tuAdmin = $this->createTuAdmin($school);
+
+        $principalRole = Role::ensureSystemRole('principal', 'Kepala Sekolah');
+        $principal = User::create([
+            'school_id' => $school->id,
+            'username' => 'kepsek_lama',
+            'email' => 'kepsek_lama@smplab.sch.id',
+            'password_hash' => Hash::make('Password123!'),
+            'status' => 'active',
+            'must_change_password' => false,
+        ]);
+        $principal->roles()->attach($principalRole->id);
+
+        $createRes = $this->actingAs($tuAdmin)->postJson('/api/v1/tata-usaha/service-requests', [
+            'service_type' => 'surat_keterangan',
+            'applicant_name' => 'Budi Santoso',
+            'purpose' => 'Beasiswa Prestasi',
+        ])->assertCreated();
+
+        $reqId = $createRes->json('data.id');
+
+        $procRes = $this->actingAs($tuAdmin)->patchJson("/api/v1/tata-usaha/service-requests/{$reqId}/process", [
+            'status' => 'selesai',
+        ])->assertOk();
+
+        $token = $procRes->json('data.verify_token');
+        $issuedNumber = $procRes->json('data.issued_letter_number');
+        $snapshot = $procRes->json('data.issued_snapshot');
+
+        $this->assertNotEmpty($snapshot);
+        $this->assertSame('SMP Lab Awal', $snapshot['school_name']);
+        $this->assertSame('kepsek_lama', $snapshot['principal_name']);
+        $this->assertSame($issuedNumber, $snapshot['issued_letter_number']);
+
+        // Render PDF before change (Dompdf compress=0 so text is searchable in raw output)
+        $pdfBefore = (string) $this->actingAs($tuAdmin)
+            ->get("/api/v1/tata-usaha/service-requests/{$reqId}/pdf")
+            ->assertOk()
+            ->getContent();
+        $this->assertStringContainsString('kepsek_lama', $pdfBefore);
+
+        // Mutate school name and replace principal role
+        $school->update(['name' => 'SMP Lab Baru']);
+        $principal->roles()->detach($principalRole->id);
+
+        $newPrincipal = User::create([
+            'school_id' => $school->id,
+            'username' => 'kepsek_baru',
+            'email' => 'kepsek_baru@smplab.sch.id',
+            'password_hash' => Hash::make('Password123!'),
+            'status' => 'active',
+            'must_change_password' => false,
+        ]);
+        $newPrincipal->roles()->attach($principalRole->id);
+
+        // Reprint PDF must still contain original principal name and never the new one
+        $pdfAfter = (string) $this->actingAs($tuAdmin)
+            ->get("/api/v1/tata-usaha/service-requests/{$reqId}/pdf")
+            ->assertOk()
+            ->getContent();
+        $this->assertStringContainsString('kepsek_lama', $pdfAfter);
+        $this->assertStringNotContainsString('kepsek_baru', $pdfAfter);
+
+        // Public verification endpoint must still report frozen school name and letter number
+        $this->getJson("/api/v1/public/verify/{$token}")
+            ->assertOk()
+            ->assertJsonPath('data.is_valid', true)
+            ->assertJsonPath('data.school_name', 'SMP Lab Awal')
+            ->assertJsonPath('data.registration_no', $issuedNumber);
+    }
 }

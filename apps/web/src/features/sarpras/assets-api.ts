@@ -25,6 +25,7 @@ export interface AssetItem {
     code: string;
     room_type?: string;
   } | null;
+  audit_items?: AssetItem['auditItems'];
   auditItems?: Array<{
     id: string;
     audit_id: string;
@@ -189,6 +190,7 @@ export const assetsApi = {
 
   getAsset: async (id: string): Promise<ApiResponse<AssetItem>> => {
     const res = await apiClient.get<ApiResponse<AssetItem>>(`/assets/${id}`);
+    if (res.data.data) res.data.data.auditItems ??= res.data.data.audit_items;
     return res.data;
   },
 

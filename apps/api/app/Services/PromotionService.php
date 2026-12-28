@@ -2,14 +2,14 @@
 
 namespace App\Services;
 
-use App\Models\Alumni;
 use App\Models\AuditLog;
 use App\Models\ClassStudent;
 use App\Models\GradeLevel;
 use App\Models\SchoolClass;
 use App\Models\Student;
 use App\Models\StudentStatusHistory;
-use Carbon\Carbon;
+use App\Models\User;
+use App\Services\StudentAffairs\StudentGraduationService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Symfony\Component\HttpKernel\Exception\HttpException;
@@ -248,25 +248,9 @@ class PromotionService
                         $retained++;
                     }
                 } elseif ($action === 'graduate') {
-                    // Update status to 'lulus'
-                    $student->update(['status' => 'lulus']);
-
-                    StudentStatusHistory::create([
-                        'student_id' => $studentId,
-                        'status' => 'lulus',
+                    app(StudentGraduationService::class)->graduate($student, $effectiveDate, [
                         'reason' => $notes ?? 'Kelulusan akhir jenjang',
-                        'effective_date' => $effectiveDate,
                     ]);
-
-                    // P1-30: Otomatis daftarkan ke direktori Alumni bila belum tercatat
-                    Alumni::firstOrCreate(
-                        ['student_id' => $studentId],
-                        [
-                            'graduation_year' => Carbon::parse($effectiveDate)->year,
-                            'current_status' => 'kuliah',
-                            'is_public' => false,
-                        ]
-                    );
 
                     $graduated++;
                 } elseif ($action === 'drop_out') {
@@ -348,11 +332,12 @@ class PromotionService
                     $wasGraduated = $student->status === 'lulus';
                     $student->update(['status' => 'aktif']);
 
-                    if ($wasGraduated) {
-                        Alumni::where('student_id', $studentId)
-                            ->whereDoesntHave('tracerResponses')
-                            ->where('is_public', false)
-                            ->delete();
+                    // ERP-01: Jangan hapus record alumni saat pembatalan kelulusan massal;
+                    // pertahankan riwayat alumni agar tidak ada kehilangan data historis.
+                    if ($wasGraduated && $student->user_id) {
+                        User::where('id', $student->user_id)
+                            ->where('status', 'inactive')
+                            ->update(['status' => 'active']);
                     }
 
                     StudentStatusHistory::create([

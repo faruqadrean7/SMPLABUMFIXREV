@@ -1214,9 +1214,9 @@ export function KesiswaanSubmoduleWorkspace({ submoduleSlug }: { submoduleSlug: 
                         className="w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-xs text-slate-800"
                       >
                         <option value="lanjut_studi">Lanjut Studi (SMA/SMK/MA)</option>
-                        <option value="kuliah">Kuliah</option>
                         <option value="bekerja">Bekerja</option>
                         <option value="wirausaha">Wirausaha</option>
+                        <option value="lainnya">Lainnya / Belum terdata</option>
                       </select>
                     </div>
                   </>

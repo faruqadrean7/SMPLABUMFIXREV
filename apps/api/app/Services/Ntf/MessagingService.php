@@ -354,23 +354,11 @@ class MessagingService
                 }
             }
 
-            // Tanpa endpoint gateway di produksi: fail-honest alih-alih melabeli 'sent' palsu
-            if (app()->isProduction()) {
-                return [
-                    'status' => 'failed',
-                    'provider_ref' => null,
-                    'error' => 'Gateway WhatsApp belum dikonfigurasi (WHATSAPP_GATEWAY_URL kosong).',
-                ];
-            }
-
-            Log::info('[WA-DEV-LOG] Simulasi lokal pengiriman WhatsApp', [
-                'target' => $normalizedPhone,
-            ]);
-
+            // Tidak ada simulasi sukses: status harus tetap failed sampai gateway nyata terhubung.
             return [
-                'status' => 'sent',
-                'provider_ref' => 'wa_local_'.Str::random(12),
-                'error' => null,
+                'status' => 'failed',
+                'provider_ref' => null,
+                'error' => 'Gateway WhatsApp belum dikonfigurasi (WHATSAPP_GATEWAY_URL kosong).',
             ];
         }
 

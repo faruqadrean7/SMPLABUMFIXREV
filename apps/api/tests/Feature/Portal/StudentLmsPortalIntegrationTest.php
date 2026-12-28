@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Portal;
 
+use App\Models\AcademicCalendarEvent;
 use App\Models\AcademicYear;
 use App\Models\Assignment;
 use App\Models\Attendance;
@@ -22,6 +23,7 @@ use App\Models\Role;
 use App\Models\Room;
 use App\Models\School;
 use App\Models\SchoolClass;
+use App\Models\SchoolEvent;
 use App\Models\Semester;
 use App\Models\Student;
 use App\Models\Subject;
@@ -411,6 +413,56 @@ class StudentLmsPortalIntegrationTest extends TestCase
         $this->actingAs($this->studentUser1, 'sanctum')
             ->getJson('/api/v1/me/calendar')
             ->assertOk();
+    }
+
+    /**
+     * ERP-06: Old calendar entries beyond limit (30/20) must not hide upcoming events.
+     */
+    public function test_erp_06_student_calendar_filters_date_range_before_limit(): void
+    {
+        for ($i = 1; $i <= 35; $i++) {
+            AcademicCalendarEvent::create([
+                'school_id' => $this->student1->school_id,
+                'title' => "Agenda Lama {$i}",
+                'category' => 'kegiatan',
+                'start_date' => now()->subDays(120 - $i)->toDateString(),
+                'end_date' => now()->subDays(120 - $i)->toDateString(),
+            ]);
+        }
+        AcademicCalendarEvent::create([
+            'school_id' => $this->student1->school_id,
+            'title' => 'Agenda Akademik Mendatang',
+            'category' => 'ujian',
+            'start_date' => now()->addDays(5)->toDateString(),
+            'end_date' => now()->addDays(6)->toDateString(),
+        ]);
+
+        for ($i = 1; $i <= 25; $i++) {
+            SchoolEvent::create([
+                'school_id' => $this->student1->school_id,
+                'title' => "Event Lama {$i}",
+                'category' => 'kegiatan',
+                'start_at' => now()->subDays(90 - $i),
+                'end_at' => now()->subDays(90 - $i)->addHour(),
+            ]);
+        }
+        SchoolEvent::create([
+            'school_id' => $this->student1->school_id,
+            'title' => 'Event Sekolah Mendatang',
+            'category' => 'kegiatan',
+            'start_at' => now()->addDays(7),
+            'end_at' => now()->addDays(7)->addHours(2),
+        ]);
+
+        $res = $this->actingAs($this->studentUser1, 'sanctum')
+            ->getJson('/api/v1/me/calendar')
+            ->assertOk();
+
+        $titles = collect($res->json('data'))->pluck('title')->all();
+        $this->assertContains('Agenda Akademik Mendatang', $titles);
+        $this->assertContains('Event Sekolah Mendatang', $titles);
+        $this->assertNotContains('Agenda Lama 1', $titles);
+        $this->assertNotContains('Event Lama 1', $titles);
     }
 
     public function test_sis_lms_discussions_and_restricted_private_messages(): void

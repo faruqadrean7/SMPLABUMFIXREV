@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Api\V1\TataUsahaController;
+use App\Http\Controllers\Api\V1\UnifiedCalendarController;
 use Illuminate\Support\Facades\Route;
 
 // =========================================================================
@@ -12,6 +13,7 @@ Route::middleware(['auth:sanctum', 'permission:tata_usaha.manage,master.student.
     Route::get('/tata-usaha/documents', [TataUsahaController::class, 'indexDocuments']);
     Route::get('/tata-usaha/service-requests', [TataUsahaController::class, 'indexServiceRequests']);
     Route::get('/tata-usaha/agendas', [TataUsahaController::class, 'indexAgendas']);
+    Route::get('/calendar/unified', [UnifiedCalendarController::class, 'index']);
 });
 
 // Disposisi surat masuk: dapat dilakukan admin TU maupun Kepala Sekolah (executive.approval.manage)

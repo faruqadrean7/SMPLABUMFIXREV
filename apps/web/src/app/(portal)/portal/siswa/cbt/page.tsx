@@ -19,7 +19,8 @@ import {
   School, 
   LifeBuoy, 
   HelpCircle,
-  Inbox
+  Inbox,
+  LockKeyhole,
 } from 'lucide-react';
 import { StudentCBTExamItem } from '@/types/student';
 import { useStudentExams, useStudentDashboard } from '@/lib/use-student-data';
@@ -43,9 +44,33 @@ export default function StudentCBTListPage() {
   const [selectedExamId, setSelectedExamId] = useState<string | null>(null);
   const [tokenError, setTokenError] = useState<string | null>(null);
   const [isVerifyingToken, setIsVerifyingToken] = useState(false);
+  const [cbtLocked, setCbtLocked] = useState(false);
+  const [accessChecked, setAccessChecked] = useState(false);
 
   const { data: apiExams, isLoading, isError, refetch } = useStudentExams();
   const { data: studentDash } = useStudentDashboard();
+
+  useEffect(() => {
+    let mounted = true;
+    cbtApi.getAccessControl()
+      .then((response) => { if (mounted) setCbtLocked(Boolean(response.data?.is_locked)); })
+      .catch(() => { /* Endpoint error tidak menggantikan enforcement server. */ })
+      .finally(() => { if (mounted) setAccessChecked(true); });
+    return () => { mounted = false; };
+  }, []);
+
+  if (accessChecked && cbtLocked) {
+    return (
+      <div className="mx-auto max-w-2xl space-y-5 px-4 py-8">
+        <div className="rounded-2xl border border-amber-200 bg-amber-50 p-6 text-center">
+          <LockKeyhole className="mx-auto h-10 w-10 text-amber-700" aria-hidden="true" />
+          <h1 className="mt-3 text-xl font-bold text-slate-900">Menu CBT sedang dikunci</h1>
+          <p className="mt-2 text-sm leading-relaxed text-slate-600">Akses ujian dibuka oleh sekolah hanya pada jadwal pelaksanaan. Silakan kembali saat pengawas memberi instruksi.</p>
+          <Link href="/portal/siswa/dashboard" className="mt-5 inline-flex min-h-11 items-center justify-center rounded-xl bg-indigo-600 px-5 text-sm font-semibold text-white">Kembali ke beranda</Link>
+        </div>
+      </div>
+    );
+  }
 
   const allExams: StudentCBTExamItem[] = apiExams
     ? apiExams.map((e) => {

@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Middleware\AuthenticateCbtService;
 use App\Http\Middleware\BypassThrottle;
 use App\Http\Middleware\CbtThrottle;
 use App\Http\Middleware\DeprecatedRoute;
@@ -43,6 +44,7 @@ return Application::configure(basePath: dirname(__DIR__))
             'permission' => RequirePermission::class,
             'cbt.throttle' => CbtThrottle::class,
             'deprecated.route' => DeprecatedRoute::class,
+            'cbt.service' => AuthenticateCbtService::class,
         ];
         if (
             env('APP_ENV') === 'testing'

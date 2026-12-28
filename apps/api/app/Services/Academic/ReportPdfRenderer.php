@@ -90,22 +90,44 @@ class ReportPdfRenderer
 
     /**
      * Render PDF resmi A4 Surat Keterangan / Legalisir Tata Usaha ber-Kop & QR Code.
+     * Bila $frozenHeader diberikan (ERP-05), gunakan metadata terbitan agar cetak ulang tidak berubah.
+     *
+     * @param  array<string, mixed>|null  $frozenHeader
      */
-    public function renderTuServiceCertificate(TuServiceRequest $serviceRequest, ?string $schoolName = null, ?string $principalName = null, ?string $principalNip = null): string
-    {
-        $siteProfile = $this->siteSettingService->getSiteProfile();
+    public function renderTuServiceCertificate(
+        TuServiceRequest $serviceRequest,
+        ?string $schoolName = null,
+        ?string $principalName = null,
+        ?string $principalNip = null,
+        ?array $frozenHeader = null,
+        ?string $processorName = null,
+        mixed $issuedAt = null,
+    ): string {
+        $siteProfile = $frozenHeader ? [] : $this->siteSettingService->getSiteProfile();
         $verifyUrl = $serviceRequest->verify_token ? url('/verifikasi/'.$serviceRequest->verify_token) : null;
         $qrDataUri = $verifyUrl ? $this->generateQrDataUri($verifyUrl) : null;
 
+        $schoolHeader = $frozenHeader
+            ? [
+                'name' => (string) ($frozenHeader['name'] ?? $schoolName ?? 'SMP Laboratorium UM'),
+                'tagline' => (string) ($frozenHeader['tagline'] ?? 'P2LP Universitas Negeri Malang'),
+                'address' => (string) ($frozenHeader['address'] ?? 'Malang, Jawa Timur'),
+                'phone' => (string) ($frozenHeader['phone'] ?? ''),
+                'email' => (string) ($frozenHeader['email'] ?? ''),
+                'city' => (string) ($frozenHeader['city'] ?? 'Kota Malang'),
+                'logo_data_uri' => $this->resolveLocalLogoDataUri($frozenHeader['logo_url'] ?? null),
+            ]
+            : $this->resolveSchoolHeader($siteProfile, ['school_name' => $schoolName ?? 'SMP Laboratorium UM']);
+
         $pdf = Pdf::loadView('reports.tu-certificate', [
             'req' => $serviceRequest,
-            'schoolHeader' => $this->resolveSchoolHeader($siteProfile, ['school_name' => $schoolName ?? 'SMP Laboratorium UM']),
+            'schoolHeader' => $schoolHeader,
             'verifyUrl' => $verifyUrl,
             'qrDataUri' => $qrDataUri,
-            'issuedAtLabel' => $this->formatIssuedDate($serviceRequest->processed_at ?? $serviceRequest->updated_at ?? now()),
+            'issuedAtLabel' => $this->formatIssuedDate($issuedAt ?? $serviceRequest->processed_at ?? $serviceRequest->updated_at ?? now()),
             'principalName' => $principalName ?: 'Kepala Sekolah',
             'principalNip' => $principalNip,
-            'processorName' => $serviceRequest->processor?->name ?? $serviceRequest->processor?->username ?? 'Admin Tata Usaha',
+            'processorName' => $processorName ?? $serviceRequest->processor?->name ?? $serviceRequest->processor?->username ?? 'Admin Tata Usaha',
         ])->setPaper('a4', 'portrait')->setOption([
             'isHtml5ParserEnabled' => true,
             'isRemoteEnabled' => false,

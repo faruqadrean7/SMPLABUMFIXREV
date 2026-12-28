@@ -59,6 +59,7 @@ export const ADMIN_NAV_SECTIONS: NavSection[] = [
           { title: 'Administrasi Siswa', href: '/admin/master/students', icon: 'Users', permission: ['master.student.read', 'tata_usaha.manage'] },
           { title: 'Administrasi Guru & Pegawai', href: '/admin/master/employees', icon: 'Briefcase', permission: ['master.teacher.manage', 'tata_usaha.manage'] },
           { title: 'Pembuatan Surat Keterangan', href: '/admin/modul/tata-usaha/surat-keterangan', icon: 'Printer', permission: ['tata_usaha.manage', 'master.student.read'] },
+          { title: 'Template Surat', href: '/admin/tata-usaha/letter-templates', icon: 'FileText', permission: ['tata_usaha.manage', 'executive.approval.manage'] },
           { title: 'Legalisir Dokumen', href: '/admin/modul/tata-usaha/legalisir', icon: 'CheckSquare', permission: ['tata_usaha.manage', 'master.student.read'] },
           { title: 'Agenda Kegiatan Sekolah', href: '/admin/modul/tata-usaha/agenda-kegiatan', icon: 'Calendar', permission: ['tata_usaha.manage', 'master.student.read'] },
           { title: 'Disposisi Surat Kepsek', href: '/admin/modul/tata-usaha/disposisi-surat', icon: 'FileText', permission: ['tata_usaha.manage', 'master.student.read'] },
@@ -172,6 +173,7 @@ export const ADMIN_NAV_SECTIONS: NavSection[] = [
           { title: 'Catatan Karakter Siswa', href: '/admin/academic/character-notes', icon: 'FileText', permission: ['student.point.write', 'academic.journal.write'] },
           { title: 'Progress Report Bulanan', href: '/admin/academic/progress-reports', icon: 'FileText', permission: 'academic.report.generate' },
           { title: 'Rapor Semester', href: '/admin/academic/report-cards', icon: 'Printer', permission: 'academic.report.generate' },
+          { title: 'Template Cetak', href: '/admin/academic/report-templates', icon: 'FileText', permission: ['academic.report.manage', 'executive.approval.manage'] },
           { title: 'Kenaikan Kelas', href: '/admin/modul/akademik/kenaikan-kelas', icon: 'TrendingUp', permission: ['academic.grade.read', 'academic.report.generate'] },
           { title: 'Kelulusan', href: '/admin/modul/akademik/kelulusan', icon: 'GraduationCap', permission: ['academic.grade.read', 'academic.report.generate'] },
           { title: 'Bank Soal', href: '/admin/cbt/questions', icon: 'FileQuestion', permission: 'cbt.bank.write' },
@@ -425,6 +427,39 @@ export const ADMIN_NAV_SECTIONS: NavSection[] = [
     ],
   },
   {
+    title: '16. Penjaminan Mutu & Akreditasi',
+    items: [
+      {
+        title: 'Mutu & Akreditasi',
+        href: '/admin/quality',
+        icon: 'ShieldAlert',
+        permission: ['quality.manage', 'executive.approval.manage'],
+      },
+    ],
+  },
+  {
+    title: '17. Perencanaan & Program Sekolah',
+    items: [
+      {
+        title: 'Rencana & Program Kerja',
+        href: '/admin/planning',
+        icon: 'TrendingUp',
+        permission: ['planning.manage', 'keuangan.manage', 'executive.approval.manage'],
+      },
+    ],
+  },
+  {
+    title: '18. Pusat Layanan Sekolah',
+    items: [
+      {
+        title: 'Helpdesk Lintas Unit',
+        href: '/admin/helpdesk',
+        icon: 'BookOpenCheck',
+        permission: ['helpdesk.manage', 'tata_usaha.manage', 'executive.approval.manage'],
+      },
+    ],
+  },
+  {
     title: 'Pengaturan Sistem',
     items: [
       {
@@ -439,6 +474,7 @@ export const ADMIN_NAV_SECTIONS: NavSection[] = [
         permission: ['auth.role.manage', 'auth.user.read', 'audit.read'],
         children: [
           { title: 'Ringkasan Pengaturan', href: '/admin/settings', icon: 'Sliders', permission: ['auth.role.manage', 'auth.user.read', 'audit.read'] },
+          { title: 'Status Integrasi', href: '/admin/integrations', icon: 'Plug', permission: ['master.student.read', 'auth.role.manage'] },
           { title: 'Akun Pengguna', href: '/admin/settings/users', icon: 'Users', permission: 'auth.user.read' },
           { title: 'Matriks Role & Izin', href: '/admin/settings/roles', icon: 'Key', permission: 'auth.role.manage' },
           { title: 'Audit Log Keamanan', href: '/admin/settings/audit-logs', icon: 'FileClock', permission: 'audit.read' },

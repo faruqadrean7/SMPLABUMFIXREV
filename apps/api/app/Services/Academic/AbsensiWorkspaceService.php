@@ -429,8 +429,6 @@ class AbsensiWorkspaceService
             if (! $invalidPhone) {
                 if ($waDispatch['wa_dispatched'] === true) {
                     $deliveryStatus = 'terkirim';
-                } elseif (empty(config('services.whatsapp.endpoint')) && ! app()->isProduction()) {
-                    $deliveryStatus = 'terkirim';
                 }
             }
         }

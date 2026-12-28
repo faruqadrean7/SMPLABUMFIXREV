@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests\Hum;
 
+use App\Models\Alumni;
 use Illuminate\Foundation\Http\FormRequest;
 
 class StoreAlumniRequest extends FormRequest
@@ -16,7 +17,7 @@ class StoreAlumniRequest extends FormRequest
         return [
             'student_id' => ['required', 'uuid', 'exists:students,id', 'unique:alumni,student_id'],
             'graduation_year' => ['required', 'integer', 'min:1950', 'max:2100'],
-            'current_status' => ['nullable', 'string', 'in:kuliah,bekerja,wirausaha,mencari_kerja,lainnya'],
+            'current_status' => ['nullable', 'string', 'in:'.implode(',', Alumni::SMP_CURRENT_STATUSES)],
             'next_institution' => ['nullable', 'string', 'max:200'],
             'study_program' => ['nullable', 'string', 'max:150'],
             'occupation' => ['nullable', 'string', 'max:150'],

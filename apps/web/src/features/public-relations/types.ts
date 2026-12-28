@@ -182,7 +182,7 @@ export interface AlumniItem {
   student_id?: string | null;
   full_name: string;
   graduation_year: number;
-  current_activity: 'kuliah' | 'kerja' | 'wirausaha' | 'mencari_kerja' | 'lainnya' | string;
+  current_activity: 'lanjut_studi' | 'bekerja' | 'wirausaha' | 'mencari_kerja' | 'lainnya' | string;
   institution_name?: string | null;
   email?: string | null;
   phone?: string | null;

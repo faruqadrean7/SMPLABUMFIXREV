@@ -89,7 +89,7 @@ class AlumniService
         $alumni = Alumni::create([
             'student_id' => $data['student_id'],
             'graduation_year' => $data['graduation_year'],
-            'current_status' => $data['current_status'] ?? 'kuliah',
+            'current_status' => $data['current_status'] ?? Alumni::DEFAULT_CURRENT_STATUS,
             'next_institution' => $data['next_institution'] ?? null,
             'study_program' => $data['study_program'] ?? null,
             'occupation' => $data['occupation'] ?? null,

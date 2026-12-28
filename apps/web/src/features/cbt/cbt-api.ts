@@ -12,6 +12,7 @@ import {
   ItemAnalysisItem,
   StudentSessionData,
   StudentSessionQuestionItem,
+  CbtAccessControl,
 } from '@/types/cbt';
 
 const CBT_LOCK_TOKEN_PREFIX = 'sistlabum_cbt_lock_';
@@ -58,6 +59,16 @@ export const cbtSessionLock = {
 };
 
 export const cbtApi = {
+  getAccessControl: async (): Promise<ApiResponse<CbtAccessControl>> => {
+    const res = await apiClient.get<ApiResponse<CbtAccessControl>>('/cbt/access');
+    return res.data;
+  },
+
+  updateAccessControl: async (payload: { is_locked: boolean; reason?: string }): Promise<ApiResponse<CbtAccessControl>> => {
+    const res = await apiClient.patch<ApiResponse<CbtAccessControl>>('/cbt/access', payload);
+    return res.data;
+  },
+
   // =========================================================================
   // 1. Bank Soal (BE-CBT-01 / ADM-CBT-01)
   // =========================================================================

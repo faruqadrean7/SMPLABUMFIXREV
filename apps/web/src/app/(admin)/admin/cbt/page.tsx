@@ -15,6 +15,8 @@ import {
   CheckCircle2,
   Clock,
   AlertCircle,
+  LockKeyhole,
+  UnlockKeyhole,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -27,21 +29,46 @@ export default function CbtHubPage() {
   const [banks, setBanks] = useState<QuestionBankItem[]>([]);
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
+  const [cbtLocked, setCbtLocked] = useState(false);
+  const [cbtLockReason, setCbtLockReason] = useState('Di luar jadwal pelaksanaan ujian.');
+  const [accessSaving, setAccessSaving] = useState(false);
+  const [accessError, setAccessError] = useState<string | null>(null);
 
   const fetchData = async () => {
     setIsLoading(true);
     setError(null);
     try {
-      const [examsRes, banksRes] = await Promise.all([
+      const [examsRes, banksRes, accessRes] = await Promise.all([
         cbtApi.getExams({ per_page: 6 }),
         cbtApi.getQuestionBanks({ per_page: 6 }),
+        cbtApi.getAccessControl(),
       ]);
       setExams(examsRes.data || []);
       setBanks(banksRes.data || []);
+      setCbtLocked(Boolean(accessRes.data?.is_locked));
+      if (accessRes.data?.reason) setCbtLockReason(accessRes.data.reason);
     } catch (err: any) {
       setError(err?.message || 'Gagal memuat data ringkasan CBT.');
     } finally {
       setIsLoading(false);
+    }
+  };
+
+  const toggleCbtAccess = async () => {
+    setAccessSaving(true);
+    setAccessError(null);
+    try {
+      const nextLocked = !cbtLocked;
+      const response = await cbtApi.updateAccessControl({
+        is_locked: nextLocked,
+        reason: nextLocked ? cbtLockReason.trim() : undefined,
+      });
+      setCbtLocked(Boolean(response.data?.is_locked));
+      if (response.data?.reason) setCbtLockReason(response.data.reason);
+    } catch (err: any) {
+      setAccessError(err?.message || 'Pengaturan akses CBT gagal disimpan.');
+    } finally {
+      setAccessSaving(false);
     }
   };
 
@@ -93,6 +120,32 @@ export default function CbtHubPage() {
           </div>
         </div>
       </div>
+
+      <Card className={cbtLocked ? 'border-amber-300 bg-amber-50/60' : 'border-emerald-200 bg-emerald-50/50'}>
+        <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+          <div className="flex items-start gap-3">
+            <div className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-lg ${cbtLocked ? 'bg-amber-100 text-amber-700' : 'bg-emerald-100 text-emerald-700'}`}>
+              {cbtLocked ? <LockKeyhole className="h-5 w-5" /> : <UnlockKeyhole className="h-5 w-5" />}
+            </div>
+            <div>
+              <CardTitle className="text-base">Akses menu CBT siswa</CardTitle>
+              <CardDescription className="mt-1">
+                {cbtLocked ? 'Terkunci — siswa tidak dapat membuka daftar atau memulai ujian CBT.' : 'Terbuka — siswa dapat melihat ujian sesuai jadwal dan penugasannya.'}
+              </CardDescription>
+            </div>
+          </div>
+          <Button type="button" onClick={toggleCbtAccess} disabled={accessSaving} variant={cbtLocked ? 'default' : 'outline'} className={cbtLocked ? 'bg-emerald-600 hover:bg-emerald-700' : 'border-amber-300 text-amber-800 hover:bg-amber-100'}>
+            {accessSaving ? 'Menyimpan…' : cbtLocked ? 'Buka akses siswa' : 'Kunci menu CBT'}
+          </Button>
+        </CardHeader>
+        <CardContent className="space-y-3 pt-0">
+          {cbtLocked && <label className="block text-xs font-semibold text-slate-700">Alasan penguncian
+            <input value={cbtLockReason} onChange={(event) => setCbtLockReason(event.target.value)} maxLength={255} className="mt-1 w-full rounded-lg border border-amber-200 bg-white px-3 py-2 text-sm font-normal text-slate-800 outline-none focus:border-amber-500 focus:ring-2 focus:ring-amber-200" />
+          </label>}
+          {accessError && <p role="alert" className="text-sm text-rose-700">{accessError}</p>}
+          <p className="text-xs text-slate-600">Penguncian hanya memblokir akses siswa. Ujian yang sedang berjalan tidak diubah statusnya dan seluruh perubahan dicatat di audit log.</p>
+        </CardContent>
+      </Card>
 
       {/* Stats Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">

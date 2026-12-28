@@ -3,6 +3,7 @@
 namespace Tests\Feature\Master;
 
 use App\Models\AcademicYear;
+use App\Models\Alumni;
 use App\Models\ClassStudent;
 use App\Models\GradeLevel;
 use App\Models\Permission;
@@ -571,6 +572,80 @@ class PromotionTest extends TestCase
             'actor_id' => $this->adminUser->id,
             'action' => 'promotion.rolled_back',
             'entity' => 'Promotion',
+        ]);
+    }
+
+    /**
+     * ERP-01: Mass graduation must not assume 'kuliah', must keep one alumni per student on re-run,
+     * and rollback must preserve existing alumni records instead of deleting them.
+     */
+    public function test_erp_01_mass_graduation_uses_neutral_status_and_rollback_preserves_alumni(): void
+    {
+        $this->actingAs($this->adminUser)
+            ->postJson('/api/v1/promotions/execute', [
+                'source_academic_year_id' => $this->yearOld->id,
+                'effective_date' => '2026-06-21',
+                'promotions' => [
+                    [
+                        'student_id' => $this->student3->id,
+                        'current_class_id' => $this->class12Old->id,
+                        'action' => 'graduate',
+                    ],
+                ],
+            ])
+            ->assertStatus(201);
+
+        $this->assertDatabaseHas('alumni', [
+            'student_id' => $this->student3->id,
+            'graduation_year' => 2026,
+            'current_status' => 'lainnya',
+            'is_public' => false,
+        ]);
+
+        // Re-running graduation keeps a single alumni record and preserves recorded fields
+        $alumni = Alumni::where('student_id', $this->student3->id)->firstOrFail();
+        $alumni->update([
+            'current_status' => 'bekerja',
+            'next_institution' => 'SMAN 1 Malang',
+        ]);
+
+        $this->actingAs($this->adminUser)
+            ->postJson('/api/v1/promotions/execute', [
+                'source_academic_year_id' => $this->yearOld->id,
+                'effective_date' => '2026-06-21',
+                'promotions' => [
+                    [
+                        'student_id' => $this->student3->id,
+                        'current_class_id' => $this->class12Old->id,
+                        'action' => 'graduate',
+                    ],
+                ],
+            ])
+            ->assertStatus(201);
+
+        $this->assertSame(1, Alumni::where('student_id', $this->student3->id)->count());
+        $this->assertDatabaseHas('alumni', [
+            'student_id' => $this->student3->id,
+            'current_status' => 'bekerja',
+            'next_institution' => 'SMAN 1 Malang',
+        ]);
+
+        // Rollback restores student to active but preserves private alumni record
+        $this->actingAs($this->adminUser)
+            ->postJson('/api/v1/promotions/rollback', [
+                'student_ids' => [$this->student3->id],
+                'reason' => 'Pembatalan kelulusan untuk verifikasi ulang',
+            ])
+            ->assertStatus(200);
+
+        $this->assertDatabaseHas('students', [
+            'id' => $this->student3->id,
+            'status' => 'aktif',
+        ]);
+        $this->assertDatabaseHas('alumni', [
+            'student_id' => $this->student3->id,
+            'current_status' => 'bekerja',
+            'next_institution' => 'SMAN 1 Malang',
         ]);
     }
 }

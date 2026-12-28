@@ -94,7 +94,8 @@ class PpdbFourStageFlowTest extends TestCase
 
         $issuedPassword = (string) $issueRes->json('data.password');
         $decodedIssueWa = urldecode((string) $issueRes->json('data.whatsapp_url'));
-        $this->assertStringContainsString("```{$issuedPassword}```", $decodedIssueWa);
+        $this->assertStringNotContainsString("```{$issuedPassword}```", $decodedIssueWa);
+        $this->assertStringContainsString('Kata sandi dibuat oleh sistem dan tidak dikirim melalui WhatsApp', $decodedIssueWa);
         $this->assertStringContainsString('```'.$issueRes->json('data.email').'```', $decodedIssueWa);
 
         $applicant = Applicant::findOrFail($applicantId);

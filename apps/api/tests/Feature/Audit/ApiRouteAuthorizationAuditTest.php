@@ -47,6 +47,8 @@ class ApiRouteAuthorizationAuditTest extends TestCase
             'api/v1/public/complaints/{code}',
             // P1-25: Pra-login inspeksi token aktivasi sekali pakai untuk wali/siswa PPDB (throttle:30,5, masked email)
             'api/v1/auth/activate-guardian',
+            // CBT-RUST-01: Endpoint internal service-to-service (dilindungi middleware cbt.service)
+            'api/v1/internal/cbt/access-locks',
         ],
         'POST' => [
             'api/v1/files/upload-signed/{token}',
@@ -76,6 +78,9 @@ class ApiRouteAuthorizationAuditTest extends TestCase
             'api/v1/ppdb/login',
             'api/v1/cbt/sync/pull',
             'api/v1/cbt/sync/push',
+            // CBT-RUST-01 & Payment Webhook (dilindungi middleware cbt.service / signature provider + throttle)
+            'api/v1/internal/cbt/grade-sync',
+            'api/v1/webhooks/payments/{provider}',
         ],
     ];
 

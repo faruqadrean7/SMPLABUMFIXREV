@@ -11,6 +11,17 @@ class Alumni extends Model
 {
     use HasUuids;
 
+    /** @var list<string> Status penelusuran yang relevan untuk lulusan SMP. */
+    public const SMP_CURRENT_STATUSES = [
+        'lanjut_studi',
+        'bekerja',
+        'wirausaha',
+        'mencari_kerja',
+        'lainnya',
+    ];
+
+    public const DEFAULT_CURRENT_STATUS = 'lainnya';
+
     protected $table = 'alumni';
 
     protected $fillable = [

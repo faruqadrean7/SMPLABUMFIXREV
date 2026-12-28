@@ -608,7 +608,7 @@ export function AbsensiSubmoduleWorkspace({ submoduleSlug }: { submoduleSlug: st
       {/* QR Sessions Cards with Visual QR SVG */}
       {submoduleSlug === 'qr-code' && qrSessions.length > 0 && (
         <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-3">
-          {qrSessions.slice(0, 6).map((s) => (
+          {qrSessions.map((s) => (
             <Card
               key={s.id}
               className={s.is_active ? 'border-blue-200 bg-blue-50/40' : 'border-slate-200 bg-slate-50/70'}
@@ -626,7 +626,7 @@ export function AbsensiSubmoduleWorkspace({ submoduleSlug }: { submoduleSlug: st
               </CardHeader>
               <CardContent className="text-xs space-y-3">
                 <div className="flex items-center gap-3">
-                  <AbsensiQrVisual code={s.session_code} size={84} inactive={!s.is_active} />
+                  <AbsensiQrVisual code={s.session_code} size={128} inactive={!s.is_active} />
                   <div className="min-w-0 flex-1 space-y-1">
                     <p className="font-mono font-bold text-blue-900 break-all">{s.session_code}</p>
                     <p className="text-slate-600">Target: {TARGET_ROLE_LABELS[s.target_role] ?? s.target_role}</p>

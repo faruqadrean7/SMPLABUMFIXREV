@@ -267,7 +267,10 @@ export default function StudentPpdbDashboard() {
   const [saving, setSaving] = useState(false);
 
   // Form Tahap 3 (data daftar ulang + pembayaran)
-  const [activeTab, setActiveTab] = useState<'profile' | 'docs'>('profile');
+  // Seluruh bagian daftar ulang ditampilkan dalam satu alur vertikal agar
+  // pengguna dapat mengisi dan meninjau bagian 1–5 tanpa kehilangan konteks.
+  const [activeTab] = useState<'profile' | 'docs' | 'all'>('all');
+  const [lastSavedAt, setLastSavedAt] = useState<string | null>(null);
   const [personal, setPersonal] = useState<Record<string, string>>({
     full_name: '',
     nickname: '',
@@ -726,6 +729,7 @@ export default function StudentPpdbDashboard() {
       const json = await res.json();
       if (!res.ok) throw new Error(json.message ?? 'Gagal menyimpan data daftar ulang.');
       setFeedback(json.message ?? 'Data daftar ulang berhasil disimpan.');
+      setLastSavedAt(new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' }));
       setPaymentProof(null);
       setDppProof(null);
       setUniformProof(null);
@@ -1274,29 +1278,14 @@ export default function StudentPpdbDashboard() {
               )}
             </div>
 
-            {/* Navigasi data daftar ulang */}
-            <div className="mt-4 flex flex-wrap gap-2">
-              {[
-                { id: 'docs', label: '1. Berkas & Pembayaran' },
-                { id: 'profile', label: '2. Data Diri & Orang Tua • 3. Asal Sekolah' },
-              ].map((tab) => (
-                <button
-                  key={tab.id}
-                  type="button"
-                  onClick={() => setActiveTab(tab.id as typeof activeTab)}
-                  className={`rounded-xl px-3.5 py-2 text-xs font-semibold transition-all ${
-                    activeTab === tab.id
-                      ? theme.tabActiveClass
-                      : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
-                  }`}
-                >
-                  {tab.label}
-                </button>
-              ))}
+            <div className="mt-4 rounded-xl border border-blue-100 bg-blue-50/70 px-3.5 py-3 text-xs text-blue-900">
+              <strong>Isi berurutan dari bagian 1 sampai 5.</strong> Anda dapat menyimpan progres sebagai draf kapan saja;
+              data terakhir akan dimuat kembali saat dashboard dibuka.
+              {lastSavedAt && <span className="ml-1 font-semibold">Terakhir disimpan pukul {lastSavedAt}.</span>}
             </div>
 
             <form onSubmit={(e) => handleSubmitReRegistration(e, false)} className="mt-5 space-y-5 spmb-fade-up">
-            {activeTab === 'profile' && (
+            {(activeTab === 'profile' || activeTab === 'all') && (
               <div className="grid gap-4 md:grid-cols-2">
                 <div>
                   <label className="block text-xs font-medium text-slate-700">Nama Lengkap</label>
@@ -1753,7 +1742,7 @@ export default function StudentPpdbDashboard() {
               </div>
             )}
 
-            {activeTab === 'profile' && (
+            {(activeTab === 'profile' || activeTab === 'all') && (
               <div className="space-y-4">
                 <div className="rounded-xl border border-sky-200 bg-sky-50/70 p-3.5 flex flex-wrap items-center justify-between gap-3">
                   <p className="text-xs text-slate-700 leading-relaxed max-w-3xl">
@@ -2165,7 +2154,7 @@ export default function StudentPpdbDashboard() {
                 </div>
               )}
 
-              {activeTab === 'profile' && (
+              {(activeTab === 'profile' || activeTab === 'all') && (
                 <div className="space-y-5">
                   {/* D.1 Riwayat PAUD / Pra-Sekolah */}
                   <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-4 space-y-3">
@@ -2362,7 +2351,7 @@ export default function StudentPpdbDashboard() {
                 </div>
               )}
 
-            {activeTab === 'docs' && (
+            {(activeTab === 'docs' || activeTab === 'all') && (
               <div className="space-y-5">
                 {/* 1. Pembayaran DPP (VA Sistem UM) */}
                 <div className="rounded-xl border border-blue-200 bg-blue-50/70 p-4 space-y-3">
@@ -2642,14 +2631,14 @@ export default function StudentPpdbDashboard() {
                 onClick={(e) => handleSubmitReRegistration(e, true)}
                 className="rounded-lg border px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50"
               >
-                Simpan Draf
+                Simpan Progres
               </button>
               <button
                 type="submit"
                 disabled={saving}
                 className="rounded-lg bg-emerald-600 px-5 py-2 text-sm font-semibold text-white hover:bg-emerald-700 disabled:opacity-50"
               >
-                {saving ? 'Mengirim...' : 'Kirim Data Lengkap Daftar Ulang'}
+                {saving ? 'Menyimpan...' : 'Kirim Data Lengkap Daftar Ulang'}
               </button>
             </div>
           </form>

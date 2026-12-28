@@ -331,7 +331,7 @@ class SarAndHumAuthorizationTest extends TestCase
         $alumni1 = Alumni::create([
             'student_id' => $this->student1->id,
             'graduation_year' => 2025,
-            'current_status' => 'kuliah',
+            'current_status' => 'lanjut_studi',
             'is_public' => false,
         ]);
 

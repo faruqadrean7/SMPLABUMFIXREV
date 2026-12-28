@@ -195,43 +195,14 @@ class KesiswaanService
             $gradDate = $data['graduated_at'] ?? now()->toDateString();
             $gradYear = (int) ($data['graduation_year'] ?? date('Y'));
 
-            $studentUpdates = [
-                'status' => 'lulus',
-                'graduated_at' => $gradDate,
+            $alumni = app(StudentGraduationService::class)->graduate($student, $gradDate, [
                 'graduation_year' => $gradYear,
-                'graduation_destination' => $data['next_institution'] ?? $student->graduation_destination,
-            ];
-            if (! empty($data['ijazah_number'])) {
-                $studentUpdates['ijazah_number'] = $data['ijazah_number'];
-            }
-            $student->update($studentUpdates);
-
-            ClassStudent::where('student_id', $student->id)
-                ->whereNull('left_at')
-                ->update(['left_at' => $gradDate]);
-
-            if ($student->user_id) {
-                User::where('id', $student->user_id)->update(['status' => 'inactive']);
-            }
-
-            StudentStatusHistory::create([
-                'student_id' => $student->id,
-                'status' => 'lulus',
                 'reason' => 'Kelulusan tahun '.$gradYear,
-                'effective_date' => $gradDate,
+                'next_institution' => $data['next_institution'] ?? null,
+                'study_program' => $data['study_program'] ?? null,
+                'ijazah_number' => $data['ijazah_number'] ?? null,
+                'current_status' => $data['current_status'] ?? null,
             ]);
-
-            $alumni = Alumni::updateOrCreate(
-                ['student_id' => $student->id],
-                [
-                    'graduation_year' => $gradYear,
-                    'current_status' => $data['current_status'] ?? 'lanjut_studi',
-                    'next_institution' => $data['next_institution'] ?? null,
-                    'study_program' => $data['study_program'] ?? null,
-                    'phone' => $student->whatsapp_number ?? $student->phone,
-                    'address' => $student->address,
-                ]
-            );
 
             $this->logAudit($user->id, 'kesiswaan.student.graduated', 'Student', $student->id, ['status' => $oldStatus], [
                 'status' => 'lulus',
@@ -445,15 +416,22 @@ class KesiswaanService
     public function createScholarship(User $user, array $data, Request $request): StudentScholarship
     {
         $student = $this->findStudentScoped($data['student_id'], $user);
+        $yearLabel = trim((string) ($data['academic_year_label'] ?? '2026/2027'));
+        $programName = trim((string) $data['program_name']);
+        $status = (string) ($data['status'] ?? 'aktif');
+
+        if (! in_array($status, ['batal', 'ditolak', 'selesai'], true)) {
+            $this->assertNoDuplicateScholarship($student->id, $programName, $yearLabel);
+        }
 
         $item = StudentScholarship::create([
             'school_id' => $student->school_id ?? $user->school_id,
             'student_id' => $student->id,
-            'program_name' => $data['program_name'],
+            'program_name' => $programName,
             'provider' => $data['provider'] ?? null,
-            'academic_year_label' => $data['academic_year_label'] ?? '2026/2027',
+            'academic_year_label' => $yearLabel,
             'amount' => $data['amount'] ?? 0,
-            'status' => $data['status'] ?? 'aktif',
+            'status' => $status,
             'notes' => $data['notes'] ?? null,
             'created_by' => $user->id,
         ]);
@@ -468,6 +446,14 @@ class KesiswaanService
         $item = $this->findScoped(StudentScholarship::class, $id, $user);
         $old = $item->toArray();
 
+        $nextProgram = trim((string) ($data['program_name'] ?? $item->program_name));
+        $nextYear = trim((string) ($data['academic_year_label'] ?? $item->academic_year_label));
+        $nextStatus = (string) ($data['status'] ?? $item->status);
+
+        if (! in_array($nextStatus, ['batal', 'ditolak', 'selesai'], true)) {
+            $this->assertNoDuplicateScholarship($item->student_id, $nextProgram, $nextYear, $item->id);
+        }
+
         $item->update(collect($data)->only([
             'program_name', 'provider', 'academic_year_label', 'amount', 'status', 'notes',
         ])->all());
@@ -476,6 +462,23 @@ class KesiswaanService
         $this->logAudit($user->id, 'kesiswaan.scholarship.updated', 'StudentScholarship', $id, $old, $fresh->toArray(), $request);
 
         return $fresh;
+    }
+
+    /**
+     * EXT-02: Cegah duplikasi manfaat beasiswa aktif yang sama untuk siswa & tahun ajaran yang sama.
+     */
+    protected function assertNoDuplicateScholarship(string $studentId, string $programName, string $yearLabel, ?string $ignoreId = null): void
+    {
+        $exists = StudentScholarship::where('student_id', $studentId)
+            ->when($ignoreId !== null, fn ($q) => $q->where('id', '!=', $ignoreId))
+            ->whereRaw('LOWER(program_name) = ?', [mb_strtolower($programName)])
+            ->whereRaw('LOWER(academic_year_label) = ?', [mb_strtolower($yearLabel)])
+            ->whereNotIn('status', ['batal', 'ditolak', 'selesai'])
+            ->exists();
+
+        if ($exists) {
+            throw new HttpException(422, 'Siswa sudah memiliki beasiswa aktif pada program dan tahun ajaran yang sama.');
+        }
     }
 
     public function deleteScholarship(User $user, string $id, Request $request): void

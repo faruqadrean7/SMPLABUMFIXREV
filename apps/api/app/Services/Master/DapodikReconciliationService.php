@@ -52,6 +52,9 @@ class DapodikReconciliationService
     {
         $user = $request->user();
         $schoolId = $user?->school_id;
+        if ($schoolId === null && ! $user?->hasRole('super_admin')) {
+            throw new HttpException(403, 'Akun operator belum memiliki sekolah penugasan.');
+        }
         $ext = strtolower($file->getClientOriginalExtension());
         $rows = $ext === 'xlsx'
             ? $this->parseXlsx($file->getRealPath())
@@ -121,6 +124,7 @@ class DapodikReconciliationService
             $matchedRows = 0;
             $discrepancyRows = 0;
             $unmatchedRows = 0;
+            $identityConflictRows = 0;
             $fieldDiffCounts = [];
             $matchedStudentIds = [];
 
@@ -136,16 +140,28 @@ class DapodikReconciliationService
 
                 $totalRows++;
                 $student = null;
-                if (! empty($mapped['nipd']) && isset($byNipd[$mapped['nipd']])) {
-                    $student = $byNipd[$mapped['nipd']];
-                } elseif (! empty($mapped['nisn']) && isset($byNisn[ltrim($mapped['nisn'], '0')])) {
-                    $student = $byNisn[ltrim($mapped['nisn'], '0')];
+                $nipdStudent = ! empty($mapped['nipd']) ? ($byNipd[$mapped['nipd']] ?? null) : null;
+                $nisnStudent = ! empty($mapped['nisn']) ? ($byNisn[ltrim($mapped['nisn'], '0')] ?? null) : null;
+                $identityConflict = $nipdStudent && $nisnStudent && $nipdStudent->id !== $nisnStudent->id;
+                if ($identityConflict) {
+                    $identityConflictRows++;
+                    $diffFields = [[
+                        'field' => 'identity_conflict',
+                        'label' => 'NIPD dan NISN menunjuk siswa berbeda',
+                        'portal_value' => null,
+                        'dapodik_value' => null,
+                    ]];
+                    $unmatchedRows++;
+                } elseif ($nipdStudent) {
+                    $student = $nipdStudent;
+                } elseif ($nisnStudent) {
+                    $student = $nisnStudent;
                 }
 
-                $diffFields = [];
+                $diffFields ??= [];
                 $reconcileStatus = 'unmatched';
 
-                if ($student) {
+                if ($student && ! $identityConflict) {
                     $matchedStudentIds[$student->id] = true;
                     $diffFields = $this->computeDiffs($student, $mapped);
                     if (empty($diffFields)) {
@@ -159,7 +175,7 @@ class DapodikReconciliationService
                             $fieldDiffCounts[$k] = ($fieldDiffCounts[$k] ?? 0) + 1;
                         }
                     }
-                } else {
+                } elseif (! $identityConflict) {
                     $unmatchedRows++;
                 }
 
@@ -196,6 +212,7 @@ class DapodikReconciliationService
                 'unmatched_rows' => $unmatchedRows,
                 'summary' => [
                     'field_diff_counts' => $fieldDiffCounts,
+                    'identity_conflict_rows' => $identityConflictRows,
                     'portal_active_missing_in_dapodik' => $activeNotInDapodik,
                 ],
             ]);
@@ -343,6 +360,7 @@ class DapodikReconciliationService
         $record = null;
         if ($importId) {
             $record = DapodikRecord::where('import_id', $importId)
+                ->where('school_id', $student->school_id)
                 ->where(function ($q) use ($student) {
                     $q->where('matched_student_id', $student->id)
                         ->orWhere('nipd', $student->nis);
@@ -401,6 +419,7 @@ class DapodikReconciliationService
 
             $record = DapodikRecord::query()
                 ->when($importId, fn ($q) => $q->where('import_id', $importId))
+                ->where('school_id', $student->school_id)
                 ->where(function ($q) use ($student) {
                     $q->where('matched_student_id', $student->id)
                         ->orWhere('nipd', $student->nis);
@@ -457,8 +476,9 @@ class DapodikReconciliationService
         DB::transaction(function () use ($import, $validFields, &$updatedCount) {
             $records = DapodikRecord::with('matchedStudent')
                 ->where('import_id', $import->id)
+                ->where('school_id', $import->school_id)
                 ->where('reconcile_status', 'diff')
-                ->whereNotNull('matched_student_id')
+                ->whereHas('matchedStudent', fn ($q) => $q->where('school_id', $import->school_id))
                 ->get();
 
             foreach ($records as $record) {

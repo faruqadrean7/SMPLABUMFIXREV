@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>LabUM Exam · Ruang Pengawas</title>
+  <link rel="stylesheet" href="style.css"><style>@media(max-width:1000px){.split{grid-template-columns:1fr}}@media(max-width:720px){.monitor,.monitor>section,.table-card{min-width:0;max-width:100%}}</style><script src="app.js" defer></script>
+</head>
+<body>
+<aside class="sidebar" aria-label="Navigasi pengawas">
+  <a class="brand" href="#monitor" aria-label="LabUM Exam"><span class="brand-mark">▥</span><span>LabUM <b>Exam</b></span></a>
+  <div class="side-label">RUANG SAYA</div>
+  <a href="#monitor" data-nav="monitor" class="nav-item active"><span>◈</span> Live monitor <em>4</em></a>
+  <a href="#persiapan" data-nav="persiapan" class="nav-item"><span>✓</span> Persiapan ruang</a>
+  <a href="#token" data-nav="token" class="nav-item"><span>⌁</span> Token sesi</a>
+  <div class="side-label">REKAM UJIAN</div>
+  <a href="#peserta" data-nav="peserta" class="nav-item"><span>♙</span> Daftar peserta</a>
+  <a href="#insiden" data-nav="insiden" class="nav-item"><span>!</span> Insiden <em class="hot">2</em></a>
+  <a href="#berita-acara" data-nav="berita-acara" class="nav-item"><span>▤</span> Berita acara</a>
+  <div class="sidebar-foot"><div class="avatar">NA</div><div><b>Nadia Arum</b><small>Pengawas · Lab 1</small></div><button aria-label="Menu akun">•••</button></div>
+</aside>
+<main class="app-shell">
+  <header class="topbar"><button class="mobile-menu" aria-label="Buka menu">☰</button><div><span class="crumb">RUANG PENGAWAS /</span> <b id="page-title">Live monitor</b></div><div class="top-actions"><span class="live-dot">●</span><span>Terhubung</span><button class="icon-button" aria-label="Notifikasi">♢<i>2</i></button><button class="avatar mini">NA</button></div></header>
+  <div id="main" class="page"></div>
+</main>
+<dialog id="action-dialog" aria-labelledby="dialog-title"><form method="dialog"><button class="dialog-x" value="cancel" aria-label="Tutup">×</button><h2 id="dialog-title">Tindakan peserta</h2><div id="dialog-body"></div><div class="dialog-actions"><button value="cancel">Batal</button><button id="dialog-confirm" class="primary" value="default">Konfirmasi tindakan</button></div></form></dialog>
+</body></html>

@@ -72,6 +72,18 @@ class NotificationService
             ->whereNull('read_at')
             ->count();
 
+        // P1-20: kanonisasi deep-link agar seluruh klien dapat memakai target_url.
+        $paginator->setCollection($paginator->getCollection()->map(function (Notification $notification) {
+            $data = is_array($notification->data) ? $notification->data : [];
+            $target = $data['target_url'] ?? $data['action_url'] ?? $data['deep_link'] ?? $data['url'] ?? null;
+            if (is_string($target) && $target !== '') {
+                $data['target_url'] = $target;
+                $notification->setAttribute('data', $data);
+            }
+
+            return $notification;
+        }));
+
         return [
             'paginator' => $paginator,
             'unread_count' => $unreadCount,

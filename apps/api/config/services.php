@@ -36,9 +36,18 @@ return [
     ],
 
     'whatsapp' => [
-        'endpoint' => env('WHATSAPP_GATEWAY_URL'),
-        'token' => env('WHATSAPP_GATEWAY_TOKEN'),
+        // WHATSAPP_* adalah nama kanonis; WA_* dipertahankan sebagai alias kompatibilitas.
+        'endpoint' => env('WHATSAPP_GATEWAY_URL', env('WA_GATEWAY_URL')),
+        'token' => env('WHATSAPP_GATEWAY_TOKEN', env('WA_API_KEY')),
         'timeout' => (int) env('WHATSAPP_GATEWAY_TIMEOUT', 10),
+    ],
+
+    'cbt' => [
+        'rust_service_token' => env('CBT_RUST_SERVICE_TOKEN'),
+    ],
+
+    'payments' => [
+        'webhook_secret' => env('PAYMENT_WEBHOOK_SECRET'),
     ],
 
 ];

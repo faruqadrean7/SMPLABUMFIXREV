@@ -13,6 +13,7 @@ use App\Models\TuNumberingConfig;
 use App\Models\TuServiceRequest;
 use App\Models\User;
 use App\Services\Academic\ReportPdfRenderer;
+use App\Services\SiteSettingService;
 use Illuminate\Http\Request;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Carbon;
@@ -505,6 +506,8 @@ class TataUsahaService
 
             $issuedNumber = trim((string) ($data['issued_letter_number'] ?? $item->issued_letter_number ?? ''));
             $verifyToken = $item->verify_token;
+            $issuedSnapshot = $item->issued_snapshot;
+            $processedAt = now();
 
             if (($data['status'] ?? '') === 'selesai') {
                 if ($issuedNumber === '') {
@@ -513,6 +516,16 @@ class TataUsahaService
                 }
                 if (empty($verifyToken)) {
                     $verifyToken = $this->generateVerifyToken();
+                }
+                if (empty($issuedSnapshot)) {
+                    $issuedSnapshot = $this->buildServiceRequestIssuedSnapshot(
+                        $item,
+                        $targetSchoolId,
+                        $user,
+                        $issuedNumber,
+                        $verifyToken,
+                        $processedAt->toISOString()
+                    );
                 }
             }
 
@@ -524,16 +537,81 @@ class TataUsahaService
                 'status' => $data['status'],
                 'issued_letter_number' => $issuedNumber !== '' ? $issuedNumber : null,
                 'verify_token' => $verifyToken,
+                'issued_snapshot' => $issuedSnapshot,
                 'file_id' => $fileId,
                 'notes' => array_key_exists('notes', $data) ? $data['notes'] : $item->notes,
                 'processed_by' => $user->id,
-                'processed_at' => now(),
+                'processed_at' => $processedAt,
             ]);
 
             $this->logAudit($user->id, 'tu.service_request.processed', 'TuServiceRequest', $item->id, $old, $item->toArray(), $request);
 
             return $item->fresh(['file', 'processor:id,username']);
         });
+    }
+
+    /**
+     * ERP-05: Bekukan identitas sekolah, kop, pejabat penandatangan, dan isi surat saat terbit
+     * agar cetak ulang di masa depan tidak berubah ketika profil sekolah atau kepala sekolah berganti.
+     *
+     * @return array<string, mixed>
+     */
+    protected function buildServiceRequestIssuedSnapshot(
+        TuServiceRequest $item,
+        ?string $schoolId,
+        User $processor,
+        string $issuedNumber,
+        string $verifyToken,
+        string $issuedAtIso
+    ): array {
+        $schoolName = $schoolId ? (School::find($schoolId)?->name ?? 'SMP Laboratorium UM') : 'SMP Laboratorium UM';
+        $principal = User::query()
+            ->when($schoolId, fn ($q) => $q->where('school_id', $schoolId))
+            ->whereHas('roles', fn ($q) => $q->where('code', 'principal'))
+            ->with('teacher:id,user_id,full_name,nip')
+            ->first();
+
+        $siteProfile = app(SiteSettingService::class)->getSiteProfile();
+        $identity = is_array($siteProfile['identity'] ?? null) ? $siteProfile['identity'] : [];
+        $address = is_array($siteProfile['address'] ?? null) ? $siteProfile['address'] : [];
+        $contact = is_array($siteProfile['contact'] ?? null) ? $siteProfile['contact'] : [];
+
+        $headerName = trim((string) ($identity['name'] ?? ''));
+        if ($headerName === '') {
+            $headerName = $schoolName;
+        }
+        $addressParts = array_filter([
+            $address['street'] ?? null,
+            $address['city'] ?? null,
+            $address['postal_code'] ?? null,
+        ]);
+
+        return [
+            'school_id' => $schoolId,
+            'school_name' => $schoolName,
+            'school_header' => [
+                'name' => $headerName,
+                'tagline' => (string) ($identity['tagline'] ?? 'P2LP Universitas Negeri Malang'),
+                'address' => ! empty($addressParts) ? implode(', ', $addressParts) : 'Malang, Jawa Timur',
+                'phone' => (string) ($contact['phone'] ?? ''),
+                'email' => (string) ($contact['email'] ?? ''),
+                'city' => (string) ($address['city'] ?? 'Kota Malang'),
+                'logo_url' => $identity['logo_url'] ?? null,
+            ],
+            'principal_name' => $principal?->teacher?->full_name ?? $principal?->username ?? 'Kepala Sekolah',
+            'principal_nip' => $principal?->teacher?->nip,
+            'processor_name' => $processor->name ?? $processor->username ?? 'Admin Tata Usaha',
+            'request_no' => $item->request_no,
+            'service_type' => $item->service_type,
+            'issued_letter_number' => $issuedNumber,
+            'verify_token' => $verifyToken,
+            'applicant_name' => $item->applicant_name,
+            'applicant_role' => $item->applicant_role,
+            'applicant_identifier' => $item->applicant_identifier,
+            'purpose' => $item->purpose,
+            'copies_count' => $item->copies_count,
+            'issued_at' => $issuedAtIso,
+        ];
     }
 
     public function renderServiceRequestPdf(User $user, string $id, Request $request): string
@@ -557,26 +635,54 @@ class TataUsahaService
             $item->update(['verify_token' => $this->generateVerifyToken()]);
         }
 
-        $schoolName = $item->school_id ? School::find($item->school_id)?->name : null;
-        $principal = User::query()
-            ->when($item->school_id, fn ($q) => $q->where('school_id', $item->school_id))
-            ->whereHas('roles', fn ($q) => $q->where('code', 'principal'))
-            ->with('teacher:id,user_id,full_name,nip')
-            ->first();
+        $snapshot = is_array($item->issued_snapshot) ? $item->issued_snapshot : null;
 
-        $principalName = $principal?->teacher?->full_name ?? $principal?->username ?? 'Kepala Sekolah';
-        $principalNip = $principal?->teacher?->nip;
+        if ($snapshot) {
+            $schoolName = (string) ($snapshot['school_name'] ?? 'SMP Laboratorium UM');
+            $principalName = (string) ($snapshot['principal_name'] ?? 'Kepala Sekolah');
+            $principalNip = $snapshot['principal_nip'] ?? null;
+            $frozenHeader = is_array($snapshot['school_header'] ?? null) ? $snapshot['school_header'] : null;
+            $processorName = isset($snapshot['processor_name']) ? (string) $snapshot['processor_name'] : null;
+            $issuedAt = $snapshot['issued_at'] ?? $item->processed_at;
+        } else {
+            // Fallback hanya untuk surat lama yang diterbitkan sebelum fitur snapshot (ERP-05).
+            $schoolName = $item->school_id ? School::find($item->school_id)?->name : null;
+            $principal = User::query()
+                ->when($item->school_id, fn ($q) => $q->where('school_id', $item->school_id))
+                ->whereHas('roles', fn ($q) => $q->where('code', 'principal'))
+                ->with('teacher:id,user_id,full_name,nip')
+                ->first();
+
+            $principalName = $principal?->teacher?->full_name ?? $principal?->username ?? 'Kepala Sekolah';
+            $principalNip = $principal?->teacher?->nip;
+            $frozenHeader = null;
+            $processorName = null;
+            $issuedAt = $item->processed_at;
+        }
 
         $this->logAudit($user->id, 'tu.service_request.pdf_downloaded', 'TuServiceRequest', $item->id, null, null, $request);
 
-        return app(ReportPdfRenderer::class)->renderTuServiceCertificate($item, $schoolName, $principalName, $principalNip);
+        return app(ReportPdfRenderer::class)->renderTuServiceCertificate(
+            $item,
+            $schoolName,
+            $principalName,
+            $principalNip,
+            $frozenHeader,
+            $processorName,
+            $issuedAt
+        );
     }
 
     public function verifyPublicToken(string $token): ?array
     {
         $serviceReq = TuServiceRequest::where('verify_token', $token)->first();
         if ($serviceReq && $serviceReq->status === 'selesai') {
-            $schoolName = $serviceReq->school_id ? (School::find($serviceReq->school_id)?->name ?? 'SMP Laboratorium UM') : 'SMP Laboratorium UM';
+            $snapshot = is_array($serviceReq->issued_snapshot) ? $serviceReq->issued_snapshot : null;
+            $schoolName = $snapshot['school_name']
+                ?? ($serviceReq->school_id ? (School::find($serviceReq->school_id)?->name ?? 'SMP Laboratorium UM') : 'SMP Laboratorium UM');
+            $applicantName = $snapshot['applicant_name'] ?? $serviceReq->applicant_name;
+            $registrationNo = $snapshot['issued_letter_number'] ?? $serviceReq->issued_letter_number ?? $serviceReq->request_no;
+            $submittedAt = $snapshot['issued_at'] ?? $serviceReq->processed_at?->toISOString();
 
             return [
                 'document_type' => 'tata_usaha_service',
@@ -587,11 +693,11 @@ class TataUsahaService
                     ? 'Surat Keterangan Pengesahan Legalisir'
                     : 'Surat Keterangan Resmi Tata Usaha',
                 'school_name' => $schoolName,
-                'registration_no' => $serviceReq->issued_letter_number ?? $serviceReq->request_no,
+                'registration_no' => $registrationNo,
                 'applicant' => [
-                    'name' => $serviceReq->applicant_name,
+                    'name' => $applicantName,
                 ],
-                'submitted_at' => $serviceReq->processed_at?->toISOString(),
+                'submitted_at' => $submittedAt,
                 'message' => 'Dokumen layanan Tata Usaha sah dan terdaftar resmi di sistem.',
             ];
         }

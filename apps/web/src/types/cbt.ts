@@ -76,6 +76,12 @@ export type ExamStatus =
   | 'active'
   | 'archived';
 
+export interface CbtAccessControl {
+  is_locked: boolean;
+  reason: string | null;
+  locked_at: string | null;
+}
+
 export interface ExamRoomItem {
   id: string;
   exam_id: string;

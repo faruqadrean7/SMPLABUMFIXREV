@@ -1073,6 +1073,9 @@ class DashboardService
             if ($schoolId) {
                 $gradesByLevelQuery->where('students.school_id', $schoolId);
             }
+            // Hanya siswa aktif pada kelas aktif yang masuk KPI; siswa mutasi/naik
+            // kelas tidak boleh menggandakan agregasi antar periode.
+            $gradesByLevelQuery->whereIn('students.status', ['aktif', 'active']);
             if ($academicYearId) {
                 $gradesByLevelQuery->where('classes.academic_year_id', $academicYearId);
             }

@@ -7,6 +7,8 @@ use App\Http\Controllers\Api\V1\Cbt\ExamResultsSummaryController;
 use App\Http\Controllers\Api\V1\Cbt\ExamRoomTokenController;
 use App\Http\Controllers\Api\V1\Cbt\ExamSessionController;
 use App\Http\Controllers\Api\V1\Cbt\ExamSyncController;
+use App\Http\Controllers\Api\V1\Cbt\CbtAccessController;
+use App\Http\Controllers\Api\V1\Cbt\CbtIntegrationController;
 use App\Http\Controllers\Api\V1\Cbt\QuestionImportController;
 use App\Http\Controllers\Api\V1\ExamController;
 use App\Http\Controllers\Api\V1\QuestionBankController;
@@ -14,6 +16,11 @@ use App\Http\Controllers\Api\V1\QuestionController;
 use Illuminate\Support\Facades\Route;
 
 Route::middleware('auth:sanctum')->group(function () {
+    // BE-CBT-10: school-level access gate for the student CBT menu.
+    Route::get('/cbt/access', [CbtAccessController::class, 'show']);
+    Route::patch('/cbt/access', [CbtAccessController::class, 'update'])
+        ->middleware('permission:cbt.exam.manage');
+
     // Read-only result summary for the main web application.
     Route::get('/cbt/results-summary', [ExamResultsSummaryController::class, 'index']);
 
@@ -188,6 +195,12 @@ Route::middleware('auth:sanctum')->group(function () {
     // =====================================================================
     Route::get('/exams/{id}/report', [ExamReportController::class, 'report']);
     Route::get('/exams/{id}/minutes/pdf', [ExamReportController::class, 'minutesPdf']);
+});
+
+// Private Rust CBT integration channel. It intentionally does not use a user session.
+Route::prefix('internal/cbt')->middleware(['cbt.service', 'throttle:120,1'])->group(function () {
+    Route::get('/access-locks', [CbtIntegrationController::class, 'accessLocks']);
+    Route::post('/grade-sync', [CbtIntegrationController::class, 'receiveGrades']);
 });
 
 // =========================================================================

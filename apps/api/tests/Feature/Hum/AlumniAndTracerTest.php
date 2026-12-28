@@ -130,9 +130,9 @@ class AlumniAndTracerTest extends TestCase
         $this->alumni1 = Alumni::create([
             'student_id' => $this->student1->id,
             'graduation_year' => 2024,
-            'current_status' => 'kuliah',
-            'next_institution' => 'Institut Teknologi Bandung',
-            'study_program' => 'Teknik Informatika',
+            'current_status' => 'lanjut_studi',
+            'next_institution' => 'SMA Negeri 1 Malang',
+            'study_program' => 'IPA',
             'phone' => '081234567801',
             'email' => 'fajar.nugraha@itb.ac.id',
             'contact' => '081234567801',
@@ -258,8 +258,8 @@ class AlumniAndTracerTest extends TestCase
         $this->assertNull($alumni1Data['email']);
         $this->assertNull($alumni1Data['contact']);
         $this->assertNull($alumni1Data['address']);
-        // But university/study program is visible for alumni directory
-        $this->assertEquals('Institut Teknologi Bandung', $alumni1Data['next_institution']);
+        // Sekolah lanjutan tetap terlihat di direktori alumni
+        $this->assertEquals('SMA Negeri 1 Malang', $alumni1Data['next_institution']);
 
         // Alumni 2 has is_public = true -> contact fields are visible
         $this->assertEquals('081234567802', $alumni2Data['phone']);
@@ -285,13 +285,13 @@ class AlumniAndTracerTest extends TestCase
             ->assertJsonCount(1, 'data')
             ->assertJsonPath('data.0.occupation', 'Junior Software Engineer');
 
-        // Search by next_institution keyword 'Bandung'
+        // Search by next_institution keyword 'Malang'
         $searchResponse = $this->actingAs($this->regularStudentUser)
-            ->getJson('/api/v1/alumni?search=Bandung');
+            ->getJson('/api/v1/alumni?search=Malang');
 
         $searchResponse->assertStatus(200)
             ->assertJsonCount(1, 'data')
-            ->assertJsonPath('data.0.next_institution', 'Institut Teknologi Bandung');
+            ->assertJsonPath('data.0.next_institution', 'SMA Negeri 1 Malang');
     }
 
     public function test_be_hum_02_cannot_register_same_student_as_alumni_twice(): void
@@ -472,7 +472,7 @@ class AlumniAndTracerTest extends TestCase
             'is_active' => true,
         ]);
 
-        // Response 1 from alumni 1 (status: kuliah)
+        // Response 1 from alumni 1 (status: lanjut studi)
         TracerResponse::create([
             'survey_id' => $survey->id,
             'alumni_id' => $this->alumni1->id,
@@ -494,7 +494,39 @@ class AlumniAndTracerTest extends TestCase
         $response->assertStatus(200)
             ->assertJsonPath('data.survey_id', $survey->id)
             ->assertJsonPath('data.total_responses', 2)
-            ->assertJsonPath('data.status_breakdown.kuliah', 1)
+            ->assertJsonPath('data.status_breakdown.lanjut_studi', 1)
             ->assertJsonPath('data.status_breakdown.bekerja', 1);
+    }
+
+    public function test_be_hum_02_smp_alumni_status_rejects_kuliah_and_defaults_to_lainnya(): void
+    {
+        $newStudent = Student::create([
+            'nis' => '20211004',
+            'nisn' => '0077889904',
+            'nik_enc' => '3201010101010104',
+            'full_name' => 'Raka Pratama',
+            'gender' => 'L',
+            'birth_place' => 'Malang',
+            'birth_date' => '2009-05-10',
+            'entry_date' => '2021-07-15',
+            'status' => 'graduated',
+        ]);
+
+        $this->actingAs($this->humasUser)
+            ->postJson('/api/v1/alumni', [
+                'student_id' => $newStudent->id,
+                'graduation_year' => 2026,
+                'current_status' => 'kuliah',
+            ])
+            ->assertStatus(422);
+
+        $response = $this->actingAs($this->humasUser)
+            ->postJson('/api/v1/alumni', [
+                'student_id' => $newStudent->id,
+                'graduation_year' => 2026,
+            ])
+            ->assertStatus(201);
+
+        $response->assertJsonPath('data.current_status', 'lainnya');
     }
 }

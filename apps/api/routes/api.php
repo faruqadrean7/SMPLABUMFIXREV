@@ -19,6 +19,12 @@ Route::prefix('v1')->group(function () {
     require __DIR__.'/api/reports.php';
     require __DIR__.'/api/finance.php';
     require __DIR__.'/api/tata_usaha.php';
+    require __DIR__.'/api/document_templates.php';
+    require __DIR__.'/api/helpdesk.php';
+    require __DIR__.'/api/planning.php';
+    require __DIR__.'/api/quality.php';
+    require __DIR__.'/api/integrations.php';
+    require __DIR__.'/api/webhooks.php';
     require __DIR__.'/api/hrm.php';
     require __DIR__.'/api/kesiswaan.php';
     require __DIR__.'/api/academic_curriculum.php';

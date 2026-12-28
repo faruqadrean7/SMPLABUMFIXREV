@@ -1,8 +1,8 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { ChevronRight, Search, QrCode, MonitorPlay, LogOut } from 'lucide-react';
+import { ChevronRight, Search, QrCode, MonitorPlay, LogOut, LockKeyhole } from 'lucide-react';
 import { getStudentNavLinks, STUDENT_NAV_SECTIONS } from '@/lib/student-navigation';
 import { useStudentDashboard } from '@/lib/use-student-data';
 import { StudentPageHeader } from './mascot/student-ui';
@@ -10,6 +10,7 @@ import { studentMobileHref } from './student-mobile-navigation';
 import { RoleSwitcher } from '@/components/shell/shared/role-switcher';
 import { useAuth } from '@/providers/auth-provider';
 import { StudentFeatureIcon, studentDestinationTone } from './student-visual-theme';
+import { cbtApi } from '@/features/cbt/cbt-api';
 
 const SECTION_LABELS: Record<string, string> = {
   umum: 'Belajar & kegiatan', akademik: 'Program belajarmu', pembinaan: 'Layanan siswa',
@@ -20,9 +21,18 @@ const SECTION_LABELS: Record<string, string> = {
 export function StudentMobileMenu() {
   const { logout } = useAuth();
   const [query, setQuery] = useState('');
+  const [cbtLocked, setCbtLocked] = useState(false);
   const { data } = useStudentDashboard();
   const links = getStudentNavLinks(data?.programType, data?.programProfile);
   const filtered = links.filter((link) => link.name.toLocaleLowerCase('id').includes(query.trim().toLocaleLowerCase('id')));
+
+  useEffect(() => {
+    let mounted = true;
+    cbtApi.getAccessControl()
+      .then((response) => { if (mounted) setCbtLocked(Boolean(response.data?.is_locked)); })
+      .catch(() => { /* Backend tetap menjadi otoritas; jangan mengunci menu karena kegagalan baca. */ });
+    return () => { mounted = false; };
+  }, []);
 
   return (
     <div className="student-menu-page student-menu-hub space-y-6">
@@ -44,12 +54,23 @@ export function StudentMobileMenu() {
           <section key={section.id} aria-labelledby={`menu-${section.id}`}>
             <h2 id={`menu-${section.id}`} className="mb-3 text-sm font-bold text-slate-600">{SECTION_LABELS[section.id] || section.label}</h2>
             <div className="student-menu-group">
-              {items.map(({ href, icon: Icon, name, badge }) => (
-                <Link key={href} href={studentMobileHref(href)} className="student-menu-row">
-                  <StudentFeatureIcon icon={Icon} tone={studentDestinationTone(href)} />
-                  <span className="min-w-0 flex-1"><span className="block font-semibold">{name}</span>{badge && <span className="text-xs text-slate-600">{badge}</span>}</span>
-                </Link>
-              ))}
+              {items.map(({ href, icon: Icon, name, badge }) => {
+                const isCbtLocked = href === '/portal/siswa/cbt' && cbtLocked;
+                if (isCbtLocked) {
+                  return (
+                    <div key={href} aria-disabled="true" className="student-menu-row cursor-not-allowed opacity-60">
+                      <StudentFeatureIcon icon={LockKeyhole} tone="coral" />
+                      <span className="min-w-0 flex-1"><span className="block font-semibold">{name} terkunci</span><span className="text-xs text-slate-600">Dibuka saat jadwal ujian aktif</span></span>
+                    </div>
+                  );
+                }
+                return (
+                  <Link key={href} href={studentMobileHref(href)} className="student-menu-row">
+                    <StudentFeatureIcon icon={Icon} tone={studentDestinationTone(href)} />
+                    <span className="min-w-0 flex-1"><span className="block font-semibold">{name}</span>{badge && <span className="text-xs text-slate-600">{badge}</span>}</span>
+                  </Link>
+                );
+              })}
             </div>
           </section>
         );

@@ -13,6 +13,7 @@ yarn-error.log*
 
 # Dependencies
 node_modules/
+apps/cbt-api/target/
 vendor/
 
 # Next.js build outputs & caches (apps/portal & other Next apps)

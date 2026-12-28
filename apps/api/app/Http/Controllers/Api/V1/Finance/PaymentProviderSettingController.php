@@ -15,6 +15,7 @@ class PaymentProviderSettingController extends Controller
     public function index(Request $request): JsonResponse
     {
         $query = PaymentProviderSetting::query()->orderBy('name');
+        $this->scopeToSchool($query, $request);
 
         if ($request->has('is_active')) {
             $query->where('is_active', filter_var($request->input('is_active'), FILTER_VALIDATE_BOOLEAN));
@@ -39,6 +40,7 @@ class PaymentProviderSettingController extends Controller
         ]);
 
         $setting = PaymentProviderSetting::create([
+            'school_id' => $request->user()?->school_id,
             'name' => $validated['name'],
             'instructions' => $validated['instructions'],
             'info_url' => $validated['info_url'] ?? null,
@@ -55,9 +57,11 @@ class PaymentProviderSettingController extends Controller
     /**
      * Detail konfigurasi penyedia pembayaran.
      */
-    public function show(string $id): JsonResponse
+    public function show(Request $request, string $id): JsonResponse
     {
-        $setting = PaymentProviderSetting::findOrFail($id);
+        $setting = PaymentProviderSetting::query()->whereKey($id);
+        $this->scopeToSchool($setting, $request);
+        $setting = $setting->firstOrFail();
 
         return response()->json([
             'success' => true,
@@ -70,7 +74,9 @@ class PaymentProviderSettingController extends Controller
      */
     public function update(Request $request, string $id): JsonResponse
     {
-        $setting = PaymentProviderSetting::findOrFail($id);
+        $setting = PaymentProviderSetting::query()->whereKey($id);
+        $this->scopeToSchool($setting, $request);
+        $setting = $setting->firstOrFail();
 
         $validated = $request->validate([
             'name' => ['sometimes', 'required', 'string', 'max:150'],
@@ -91,14 +97,26 @@ class PaymentProviderSettingController extends Controller
     /**
      * Hapus konfigurasi penyedia pembayaran.
      */
-    public function destroy(string $id): JsonResponse
+    public function destroy(Request $request, string $id): JsonResponse
     {
-        $setting = PaymentProviderSetting::findOrFail($id);
+        $setting = PaymentProviderSetting::query()->whereKey($id);
+        $this->scopeToSchool($setting, $request);
+        $setting = $setting->firstOrFail();
         $setting->delete();
 
         return response()->json([
             'success' => true,
             'message' => 'Konfigurasi penyedia pembayaran berhasil dihapus.',
         ]);
+    }
+
+    private function scopeToSchool($query, Request $request): void
+    {
+        $schoolId = $request->user()?->school_id;
+        if ($schoolId) {
+            $query->where(function ($subQuery) use ($schoolId) {
+                $subQuery->where('school_id', $schoolId)->orWhereNull('school_id');
+            });
+        }
     }
 }

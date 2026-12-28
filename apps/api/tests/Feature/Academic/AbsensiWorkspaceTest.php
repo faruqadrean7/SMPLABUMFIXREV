@@ -158,7 +158,7 @@ class AbsensiWorkspaceTest extends TestCase
             'attendance_status' => 'terlambat',
             'message' => 'Ananda Budi terlambat 10 menit.',
         ])->assertStatus(201)
-            ->assertJsonPath('data.status', 'terkirim');
+            ->assertJsonPath('data.status', 'gagal');
 
         $this->assertStringContainsString('wa.me/6281234567890', (string) $notifRes->json('data.whatsapp_url'));
 

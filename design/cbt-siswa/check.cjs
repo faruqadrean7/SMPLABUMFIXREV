@@ -1,0 +1,75 @@
+const { chromium } = require('playwright');
+const assert = require('node:assert/strict');
+const url = require('node:url').pathToFileURL(__dirname + '/index.html').href;
+(async () => {
+  const browser = await chromium.launch();
+  try {
+    for (const width of [360,390,768,1366]) {
+      const page = await browser.newPage({viewport:{width,height:width<500?844:850}});
+      const errors = [];
+      page.on('pageerror', e=>errors.push(e.message));
+      const click = name => page.getByRole('button',{name,exact:true}).click({timeout:2500});
+      const check = async name => {
+        assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),name);
+        if ([390,1366].includes(width)) await page.screenshot({path:__dirname+'/'+width+'-'+name+'.png',fullPage:true});
+      };
+      await page.goto(url);
+      await check('login');
+      await page.keyboard.press('Tab');
+      await page.keyboard.press('Enter');
+      await page.waitForSelector('#token',{timeout:2500});
+      await check('konfirmasi');
+      await page.fill('#token','111111');
+      await click('Mulai ujian');
+      assert(await page.isVisible('[role=alert]'));
+      await page.fill('#token','482615');
+      await click('Mulai ujian');
+      await check('soal');
+      await page.locator('label.option').first().click();
+      await page.check('#flag');
+      await click('Selanjutnya');
+      await page.locator('label.option').first().click();
+      await click('Selanjutnya');
+      for(const item of await page.locator('input[value="Benar"]').all()) await item.check();
+      await click('Selanjutnya');
+      for(const item of await page.locator('select').all()) await item.selectOption({index:1});
+      await click('Selanjutnya');
+      await page.fill('#short','24');
+      await click('Selanjutnya');
+      await page.fill('textarea','Jawaban simulasi');
+      await page.waitForTimeout(600);
+      await click('Periksa jawaban');
+      await check('periksa');
+      assert(await page.getByText('6 terjawab',{exact:true}).count());
+      await click('Kumpulkan ujian');
+      await page.keyboard.press('Escape');
+      await click('Kumpulkan ujian');
+      await click('Ya, kumpulkan');
+      await check('selesai');
+      await page.goto(url+'?portal');
+      assert(await page.isVisible('#token'));
+      await page.goto(url+'?demo=offline');
+      await page.locator('label.option').first().click();
+      await click('Sambungkan kembali');
+      await page.waitForTimeout(650);
+      assert(await page.locator('input:checked').count());
+      await page.goto(url+'?demo=locked');
+      await click('Simulasikan buka kunci');
+      assert(await page.isVisible('#flag'));
+      await page.goto(url+'?demo=waiting');
+      await click('Simulasikan ruang dibuka');
+      assert(await page.isVisible('#token'));
+      await page.goto(url+'?demo=resume');
+      if(width<=900) await click('Daftar soal');
+      await click('Soal 1, terjawab');
+      assert(await page.isChecked('input[value="32 m"]'));
+      await page.clock.install();
+      await page.goto(url+'?demo=timeout');
+      await page.clock.fastForward(9000);
+      assert(await page.getByText('Waktu habis').isVisible());
+      assert.deepEqual(errors,[]);
+      console.log('CBT-RUST-01 OK',width);
+      await page.close();
+    }
+  } finally { await browser.close(); }
+})();

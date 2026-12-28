@@ -514,7 +514,7 @@ class PPDBInitialFlowService
                 ."Link: {$loginUrl}\n\n"
                 .self::formatWhatsAppCopyField('Nomor Pendaftaran', (string) $applicant->registration_no)."\n\n"
                 .self::formatWhatsAppCopyField('Username / Email', (string) $user->email)."\n\n"
-                .self::formatWhatsAppCopyField('Kata Sandi (ketuk & salin lalu tempel)', $plainPassword)."\n\n"
+                ."Kata sandi dibuat oleh sistem dan tidak dikirim melalui WhatsApp. Silakan gunakan tautan aktivasi dari admin sekolah untuk membuat kata sandi Anda.\n\n"
                 ."Informasi Penyerahan Berkas:\n"
                 ."Mohon segera menyerahkan berkas calon siswa maksimal 3 hari setelah terverifikasi, meliputi:\n\n"
                 ."• Fotokopi Akte Kelahiran\n"
@@ -532,7 +532,7 @@ class PPDBInitialFlowService
             // Batas berkas dimulai bersamaan dengan penerbitan akun.
             $issuedAt = $applicant->account_issued_at ?? now();
             $applicant->update([
-                'whatsapp_sent_at' => $wa['whatsapp_url'] ? now() : null,
+                'whatsapp_sent_at' => $wa['wa_dispatched'] ? now() : null,
                 'login_expires_at' => now()->addHours(24),
                 'document_deadline_at' => $issuedAt->copy()->addDays(3),
                 'document_extension_until' => null,
@@ -908,7 +908,7 @@ class PPDBInitialFlowService
             $wa = self::dispatchWhatsAppHybrid(
                 $applicant->whatsapp_number,
                 "Halo {$applicant->full_name}, batas pengumpulan berkas SPMB Anda diperpanjang sampai "
-                    .$extensionUntil->format('d/m/Y H:i').". Silakan lengkapi berkas melalui dashboard calon murid."
+                    .$extensionUntil->format('d/m/Y H:i').'. Silakan lengkapi berkas melalui dashboard calon murid.'
             );
 
             return array_merge([
@@ -1654,6 +1654,7 @@ class PPDBInitialFlowService
             if (is_array($value)) {
                 $existingValue = is_array($existing[$key] ?? null) ? $existing[$key] : [];
                 $existing[$key] = $this->mergeNonDestructive($existingValue, $value);
+
                 continue;
             }
 

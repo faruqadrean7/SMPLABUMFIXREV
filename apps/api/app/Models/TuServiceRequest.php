@@ -25,6 +25,7 @@ class TuServiceRequest extends Model
         'copies_count',
         'issued_letter_number',
         'verify_token',
+        'issued_snapshot',
         'status',
         'notes',
         'file_id',
@@ -36,6 +37,7 @@ class TuServiceRequest extends Model
     {
         return [
             'copies_count' => 'integer',
+            'issued_snapshot' => 'array',
             'processed_at' => 'datetime',
         ];
     }

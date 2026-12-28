@@ -29,6 +29,10 @@ import {
   ArrowRight,
   ClipboardCheck,
 } from 'lucide-react';
+import { QRCodeSVG } from 'qrcode.react';
+import { createPortal } from 'react-dom';
+import { AssetScanner } from '@/features/sarpras/asset-scanner';
+import { collectPages } from '@/lib/api/collect-pages';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
@@ -97,6 +101,7 @@ export default function AssetsAndInventoryPage() {
   // MODAL 2: CETAK LABEL QR
   // =========================================================================
   const [isQrModalOpen, setIsQrModalOpen] = useState(false);
+  const qrRequest = React.useRef(0);
   const [qrData, setQrData] = useState<AssetQrData | null>(null);
   const [isLoadingQr, setIsLoadingQr] = useState(false);
 
@@ -113,6 +118,7 @@ export default function AssetsAndInventoryPage() {
   const [auditTitle, setAuditTitle] = useState('');
   const [auditDate, setAuditDate] = useState(new Date().toISOString().split('T')[0]);
   const [auditRoomId, setAuditRoomId] = useState('');
+  const [editingAudit, setEditingAudit] = useState<string | null>(null);
   const [auditStatus, setAuditStatus] = useState<AssetAuditStatus>('selesai');
   const [auditNotes, setAuditNotes] = useState('');
   const [auditItemsState, setAuditItemsState] = useState<
@@ -157,9 +163,9 @@ export default function AssetsAndInventoryPage() {
     setError(null);
     try {
       const [assetsRes, summaryRes, auditsRes, roomsRes] = await Promise.all([
-        assetsApi.getAssets({ per_page: 100 }),
+        collectPages(page => assetsApi.getAssets({ page, per_page: 100 })),
         assetsApi.getSummary().catch(() => null),
-        assetsApi.getAudits({ per_page: 50 }).catch(() => null),
+        collectPages(page => assetsApi.getAudits({ page, per_page: 50 })),
         ticketsApi.getRooms().catch(() => null),
       ]);
 
@@ -318,31 +324,21 @@ export default function AssetsAndInventoryPage() {
 
   // 3. Cetak Label QR
   const handleOpenQrModal = async (asset: AssetItem) => {
+    const request = ++qrRequest.current;
     setIsLoadingQr(true);
     setQrData(null);
     setIsQrModalOpen(true);
     try {
       const res = await assetsApi.getAssetQr(asset.id);
-      if (res.data) setQrData(res.data);
+      if (request !== qrRequest.current) return;
+      if (!res.data?.qr_data_string || res.data.asset.id !== asset.id) throw new Error();
+      setQrData(res.data);
     } catch {
-      setQrData({
-        asset,
-        qr_code: asset.asset_code,
-        qr_data_string: asset.asset_code,
-        qr_payload: {
-          system: 'SISTLABUM',
-          module: 'SAR-02',
-          asset_id: asset.id,
-          code: asset.asset_code,
-          name: asset.name,
-          room: asset.room?.name || 'Belum ditentukan',
-          category: asset.category,
-        },
-        label_title: 'INVENTARIS SEKOLAH',
-        printed_at: new Date().toISOString(),
-      });
+      if (request !== qrRequest.current) return;
+      setIsQrModalOpen(false);
+      toast.error('Label tidak dapat dimuat. Periksa akses dan coba lagi.');
     } finally {
-      setIsLoadingQr(false);
+      if (request === qrRequest.current) setIsLoadingQr(false);
     }
   };
 
@@ -360,6 +356,7 @@ export default function AssetsAndInventoryPage() {
 
   // 5. Buat Sesi Stok Opname Baru
   const handleOpenAuditModal = () => {
+    setEditingAudit(null);
     setAuditTitle(`Stok Opname ${new Date().toLocaleDateString('id-ID', { month: 'long', year: 'numeric' })}`);
     setAuditDate(new Date().toISOString().split('T')[0]);
     setAuditRoomId('');
@@ -370,7 +367,7 @@ export default function AssetsAndInventoryPage() {
     // Siapkan checklist aset
     const initialItems = assets.map((a) => ({
       asset_id: a.id,
-      is_present: true,
+      is_present: false,
       found_condition: a.asset_condition,
       notes: '',
     }));
@@ -384,11 +381,22 @@ export default function AssetsAndInventoryPage() {
     setAuditItemsState(
       roomAssets.map((a) => ({
         asset_id: a.id,
-        is_present: true,
+        is_present: false,
         found_condition: a.asset_condition,
         notes: '',
       }))
     );
+  };
+
+  const markPresent = (code: string) => {
+    const asset = assets.find(a => a.asset_code === code.trim());
+    if (!asset || !auditItemsState.some(item => item.asset_id === asset.id)) {
+      setAuditFormError('Kode tidak terdaftar dalam ruangan yang dipilih.');
+      return;
+    }
+    setAuditFormError(null);
+    setAuditItemsState(items => items.map(item => item.asset_id === asset.id ? { ...item, is_present: true } : item));
+    toast.success(asset.name + ' terkonfirmasi.');
   };
 
   const handleSaveAudit = async (e: React.FormEvent) => {
@@ -398,19 +406,22 @@ export default function AssetsAndInventoryPage() {
       return;
     }
 
+    if (!auditItemsState.length) return setAuditFormError('Tidak ada aset untuk diperiksa.');
     setIsSubmittingAudit(true);
     setAuditFormError(null);
     try {
-      await assetsApi.createAudit({
+      const payload = {
         title: auditTitle.trim(),
         audit_date: auditDate,
         room_id: auditRoomId || null,
         status: auditStatus,
         notes: auditNotes.trim() || null,
         items: auditItemsState,
-      });
+      };
+      if (editingAudit) await assetsApi.updateAudit(editingAudit, payload);
+      else await assetsApi.createAudit(payload);
 
-      setSuccessMessage('Sesi stok opname berhasil disimpan dan kondisi aset telah disinkronkan.');
+      setSuccessMessage('Sesi stok opname berhasil disimpan.');
       setIsAuditModalOpen(false);
       loadData();
     } catch (err: unknown) {
@@ -434,9 +445,8 @@ export default function AssetsAndInventoryPage() {
   };
 
   // 7. Scan / Lookup Cepat
-  const handleScanLookup = async (e: React.FormEvent) => {
-    e.preventDefault();
-    const query = scanCodeInput.trim();
+  const handleScanLookup = async (code: string) => {
+    const query = code.trim();
     if (!query) return;
 
     setIsScanning(true);
@@ -447,14 +457,8 @@ export default function AssetsAndInventoryPage() {
       if (res.data) {
         setScannedAsset(res.data);
       }
-    } catch {
-      // Coba cari dari local assets array jika by-code error
-      const match = assets.find((a) => a.asset_code.toLowerCase() === query.toLowerCase());
-      if (match) {
-        setScannedAsset(match);
-      } else {
-        setScanError(`Aset dengan kode "${query}" tidak ditemukan.`);
-      }
+    } catch (err) {
+      setScanError(err instanceof Error ? err.message : 'Kode tidak dapat diperiksa.');
     } finally {
       setIsScanning(false);
     }
@@ -903,6 +907,21 @@ export default function AssetsAndInventoryPage() {
                           {audit.items_count || (audit.items ? audit.items.length : 0)} Aset
                         </td>
                         <td className="py-3 px-4">
+                          {canManageAssets && audit.status !== 'selesai' && <Button variant="outline" size="sm" onClick={async () => {
+                            try {
+                              const { data } = await assetsApi.getAudit(audit.id);
+                              if (!data.items?.length || data.status === 'selesai') throw new Error();
+                              setEditingAudit(data.id);
+                              setAuditTitle(data.title);
+                              setAuditDate(data.audit_date.slice(0,10));
+                              setAuditRoomId(data.room_id ?? '');
+                              setAuditNotes(data.notes ?? '');
+                              setAuditStatus(data.status);
+                              setAuditItemsState(data.items.map(i => ({asset_id:i.asset_id, notes:i.notes ?? '', found_condition:i.found_condition, is_present:i.is_present})));
+                              setAuditFormError(null);
+                              setIsAuditModalOpen(true);
+                            } catch { toast.error('Sesi tidak dapat dilanjutkan. Muat ulang daftar.'); }
+                          }}>Lanjutkan</Button>}
                           {audit.status === 'selesai' ? (
                             <Badge className="bg-emerald-600 text-white font-medium">Selesai</Badge>
                           ) : audit.status === 'proses' ? (
@@ -950,7 +969,8 @@ export default function AssetsAndInventoryPage() {
               </CardDescription>
             </CardHeader>
             <CardContent className="space-y-4">
-              <form onSubmit={handleScanLookup} className="flex gap-2">
+              <AssetScanner onCode={code => { setScanCodeInput(code); void handleScanLookup(code); }} />
+              <form onSubmit={event => { event.preventDefault(); void handleScanLookup(scanCodeInput); }} className="flex gap-2">
                 <Input
                   type="text"
                   placeholder="Ketik atau scan barcode (contoh: AST-PC-LAB-001)..."
@@ -1200,6 +1220,16 @@ export default function AssetsAndInventoryPage() {
       {/* =================================================================== */}
       {/* MODAL 2: CETAK LABEL QR FISIK */}
       {/* =================================================================== */}
+      {isQrModalOpen && qrData && createPortal(
+        <div id="asset-label-print" className="hidden">
+          <style>{`@media print {
+            body > :not(#asset-label-print) { display: none !important; }
+            #asset-label-print { display: flex !important; align-items:center; gap:2mm; width:68mm; padding:2mm; border:1px solid black; color:black; break-inside:avoid; font-size:9pt; overflow-wrap:anywhere }
+            #asset-label-print svg { width:26mm; height:26mm; flex:none }
+          }`}</style>
+          <QRCodeSVG value={qrData.qr_data_string} level="M" marginSize={4} />
+          <div>{qrData.label_title}<br/><strong>{qrData.qr_code}</strong><br/>{qrData.asset.name}<br/>{qrData.asset.room?.name}</div>
+        </div>, document.body)}
       {isQrModalOpen && (
         <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4">
           <div className="bg-white rounded-xl shadow-xl max-w-md w-full overflow-hidden border">
@@ -1232,7 +1262,7 @@ export default function AssetsAndInventoryPage() {
                   {/* QR Pattern Visual */}
                   <div className="flex flex-col items-center justify-center py-2">
                     <div className="p-3 bg-white border border-gray-200 rounded-lg shadow-2xs flex flex-col items-center">
-                      <QrCode className="w-24 h-24 text-gray-900" />
+                      <QRCodeSVG value={qrData.qr_data_string} size={152} level="M" marginSize={4} aria-label="QR inventaris" />
                       <span className="font-mono text-xs font-bold text-gray-900 mt-1">
                         {qrData.qr_code}
                       </span>
@@ -1258,6 +1288,7 @@ export default function AssetsAndInventoryPage() {
                 </Button>
                 <Button
                   size="sm"
+                  disabled={!qrData || isLoadingQr}
                   onClick={() => window.print()}
                   className="bg-emerald-600 hover:bg-emerald-700 text-white"
                 >
@@ -1440,7 +1471,7 @@ export default function AssetsAndInventoryPage() {
                 <div>
                   <label className="block text-xs font-medium text-gray-700 mb-1">Ruangan Target</label>
                   <select
-                    value={auditRoomId}
+                    disabled={!!editingAudit} value={auditRoomId}
                     onChange={(e) => handleRoomChangeForAudit(e.target.value)}
                     className="w-full h-9 px-2 text-xs rounded-md border border-gray-300 bg-white text-gray-700 focus:outline-none focus:ring-1 focus:ring-indigo-500"
                   >
@@ -1481,6 +1512,20 @@ export default function AssetsAndInventoryPage() {
                 <h3 className="font-bold text-gray-900 mb-2">
                   Checklist Fisik Aset Terpilih ({auditItemsState.length} Barang)
                 </h3>
+                {auditStatus === 'selesai' && auditItemsState.some(item => !item.is_present) && (
+                  <label key={auditItemsState.filter(item => !item.is_present).map(item => item.asset_id).join()}>
+                    <input type="checkbox" required /> Saya sudah memeriksa semua barang yang tidak ditemukan
+                  </label>
+                )}
+                <AssetScanner onCode={markPresent} />
+                <Input aria-label="Kode aset opname" placeholder="Pindai atau ketik kode lalu Enter" onKeyDown={e => {
+                  if (e.key === 'Enter') {
+                    e.preventDefault();
+                    markPresent(e.currentTarget.value);
+                    e.currentTarget.value = '';
+                  }
+                }} />
+                <p className="my-2 text-xs">Ditemukan {auditItemsState.filter(item => item.is_present).length} dari {auditItemsState.length}. Barang yang tidak dicentang dicatat tidak ditemukan.</p>
                 <div className="border rounded-lg max-h-52 overflow-y-auto divide-y">
                   {auditItemsState.map((item, idx) => {
                     const assetObj = assets.find((a) => a.id === item.asset_id);
@@ -1540,7 +1585,7 @@ export default function AssetsAndInventoryPage() {
                   disabled={isSubmittingAudit}
                   className="bg-indigo-600 hover:bg-indigo-700 text-white"
                 >
-                  {isSubmittingAudit ? 'Menyimpan...' : 'Simpan & Sinkronkan Opname'}
+                  {isSubmittingAudit ? 'Menyimpan...' : auditStatus === 'selesai' ? 'Simpan & Sinkronkan Opname' : 'Simpan sesi'}
                 </Button>
               </div>
             </form>
