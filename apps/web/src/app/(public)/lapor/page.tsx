@@ -14,8 +14,12 @@ export default function LaporPage() {
   return (
     <div className="min-h-screen bg-slate-50 flex flex-col">
       {/* HERO SECTION */}
-      <section className="bg-gradient-to-r from-pub-navy-deep via-pub-navy to-pub-navy-light text-white py-10 sm:py-14 border-b border-white/10">
-        <div className="max-w-4xl mx-auto px-4 sm:px-6">
+      <section
+        className="relative overflow-hidden bg-pub-navy-deep text-white py-10 sm:py-14 border-b border-white/10 bg-cover bg-center"
+        style={{ backgroundImage: "url('/images/anti-bullying-banner.png')" }}
+      >
+        <div className="absolute inset-0 bg-gradient-to-r from-pub-navy-deep via-pub-navy-deep/95 to-pub-navy-deep/45" aria-hidden="true" />
+        <div className="relative max-w-4xl mx-auto px-4 sm:px-6">
           {/* Breadcrumb */}
           <nav aria-label="Navigasi Halaman" className="mb-4">
             <ol className="flex items-center gap-2 text-xs text-white/70">
