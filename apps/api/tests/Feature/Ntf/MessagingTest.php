@@ -9,6 +9,7 @@ use App\Models\Role;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Http;
 use Laravel\Sanctum\Sanctum;
 use Tests\TestCase;
 
@@ -193,6 +194,10 @@ class MessagingTest extends TestCase
     public function test_be_ntf_02_send_whatsapp_notification_with_template_substitution(): void
     {
         Sanctum::actingAs($this->adminUser);
+        config(['services.whatsapp.endpoint' => 'https://wa-gateway.example.test/send']);
+        Http::fake([
+            'https://wa-gateway.example.test/*' => Http::response(['id' => 'wa_msg_001'], 200),
+        ]);
 
         $payload = [
             'template_id' => $this->waTemplate->id,
@@ -292,6 +297,10 @@ class MessagingTest extends TestCase
     public function test_be_ntf_02_staff_can_retry_failed_notification(): void
     {
         Sanctum::actingAs($this->adminUser);
+        config(['services.whatsapp.endpoint' => 'https://wa-gateway.example.test/send']);
+        Http::fake([
+            'https://wa-gateway.example.test/*' => Http::response(['id' => 'wa_msg_002'], 200),
+        ]);
 
         // Create a failed notification log with an initially failed recipient
         $log = NotificationLog::create([
