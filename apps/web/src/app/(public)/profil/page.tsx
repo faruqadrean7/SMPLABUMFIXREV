@@ -1,6 +1,6 @@
 'use client';
 
-import React from 'react';
+import React, { useState } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
 import { useQuery } from '@tanstack/react-query';
@@ -26,9 +26,11 @@ import {
   VISION_MISSION,
 } from '@/features/public-site/content/profile';
 import { publicApi } from '@/features/public-site/public-api';
+import { PrincipalGreetingModal } from '@/features/public-site/components/principal-greeting-modal';
 import { formatPhoneLink, formatWaLink } from '@/features/public-site/utils';
 
 export default function ProfilePage() {
+  const [isGreetingModalOpen, setIsGreetingModalOpen] = useState(false);
   const { data: siteData } = useQuery({
     queryKey: ['public-site-settings'],
     queryFn: () => publicApi.getPublicSite(),
@@ -41,9 +43,7 @@ export default function ProfilePage() {
 
   const principalName = siteData?.profile?.principal_greeting?.principal_name || PRINCIPAL_STATEMENT.name;
   const rawPrincipalQuote = siteData?.profile?.principal_greeting?.greeting_text;
-  const quoteToDisplay =
-    rawPrincipalQuote ||
-    'Kami berkomitmen untuk menghadirkan pendidikan yang tidak hanya unggul dalam prestasi, tetapi juga membentuk karakter mulia, mandiri, dan peduli lingkungan.';
+  const quoteToDisplay = rawPrincipalQuote || PRINCIPAL_STATEMENT.quote;
   const principalPhotoUrl = siteData?.profile?.principal_greeting?.principal_photo_url || '/images/principal.jpg';
 
   const accreditationGrade = siteData?.profile?.accreditation?.grade;
@@ -281,23 +281,35 @@ export default function ProfilePage() {
 
                   <blockquote className="text-xs sm:text-[13px] text-gray-700 leading-relaxed italic border-l-2 border-[#C89332] pl-3 py-0.5">
                     &ldquo;{quoteToDisplay}&rdquo;
-                    {!rawPrincipalQuote && (
-                      <span className="sr-only">
-                        {' '}Pendidikan bukan sekadar capaian angka akademis, melainkan perjalanan menumbuhkan kemandirian budi pekerti dan ketangguhan karakter masa depan.
-                      </span>
-                    )}
                   </blockquote>
 
-                  <div className="pt-2 border-t border-gray-100">
-                    <p className="font-pub-heading font-bold text-sm text-[#062940] leading-tight">
-                      {principalName}
-                    </p>
-                    <p className="text-xs text-gray-500 mt-0.5">
-                      Kepala Sekolah SMP Laboratorium UM
-                    </p>
+                  <div className="pt-2 border-t border-gray-100 flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                      <p className="font-pub-heading font-bold text-sm text-[#062940] leading-tight">
+                        {principalName}
+                      </p>
+                      <p className="text-xs text-gray-500 mt-0.5">
+                        Kepala Sekolah SMP Laboratorium UM
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setIsGreetingModalOpen(true)}
+                      className="text-xs font-semibold text-[#062940] hover:text-[#C89332] inline-flex items-center gap-1 transition-colors focus:outline-none focus:ring-2 focus:ring-[#C89332] rounded px-1 py-0.5"
+                    >
+                      <span>Baca Sambutan Lengkap</span>
+                      <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
+                    </button>
                   </div>
                 </div>
               </div>
+              <PrincipalGreetingModal
+                isOpen={isGreetingModalOpen}
+                onClose={() => setIsGreetingModalOpen(false)}
+                principalName={principalName}
+                principalRole={PRINCIPAL_STATEMENT.role}
+                principalPhotoUrl={principalPhotoUrl}
+              />
             </div>
 
             {/* Kolom 3 (Kanan): Informasi Singkat Card dengan Kontak Terverifikasi */}

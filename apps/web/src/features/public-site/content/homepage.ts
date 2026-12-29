@@ -57,7 +57,7 @@ export const PROFILE_SUMMARY = {
     role: 'Kepala Sekolah SMP Laboratorium',
     greetingTitle: 'Mendidik dengan Hati, Menginspirasi dengan Prestasi',
     greetingQuote:
-      'Kami berkomitmen menghadirkan lingkungan belajar yang aman, adaptif, dan membahagiakan bagi setiap anak. Pendidikan bukan sekadar capaian angka akademis, melainkan perjalanan menumbuhkan kemandirian budi pekerti dan ketangguhan karakter masa depan.',
+      'Assalamu’alaikum warahmatullahi wabarakatuh. Selamat datang di website resmi SMP Laboratorium Universitas Negeri Malang (SMP LAB UM). Kami menghadirkan website ini sebagai ruang informasi, komunikasi, dan kolaborasi sejalan dengan semangat BERAKSI: Beradab, Kreatif, Berprestasi.',
     ctaLabel: 'Baca Sambutan & Profil Lengkap',
     href: '/profil',
   },

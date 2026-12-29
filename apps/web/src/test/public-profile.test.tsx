@@ -61,7 +61,7 @@ describe('Public School Profile Page Tests (WEB-PRF-01 & INT-02)', () => {
 
     // Quote resmi
     expect(
-      screen.getByText(/Pendidikan bukan sekadar capaian angka akademis, melainkan perjalanan menumbuhkan kemandirian budi pekerti/i)
+      screen.getByText(/sekolah yang baik bukan hanya tempat berlangsungnya proses pembelajaran/i)
     ).toBeInTheDocument();
   });
 

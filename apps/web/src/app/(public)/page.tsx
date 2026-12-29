@@ -1,6 +1,6 @@
 'use client';
 
-import React from 'react';
+import React, { useState } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
 import { useQuery } from '@tanstack/react-query';
@@ -47,9 +47,11 @@ import {
 } from '@/features/public-site/content/homepage';
 import { SCHOOL_CONTACT_INFO } from '@/features/public-site/content/navigation';
 import { formatPhoneLink, formatWaLink } from '@/features/public-site/utils';
+import { PrincipalGreetingModal } from '@/features/public-site/components/principal-greeting-modal';
 import { formatTanggalIndo } from '@/lib/utils';
 
 export default function HomePage() {
+  const [isGreetingModalOpen, setIsGreetingModalOpen] = useState(false);
   // Query 3 publikasi berita terbaru dari backend
   const {
     data: posts,
@@ -327,19 +329,37 @@ export default function HomePage() {
                       &ldquo;{principalQuote}&rdquo;
                     </blockquote>
 
-                    <div className="pt-2 border-t border-gray-100">
-                      <p className="font-bold text-sm text-[#062940] leading-tight">
-                        {principalName}
-                      </p>
-                      <p className="text-xs text-gray-500 mt-0.5">
-                        {PROFILE_SUMMARY.principal.role}
-                      </p>
+                    <div className="pt-2 border-t border-gray-100 flex flex-wrap items-center justify-between gap-2">
+                      <div>
+                        <p className="font-bold text-sm text-[#062940] leading-tight">
+                          {principalName}
+                        </p>
+                        <p className="text-xs text-gray-500 mt-0.5">
+                          {PROFILE_SUMMARY.principal.role}
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => setIsGreetingModalOpen(true)}
+                        className="text-xs font-semibold text-[#062940] hover:text-[#C89332] inline-flex items-center gap-1 transition-colors focus:outline-none focus:ring-2 focus:ring-[#C89332] rounded px-1 py-0.5"
+                      >
+                        <span>Baca Sambutan Lengkap</span>
+                        <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
+                      </button>
                     </div>
                   </div>
                 </div>
               </div>
             </div>
           </div>
+
+          <PrincipalGreetingModal
+            isOpen={isGreetingModalOpen}
+            onClose={() => setIsGreetingModalOpen(false)}
+            principalName={principalName}
+            principalRole={PROFILE_SUMMARY.principal.role}
+            principalPhotoUrl={principalPhoto}
+          />
 
           {/* Baris Statistik Kunci Institusi (Sesuai Data Terverifikasi & PRD WEB-HOME-01) */}
           <div className="mt-12 lg:mt-16 pt-8 lg:pt-12 border-t border-gray-100">

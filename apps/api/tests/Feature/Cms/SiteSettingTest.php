@@ -338,7 +338,7 @@ class SiteSettingTest extends TestCase
             ->assertJsonPath('data.address.postal_code', '65145')
             ->assertJsonPath('data.profile.vision', 'Mewujudkan Generasi Beriman, Berkarakter, Berprestasi, dan Berbudaya')
             ->assertJsonPath('data.profile.principal_greeting.principal_name', 'Bapak Tamyis Suliantoro, M.Pd.')
-            ->assertJsonPath('data.profile.principal_greeting.greeting_text', 'Selamat datang di Portal Resmi Portal Sekolah Satu Pintu SMP Laboratorium UM.');
+            ->assertJsonPath('data.profile.principal_greeting.greeting_text', 'Assalamu’alaikum warahmatullahi wabarakatuh. Selamat datang di website resmi SMP Laboratorium Universitas Negeri Malang (SMP LAB UM). Kami menghadirkan website ini sebagai ruang informasi, komunikasi, dan kolaborasi sejalan dengan semangat BERAKSI: Beradab, Kreatif, Berprestasi.');
 
         // Negative assertion: no mention of SMA Labschool anywhere in identity or greeting
         $jsonString = $response->getContent();

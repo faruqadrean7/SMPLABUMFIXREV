@@ -40,12 +40,24 @@ export const PRINCIPAL_STATEMENT = {
   role: 'Kepala Sekolah SMP Laboratorium UM',
   title: 'Mendidik Karakter, Menumbuhkan Potensi, Merajut Prestasi',
   paragraphs: [
-    'Puji syukur senantiasa kita panjatkan ke hadirat Tuhan Yang Maha Esa. Selamat datang di portal resmi SMP Laboratorium Universitas Negeri Malang, sebuah ekosistem pendidikan yang didedikasikan untuk membentuk insan berakhlak mulia, cerdas bernalar, dan tangguh menghadapi tantangan zaman.',
-    'Sebagai sekolah laboratorium yang berada di bawah naungan Pusat Pengembangan Laboratorium Pendidikan (P2LP) Universitas Negeri Malang, kami mengemban amanah tidak hanya sebagai tempat pembelajaran formal, melainkan juga wahana riset, penerapan metode pedagogi inovatif, dan percontohan praktik baik pendidikan bagi masyarakat luas.',
-    'Kami meyakini bahwa setiap anak lahir dengan keunikan, potensi, dan bakat yang berharga. Melalui sinergi antara kurikulum berstandar nasional, wawasan global Cambridge, pembinaan budi pekerti berbasis religius, serta lingkungan inklusi yang ramah anak, kami berkomitmen mendampingi setiap peserta didik bertumbuh secara utuh dan membahagiakan.',
+    'Assalamu’alaikum warahmatullahi wabarakatuh.',
+    'Selamat datang di website resmi SMP Laboratorium Universitas Negeri Malang (SMP LAB UM).',
+    'Bapak, Ibu, murid, orang tua, alumni, serta seluruh pengunjung yang kami hormati,',
+    'Pendidikan tidak pernah berhenti berkembang. Seiring dengan perubahan zaman dan pesatnya kemajuan teknologi informasi, cara kita belajar, berkomunikasi, dan memperoleh informasi pun terus mengalami perubahan. Sekolah sebagai lembaga pendidikan harus mampu hadir dan beradaptasi dengan perkembangan tersebut, tanpa meninggalkan nilai-nilai pendidikan dan karakter yang menjadi landasannya.',
+    'Atas dasar itulah, website SMP LAB UM kami hadirkan bukan sekadar sebagai media publikasi, melainkan sebagai ruang informasi, komunikasi, dan kolaborasi bagi seluruh keluarga besar SMP LAB UM serta masyarakat luas.',
+    'Melalui website ini, kami ingin mengajak Bapak dan Ibu untuk mengenal SMP LAB UM lebih dekat. Di sini, Anda dapat menemukan berbagai informasi mengenai profil sekolah, program pendidikan, kegiatan pembelajaran, prestasi murid, fasilitas, serta berbagai aktivitas yang menjadi bagian dari kehidupan sekolah kami.',
+    'Bagi murid, website ini diharapkan menjadi salah satu pintu untuk memperoleh informasi dan memperluas wawasan. Bagi orang tua, menjadi sarana untuk mengikuti perkembangan dan berbagai kegiatan sekolah. Bagi alumni dan masyarakat, menjadi jendela untuk melihat perjalanan, karya, serta kontribusi SMP LAB UM dalam dunia pendidikan.',
+    'Kami percaya bahwa sekolah yang baik bukan hanya tempat berlangsungnya proses pembelajaran, tetapi juga lingkungan yang terus bertumbuh, terbuka terhadap perubahan, dan memberikan ruang bagi setiap potensi untuk berkembang.',
+    'Keyakinan tersebut sejalan dengan semangat yang kami bangun melalui slogan BERAKSI: Beradab, Kreatif, Berprestasi. Tiga nilai ini bukan sekadar rangkaian kata, melainkan cerminan karakter dan cita-cita pendidikan yang ingin kami wujudkan bersama. Kami ingin membentuk generasi yang menjunjung tinggi adab dan nilai-nilai kebaikan, memiliki kreativitas serta keberanian untuk berinovasi, dan mampu mengukir prestasi melalui potensi terbaik yang dimilikinya.',
+    'Oleh karena itu, kami berkomitmen untuk terus mengembangkan website ini agar semakin informatif, aktual, dan bermanfaat. Ke depan, kami berharap website ini juga menjadi ruang berbagi pengetahuan melalui publikasi karya guru dan murid, informasi pembelajaran, serta berbagai inovasi pendidikan yang lahir dari lingkungan SMP LAB UM.',
+    'Namun, kemajuan sekolah tentu tidak dapat dibangun oleh satu pihak saja. Dibutuhkan keterlibatan, komunikasi, dan kolaborasi antara sekolah, murid, orang tua, alumni, serta masyarakat. Kami sangat terbuka terhadap saran, masukan, dan kritik yang konstruktif sebagai bagian dari upaya bersama untuk menjadikan SMP LAB UM semakin baik.',
+    'Akhir kata, terima kasih atas kepercayaan dan dukungan yang telah diberikan kepada SMP Laboratorium Universitas Negeri Malang. Semoga website ini dapat menjadi penghubung yang mendekatkan kita, membuka lebih banyak kesempatan untuk berkolaborasi, dan memberikan manfaat bagi kemajuan pendidikan.',
+    'Mari bersama-sama bertumbuh, berkarya, dan menghadirkan pendidikan yang bermakna bagi masa depan.',
+    'SMP LAB UM — BERAKSI!\nBeradab, Kreatif, Berprestasi!',
+    'Wassalamu’alaikum warahmatullahi wabarakatuh.',
   ],
   quote:
-    'Pendidikan bukan sekadar capaian angka akademis, melainkan perjalanan menumbuhkan kemandirian budi pekerti dan ketangguhan karakter masa depan.',
+    'Kami percaya bahwa sekolah yang baik bukan hanya tempat berlangsungnya proses pembelajaran, tetapi juga lingkungan yang terus bertumbuh, terbuka terhadap perubahan, dan memberikan ruang bagi setiap potensi untuk berkembang.',
 };
 
 export const LAB_MODEL_ROLE = {

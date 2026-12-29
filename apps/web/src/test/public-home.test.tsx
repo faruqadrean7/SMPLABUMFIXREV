@@ -74,7 +74,7 @@ describe('Public HomePage Tests (WEB-HOME-01)', () => {
 
     expect(screen.getByText('Bapak Tamyis Suliantoro, M.Pd.')).toBeInTheDocument();
     expect(screen.getByText('Kepala Sekolah SMP Laboratorium')).toBeInTheDocument();
-    expect(screen.getByText(/pendidikan bukan sekadar capaian angka akademis/i)).toBeInTheDocument();
+    expect(screen.getByText(/BERAKSI: Beradab, Kreatif, Berprestasi/i)).toBeInTheDocument();
 
     const readMoreLink = screen.getByRole('link', { name: /baca sambutan & profil lengkap/i });
     expect(readMoreLink).toHaveAttribute('href', '/profil');

@@ -117,7 +117,7 @@ class SiteSettingService
                 'principal_greeting' => [
                     'principal_name' => 'Bapak Tamyis Suliantoro, M.Pd.',
                     'principal_photo_url' => null,
-                    'greeting_text' => 'Selamat datang di Portal Resmi Portal Sekolah Satu Pintu SMP Laboratorium UM.',
+                    'greeting_text' => 'Assalamu’alaikum warahmatullahi wabarakatuh. Selamat datang di website resmi SMP Laboratorium Universitas Negeri Malang (SMP LAB UM). Kami menghadirkan website ini sebagai ruang informasi, komunikasi, dan kolaborasi sejalan dengan semangat BERAKSI: Beradab, Kreatif, Berprestasi.',
                 ],
                 'accreditation' => [
                     'grade' => 'A',
