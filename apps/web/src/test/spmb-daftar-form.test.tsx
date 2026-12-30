@@ -69,8 +69,49 @@ describe('SPMB Initial Register Form (/spmb/daftar)', () => {
     expect(screen.getByRole('link', { name: /Ubah program/i })).toHaveAttribute('href', '/spmb#program-pendaftaran');
 
     expect(screen.getByLabelText(/Nomor HP \/ WhatsApp Ortu Aktif/i)).toBeInTheDocument();
+    expect(screen.getByLabelText(/Tanggal Lahir/i)).toBeInTheDocument();
     expect(screen.getByLabelText(/Nama Ibu Kandung/i)).toBeInTheDocument();
     expect(screen.getByText(/belum tersedia \(sedang menunggu konfirmasi bendahara sekolah\)/i)).toBeInTheDocument();
+  });
+
+  it('menampilkan banner tutup dan menonaktifkan kirim pendaftaran di luar jam operasional', async () => {
+    globalThis.fetch = vi.fn((input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url.includes('/public/spmb/programs')) {
+        return Promise.resolve({
+          ok: true,
+          json: () => Promise.resolve({ data: [{ code: 'reguler', label: 'Reguler' }] }),
+        } as Response);
+      }
+      if (url.includes('/public/spmb/schedule')) {
+        return Promise.resolve({
+          ok: true,
+          json: () =>
+            Promise.resolve({
+              data: {
+                operational_hours_status: {
+                  enabled: true,
+                  is_open: false,
+                  timezone: 'Asia/Jakarta',
+                  current_time: '21:15',
+                  schedule_label: 'Senin–Jumat 07:00–15:30 WIB, Sabtu 07:30–12:00 WIB, Minggu Tutup',
+                  message: 'Pendaftaran SPMB online hanya dibuka pada jam operasional pelayanan.',
+                },
+              },
+            }),
+        } as Response);
+      }
+      return Promise.resolve({ ok: false, json: () => Promise.resolve({}) } as Response);
+    }) as unknown as typeof fetch;
+
+    render(<PpdbInitialRegisterPage />);
+
+    await waitFor(() => {
+      expect(screen.getByText(/Pendaftaran Online Sedang Tutup \(Di Luar Jam Operasional\)/i)).toBeInTheDocument();
+    });
+
+    const submitBtn = screen.getByRole('button', { name: /Pendaftaran Ditutup di Luar Jam Operasional/i });
+    expect(submitBtn).toBeDisabled();
   });
 
   it('menampilkan nomor VA langsung apabila sudah dikonfigurasi panitia', async () => {

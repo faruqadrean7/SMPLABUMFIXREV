@@ -57,6 +57,12 @@ class PPDBScheduleService
         'uniform_fee_note' => '',
         // Seragam masih dikelola manual sampai panitia mengaktifkannya secara eksplisit.
         'uniform_enabled' => false,
+        'operational_hours_enabled' => true,
+        'operational_weekday_start' => '07:00',
+        'operational_weekday_end' => '15:30',
+        'operational_saturday_enabled' => true,
+        'operational_saturday_start' => '07:30',
+        'operational_saturday_end' => '12:00',
         'notes' => '',
         'is_published' => false,
         'flow_title' => '',
@@ -80,6 +86,12 @@ class PPDBScheduleService
         $merged['flow_steps'] = is_array($stored['flow_steps'] ?? null) ? array_values($stored['flow_steps']) : [];
         $merged['track_cards'] = is_array($stored['track_cards'] ?? null) ? array_values($stored['track_cards']) : [];
         $merged['program_quotas'] = $this->normalizeProgramQuotas($stored['program_quotas'] ?? []);
+        $merged['operational_hours_enabled'] = array_key_exists('operational_hours_enabled', $stored)
+            ? (bool) $stored['operational_hours_enabled']
+            : true;
+        $merged['operational_saturday_enabled'] = array_key_exists('operational_saturday_enabled', $stored)
+            ? (bool) $stored['operational_saturday_enabled']
+            : true;
         $merged['has_schedule'] = $this->hasAnyDate($merged);
 
         return $this->enrichWithQuotaAndStatus($merged);
@@ -103,6 +115,12 @@ class PPDBScheduleService
         $payload['uniform_account_name'] = trim((string) ($payload['uniform_account_name'] ?? ''));
         $payload['uniform_fee_note'] = trim((string) ($payload['uniform_fee_note'] ?? ''));
         $payload['uniform_enabled'] = (bool) ($data['uniform_enabled'] ?? false);
+        $payload['operational_hours_enabled'] = array_key_exists('operational_hours_enabled', $data)
+            ? (bool) $data['operational_hours_enabled']
+            : (array_key_exists('operational_hours_enabled', $old) ? (bool) $old['operational_hours_enabled'] : true);
+        $payload['operational_saturday_enabled'] = array_key_exists('operational_saturday_enabled', $data)
+            ? (bool) $data['operational_saturday_enabled']
+            : (array_key_exists('operational_saturday_enabled', $old) ? (bool) $old['operational_saturday_enabled'] : true);
         $payload['flow_title'] = trim((string) ($payload['flow_title'] ?? ''));
         $payload['flow_subtitle'] = trim((string) ($payload['flow_subtitle'] ?? ''));
 
@@ -134,6 +152,17 @@ class PPDBScheduleService
         foreach (['exam_time', 'interview_time'] as $timeField) {
             $value = trim((string) ($payload[$timeField] ?? ''));
             $payload[$timeField] = $value === '' ? '' : substr($value, 0, 5);
+        }
+
+        foreach ([
+            'operational_weekday_start',
+            'operational_weekday_end',
+            'operational_saturday_start',
+            'operational_saturday_end',
+        ] as $opTimeField) {
+            $value = trim((string) ($payload[$opTimeField] ?? ''));
+            $fallback = self::DEFAULT_SCHEDULE[$opTimeField];
+            $payload[$opTimeField] = preg_match('/^\d{2}:\d{2}/', $value) ? substr($value, 0, 5) : $fallback;
         }
 
         SiteSetting::updateOrCreate(
@@ -268,8 +297,75 @@ class PPDBScheduleService
         ] : null;
 
         $schedule['server_now'] = Carbon::now('Asia/Jakarta')->toIso8601String();
+        $schedule['operational_hours_status'] = $this->evaluateOperationalHours($schedule);
 
         return $schedule;
+    }
+
+    /**
+     * Evaluasi apakah waktu saat ini (WIB) berada dalam jam operasional pelayanan SPMB.
+     *
+     * @return array{enabled: bool, is_open: bool, timezone: string, current_time: string, schedule_label: string, message: string}
+     */
+    public function evaluateOperationalHours(?array $schedule = null, ?Carbon $now = null): array
+    {
+        $config = $schedule ?? $this->get();
+        $nowWib = ($now ?? Carbon::now('Asia/Jakarta'))->copy()->timezone('Asia/Jakarta');
+
+        $enabled = array_key_exists('operational_hours_enabled', $config)
+            ? (bool) $config['operational_hours_enabled']
+            : true;
+        $weekdayStart = $this->normalizeTime((string) ($config['operational_weekday_start'] ?? ''), '07:00');
+        $weekdayEnd = $this->normalizeTime((string) ($config['operational_weekday_end'] ?? ''), '15:30');
+        $saturdayEnabled = array_key_exists('operational_saturday_enabled', $config)
+            ? (bool) $config['operational_saturday_enabled']
+            : true;
+        $saturdayStart = $this->normalizeTime((string) ($config['operational_saturday_start'] ?? ''), '07:30');
+        $saturdayEnd = $this->normalizeTime((string) ($config['operational_saturday_end'] ?? ''), '12:00');
+
+        $scheduleLabel = "Senin–Jumat {$weekdayStart}–{$weekdayEnd} WIB"
+            .($saturdayEnabled ? ", Sabtu {$saturdayStart}–{$saturdayEnd} WIB, Minggu Tutup" : ', Sabtu–Minggu Tutup');
+
+        if (! $enabled) {
+            return [
+                'enabled' => false,
+                'is_open' => true,
+                'timezone' => 'Asia/Jakarta',
+                'current_time' => $nowWib->format('H:i'),
+                'schedule_label' => $scheduleLabel,
+                'message' => 'Pendaftaran online dibuka sepanjang waktu (pembatasan jam operasional dinonaktifkan panitia).',
+            ];
+        }
+
+        $dayIso = $nowWib->dayOfWeekIso; // 1 = Senin .. 7 = Minggu
+        $hhmm = $nowWib->format('H:i');
+
+        $isOpen = false;
+        if ($dayIso >= 1 && $dayIso <= 5) {
+            $isOpen = $hhmm >= $weekdayStart && $hhmm <= $weekdayEnd;
+        } elseif ($dayIso === 6 && $saturdayEnabled) {
+            $isOpen = $hhmm >= $saturdayStart && $hhmm <= $saturdayEnd;
+        }
+
+        $message = $isOpen
+            ? "Pendaftaran SPMB online sedang dibuka ({$scheduleLabel})."
+            : "Pendaftaran SPMB online hanya dibuka pada jam operasional pelayanan ({$scheduleLabel}). Silakan mendaftar kembali pada jam layanan tersebut agar berkas dapat langsung ditindaklanjuti panitia.";
+
+        return [
+            'enabled' => true,
+            'is_open' => $isOpen,
+            'timezone' => 'Asia/Jakarta',
+            'current_time' => $hhmm,
+            'schedule_label' => $scheduleLabel,
+            'message' => $message,
+        ];
+    }
+
+    protected function normalizeTime(string $value, string $fallback): string
+    {
+        $trimmed = trim($value);
+
+        return preg_match('/^\d{2}:\d{2}/', $trimmed) ? substr($trimmed, 0, 5) : $fallback;
     }
 
     protected function normalizeFlowSteps(mixed $steps): array

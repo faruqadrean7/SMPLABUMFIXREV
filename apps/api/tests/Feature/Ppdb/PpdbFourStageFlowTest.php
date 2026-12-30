@@ -12,6 +12,7 @@ use App\Models\Student;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
@@ -29,6 +30,7 @@ class PpdbFourStageFlowTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
+        Carbon::setTestNow(Carbon::parse('2026-12-30 09:00:00', 'Asia/Jakarta'));
         Storage::fake('private');
 
         $roleAdmin = Role::ensureSystemRole('super_admin', 'Super Admin');
@@ -756,5 +758,72 @@ class PpdbFourStageFlowTest extends TestCase
             ->get("/api/v1/ppdb/exports/applications?stage=all&wave_id={$this->wave->id}&wave_stage=Tahap+2&format=xlsx");
         $exportRes->assertOk();
         $this->assertStringContainsString('application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', (string) $exportRes->headers->get('Content-Type'));
+    }
+
+    public function test_be_ppdb_operational_hours_and_login_expiry_after_first_login(): void
+    {
+        // 1. Di luar jam operasional (malam 21:00 WIB) -> ditolak 422
+        Carbon::setTestNow(Carbon::parse('2026-12-30 21:00:00', 'Asia/Jakarta'));
+        $this->post('/api/v1/public/spmb/initial-register', [
+            'full_name' => 'Fiktif Pendaftar Malam',
+            'nisn' => '0099112299',
+            'origin_school' => 'SDN Fiktif 03',
+            'program_choice' => 'reguler',
+            'whatsapp_number' => '081234560099',
+            'payment_proof' => UploadedFile::fake()->image('proof.jpg'),
+        ], ['Accept' => 'application/json'])->assertStatus(422);
+
+        // 2. Hari Minggu -> ditolak 422
+        Carbon::setTestNow(Carbon::parse('2027-01-03 09:00:00', 'Asia/Jakarta'));
+        $this->post('/api/v1/public/spmb/initial-register', [
+            'full_name' => 'Fiktif Pendaftar Minggu',
+            'nisn' => '0099112298',
+            'origin_school' => 'SDN Fiktif 03',
+            'program_choice' => 'reguler',
+            'whatsapp_number' => '081234560098',
+            'payment_proof' => UploadedFile::fake()->image('proof.jpg'),
+        ], ['Accept' => 'application/json'])->assertStatus(422);
+
+        // 3. Kembali ke jam operasional Rabu 09:00 WIB -> berhasil + birth_date tersimpan
+        Carbon::setTestNow(Carbon::parse('2026-12-30 09:00:00', 'Asia/Jakarta'));
+        $regRes = $this->post('/api/v1/public/spmb/initial-register', [
+            'full_name' => 'Fiktif Pendaftar Pagi',
+            'birth_date' => '2014-05-12',
+            'nisn' => '0099112297',
+            'origin_school' => 'SDN Fiktif 03',
+            'program_choice' => 'reguler',
+            'whatsapp_number' => '081234560097',
+            'payment_proof' => UploadedFile::fake()->image('proof.jpg'),
+        ], ['Accept' => 'application/json'])->assertCreated();
+
+        $applicantId = (string) $regRes->json('data.id');
+        $this->assertEquals('2014-05-12', Applicant::findOrFail($applicantId)->birth_date?->format('Y-m-d'));
+
+        $issueRes = $this->actingAs($this->admin, 'sanctum')
+            ->postJson("/api/v1/spmb/applications/{$applicantId}/issue-account", ['action' => 'approve'])
+            ->assertOk();
+
+        $this->assertStringContainsString('/spmb/masuk', urldecode((string) $issueRes->json('data.whatsapp_url')));
+        $email = (string) $issueRes->json('data.email');
+        $password = (string) $issueRes->json('data.password');
+
+        // Login pertama dalam 24 jam -> berhasil & login_expires_at dibersihkan
+        $this->postJson('/api/v1/spmb/login', [
+            'identifier' => $email,
+            'password' => $password,
+        ])->assertOk();
+
+        // Setelah > 24 jam, akun yang sudah pernah login TIDAK terkunci
+        Carbon::setTestNow(Carbon::parse('2027-01-02 10:00:00', 'Asia/Jakarta'));
+        $this->postJson('/api/v1/spmb/login', [
+            'identifier' => $email,
+            'password' => $password,
+        ])->assertOk();
+    }
+
+    protected function tearDown(): void
+    {
+        Carbon::setTestNow();
+        parent::tearDown();
     }
 }

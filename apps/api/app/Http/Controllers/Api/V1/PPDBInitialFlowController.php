@@ -60,6 +60,7 @@ class PPDBInitialFlowController extends Controller
         $validated = $request->validate([
             'full_name' => ['required', 'string', 'max:200'],
             'gender' => ['nullable', 'string', 'in:L,P,l,p,Laki-laki,Perempuan,laki-laki,perempuan'],
+            'birth_date' => ['nullable', 'date', 'before:today'],
             'nisn' => ['required_without:nis', 'nullable', 'string', 'max:30'],
             'nis' => ['required_without:nisn', 'nullable', 'string', 'max:50'],
             'origin_school' => ['required', 'string', 'max:200'],

@@ -258,7 +258,10 @@ export default function PublicPPDBPage() {
                         Cek Pengumuman Hasil Seleksi
                       </h2>
                       <p className="text-gray-500 text-xs mt-1">
-                        Masukkan nomor pendaftaran dan tanggal lahir Anda.
+                        Masukkan nomor pendaftaran dan tanggal lahir Anda. Jika tanggal lahir belum diisi saat daftar awal, cek status melalui{' '}
+                        <Link href="/spmb/masuk" className="font-semibold text-[#0A3D62] hover:underline">
+                          Portal Pendaftar
+                        </Link>.
                       </p>
                     </div>
 

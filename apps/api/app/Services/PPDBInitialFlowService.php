@@ -221,6 +221,7 @@ class PPDBInitialFlowService
     public function publicRegister(array $data, UploadedFile $paymentProof, Request $request): array
     {
         $this->assertScheduleWindow('registration_start', 'registration_end', 'Pendaftaran SPMB');
+        $this->assertOperationalHours();
         $wave = ! empty($data['wave_id'])
             ? PPDBWave::find($data['wave_id'])
             : PPDBWave::where('status', 'aktif')->first() ?? PPDBWave::first();
@@ -284,6 +285,7 @@ class PPDBInitialFlowService
             $nisn = trim((string) ($data['nisn'] ?? $data['nis'] ?? ''));
             $nis = ! empty($data['nis']) ? trim((string) $data['nis']) : null;
             $gender = ! empty($data['gender']) ? self::normalizeGender((string) $data['gender']) : 'L';
+            $birthDate = ! empty($data['birth_date']) ? Carbon::parse((string) $data['birth_date'])->toDateString() : null;
             $whatsappNumber = trim((string) $data['whatsapp_number']);
             $originSchool = trim((string) $data['origin_school']);
             $fatherName = ! empty($data['father_name'])
@@ -297,12 +299,13 @@ class PPDBInitialFlowService
                 : null;
 
             $stepData = [
-                'personal' => [
+                'personal' => array_filter([
                     'full_name' => $fullName,
                     'nisn' => $nisn,
                     'gender' => $gender,
+                    'birth_date' => $birthDate,
                     'whatsapp_number' => $whatsappNumber,
-                ],
+                ], static fn ($value) => $value !== null && $value !== ''),
                 'origin_school' => [
                     'school_name' => $originSchool,
                 ],
@@ -349,6 +352,7 @@ class PPDBInitialFlowService
                 'registration_no' => $registrationNo,
                 'full_name' => $fullName,
                 'gender' => $gender,
+                'birth_date' => $birthDate,
                 'nis' => $nis ?? $nisn,
                 'nisn' => $nisn,
                 'origin_school' => $originSchool,
@@ -522,7 +526,7 @@ class PPDBInitialFlowService
                 $actor
             );
 
-            $loginUrl = rtrim((string) config('app.frontend_url', config('app.url')), '/').'/ppdb/masuk';
+            $loginUrl = rtrim((string) config('app.frontend_url', config('app.url')), '/').'/spmb/masuk';
             $waMessage = "Halo {$applicant->full_name},\n"
                 ."Pendaftaran awal SPMB SMP LAB Malang telah DIVERIFIKASI.\n\n"
                 ."Silakan login ke Dashboard Calon Murid:\n"
@@ -696,7 +700,7 @@ class PPDBInitialFlowService
             $wa = null;
             $programLabel = self::FIXED_PROGRAMS[$applicant->program_choice] ?? ucfirst((string) $applicant->program_choice);
             if (in_array($selectionStatus, ['scheduled', 'passed', 'failed'], true) && ! empty($applicant->whatsapp_number)) {
-                $loginUrl = rtrim((string) config('app.frontend_url', config('app.url')), '/').'/ppdb/masuk';
+                $loginUrl = rtrim((string) config('app.frontend_url', config('app.url')), '/').'/spmb/masuk';
                 $waMessage = match ($selectionStatus) {
                     'passed' => "Halo {$applicant->full_name}, pengumuman hasil seleksi SPMB SMP LAB Malang ({$applicant->registration_no}): "
                         ."Selamat, Anda dinyatakan LULUS dan DITERIMA pada Program {$programLabel}. Silakan login ke Dashboard Calon Murid ({$loginUrl}) untuk melanjutkan tahap Daftar Ulang.",
@@ -1256,6 +1260,17 @@ class PPDBInitialFlowService
     }
 
     /**
+     * Batasi pendaftaran awal publik hanya pada jam operasional layanan sekolah (WIB).
+     */
+    private function assertOperationalHours(): void
+    {
+        $status = app(PPDBScheduleService::class)->evaluateOperationalHours();
+        if (! $status['is_open']) {
+            throw new HttpException(422, $status['message']);
+        }
+    }
+
+    /**
      * Enforce a configured operational window without blocking when the school
      * has intentionally left the corresponding timeline field empty.
      */
@@ -1311,7 +1326,7 @@ class PPDBInitialFlowService
             ]);
 
             $oldStatus = $applicant->status;
-            $loginUrl = rtrim((string) config('app.frontend_url', config('app.url')), '/').'/ppdb/masuk';
+            $loginUrl = rtrim((string) config('app.frontend_url', config('app.url')), '/').'/spmb/masuk';
 
             if ($decision === 'revision') {
                 $reason = trim((string) ($data['notes'] ?? 'Mohon lengkapi data/dokumen atau bukti bayar daftar ulang.'));

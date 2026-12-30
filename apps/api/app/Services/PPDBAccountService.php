@@ -354,9 +354,10 @@ class PPDBAccountService
                             ->orWhere('phone', $normalizedIdentifier);
                     });
             })
+            ->whereHas('user', fn ($userQuery) => $userQuery->whereNull('last_login_at'))
             ->exists();
         if ($expiredAccount) {
-            throw new HttpException(422, 'Masa login akun pendaftar telah berakhir. Hubungi panitia SPMB untuk perpanjangan akses.');
+            throw new HttpException(422, 'Batas waktu aktivasi login pertama telah berakhir. Hubungi panitia SPMB untuk menerbitkan ulang akses akun.');
         }
 
         /** @var AuthService $authService */
@@ -369,6 +370,10 @@ class PPDBAccountService
 
         /** @var User $user */
         $user = User::findOrFail($authResult['user']['id']);
+        Applicant::where('user_id', $user->id)
+            ->whereNotNull('login_expires_at')
+            ->update(['login_expires_at' => null]);
+
         $applicantProfile = $this->getApplicantProfile($user);
 
         return [

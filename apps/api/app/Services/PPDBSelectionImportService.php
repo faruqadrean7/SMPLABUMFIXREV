@@ -311,7 +311,7 @@ class PPDBSelectionImportService
     {
         /** @var User $actor */
         $actor = $request->user();
-        $loginUrl = rtrim((string) config('app.frontend_url', config('app.url')), '/').'/ppdb/masuk';
+        $loginUrl = rtrim((string) config('app.frontend_url', config('app.url')), '/').'/spmb/masuk';
 
         return DB::transaction(function () use ($items, $actor, $request, $loginUrl) {
             $dedupedItems = collect($items)->keyBy('applicant_id')->values()->all();

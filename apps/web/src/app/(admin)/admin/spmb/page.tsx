@@ -83,7 +83,7 @@ function PpdbOverview() {
 
   useEffect(() => {
     let active = true;
-    apiFetch('/api/v1/public/ppdb/schedule', { headers: { Accept: 'application/json' } })
+    apiFetch('/api/v1/public/spmb/schedule', { headers: { Accept: 'application/json' } })
       .then((res) => (res.ok ? res.json() : null))
       .then((json) => {
         if (active && json?.data) {

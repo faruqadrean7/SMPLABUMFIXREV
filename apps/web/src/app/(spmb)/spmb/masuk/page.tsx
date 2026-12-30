@@ -197,7 +197,7 @@ export default function PPDBLoginPage() {
             </p>
 
             <div className="flex items-center justify-center gap-4 text-xs text-slate-500 pt-1">
-              <Link href="/spmb#cek-pengumuman" className="hover:text-brand-blue hover:underline">
+              <Link href="/spmb#cek-status" className="hover:text-brand-blue hover:underline">
                 Cek Hasil Tanpa Login
               </Link>
               <span>•</span>

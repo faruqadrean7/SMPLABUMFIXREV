@@ -926,7 +926,7 @@ export function PpdbAdminWorkspace({ mode = 'all' }: { mode?: WorkspaceMode }) {
     setError(null);
     setFeedback(null);
     try {
-      const res = await apiFetch('/api/v1/ppdb/applications/classify-wave-stage', {
+      const res = await apiFetch('/api/v1/spmb/applications/classify-wave-stage', {
         method: 'POST',
         credentials: 'include',
         headers: { 'Content-Type': 'application/json', Accept: 'application/json' },

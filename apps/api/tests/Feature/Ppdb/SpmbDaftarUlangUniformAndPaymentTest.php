@@ -14,6 +14,7 @@ use App\Models\Student;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
@@ -33,6 +34,7 @@ class SpmbDaftarUlangUniformAndPaymentTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
+        Carbon::setTestNow(Carbon::parse('2026-12-30 09:00:00', 'Asia/Jakarta'));
         Storage::fake('private');
 
         $this->school = School::create([
@@ -499,5 +501,11 @@ class SpmbDaftarUlangUniformAndPaymentTest extends TestCase
                 'is_draft' => '0',
             ], ['Accept' => 'application/json'])
             ->assertStatus(422);
+    }
+
+    protected function tearDown(): void
+    {
+        Carbon::setTestNow();
+        parent::tearDown();
     }
 }

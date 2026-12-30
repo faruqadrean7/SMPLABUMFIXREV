@@ -279,7 +279,7 @@ describe('SPMB Admin Workspace Integration', () => {
           { status: 200 }
         );
       }
-      if (url === '/api/v1/ppdb/applications/classify-wave-stage' && opts?.method === 'POST') {
+      if (url === '/api/v1/spmb/applications/classify-wave-stage' && opts?.method === 'POST') {
         return new Response(
           JSON.stringify({
             message: 'Berhasil mengklasifikasikan 1 pendaftar.',
@@ -303,7 +303,7 @@ describe('SPMB Admin Workspace Integration', () => {
 
     await waitFor(() => {
       expect(mockApiFetch).toHaveBeenCalledWith(
-        '/api/v1/ppdb/applications/classify-wave-stage',
+        '/api/v1/spmb/applications/classify-wave-stage',
         expect.objectContaining({
           method: 'POST',
           body: JSON.stringify({

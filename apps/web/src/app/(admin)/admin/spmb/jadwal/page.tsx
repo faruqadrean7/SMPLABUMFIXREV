@@ -62,6 +62,12 @@ interface PpdbSchedule {
   uniform_account_name?: string | null;
   uniform_fee_note?: string | null;
   uniform_enabled: boolean;
+  operational_hours_enabled: boolean;
+  operational_weekday_start: string;
+  operational_weekday_end: string;
+  operational_saturday_enabled: boolean;
+  operational_saturday_start: string;
+  operational_saturday_end: string;
   notes: string;
   is_published: boolean;
   flow_title: string;
@@ -102,6 +108,12 @@ const EMPTY: PpdbSchedule = {
   uniform_account_name: '',
   uniform_fee_note: '',
   uniform_enabled: false,
+  operational_hours_enabled: true,
+  operational_weekday_start: '07:00',
+  operational_weekday_end: '15:30',
+  operational_saturday_enabled: true,
+  operational_saturday_start: '07:30',
+  operational_saturday_end: '12:00',
   notes: '',
   is_published: true,
   flow_title: DEFAULT_FLOW_TITLE,
@@ -158,6 +170,14 @@ function PpdbScheduleForm() {
         ...EMPTY,
         ...incoming,
         is_published: incoming.has_schedule ? Boolean(incoming.is_published) : true,
+        operational_hours_enabled:
+          incoming.operational_hours_enabled === undefined ? true : Boolean(incoming.operational_hours_enabled),
+        operational_saturday_enabled:
+          incoming.operational_saturday_enabled === undefined ? true : Boolean(incoming.operational_saturday_enabled),
+        operational_weekday_start: incoming.operational_weekday_start || '07:00',
+        operational_weekday_end: incoming.operational_weekday_end || '15:30',
+        operational_saturday_start: incoming.operational_saturday_start || '07:30',
+        operational_saturday_end: incoming.operational_saturday_end || '12:00',
         total_quota: incoming.total_quota ?? null,
         offline_filled_quota: Number(incoming.offline_filled_quota ?? 0),
         flow_title: incoming.flow_title || DEFAULT_FLOW_TITLE,
@@ -226,6 +246,12 @@ function PpdbScheduleForm() {
           uniform_account_name: form.uniform_account_name || null,
           uniform_fee_note: form.uniform_fee_note || null,
           uniform_enabled: form.uniform_enabled,
+          operational_hours_enabled: form.operational_hours_enabled,
+          operational_weekday_start: form.operational_weekday_start || '07:00',
+          operational_weekday_end: form.operational_weekday_end || '15:30',
+          operational_saturday_enabled: form.operational_saturday_enabled,
+          operational_saturday_start: form.operational_saturday_start || '07:30',
+          operational_saturday_end: form.operational_saturday_end || '12:00',
           flow_steps: sanitizedSteps,
           track_cards: sanitizedTracks,
           program_quotas: form.program_quotas.map((p) => ({
@@ -583,6 +609,83 @@ function PpdbScheduleForm() {
                 </div>
               </div>
             </div>
+          </section>
+
+          <section className="rounded-xl border bg-white p-5 shadow-sm space-y-4">
+            <div>
+              <h2 className="text-sm font-bold uppercase tracking-wider text-slate-500">
+                Jam Operasional Pendaftaran Online (WIB)
+              </h2>
+              <p className="mt-0.5 text-xs text-slate-500">
+                Batasi pengajuan formulir `/spmb/daftar` hanya pada jam layanan panitia agar pekerjaan tidak menumpuk di pagi hari.
+              </p>
+            </div>
+
+            <label className="flex items-start gap-3 rounded-lg border border-blue-200 bg-blue-50 px-3 py-2.5 text-xs text-blue-950">
+              <input
+                type="checkbox"
+                checked={form.operational_hours_enabled}
+                onChange={(e) => set('operational_hours_enabled', e.target.checked)}
+                className="mt-0.5"
+              />
+              <span>
+                <strong>Aktifkan pembatasan jam operasional pendaftaran</strong><br />
+                Jika aktif, calon murid di luar jam layanan akan melihat informasi jam buka dan tidak dapat mengirim formulir sampai jam layanan dibuka.
+              </span>
+            </label>
+
+            {form.operational_hours_enabled && (
+              <div className="grid gap-4 sm:grid-cols-2">
+                <label className="text-xs font-medium text-slate-700">
+                  Jam Buka Senin – Jumat (WIB)
+                  <input
+                    type="time"
+                    value={form.operational_weekday_start}
+                    onChange={(e) => set('operational_weekday_start', e.target.value)}
+                    className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                  />
+                </label>
+                <label className="text-xs font-medium text-slate-700">
+                  Jam Tutup Senin – Jumat (WIB)
+                  <input
+                    type="time"
+                    value={form.operational_weekday_end}
+                    onChange={(e) => set('operational_weekday_end', e.target.value)}
+                    className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                  />
+                </label>
+                <label className="flex items-center gap-2 text-xs font-medium text-slate-700 sm:col-span-2">
+                  <input
+                    type="checkbox"
+                    checked={form.operational_saturday_enabled}
+                    onChange={(e) => set('operational_saturday_enabled', e.target.checked)}
+                  />
+                  <span>Buka pendaftaran online pada hari Sabtu (Minggu selalu tutup)</span>
+                </label>
+                {form.operational_saturday_enabled && (
+                  <>
+                    <label className="text-xs font-medium text-slate-700">
+                      Jam Buka Sabtu (WIB)
+                      <input
+                        type="time"
+                        value={form.operational_saturday_start}
+                        onChange={(e) => set('operational_saturday_start', e.target.value)}
+                        className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                      />
+                    </label>
+                    <label className="text-xs font-medium text-slate-700">
+                      Jam Tutup Sabtu (WIB)
+                      <input
+                        type="time"
+                        value={form.operational_saturday_end}
+                        onChange={(e) => set('operational_saturday_end', e.target.value)}
+                        className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                      />
+                    </label>
+                  </>
+                )}
+              </div>
+            )}
           </section>
 
           <section className="rounded-xl border bg-white p-5 shadow-sm">

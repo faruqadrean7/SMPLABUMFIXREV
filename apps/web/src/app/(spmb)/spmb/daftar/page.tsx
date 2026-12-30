@@ -20,6 +20,15 @@ interface ProgramOption {
   remaining_quota?: number | null;
 }
 
+interface OperationalHoursStatus {
+  enabled?: boolean;
+  is_open?: boolean;
+  timezone?: string;
+  current_time?: string;
+  schedule_label?: string;
+  message?: string;
+}
+
 interface ScheduleInfo {
   academic_year?: string;
   registration_start?: string;
@@ -30,6 +39,7 @@ interface ScheduleInfo {
   registration_fee_note?: string;
   notes?: string;
   is_published?: boolean;
+  operational_hours_status?: OperationalHoursStatus;
 }
 
 const FALLBACK_PROGRAMS: ProgramOption[] = [
@@ -65,6 +75,7 @@ function PpdbInitialRegisterContent() {
 
   const [fullName, setFullName] = useState('');
   const [gender, setGender] = useState('');
+  const [birthDate, setBirthDate] = useState('');
   const [nisn, setNisn] = useState('');
   const [originSchool, setOriginSchool] = useState('');
   const [programChoice, setProgramChoice] = useState(lockedProgram ?? 'reguler');
@@ -102,10 +113,20 @@ function PpdbInitialRegisterContent() {
   }, []);
 
   const selectedProgram = programs.find((p) => p.code === programChoice) ?? FALLBACK_PROGRAMS[0];
+  const operationalStatus = schedule?.operational_hours_status;
+  const isOutsideOperationalHours = operationalStatus?.is_open === false;
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
     setError(null);
+
+    if (isOutsideOperationalHours) {
+      setError(
+        operationalStatus?.message ??
+          'Pendaftaran SPMB online hanya dibuka pada jam operasional sekolah (Senin–Jumat 07.00–15.30 WIB, Sabtu 07.30–12.00 WIB).'
+      );
+      return;
+    }
 
     if (!gender) {
       setError('Mohon pilih jenis kelamin calon murid.');
@@ -127,6 +148,9 @@ function PpdbInitialRegisterContent() {
       const formData = new FormData();
       formData.append('full_name', fullName.trim().toUpperCase());
       formData.append('gender', gender);
+      if (birthDate) {
+        formData.append('birth_date', birthDate);
+      }
       formData.append('nisn', nisn.trim());
       formData.append('origin_school', originSchool.trim());
       formData.append('program_choice', programChoice);
@@ -266,6 +290,16 @@ function PpdbInitialRegisterContent() {
           )}
 
           <div className="rounded-2xl border bg-slate-50 p-5">
+            <h2 className="text-xs font-bold uppercase tracking-wider text-slate-500">Jam Operasional Pendaftaran</h2>
+            <p className="mt-2 text-xs font-semibold text-slate-800">
+              {operationalStatus?.schedule_label ?? 'Senin–Jumat 07.00–15.30 WIB, Sabtu 07.30–12.00 WIB, Minggu Tutup'}
+            </p>
+            <p className="mt-1 text-[11px] leading-relaxed text-slate-600">
+              Pendaftaran hanya dapat dikirim pada jam layanan agar pengajuan dapat langsung diperiksa panitia tanpa penumpukan antrean.
+            </p>
+          </div>
+
+          <div className="rounded-2xl border bg-slate-50 p-5">
             <h2 className="text-xs font-bold uppercase tracking-wider text-slate-500">Berkas yang diunggah</h2>
             <p className="mt-2 text-xs text-slate-600">
               Bukti pembayaran formulir pendaftaran (foto/scan struk transfer). Format JPG, PNG, atau PDF, maksimal 5 MB.
@@ -276,6 +310,21 @@ function PpdbInitialRegisterContent() {
 
         {/* Formulir */}
         <div className="rounded-2xl border bg-white p-6 shadow-sm">
+          {isOutsideOperationalHours && (
+            <div className="mb-4 rounded-xl border border-amber-300 bg-amber-50 p-4 text-xs text-amber-950 space-y-1">
+              <p className="font-bold text-sm text-amber-900">Pendaftaran Online Sedang Tutup (Di Luar Jam Operasional)</p>
+              <p className="leading-relaxed">
+                {operationalStatus?.message ??
+                  'Pendaftaran SPMB online hanya dibuka pada jam operasional pelayanan agar data dapat langsung diproses oleh panitia.'}
+              </p>
+              {operationalStatus?.current_time && (
+                <p className="text-[11px] font-medium text-amber-800">
+                  Waktu server saat ini: {operationalStatus.current_time} WIB • Jam layanan: {operationalStatus.schedule_label}
+                </p>
+              )}
+            </div>
+          )}
+
           {error && (
             <div className="mb-4 rounded-lg border border-rose-200 bg-rose-50 p-3 text-sm text-rose-700">{error}</div>
           )}
@@ -309,6 +358,16 @@ function PpdbInitialRegisterContent() {
                   <option value="L">Laki-laki</option>
                   <option value="P">Perempuan</option>
                 </select>
+              </label>
+
+              <label className="text-sm font-medium text-slate-700">
+                Tanggal Lahir <span className="text-xs font-normal text-slate-500">(Untuk cek hasil mandiri)</span>
+                <input
+                  type="date"
+                  value={birthDate}
+                  onChange={(e) => setBirthDate(e.target.value)}
+                  className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-[#0A3D62] focus:outline-none"
+                />
               </label>
 
               <div className="text-sm font-medium text-slate-700">
@@ -478,10 +537,14 @@ function PpdbInitialRegisterContent() {
 
             <button
               type="submit"
-              disabled={submitting}
+              disabled={submitting || isOutsideOperationalHours}
               className="w-full rounded-lg bg-[#0A3D62] px-4 py-3 text-sm font-semibold text-white hover:bg-[#062940] disabled:opacity-50"
             >
-              {submitting ? 'Mengirim Pendaftaran...' : 'Kirim Pendaftaran'}
+              {submitting
+                ? 'Mengirim Pendaftaran...'
+                : isOutsideOperationalHours
+                  ? 'Pendaftaran Ditutup di Luar Jam Operasional'
+                  : 'Kirim Pendaftaran'}
             </button>
             <p className="text-center text-[11px] text-slate-500">
               Dengan mengirim formulir, Anda menyetujui data digunakan untuk proses seleksi SPMB SMP Laboratorium UM.
