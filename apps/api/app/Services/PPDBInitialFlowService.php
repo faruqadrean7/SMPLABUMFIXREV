@@ -451,14 +451,21 @@ class PPDBInitialFlowService
             }
 
             $roleApplicant = Role::ensureSystemRole('applicant', 'Calon Murid SPMB');
-            $plainPassword = self::generateTapCopyPassword();
+            $regNoSlug = strtolower((string) preg_replace('/[^a-zA-Z0-9]/', '', (string) $applicant->registration_no));
+            $plainPassword = ($regNoSlug !== '' ? $regNoSlug : 'spmb').'@ppdb.smplab.sch.id';
 
             $user = $applicant->user_id ? User::find($applicant->user_id) : null;
             if (! $user) {
-                $usernameBase = strtolower(preg_replace('/[^a-zA-Z0-9]/', '', $applicant->registration_no));
+                $nameSlug = strtolower((string) preg_replace('/[^a-zA-Z0-9]/', '', (string) $applicant->full_name));
+                $usernameBase = $nameSlug !== '' ? substr($nameSlug, 0, 40) : ($regNoSlug !== '' ? $regNoSlug : 'calon');
                 $username = $usernameBase;
-                $suffix = 1;
-                while (User::withTrashed()->where('username', $username)->exists()) {
+                $suffix = 2;
+                while (
+                    User::withTrashed()
+                        ->where('username', $username)
+                        ->orWhere('email', $username.'@ppdb.smplab.sch.id')
+                        ->exists()
+                ) {
                     $username = $usernameBase.$suffix;
                     $suffix++;
                 }
@@ -522,7 +529,7 @@ class PPDBInitialFlowService
                 ."Link: {$loginUrl}\n\n"
                 .self::formatWhatsAppCopyField('Nomor Pendaftaran', (string) $applicant->registration_no)."\n\n"
                 .self::formatWhatsAppCopyField('Username / Email', (string) $user->email)."\n\n"
-                ."Kata sandi dibuat oleh sistem dan tidak dikirim melalui WhatsApp. Silakan gunakan tautan aktivasi dari admin sekolah untuk membuat kata sandi Anda.\n\n"
+                .self::formatWhatsAppCopyField('Kata Sandi (ketuk & salin lalu tempel)', $plainPassword)."\n\n"
                 ."Informasi Penyerahan Berkas:\n"
                 ."Mohon segera menyerahkan berkas calon siswa maksimal 3 hari setelah terverifikasi, meliputi:\n\n"
                 ."• Fotokopi Akte Kelahiran\n"
