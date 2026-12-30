@@ -66,7 +66,8 @@ class BookingService
         $dayBookings = [];
         if (! empty($params['date'])) {
             $date = self::parseAppTimestamp((string) $params['date']);
-            $dayBookings = (clone $query)->whereDate('start_at', $date->toDateString())
+            $dayBookings = (clone $query)
+                ->whereBetween('start_at', [$date->copy()->startOfDay(), $date->copy()->endOfDay()])
                 ->with(['requester:id,username'])
                 ->get();
         }
@@ -141,11 +142,13 @@ class BookingService
         }
 
         if (! empty($filters['from_date'])) {
-            $query->whereDate('start_at', '>=', $filters['from_date']);
+            $fromAt = self::parseAppTimestamp((string) $filters['from_date'])->startOfDay();
+            $query->where('start_at', '>=', $fromAt);
         }
 
         if (! empty($filters['to_date'])) {
-            $query->whereDate('start_at', '<=', $filters['to_date']);
+            $toAt = self::parseAppTimestamp((string) $filters['to_date'])->endOfDay();
+            $query->where('start_at', '<=', $toAt);
         }
 
         if (! empty($filters['search'])) {

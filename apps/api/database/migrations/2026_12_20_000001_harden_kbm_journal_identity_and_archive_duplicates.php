@@ -4,6 +4,7 @@ use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Str;
 
 return new class extends Migration
 {
@@ -83,7 +84,7 @@ return new class extends Migration
             $primary = $journals->first();
             foreach ($journals->skip(1) as $duplicate) {
                 DB::table('journal_archives')->insert([
-                    'id' => (string) IlluminateSupportStr::uuid(),
+                    'id' => (string) Str::uuid(),
                     'journal_id' => $duplicate->id,
                     'primary_journal_id' => $primary->id,
                     'teacher_id' => $duplicate->teacher_id,
