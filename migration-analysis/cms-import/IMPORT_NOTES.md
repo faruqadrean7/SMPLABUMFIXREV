@@ -13,6 +13,38 @@ Paket ini dibuat dari hasil audit WordPress di `/Users/macbookprom12020/SISTLABU
 - `bulletin-candidates.json` berisi 1 kandidat buletin/newsletter yang masih perlu pemeriksaan.
 - `menu-items.json` berisi item navigasi lama untuk penataan ulang menu baru.
 
+## Perintah import server
+
+Repository menyediakan command Laravel `cms:import-wordpress` di
+`apps/api/app/Console/Commands/ImportWordPressCms.php`. Jalankan dari direktori
+`apps/api` setelah migrasi database dan akun penulis tersedia. Selalu lakukan
+dry-run lebih dahulu:
+
+```bash
+php artisan cms:import-wordpress \
+  --source=/var/www/sistlabum/migration-analysis/cms-import \
+  --school-id=<UUID_SEKOLAH> \
+  --author=superadmin \
+  --dry-run
+```
+
+Jika ringkasannya benar, jalankan import idempoten:
+
+```bash
+php artisan cms:import-wordpress \
+  --source=/var/www/sistlabum/migration-analysis/cms-import \
+  --school-id=<UUID_SEKOLAH> \
+  --author=superadmin \
+  --with-media
+```
+
+Tanpa `--with-media`, berita dan halaman tetap diimpor tetapi media tidak
+disalin ke storage. Command memakai transaksi database, melewati record
+`needs_manual_review`, men-sanitasi HTML berbahaya, dan tidak mengimpor halaman
+lama yang terdeteksi sebagai defacement. Agenda, galeri, buletin, dan unduhan
+belum ditulis ke database karena masih membutuhkan review manual dari file
+candidate.
+
 ## Rekomendasi impor
 
 1. Import kategori target.
