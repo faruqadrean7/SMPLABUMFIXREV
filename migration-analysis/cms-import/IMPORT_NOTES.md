@@ -49,7 +49,7 @@ candidate.
 
 1. Import kategori target.
 2. Upload `media.json` ke storage privat dengan idempotency berdasarkan SHA-256.
-3. Buat record CMS `pages.json` dan `posts.json` menggunakan `legacy_wp_id` sebagai kunci eksternal.
+3. Buat record CMS `pages.json` dan `posts.json`. Paket tetap menyimpan `legacy_wp_id` untuk audit; command yang disediakan melakukan upsert idempoten berdasarkan slug karena skema CMS saat ini belum memiliki kolom ID WordPress legacy.
 4. Tinjau halaman dan post berstatus `needs_manual_review`.
 5. Pilih tanggal agenda, anggota galeri dan dokumen unduhan melalui admin CMS.
 6. Buat redirect dari `legacy_url` setelah domain target disetujui.
