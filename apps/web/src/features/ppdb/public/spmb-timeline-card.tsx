@@ -304,7 +304,7 @@ export function SpmbTimelineCard({
 
       {/* Ringkasan Jadwal Gelombang + Sisa Kuota Penerimaan */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 mt-5">
-        {/* Ringkasan Jadwal Pendaftaran PPDB 2027 */}
+        {/* Ringkasan Jadwal Pendaftaran SPMB 2027 */}
         <div
           className="lg:col-span-7 rounded-xl border border-[#C8DFEE] bg-[#F0F7FC] p-4 sm:p-5 flex flex-col justify-between gap-4"
           data-testid="spmb-wave-schedule-panel"
@@ -312,7 +312,7 @@ export function SpmbTimelineCard({
           <div className="flex items-center gap-2">
             <Clock className="w-4 h-4 shrink-0 text-[#0A3D62]" aria-hidden="true" />
             <span className="text-xs sm:text-sm font-bold text-[#062940]">
-              Jadwal Pendaftaran PPDB 2027
+              Jadwal Pendaftaran SPMB 2027
             </span>
           </div>
 

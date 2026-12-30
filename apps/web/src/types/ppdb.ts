@@ -13,6 +13,7 @@ export interface PPDBWaveItem {
   close_at: string;
   result_publish_at: string;
   status: PPDBWaveStatus;
+  stage_options?: string[] | null;
   tracks?: PPDBTrackItem[];
   created_at?: string;
   updated_at?: string;

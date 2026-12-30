@@ -25,7 +25,6 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
-use Illuminate\Support\Str;
 use Symfony\Component\HttpKernel\Exception\HttpException;
 
 class PPDBInitialFlowService
@@ -157,6 +156,15 @@ class PPDBInitialFlowService
     public static function formatWhatsAppCopyField(string $label, string $value): string
     {
         return "{$label}:\n```{$value}```";
+    }
+
+    /**
+     * Hasilkan kata sandi awal 8 digit angka acak agar WhatsApp otomatis
+     * mendeteksi sebagai angka yang bisa langsung diketuk untuk disalin (tap-to-copy).
+     */
+    public static function generateTapCopyPassword(): string
+    {
+        return (string) random_int(10000000, 99999999);
     }
 
     /**
@@ -443,7 +451,7 @@ class PPDBInitialFlowService
             }
 
             $roleApplicant = Role::ensureSystemRole('applicant', 'Calon Murid SPMB');
-            $plainPassword = Str::upper(Str::random(2)).Str::lower(Str::random(4)).random_int(10, 99);
+            $plainPassword = self::generateTapCopyPassword();
 
             $user = $applicant->user_id ? User::find($applicant->user_id) : null;
             if (! $user) {

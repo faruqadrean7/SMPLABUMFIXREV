@@ -18,6 +18,14 @@ interface ApplicantRow {
 
 const STAGES = [
   {
+    key: 'wave_stages',
+    step: '00',
+    title: 'Klasifikasi Gelombang & Tahap',
+    href: '/admin/spmb/tahapan',
+    desc: 'Klasifikasikan pendaftar ke Gelombang & Tahap (Tahap 1, 2, 3), filter, dan ekspor Excel.',
+    accent: 'border-sky-300 bg-sky-50 text-sky-900',
+  },
+  {
     key: 'payment',
     step: '01',
     title: 'Verifikasi Pembayaran',
@@ -71,6 +79,22 @@ function PpdbOverview() {
   const [rows, setRows] = useState<ApplicantRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [uniformEnabled, setUniformEnabled] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    apiFetch('/api/v1/public/ppdb/schedule', { headers: { Accept: 'application/json' } })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((json) => {
+        if (active && json?.data) {
+          setUniformEnabled(Boolean(json.data.uniform_enabled));
+        }
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -105,7 +129,8 @@ function PpdbOverview() {
     const activation = rows.filter((r) => r.status === 'accepted_final').length;
     const enrolled = rows.filter((r) => r.status === 'enrolled').length;
     const uniform = rows.filter((r) => ['accepted', 'accepted_final', 're_registered', 'enrolled', 're_registration_submitted'].includes(r.status)).length;
-    return { payment, selection, re_registration: reReg, activation, uniform, enrolled, total: rows.length };
+    const waveStages = rows.length;
+    return { wave_stages: waveStages, payment, selection, re_registration: reReg, activation, uniform, enrolled, total: rows.length };
   }, [rows]);
 
   return (
@@ -151,7 +176,7 @@ function PpdbOverview() {
       {error && <div className="rounded-lg border border-rose-200 bg-rose-50 p-3 text-sm text-rose-700">{error}</div>}
 
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        {STAGES.map((stage) => (
+        {STAGES.filter((stage) => uniformEnabled || stage.key !== 'uniform').map((stage) => (
           <Link
             key={stage.key}
             href={stage.href}

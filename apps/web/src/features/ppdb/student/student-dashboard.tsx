@@ -267,9 +267,8 @@ export default function StudentPpdbDashboard() {
   const [saving, setSaving] = useState(false);
 
   // Form Tahap 3 (data daftar ulang + pembayaran)
-  // Seluruh bagian daftar ulang ditampilkan dalam satu alur vertikal agar
-  // pengguna dapat mengisi dan meninjau bagian 1–5 tanpa kehilangan konteks.
-  const [activeTab] = useState<'profile' | 'docs' | 'all'>('all');
+  // Form Tahap 3 (data daftar ulang + pembayaran)
+  const [activeTab, setActiveTab] = useState<'payment' | 'profile' | 'docs'>('payment');
   const [lastSavedAt, setLastSavedAt] = useState<string | null>(null);
   const [personal, setPersonal] = useState<Record<string, string>>({
     full_name: '',
@@ -838,7 +837,9 @@ export default function StudentPpdbDashboard() {
   const statusLabel = isEnrolled
     ? 'Resmi Murid SMP LAB Malang'
     : isAcceptedFinal
-      ? 'Diterima Resmi — Pengambilan Seragam'
+      ? data.schedule?.uniform_enabled
+        ? 'Diterima Resmi — Pengambilan Seragam'
+        : 'Diterima Resmi — Menunggu Aktivasi Akun'
       : badge.label;
 
   const pipelineSteps = [
@@ -858,7 +859,7 @@ export default function StudentPpdbDashboard() {
       active: data.selection_status === 'passed' && !isAcceptedFinal && !isEnrolled,
     },
     {
-      label: '4. Pengambilan Seragam',
+      label: data.schedule?.uniform_enabled ? '4. Pengambilan Seragam' : '4. Aktivasi Akun Resmi',
       done: isEnrolled,
       active: isAcceptedFinal,
     },
@@ -1278,14 +1279,38 @@ export default function StudentPpdbDashboard() {
               )}
             </div>
 
-            <div className="mt-4 rounded-xl border border-blue-100 bg-blue-50/70 px-3.5 py-3 text-xs text-blue-900">
-              <strong>Isi berurutan dari bagian 1 sampai 5.</strong> Anda dapat menyimpan progres sebagai draf kapan saja;
-              data terakhir akan dimuat kembali saat dashboard dibuka.
-              {lastSavedAt && <span className="ml-1 font-semibold">Terakhir disimpan pukul {lastSavedAt}.</span>}
+            {/* Navigasi data daftar ulang (3 tab berurutan) */}
+            <div className="mt-4 flex flex-wrap gap-2">
+              {[
+                {
+                  id: 'payment',
+                  label: data.schedule?.uniform_enabled ? '1. Upload DPP & Seragam' : '1. Upload DPP',
+                },
+                { id: 'profile', label: '2. Pengisian Data (Diri, Ortu, Wali & Asal Sekolah)' },
+                { id: 'docs', label: '3. Upload Berkas' },
+              ].map((tab) => (
+                <button
+                  key={tab.id}
+                  type="button"
+                  onClick={() => setActiveTab(tab.id as typeof activeTab)}
+                  className={`rounded-xl px-3.5 py-2 text-xs font-semibold transition-all ${
+                    activeTab === tab.id
+                      ? theme.tabActiveClass
+                      : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
+                  }`}
+                >
+                  {tab.label}
+                </button>
+              ))}
             </div>
+            {lastSavedAt && (
+              <p className="mt-2 text-xs text-slate-500">
+                Terakhir disimpan pukul <span className="font-semibold text-slate-700">{lastSavedAt}</span>.
+              </p>
+            )}
 
             <form onSubmit={(e) => handleSubmitReRegistration(e, false)} className="mt-5 space-y-5 spmb-fade-up">
-            {(activeTab === 'profile' || activeTab === 'all') && (
+            {activeTab === 'profile' && (
               <div className="grid gap-4 md:grid-cols-2">
                 <div>
                   <label className="block text-xs font-medium text-slate-700">Nama Lengkap</label>
@@ -1742,7 +1767,7 @@ export default function StudentPpdbDashboard() {
               </div>
             )}
 
-            {(activeTab === 'profile' || activeTab === 'all') && (
+            {activeTab === 'profile' && (
               <div className="space-y-4">
                 <div className="rounded-xl border border-sky-200 bg-sky-50/70 p-3.5 flex flex-wrap items-center justify-between gap-3">
                   <p className="text-xs text-slate-700 leading-relaxed max-w-3xl">
@@ -2154,7 +2179,7 @@ export default function StudentPpdbDashboard() {
                 </div>
               )}
 
-              {(activeTab === 'profile' || activeTab === 'all') && (
+              {activeTab === 'profile' && (
                 <div className="space-y-5">
                   {/* D.1 Riwayat PAUD / Pra-Sekolah */}
                   <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-4 space-y-3">
@@ -2351,7 +2376,7 @@ export default function StudentPpdbDashboard() {
                 </div>
               )}
 
-            {(activeTab === 'docs' || activeTab === 'all') && (
+            {activeTab === 'payment' && (
               <div className="space-y-5">
                 {/* 1. Pembayaran DPP (VA Sistem UM) */}
                 <div className="rounded-xl border border-blue-200 bg-blue-50/70 p-4 space-y-3">
@@ -2594,7 +2619,11 @@ export default function StudentPpdbDashboard() {
                 )}
                 </>
                 )}
+              </div>
+            )}
 
+            {activeTab === 'docs' && (
+              <div className="space-y-5">
                 <div className="space-y-2">
                   <h3 className="text-sm font-bold text-slate-900">Berkas Persyaratan Daftar Ulang</h3>
                   {DOC_TYPES.map((dt) => {

@@ -312,6 +312,7 @@ export const ADMIN_NAV_SECTIONS: NavSection[] = [
         permission: ['ppdb.wave.manage', 'ppdb.applicant.read', 'ppdb.applicant.verify'],
         children: [
           { title: 'Ringkasan SPMB', href: '/admin/spmb', icon: 'UserPlus', permission: ['ppdb.wave.manage', 'ppdb.applicant.read', 'ppdb.applicant.verify'] },
+          { title: 'Klasifikasi Gelombang & Tahap', href: '/admin/spmb/tahapan', icon: 'Layers', permission: ['ppdb.applicant.read', 'ppdb.applicant.verify', 'ppdb.selection.run', 'ppdb.wave.manage'] },
           { title: '1. Verifikasi Pembayaran', href: '/admin/spmb/pembayaran', icon: 'CreditCard', permission: ['ppdb.applicant.read', 'ppdb.applicant.verify'] },
           { title: '2. Seleksi Ujian & Wawancara', href: '/admin/spmb/seleksi', icon: 'TrendingUp', permission: 'ppdb.selection.run' },
           { title: '3. Verifikasi Daftar Ulang', href: '/admin/spmb/daftar-ulang', icon: 'FileText', permission: ['ppdb.applicant.read', 'ppdb.applicant.verify'] },

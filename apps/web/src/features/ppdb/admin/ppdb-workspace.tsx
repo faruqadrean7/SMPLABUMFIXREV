@@ -141,7 +141,8 @@ interface ApplicantItem {
   user_id?: string | null;
   student_id?: string | null;
   wave_id?: string | null;
-  wave?: { id: string; name?: string | null } | null;
+  wave_stage?: string | null;
+  wave?: { id: string; name?: string | null; stage_options?: string[] | null } | null;
   parents?: Array<{ id: string; parent_type: string; name: string }>;
   documents?: Array<{ id: string; document_type: string; status: string }>;
   re_registration?: ReRegistrationSummary | null;
@@ -174,6 +175,7 @@ interface GlobalScheduleHint {
   interview_date?: string | null;
   interview_time?: string | null;
   interview_location?: string | null;
+  uniform_enabled?: boolean;
 }
 
 interface EnrolledCredentialsInfo {
@@ -241,15 +243,23 @@ type StageFilter = 'all' | 'stage1' | 'stage2' | 'stage3' | 'stage4';
 interface WaveOption {
   id: string;
   name: string;
+  stage_options?: string[];
 }
 
-export type WorkspaceMode = 'all' | 'payment' | 'selection' | 're_registration' | 'activation';
+export type WorkspaceMode = 'all' | 'wave_stages' | 'payment' | 'selection' | 're_registration' | 'activation';
 
 const MODE_META: Record<WorkspaceMode, { title: string; description: string; stage: StageFilter; query: string | null }> = {
   all: {
     title: 'Manajemen SPMB 4 Tahap',
     description:
       'Pantau seluruh pipeline: verifikasi pembayaran formulir, ujian & wawancara, daftar ulang, sampai aktivasi akun resmi murid dan orang tua.',
+    stage: 'all',
+    query: null,
+  },
+  wave_stages: {
+    title: 'Klasifikasi Gelombang & Tahap SPMB',
+    description:
+      'Klasifikasikan pendaftar ke dalam Gelombang dan Tahap (mis. Gelombang 1 — Tahap 1, 2, 3), filter per gelombang/tahap, lalu ekspor rekap Excel.',
     stage: 'all',
     query: null,
   },
@@ -480,6 +490,7 @@ export function PpdbAdminWorkspace({ mode = 'all' }: { mode?: WorkspaceMode }) {
   const [stageFilter, setStageFilter] = useState<StageFilter>(meta.stage);
   const [programFilter, setProgramFilter] = useState<string>('all');
   const [waveFilter, setWaveFilter] = useState<string>('all');
+  const [waveStageFilter, setWaveStageFilter] = useState<string>('all');
   const [waves, setWaves] = useState<WaveOption[]>([]);
   const [showHistoryInMode, setShowHistoryInMode] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
@@ -517,6 +528,8 @@ export function PpdbAdminWorkspace({ mode = 'all' }: { mode?: WorkspaceMode }) {
   const [bulkProgramChoice, setBulkProgramChoice] = useState<string>('');
   const [bulkInterviewAt, setBulkInterviewAt] = useState('');
   const [bulkInterviewLoc, setBulkInterviewLoc] = useState('');
+  const [bulkClassifyWaveId, setBulkClassifyWaveId] = useState('');
+  const [bulkClassifyWaveStage, setBulkClassifyWaveStage] = useState('');
   const [bulkBusy, setBulkBusy] = useState(false);
   const [bulkWaResults, setBulkWaResults] = useState<SelectionBulkUpdatedItem[] | null>(null);
   const [importModalOpen, setImportModalOpen] = useState(false);
@@ -552,6 +565,7 @@ export function PpdbAdminWorkspace({ mode = 'all' }: { mode?: WorkspaceMode }) {
       const params = new URLSearchParams({ limit: '200' });
       if (meta.query) params.set('stage', meta.query);
       if (waveFilter !== 'all') params.set('wave_id', waveFilter);
+      if (waveStageFilter !== 'all') params.set('wave_stage', waveStageFilter);
       if (mode === 'payment' && showHistoryInMode) params.set('include_verified', '1');
       if (mode === 'selection' && showHistoryInMode) params.set('include_rejected', '1');
       const res = await apiFetch(`/api/v1/spmb/applications?${params.toString()}`, {
@@ -567,7 +581,7 @@ export function PpdbAdminWorkspace({ mode = 'all' }: { mode?: WorkspaceMode }) {
     } finally {
       setLoading(false);
     }
-  }, [meta.query, mode, showHistoryInMode, waveFilter]);
+  }, [meta.query, mode, showHistoryInMode, waveFilter, waveStageFilter]);
 
   useEffect(() => {
     fetchApplicants();
@@ -600,7 +614,11 @@ export function PpdbAdminWorkspace({ mode = 'all' }: { mode?: WorkspaceMode }) {
         setWaves(
           rows
             .filter((wave: { id?: string; name?: string }) => wave.id)
-            .map((wave: { id: string; name?: string }) => ({ id: wave.id, name: wave.name || 'Gelombang tanpa nama' }))
+            .map((wave: { id: string; name?: string; stage_options?: string[] }) => ({
+              id: wave.id,
+              name: wave.name || 'Gelombang tanpa nama',
+              stage_options: Array.isArray(wave.stage_options) && wave.stage_options.length > 0 ? wave.stage_options : ['Tahap 1', 'Tahap 2', 'Tahap 3'],
+            }))
         );
       })
       .catch(() => {
@@ -623,10 +641,24 @@ export function PpdbAdminWorkspace({ mode = 'all' }: { mode?: WorkspaceMode }) {
     return { stage1, stage2, stage3, stage4 };
   }, [applicants]);
 
+  const availableWaveStages = useMemo(() => {
+    const selectedWave = waves.find((w) => w.id === waveFilter);
+    const base = selectedWave?.stage_options ?? waves.flatMap((w) => w.stage_options ?? []);
+    const fromApplicants = applicants.map((a) => a.wave_stage).filter((s): s is string => Boolean(s));
+    const merged = Array.from(new Set([...(base.length > 0 ? base : ['Tahap 1', 'Tahap 2', 'Tahap 3']), ...fromApplicants]));
+    return merged.length > 0 ? merged : ['Tahap 1', 'Tahap 2', 'Tahap 3'];
+  }, [waves, waveFilter, applicants]);
+
   const filtered = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     return applicants.filter((item) => {
       if (waveFilter !== 'all' && item.wave_id !== waveFilter && item.wave?.id !== waveFilter) {
+        return false;
+      }
+      if (waveStageFilter === '__unassigned__' && item.wave_stage) {
+        return false;
+      }
+      if (waveStageFilter !== 'all' && waveStageFilter !== '__unassigned__' && item.wave_stage !== waveStageFilter) {
         return false;
       }
       if (programFilter !== 'all' && (item.program_choice ?? 'reguler') !== programFilter) {
@@ -652,7 +684,7 @@ export function PpdbAdminWorkspace({ mode = 'all' }: { mode?: WorkspaceMode }) {
       }
       return true;
     });
-  }, [applicants, stageFilter, programFilter, waveFilter, searchQuery, focused]);
+  }, [applicants, stageFilter, programFilter, waveFilter, waveStageFilter, searchQuery, focused]);
 
   // Preview live nilai akhir seleksi saat admin mengisi nilai ujian/wawancara/tes program
   const computedAutoFinalScore = useMemo(() => {
@@ -813,7 +845,11 @@ export function PpdbAdminWorkspace({ mode = 'all' }: { mode?: WorkspaceMode }) {
   async function handleExportSelectionTemplate() {
     setError(null);
     try {
-      const res = await apiFetch('/api/v1/spmb/selection-stage/template', {
+      const params = new URLSearchParams();
+      if (waveFilter !== 'all') params.set('wave_id', waveFilter);
+      if (waveStageFilter !== 'all') params.set('wave_stage', waveStageFilter);
+      const query = params.toString();
+      const res = await apiFetch(`/api/v1/spmb/selection-stage/template${query ? `?${query}` : ''}`, {
         credentials: 'include',
       });
       if (!res.ok) throw new Error('Gagal mengunduh template kelulusan.');
@@ -837,6 +873,7 @@ export function PpdbAdminWorkspace({ mode = 'all' }: { mode?: WorkspaceMode }) {
       const params = new URLSearchParams();
       params.set('format', 'xlsx');
       if (waveFilter !== 'all') params.set('wave_id', waveFilter);
+      if (waveStageFilter !== 'all') params.set('wave_stage', waveStageFilter);
       const query = params.toString();
       const res = await apiFetch(`/api/v1/spmb/re-registration/export${query ? `?${query}` : ''}`, { credentials: 'include' });
       if (!res.ok) throw new Error('Gagal mengunduh rekap daftar ulang.');
@@ -854,13 +891,14 @@ export function PpdbAdminWorkspace({ mode = 'all' }: { mode?: WorkspaceMode }) {
     }
   }
 
-  async function handleExportStage(stage: Exclude<WorkspaceMode, 'all'>) {
+  async function handleExportStage(stage: 'all' | Exclude<WorkspaceMode, 'all' | 'wave_stages'>) {
     const stageName = stage === 'payment' ? 'payment' : stage === 'selection' ? 'selection' : stage;
     setError(null);
     try {
       const params = new URLSearchParams({ stage: stageName });
       params.set('format', 'xlsx');
       if (waveFilter !== 'all') params.set('wave_id', waveFilter);
+      if (waveStageFilter !== 'all') params.set('wave_stage', waveStageFilter);
       const res = await apiFetch(`/api/v1/spmb/exports/applications?${params.toString()}`, { credentials: 'include' });
       if (!res.ok) throw new Error('Gagal mengunduh rekap tahap SPMB.');
       const blob = await res.blob();
@@ -874,6 +912,39 @@ export function PpdbAdminWorkspace({ mode = 'all' }: { mode?: WorkspaceMode }) {
       URL.revokeObjectURL(url);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Gagal mengunduh rekap tahap SPMB.');
+    }
+  }
+
+  async function handleBulkClassifyWaveStage() {
+    if (selectedIds.length === 0) return;
+    if (!bulkClassifyWaveId && !bulkClassifyWaveStage) {
+      setError('Pilih Gelombang dan/atau Tahap tujuan klasifikasi terlebih dahulu.');
+      return;
+    }
+
+    setBulkBusy(true);
+    setError(null);
+    setFeedback(null);
+    try {
+      const res = await apiFetch('/api/v1/ppdb/applications/classify-wave-stage', {
+        method: 'POST',
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+        body: JSON.stringify({
+          applicant_ids: selectedIds,
+          wave_id: bulkClassifyWaveId || null,
+          wave_stage: bulkClassifyWaveStage === '__clear__' ? null : bulkClassifyWaveStage || null,
+        }),
+      });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(json?.error?.message || json?.message || 'Gagal mengklasifikasikan tahap pendaftar.');
+      setFeedback(json?.message || `Berhasil mengklasifikasikan ${selectedIds.length} pendaftar.`);
+      setSelectedIds([]);
+      await fetchApplicants();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Gagal mengklasifikasikan tahap pendaftar.');
+    } finally {
+      setBulkBusy(false);
     }
   }
 
@@ -1342,6 +1413,18 @@ export function PpdbAdminWorkspace({ mode = 'all' }: { mode?: WorkspaceMode }) {
             ))}
           </select>
           <select
+            aria-label="Filter Tahap Gelombang"
+            value={waveStageFilter}
+            onChange={(e) => setWaveStageFilter(e.target.value)}
+            className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-medium text-slate-700"
+          >
+            <option value="all">Semua Tahap</option>
+            {availableWaveStages.map((stageLabel) => (
+              <option key={stageLabel} value={stageLabel}>{stageLabel}</option>
+            ))}
+            <option value="__unassigned__">Belum Diklasifikasi</option>
+          </select>
+          <select
             aria-label="Filter Program SPMB"
             value={programFilter}
             onChange={(e) => setProgramFilter(e.target.value)}
@@ -1402,15 +1485,13 @@ export function PpdbAdminWorkspace({ mode = 'all' }: { mode?: WorkspaceMode }) {
             </button>
           )}
 
-          {mode !== 'all' && (
-            <button
-              type="button"
-              onClick={() => handleExportStage(mode)}
-              className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
-            >
-              Ekspor Rekap Tahap Ini
-            </button>
-          )}
+          <button
+            type="button"
+            onClick={() => handleExportStage(mode === 'all' || mode === 'wave_stages' ? 'all' : mode)}
+            className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+          >
+            {mode === 'all' || mode === 'wave_stages' ? 'Ekspor Excel (Filter Ini)' : 'Ekspor Rekap Tahap Ini'}
+          </button>
 
           <input
             type="search"
@@ -1567,63 +1648,98 @@ export function PpdbAdminWorkspace({ mode = 'all' }: { mode?: WorkspaceMode }) {
         </div>
       )}
 
-      {(mode === 'selection' || mode === 'all') && selectedIds.length > 0 && (
+      {(mode === 'selection' || mode === 'all' || mode === 'wave_stages') && selectedIds.length > 0 && (
         <div className="rounded-xl border border-blue-200 bg-blue-50 px-4 py-3 flex flex-wrap items-center justify-between gap-3">
           <div className="text-xs font-semibold text-blue-950">
-            {selectedIds.length} pendaftar dipilih untuk keputusan massal
+            {selectedIds.length} pendaftar dipilih untuk aksi massal
           </div>
           <div className="flex flex-wrap items-center gap-2">
-            <input
-              type="datetime-local"
-              aria-label="Waktu wawancara massal"
-              value={bulkInterviewAt}
-              onChange={(e) => setBulkInterviewAt(e.target.value)}
-              className="rounded-lg border border-blue-200 bg-white px-2.5 py-1.5 text-xs text-slate-700"
-            />
-            <input
-              type="text"
-              aria-label="Lokasi wawancara massal"
-              placeholder="Lokasi wawancara"
-              value={bulkInterviewLoc}
-              onChange={(e) => setBulkInterviewLoc(e.target.value)}
-              className="w-40 rounded-lg border border-blue-200 bg-white px-2.5 py-1.5 text-xs text-slate-700"
-            />
-            <button
-              type="button"
-              disabled={bulkBusy}
-              onClick={handleBulkInterviewSchedule}
-              className="rounded-lg bg-blue-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-blue-700 disabled:opacity-50"
-            >
-              Jadwalkan Wawancara ({selectedIds.length})
-            </button>
             <select
-              aria-label="Program Diterima Massal"
-              value={bulkProgramChoice}
-              onChange={(e) => setBulkProgramChoice(e.target.value)}
-              className="rounded-lg border border-blue-200 bg-white px-2.5 py-1.5 text-xs text-slate-700"
+              aria-label="Pilih Gelombang Klasifikasi Massal"
+              value={bulkClassifyWaveId}
+              onChange={(e) => setBulkClassifyWaveId(e.target.value)}
+              className="rounded-lg border border-sky-300 bg-white px-2.5 py-1.5 text-xs text-slate-700"
             >
-              <option value="">Pertahankan Program Pilihan Awal</option>
-              <option value="reguler">Tetapkan Program: Reguler</option>
-              <option value="tahfidz">Tetapkan Program: Tahfiz</option>
-              <option value="icp">Tetapkan Program: ICP</option>
-              <option value="inklusi">Tetapkan Program: Inklusi</option>
+              <option value="">Pertahankan Gelombang Saat Ini</option>
+              {waves.map((wave) => (
+                <option key={wave.id} value={wave.id}>{wave.name}</option>
+              ))}
+            </select>
+            <select
+              aria-label="Pilih Tahap Klasifikasi Massal"
+              value={bulkClassifyWaveStage}
+              onChange={(e) => setBulkClassifyWaveStage(e.target.value)}
+              className="rounded-lg border border-sky-300 bg-white px-2.5 py-1.5 text-xs text-slate-700"
+            >
+              <option value="">Pilih Tahap (mis. Tahap 1)</option>
+              {availableWaveStages.map((stageLabel) => (
+                <option key={stageLabel} value={stageLabel}>{stageLabel}</option>
+              ))}
+              <option value="__clear__">Kosongkan Tahap</option>
             </select>
             <button
               type="button"
               disabled={bulkBusy}
-              onClick={() => handleBulkDirectDecision('passed')}
-              className="rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-700 disabled:opacity-50"
+              onClick={handleBulkClassifyWaveStage}
+              className="rounded-lg bg-sky-700 px-3 py-1.5 text-xs font-semibold text-white hover:bg-sky-800 disabled:opacity-50"
             >
-              Tetapkan Lulus ({selectedIds.length})
+              Klasifikasikan Tahap ({selectedIds.length})
             </button>
-            <button
-              type="button"
-              disabled={bulkBusy}
-              onClick={() => handleBulkDirectDecision('failed')}
-              className="rounded-lg bg-rose-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-rose-700 disabled:opacity-50"
-            >
-              Tidak Diterima ({selectedIds.length})
-            </button>
+            {(mode === 'selection' || mode === 'all') && (
+              <>
+                <input
+                  type="datetime-local"
+                  aria-label="Waktu wawancara massal"
+                  value={bulkInterviewAt}
+                  onChange={(e) => setBulkInterviewAt(e.target.value)}
+                  className="rounded-lg border border-blue-200 bg-white px-2.5 py-1.5 text-xs text-slate-700"
+                />
+                <input
+                  type="text"
+                  aria-label="Lokasi wawancara massal"
+                  placeholder="Lokasi wawancara"
+                  value={bulkInterviewLoc}
+                  onChange={(e) => setBulkInterviewLoc(e.target.value)}
+                  className="w-40 rounded-lg border border-blue-200 bg-white px-2.5 py-1.5 text-xs text-slate-700"
+                />
+                <button
+                  type="button"
+                  disabled={bulkBusy}
+                  onClick={handleBulkInterviewSchedule}
+                  className="rounded-lg bg-blue-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-blue-700 disabled:opacity-50"
+                >
+                  Jadwalkan Wawancara ({selectedIds.length})
+                </button>
+                <select
+                  aria-label="Program Diterima Massal"
+                  value={bulkProgramChoice}
+                  onChange={(e) => setBulkProgramChoice(e.target.value)}
+                  className="rounded-lg border border-blue-200 bg-white px-2.5 py-1.5 text-xs text-slate-700"
+                >
+                  <option value="">Pertahankan Program Pilihan Awal</option>
+                  <option value="reguler">Tetapkan Program: Reguler</option>
+                  <option value="tahfidz">Tetapkan Program: Tahfiz</option>
+                  <option value="icp">Tetapkan Program: ICP</option>
+                  <option value="inklusi">Tetapkan Program: Inklusi</option>
+                </select>
+                <button
+                  type="button"
+                  disabled={bulkBusy}
+                  onClick={() => handleBulkDirectDecision('passed')}
+                  className="rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-700 disabled:opacity-50"
+                >
+                  Tetapkan Lulus ({selectedIds.length})
+                </button>
+                <button
+                  type="button"
+                  disabled={bulkBusy}
+                  onClick={() => handleBulkDirectDecision('failed')}
+                  className="rounded-lg bg-rose-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-rose-700 disabled:opacity-50"
+                >
+                  Tidak Diterima ({selectedIds.length})
+                </button>
+              </>
+            )}
             <button
               type="button"
               onClick={() => setSelectedIds([])}
@@ -1640,20 +1756,20 @@ export function PpdbAdminWorkspace({ mode = 'all' }: { mode?: WorkspaceMode }) {
         <table className="min-w-full divide-y divide-slate-200 text-left text-sm">
           <thead className="bg-slate-50 text-xs font-semibold uppercase text-slate-600">
             <tr>
-              {(mode === 'selection' || mode === 'all') && (
+              {(mode === 'selection' || mode === 'all' || mode === 'wave_stages') && (
                 <th className="w-10 px-3 py-3 text-center">
                   <input
                     type="checkbox"
                     aria-label="Pilih semua pendaftar eligible"
                     checked={
-                      filtered.some((a) => (a.payment_status === 'verified' || Boolean(a.user_id)) && !['accepted_final', 'enrolled'].includes(a.status)) &&
+                      filtered.some((a) => mode === 'wave_stages' || ((a.payment_status === 'verified' || Boolean(a.user_id)) && !['accepted_final', 'enrolled'].includes(a.status))) &&
                       filtered
-                        .filter((a) => (a.payment_status === 'verified' || Boolean(a.user_id)) && !['accepted_final', 'enrolled'].includes(a.status))
+                        .filter((a) => mode === 'wave_stages' || ((a.payment_status === 'verified' || Boolean(a.user_id)) && !['accepted_final', 'enrolled'].includes(a.status)))
                         .every((a) => selectedIds.includes(a.id))
                     }
                     onChange={(e) => {
                       const eligibleIds = filtered
-                        .filter((a) => (a.payment_status === 'verified' || Boolean(a.user_id)) && !['accepted_final', 'enrolled'].includes(a.status))
+                        .filter((a) => mode === 'wave_stages' || ((a.payment_status === 'verified' || Boolean(a.user_id)) && !['accepted_final', 'enrolled'].includes(a.status)))
                         .map((a) => a.id);
                       setSelectedIds(e.target.checked ? eligibleIds : []);
                     }}
@@ -1670,19 +1786,19 @@ export function PpdbAdminWorkspace({ mode = 'all' }: { mode?: WorkspaceMode }) {
           </thead>
           <tbody className="divide-y divide-slate-100">
             {loading ? (
-              <tr><td colSpan={mode === 'selection' || mode === 'all' ? 7 : 6} className="px-4 py-6 text-center text-slate-500">Memuat data pendaftar...</td></tr>
+              <tr><td colSpan={mode === 'selection' || mode === 'all' || mode === 'wave_stages' ? 7 : 6} className="px-4 py-6 text-center text-slate-500">Memuat data pendaftar...</td></tr>
             ) : filtered.length === 0 ? (
-              <tr><td colSpan={mode === 'selection' || mode === 'all' ? 7 : 6} className="px-4 py-6 text-center text-slate-500">Belum ada pendaftar pada filter ini.</td></tr>
+              <tr><td colSpan={mode === 'selection' || mode === 'all' || mode === 'wave_stages' ? 7 : 6} className="px-4 py-6 text-center text-slate-500">Belum ada pendaftar pada filter ini.</td></tr>
             ) : (
               filtered.map((item) => {
                 const payKey = item.payment_status || (item.user_id ? 'verified' : 'pending');
                 const payBadge = PAYMENT_BADGE[payKey] ?? PAYMENT_BADGE.pending;
                 const isPaymentVerified = payKey === 'verified' || Boolean(item.user_id);
-                const canBulkSelect = isPaymentVerified && !['accepted_final', 'enrolled'].includes(item.status);
+                const canBulkSelect = mode === 'wave_stages' || (isPaymentVerified && !['accepted_final', 'enrolled'].includes(item.status));
 
                 return (
                   <tr key={item.id} className="hover:bg-slate-50">
-                    {(mode === 'selection' || mode === 'all') && (
+                    {(mode === 'selection' || mode === 'all' || mode === 'wave_stages') && (
                       <td className="px-3 py-3 text-center">
                         {canBulkSelect ? (
                           <input
@@ -1715,6 +1831,14 @@ export function PpdbAdminWorkspace({ mode = 'all' }: { mode?: WorkspaceMode }) {
                       <div className="text-[11px] text-slate-500">
                         WA Ortu: {item.whatsapp_number ?? '-'}
                         {item.mother_name ? ` • Ibu: ${item.mother_name}` : ''}
+                      </div>
+                      <div className="mt-1 flex flex-wrap gap-1">
+                        <span className="inline-flex rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-semibold text-slate-700">
+                          {item.wave?.name ?? 'Tanpa Gelombang'}
+                        </span>
+                        <span className={`inline-flex rounded px-1.5 py-0.5 text-[10px] font-semibold ${item.wave_stage ? 'bg-sky-100 text-sky-800' : 'bg-amber-50 text-amber-700'}`}>
+                          {item.wave_stage ?? 'Belum Diklasifikasi'}
+                        </span>
                       </div>
                     </td>
                     <td className="px-4 py-3">
@@ -1806,7 +1930,8 @@ export function PpdbAdminWorkspace({ mode = 'all' }: { mode?: WorkspaceMode }) {
                         {(mode === 'all' || mode === 're_registration') &&
                           (['re_registration_submitted', 'selected', 'revision'].includes(item.status) ||
                             (item.status === 'accepted_final' &&
-                              (!item.re_registration?.dpp_paid_verified || !item.re_registration?.uniform_paid_verified))) &&
+                              (!item.re_registration?.dpp_paid_verified ||
+                                (Boolean(globalSchedule?.uniform_enabled) && !item.re_registration?.uniform_paid_verified)))) &&
                           isPaymentVerified && (
                           <button
                             type="button"
@@ -2238,7 +2363,8 @@ export function PpdbAdminWorkspace({ mode = 'all' }: { mode?: WorkspaceMode }) {
                     <ProofPreviewBox applicantId={verifyingReReg.id} type="dpp" />
                   </div>
 
-                  {/* B. Verifikasi Pembayaran Seragam */}
+                  {/* B. Verifikasi Pembayaran Seragam (hanya tampil bila modul seragam diaktifkan) */}
+                  {Boolean(globalSchedule?.uniform_enabled) && (
                   <div className="rounded-xl border border-teal-200 bg-teal-50/60 p-4 space-y-3">
                     <div className="flex items-start justify-between gap-2">
                       <div>
@@ -2272,11 +2398,14 @@ export function PpdbAdminWorkspace({ mode = 'all' }: { mode?: WorkspaceMode }) {
                     </div>
                     <ProofPreviewBox applicantId={verifyingReReg.id} type="uniform" />
                   </div>
+                  )}
                 </div>
 
                 <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-emerald-200 bg-emerald-50/60 p-3">
                   <p className="text-xs text-emerald-950">
-                    Centang kotak <strong>DPP Sudah Bayar</strong> / <strong>Seragam Sudah Bayar</strong> lalu klik simpan agar kwitansi digital langsung muncul di akun orang tua.
+                    {globalSchedule?.uniform_enabled
+                      ? <>Centang kotak <strong>DPP Sudah Bayar</strong> / <strong>Seragam Sudah Bayar</strong> lalu klik simpan agar kwitansi digital langsung muncul di akun orang tua.</>
+                      : <>Centang kotak <strong>DPP Sudah Bayar</strong> lalu klik simpan agar kwitansi digital langsung muncul di akun orang tua.</>}
                   </p>
                   <button
                     type="button"
@@ -2284,7 +2413,7 @@ export function PpdbAdminWorkspace({ mode = 'all' }: { mode?: WorkspaceMode }) {
                     onClick={handleSaveSplitPayments}
                     className="rounded-lg bg-emerald-700 px-3.5 py-1.5 text-xs font-bold text-white hover:bg-emerald-800 disabled:opacity-50"
                   >
-                    {savingSplitPayments ? 'Menyimpan...' : 'Simpan Verifikasi DPP & Seragam'}
+                    {savingSplitPayments ? 'Menyimpan...' : globalSchedule?.uniform_enabled ? 'Simpan Verifikasi DPP & Seragam' : 'Simpan Verifikasi DPP'}
                   </button>
                 </div>
 

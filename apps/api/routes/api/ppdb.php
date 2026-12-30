@@ -139,6 +139,8 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::get('/ppdb/applications/{id}/digital-receipt/{kind}', [PPDBInitialFlowController::class, 'downloadDigitalReceipt'])
         ->whereIn('kind', ['dpp', 'uniform']);
 
+    Route::post('/ppdb/applications/classify-wave-stage', [PPDBInitialFlowController::class, 'classifyWaveStage'])
+        ->middleware('permission:ppdb.applicant.verify,ppdb.selection.run,ppdb.wave.manage');
     Route::post('/ppdb/applications/{id}/issue-account', [PPDBInitialFlowController::class, 'adminIssueAccount'])
         ->middleware('permission:ppdb.applicant.verify');
     Route::patch('/ppdb/applications/{id}/document-deadline/extend', [PPDBInitialFlowController::class, 'extendDocumentDeadline'])

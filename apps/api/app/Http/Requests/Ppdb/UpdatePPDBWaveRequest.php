@@ -14,6 +14,8 @@ class UpdatePPDBWaveRequest extends BaseApiRequest
             'close_at' => ['sometimes', 'required', 'date'],
             'result_publish_at' => ['sometimes', 'required', 'date'],
             'status' => ['sometimes', 'required', 'string', 'in:draft,aktif,ditutup,selesai'],
+            'stage_options' => ['nullable', 'array', 'max:20'],
+            'stage_options.*' => ['required', 'string', 'max:50'],
             'school_id' => ['nullable', 'uuid'],
         ];
     }

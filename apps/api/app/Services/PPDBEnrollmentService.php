@@ -236,7 +236,7 @@ class PPDBEnrollmentService
             }
 
             // C. Resolve or Create & Activate Official Student User Account (Username = NISN, Password Awal Acak)
-            $studentPlainPassword = Str::upper(Str::random(2)).Str::lower(Str::random(4)).random_int(10, 99);
+            $studentPlainPassword = PPDBInitialFlowService::generateTapCopyPassword();
             $studentUser = null;
             $studentUserId = null;
 
@@ -507,7 +507,7 @@ class PPDBEnrollmentService
                         $baseWaUsername = $waDigits !== '' ? $waDigits : preg_replace('/[^0-9]/', '', $guardianPhone);
 
                         $activationToken = Str::random(48);
-                        $guardianPlainPassword = Str::upper(Str::random(2)).Str::lower(Str::random(4)).random_int(10, 99);
+                        $guardianPlainPassword = PPDBInitialFlowService::generateTapCopyPassword();
 
                         // Cek apakah akun wali dengan nomor WA tersebut sudah ada.
                         // Nomor HP yang sama belum tentu orang yang sama: dua keluarga berbeda bisa
@@ -787,7 +787,7 @@ class PPDBEnrollmentService
             $roleGuardian = Role::ensureSystemRole('guardian', 'Orang Tua / Wali Murid');
 
             // 1. Akun Belajar Siswa (Username = NISN, Password acak awal, wajib/bisa ganti password)
-            $studentPlainPassword = Str::upper(Str::random(2)).Str::lower(Str::random(4)).random_int(10, 99);
+            $studentPlainPassword = PPDBInitialFlowService::generateTapCopyPassword();
             $studentUser = $student->user;
             if (! $studentUser) {
                 $username = (string) $student->nisn;
@@ -831,7 +831,7 @@ class PPDBEnrollmentService
             $guardianCreds = null;
 
             if ($primaryGuardian) {
-                $guardianPlainPassword = Str::upper(Str::random(2)).Str::lower(Str::random(4)).random_int(10, 99);
+                $guardianPlainPassword = PPDBInitialFlowService::generateTapCopyPassword();
                 $guardianPhone = $primaryGuardian->whatsapp_number ?: $primaryGuardian->phone;
                 $guardianUser = $primaryGuardian->user;
 

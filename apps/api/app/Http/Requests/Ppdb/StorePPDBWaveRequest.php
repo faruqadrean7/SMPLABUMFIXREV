@@ -14,6 +14,8 @@ class StorePPDBWaveRequest extends BaseApiRequest
             'close_at' => ['required', 'date', 'after:open_at'],
             'result_publish_at' => ['required', 'date', 'after_or_equal:close_at'],
             'status' => ['required', 'string', 'in:draft,aktif,ditutup,selesai'],
+            'stage_options' => ['nullable', 'array', 'max:20'],
+            'stage_options.*' => ['required', 'string', 'max:50'],
             'school_id' => ['nullable', 'uuid'],
         ];
     }

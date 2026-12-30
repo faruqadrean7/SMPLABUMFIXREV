@@ -18,6 +18,7 @@ export const waveSchema = z
     status: z.enum(['draft', 'aktif', 'ditutup', 'selesai'] as const, {
       required_error: 'Status gelombang wajib dipilih',
     }),
+    stage_options_text: z.string().optional(),
   })
   .refine((data) => new Date(data.close_at) > new Date(data.open_at), {
     message: 'Tanggal tutup pendaftaran harus setelah tanggal buka',
@@ -28,7 +29,9 @@ export const waveSchema = z
     path: ['result_publish_at'],
   });
 
-export type WaveFormValues = z.infer<typeof waveSchema>;
+export type WaveFormValues = z.infer<typeof waveSchema> & {
+  stage_options?: string[];
+};
 
 export interface WaveDialogProps {
   isOpen: boolean;
@@ -60,6 +63,7 @@ export function WaveDialog({
       close_at: '',
       result_publish_at: '',
       status: 'draft',
+      stage_options_text: 'Tahap 1, Tahap 2, Tahap 3',
     },
   });
 
@@ -67,12 +71,16 @@ export function WaveDialog({
     if (initialData) {
       // Format datetime string to YYYY-MM-DD or datetime-local
       const toInputDate = (d?: string) => (d ? d.slice(0, 10) : '');
+      const stageOpts = Array.isArray(initialData.stage_options) && initialData.stage_options.length > 0
+        ? initialData.stage_options.join(', ')
+        : 'Tahap 1, Tahap 2, Tahap 3';
       reset({
         name: initialData.name,
         open_at: toInputDate(initialData.open_at),
         close_at: toInputDate(initialData.close_at),
         result_publish_at: toInputDate(initialData.result_publish_at),
         status: initialData.status,
+        stage_options_text: stageOpts,
       });
     } else {
       reset({
@@ -81,9 +89,21 @@ export function WaveDialog({
         close_at: '',
         result_publish_at: '',
         status: 'draft',
+        stage_options_text: 'Tahap 1, Tahap 2, Tahap 3',
       });
     }
   }, [initialData, reset, isOpen]);
+
+  const handleFormSubmit = (values: WaveFormValues) => {
+    const parsedStages = (values.stage_options_text || '')
+      .split(',')
+      .map((s) => s.trim())
+      .filter(Boolean);
+    return onSubmit({
+      ...values,
+      stage_options: parsedStages.length > 0 ? parsedStages : ['Tahap 1', 'Tahap 2', 'Tahap 3'],
+    });
+  };
 
   if (!isOpen) return null;
 
@@ -116,7 +136,7 @@ export function WaveDialog({
         </div>
 
         {/* Form Body */}
-        <form onSubmit={handleSubmit(onSubmit)} className="space-y-4 px-6 py-5">
+        <form onSubmit={handleSubmit(handleFormSubmit)} className="space-y-4 px-6 py-5">
           <div>
             <label className="mb-1 block text-sm font-medium text-gray-700">
               Nama Gelombang <span className="text-red-500">*</span>
@@ -195,6 +215,20 @@ export function WaveDialog({
               {errors.status && (
                 <p className="mt-1 text-xs text-red-500">{errors.status.message}</p>
               )}
+            </div>
+
+            <div>
+              <label className="mb-1 block text-sm font-medium text-gray-700">
+                Daftar Tahap dalam Gelombang
+              </label>
+              <Input
+                {...register('stage_options_text')}
+                placeholder="Tahap 1, Tahap 2, Tahap 3"
+                disabled={isLoading || isSubmitting}
+              />
+              <p className="mt-1 text-[11px] text-gray-500">
+                Pisahkan dengan koma (mis. Tahap 1, Tahap 2, Tahap 3) untuk klasifikasi pendaftar.
+              </p>
             </div>
           </div>
 

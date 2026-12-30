@@ -36,7 +36,7 @@ describe('SPMB Wave Schedule, Quota & Program Cards', () => {
     render(<SpmbTimelineCard schedule={null} activeWave={null} />);
 
     expect(screen.getByText('Pendaftaran SPMB 2027/2028')).toBeInTheDocument();
-    expect(screen.getByText('Jadwal Pendaftaran PPDB 2027')).toBeInTheDocument();
+    expect(screen.getByText('Jadwal Pendaftaran SPMB 2027')).toBeInTheDocument();
     expect(screen.getByText('Januari – Februari 2027')).toBeInTheDocument();
     expect(screen.getByText('Maret 2027 – Kuota Terpenuhi')).toBeInTheDocument();
     expect(screen.getByText('256')).toBeInTheDocument();

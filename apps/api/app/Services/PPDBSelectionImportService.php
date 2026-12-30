@@ -31,9 +31,21 @@ class PPDBSelectionImportService
         $actor = $request->user();
         $schoolId = $actor?->school_id;
 
+        $waveId = $request->query('wave_id');
+        $waveStage = $request->query('wave_stage');
+
         $applicants = Applicant::with('wave')
             ->when($schoolId, function ($q) use ($schoolId) {
                 $q->whereHas('wave', fn ($w) => $w->where('school_id', $schoolId));
+            })
+            ->when($waveId, fn ($q) => $q->where('wave_id', $waveId))
+            ->when($waveStage !== null && trim((string) $waveStage) !== '', function ($q) use ($waveStage) {
+                $normalized = trim((string) $waveStage);
+                if (in_array(strtolower($normalized), ['unassigned', '__unassigned__'], true)) {
+                    $q->whereNull('wave_stage');
+                } else {
+                    $q->where('wave_stage', $normalized);
+                }
             })
             ->where(function ($q) {
                 $q->where('payment_status', 'verified')

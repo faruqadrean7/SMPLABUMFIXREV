@@ -264,4 +264,57 @@ describe('SPMB Admin Workspace Integration', () => {
     fireEvent.click(screen.getByRole('button', { name: /Impor \/ Link Rekap Kelulusan/i }));
     expect(await screen.findByText(/Impor \/ Link Rekap Kelulusan Seleksi/i)).toBeTruthy();
   });
+
+  it('mengklasifikasikan pendaftar ke Gelombang & Tahap secara massal dan menyembunyikan seragam saat nonaktif', async () => {
+    mockApiFetch.mockImplementation(async (url: string, opts?: RequestInit) => {
+      if (url.startsWith('/api/v1/spmb/applications?') || url.startsWith('/api/v1/ppdb/applications?')) {
+        return new Response(JSON.stringify({ data: sampleApplicants }), { status: 200 });
+      }
+      if (url === '/api/v1/public/spmb/schedule' || url === '/api/v1/public/ppdb/schedule') {
+        return new Response(JSON.stringify({ data: { uniform_enabled: false } }), { status: 200 });
+      }
+      if (url === '/api/v1/spmb/waves?limit=100' || url === '/api/v1/ppdb/waves?limit=100') {
+        return new Response(
+          JSON.stringify({ data: [{ id: 'wave-a', name: 'Gelombang 1', stage_options: ['Tahap 1', 'Tahap 2', 'Tahap 3'] }] }),
+          { status: 200 }
+        );
+      }
+      if (url === '/api/v1/ppdb/applications/classify-wave-stage' && opts?.method === 'POST') {
+        return new Response(
+          JSON.stringify({
+            message: 'Berhasil mengklasifikasikan 1 pendaftar.',
+            data: { updated_count: 1, wave_id: 'wave-a', wave_stage: 'Tahap 2' },
+          }),
+          { status: 200 }
+        );
+      }
+      return new Response(JSON.stringify({ data: {} }), { status: 200 });
+    });
+
+    render(<PpdbAdminWorkspace mode="wave_stages" />);
+
+    const rowCheckbox = await screen.findByLabelText('Pilih FIKTIF HAFIDZ PUTRA');
+    fireEvent.click(rowCheckbox);
+
+    const stageSelect = await screen.findByLabelText('Pilih Tahap Klasifikasi Massal');
+    fireEvent.change(stageSelect, { target: { value: 'Tahap 2' } });
+
+    fireEvent.click(screen.getByRole('button', { name: /Klasifikasikan Tahap \(1\)/i }));
+
+    await waitFor(() => {
+      expect(mockApiFetch).toHaveBeenCalledWith(
+        '/api/v1/ppdb/applications/classify-wave-stage',
+        expect.objectContaining({
+          method: 'POST',
+          body: JSON.stringify({
+            applicant_ids: ['app-1'],
+            wave_id: null,
+            wave_stage: 'Tahap 2',
+          }),
+        })
+      );
+    });
+
+    expect(await screen.findByText(/Berhasil mengklasifikasikan 1 pendaftar\./i)).toBeTruthy();
+  });
 });

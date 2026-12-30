@@ -51,6 +51,15 @@ class PPDBApplicationService
             $query->where('wave_id', $request->query('wave_id'));
         }
 
+        if ($request->filled('wave_stage')) {
+            $waveStage = trim((string) $request->query('wave_stage'));
+            if (in_array(strtolower($waveStage), ['unassigned', '__unassigned__'], true)) {
+                $query->whereNull('wave_stage');
+            } else {
+                $query->where('wave_stage', $waveStage);
+            }
+        }
+
         if ($request->filled('track_id')) {
             $query->where('track_id', $request->query('track_id'));
         }

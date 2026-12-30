@@ -96,6 +96,7 @@ class PPDBConfigurationService
                 'close_at' => $closeAt,
                 'result_publish_at' => $publishAt,
                 'status' => $data['status'],
+                'stage_options' => $this->normalizeStageOptions($data['stage_options'] ?? null),
             ]);
 
             $this->logAudit(
@@ -147,6 +148,10 @@ class PPDBConfigurationService
 
             if (isset($data['school_id'])) {
                 $wave->school_id = $data['school_id'];
+            }
+
+            if (array_key_exists('stage_options', $data)) {
+                $wave->stage_options = $this->normalizeStageOptions($data['stage_options']);
             }
 
             $wave->save();
@@ -429,6 +434,25 @@ class PPDBConfigurationService
                 $request
             );
         });
+    }
+
+    /**
+     * Normalisasi daftar tahapan gelombang (default: Tahap 1, Tahap 2, Tahap 3).
+     *
+     * @return list<string>
+     */
+    protected function normalizeStageOptions(?array $options): array
+    {
+        if (! is_array($options)) {
+            return ['Tahap 1', 'Tahap 2', 'Tahap 3'];
+        }
+
+        $cleaned = array_values(array_unique(array_filter(array_map(
+            static fn ($item): string => trim((string) $item),
+            $options
+        ), static fn (string $item): bool => $item !== '')));
+
+        return $cleaned !== [] ? $cleaned : ['Tahap 1', 'Tahap 2', 'Tahap 3'];
     }
 
     /**

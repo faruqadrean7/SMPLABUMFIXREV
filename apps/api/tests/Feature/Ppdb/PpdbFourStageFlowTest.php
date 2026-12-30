@@ -709,4 +709,52 @@ class PpdbFourStageFlowTest extends TestCase
             ->json('data'))->pluck('id')->all();
         $this->assertContains($applicantId, $activationIds);
     }
+
+    public function test_be_ppdb_wave_stage_classification_filter_and_export(): void
+    {
+        $regRes = $this->post('/api/v1/public/ppdb/initial-register', [
+            'full_name' => 'Fiktif Tahap Siswa',
+            'nisn' => '0099112233',
+            'origin_school' => 'SDN Fiktif 02',
+            'program_choice' => 'reguler',
+            'whatsapp_number' => '081234560001',
+            'payment_proof' => UploadedFile::fake()->image('proof.jpg'),
+        ], ['Accept' => 'application/json']);
+
+        $regRes->assertCreated();
+        $applicantId = (string) $regRes->json('data.applicant_id');
+
+        // Validasi gagal bila applicant_ids kosong
+        $this->actingAs($this->admin, 'sanctum')
+            ->postJson('/api/v1/ppdb/applications/classify-wave-stage', [
+                'applicant_ids' => [],
+                'wave_stage' => 'Tahap 2',
+            ])
+            ->assertStatus(422);
+
+        // Klasifikasi ke Gelombang + Tahap 2
+        $classifyRes = $this->actingAs($this->admin, 'sanctum')
+            ->postJson('/api/v1/ppdb/applications/classify-wave-stage', [
+                'applicant_ids' => [$applicantId],
+                'wave_id' => $this->wave->id,
+                'wave_stage' => 'Tahap 2',
+            ]);
+
+        $classifyRes->assertOk()
+            ->assertJsonPath('data.updated_count', 1)
+            ->assertJsonPath('data.wave_stage', 'Tahap 2');
+
+        // Filter per Gelombang + Tahap 2 mengembalikan pendaftar
+        $filteredIds = collect($this->actingAs($this->admin, 'sanctum')
+            ->getJson("/api/v1/ppdb/applications?wave_id={$this->wave->id}&wave_stage=Tahap+2")
+            ->assertOk()
+            ->json('data'))->pluck('id')->all();
+        $this->assertContains($applicantId, $filteredIds);
+
+        // Ekspor XLSX per stage=all + wave_stage=Tahap 2 berhasil
+        $exportRes = $this->actingAs($this->admin, 'sanctum')
+            ->get("/api/v1/ppdb/exports/applications?stage=all&wave_id={$this->wave->id}&wave_stage=Tahap+2&format=xlsx");
+        $exportRes->assertOk();
+        $this->assertStringContainsString('application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', (string) $exportRes->headers->get('Content-Type'));
+    }
 }

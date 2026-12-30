@@ -17,6 +17,7 @@ class Applicant extends Model
 
     protected $fillable = [
         'wave_id',
+        'wave_stage',
         'track_id',
         'user_id',
         'student_id',

@@ -4,13 +4,16 @@ namespace App\Http\Controllers\Api\V1;
 
 use App\Http\Controllers\Controller;
 use App\Models\Applicant;
+use App\Models\AuditLog;
 use App\Models\File;
+use App\Models\PPDBWave;
 use App\Services\PPDBInitialFlowService;
 use App\Services\PPDBScheduleService;
 use App\Services\PPDBSelectionImportService;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpFoundation\StreamedResponse;
@@ -166,11 +169,104 @@ class PPDBInitialFlowController extends Controller
     }
 
     /**
+     * Klasifikasikan pendaftar (satuan atau massal) ke Gelombang & Tahap tertentu (mis. Gelombang 1 - Tahap 1/2/3).
+     */
+    public function classifyWaveStage(Request $request): JsonResponse
+    {
+        $validated = $request->validate([
+            'applicant_ids' => ['required', 'array', 'min:1', 'max:500'],
+            'applicant_ids.*' => ['required', 'uuid'],
+            'wave_id' => ['nullable', 'uuid', 'exists:ppdb_waves,id'],
+            'wave_stage' => ['nullable', 'string', 'max:50'],
+        ], [
+            'applicant_ids.required' => 'Pilih minimal satu pendaftar untuk diklasifikasikan.',
+            'applicant_ids.min' => 'Pilih minimal satu pendaftar untuk diklasifikasikan.',
+        ]);
+
+        $actor = $request->user();
+        $isSuperAdmin = $actor->hasRole('super_admin');
+        if (! $isSuperAdmin && empty($actor->school_id)) {
+            throw new HttpException(403, 'Akun belum terhubung dengan sekolah sehingga tidak dapat mengklasifikasikan pendaftar.');
+        }
+
+        $targetWave = null;
+        if (! empty($validated['wave_id'])) {
+            $targetWave = PPDBWave::findOrFail($validated['wave_id']);
+            if (! $isSuperAdmin && $targetWave->school_id && (string) $targetWave->school_id !== (string) $actor->school_id) {
+                throw new HttpException(403, 'Akses ditolak: Gelombang berada di luar sekolah penugasan Anda.');
+            }
+        }
+
+        $waveStage = isset($validated['wave_stage']) ? trim((string) $validated['wave_stage']) : null;
+        $waveStage = ($waveStage === '' || $waveStage === null) ? null : $waveStage;
+
+        $applicants = Applicant::with('wave')
+            ->whereIn('id', $validated['applicant_ids'])
+            ->get();
+
+        if ($applicants->count() !== count(array_unique($validated['applicant_ids']))) {
+            throw new HttpException(404, 'Sebagian pendaftar tidak ditemukan.');
+        }
+
+        if (! $isSuperAdmin) {
+            foreach ($applicants as $applicant) {
+                if ($applicant->wave?->school_id && (string) $applicant->wave->school_id !== (string) $actor->school_id) {
+                    throw new HttpException(403, 'Akses ditolak: Terdapat pendaftar dari sekolah lain.');
+                }
+            }
+        }
+
+        $updatedCount = DB::transaction(function () use ($applicants, $targetWave, $waveStage, $actor, $request): int {
+            $count = 0;
+            foreach ($applicants as $applicant) {
+                $old = [
+                    'wave_id' => $applicant->wave_id,
+                    'wave_stage' => $applicant->wave_stage,
+                ];
+
+                $updates = ['wave_stage' => $waveStage];
+                if ($targetWave) {
+                    $updates['wave_id'] = $targetWave->id;
+                }
+
+                $applicant->update($updates);
+                $count++;
+
+                AuditLog::create([
+                    'actor_id' => $actor->id,
+                    'action' => 'ppdb.wave_stage_classified',
+                    'entity' => 'Applicant',
+                    'entity_id' => $applicant->id,
+                    'old_value' => $old,
+                    'new_value' => [
+                        'wave_id' => $applicant->wave_id,
+                        'wave_stage' => $applicant->wave_stage,
+                    ],
+                    'ip_address' => $request->ip(),
+                    'user_agent' => $request->userAgent(),
+                ]);
+            }
+
+            return $count;
+        });
+
+        return response()->json([
+            'message' => "Berhasil mengklasifikasikan {$updatedCount} pendaftar.",
+            'data' => [
+                'updated_count' => $updatedCount,
+                'wave_id' => $targetWave?->id,
+                'wave_stage' => $waveStage,
+            ],
+        ]);
+    }
+
+    /**
      * BE-PPDB-FLOW-02: Ekspor rekap daftar ulang yang kompatibel dengan Excel.
      */
     public function exportReRegistration(Request $request): Response
     {
         $format = $request->validate(['format' => ['nullable', 'in:csv,xlsx']])['format'] ?? 'csv';
+        $waveStage = $request->validate(['wave_stage' => ['nullable', 'string', 'max:50']])['wave_stage'] ?? null;
         $actor = $request->user();
         $isSuperAdmin = $actor->hasRole('super_admin');
         if (! $isSuperAdmin && empty($actor->school_id)) {
@@ -183,12 +279,20 @@ class PPDBInitialFlowController extends Controller
         if ($waveId) {
             $query->where('wave_id', $waveId);
         }
+        if ($waveStage !== null && trim($waveStage) !== '') {
+            $normalizedStage = trim($waveStage);
+            if (in_array(strtolower($normalizedStage), ['unassigned', '__unassigned__'], true)) {
+                $query->whereNull('wave_stage');
+            } else {
+                $query->where('wave_stage', $normalizedStage);
+            }
+        }
 
         if (! $isSuperAdmin) {
             $query->whereHas('wave', fn ($q) => $q->where('school_id', $actor->school_id));
         }
 
-        $headers = ['No. Pendaftaran', 'Nama', 'Asal Sekolah', 'Program', 'Status', 'Status DPP', 'Nominal DPP', 'Status Seragam', 'Nominal Seragam', 'Dikirim Pada'];
+        $headers = ['No. Pendaftaran', 'Nama', 'Gelombang', 'Tahap', 'Asal Sekolah', 'Program', 'Status', 'Status DPP', 'Nominal DPP', 'Status Seragam', 'Nominal Seragam', 'Dikirim Pada'];
         $stream = fopen('php://temp', 'r+');
         $rows = [];
         fputcsv($stream, $headers);
@@ -198,6 +302,8 @@ class PPDBInitialFlowController extends Controller
                 $row = [
                     $applicant->registration_no,
                     $applicant->full_name,
+                    $applicant->wave?->name ?? '-',
+                    $applicant->wave_stage ?? 'Belum Diklasifikasi',
                     $applicant->origin_school,
                     $applicant->program_choice,
                     $applicant->status,
@@ -228,12 +334,13 @@ class PPDBInitialFlowController extends Controller
     }
 
     /**
-     * Ekspor rekap pendaftar berdasarkan tahap pipeline untuk kebutuhan panitia.
+     * Ekspor rekap pendaftar berdasarkan tahap pipeline / gelombang / tahap gelombang untuk panitia.
      */
     public function exportStage(Request $request): Response
     {
-        $stage = $request->validate(['stage' => ['required', 'in:payment,selection,re_registration,activation']])['stage'];
+        $stage = $request->validate(['stage' => ['required', 'in:all,payment,selection,re_registration,activation']])['stage'];
         $waveId = $request->validate(['wave_id' => ['nullable', 'uuid']])['wave_id'] ?? null;
+        $waveStage = $request->validate(['wave_stage' => ['nullable', 'string', 'max:50']])['wave_stage'] ?? null;
         $format = $request->validate(['format' => ['nullable', 'in:csv,xlsx']])['format'] ?? 'csv';
         $actor = $request->user();
         $isSuperAdmin = $actor->hasRole('super_admin');
@@ -247,8 +354,17 @@ class PPDBInitialFlowController extends Controller
         if ($waveId) {
             $query->where('wave_id', $waveId);
         }
+        if ($waveStage !== null && trim($waveStage) !== '') {
+            $normalizedStage = trim($waveStage);
+            if (in_array(strtolower($normalizedStage), ['unassigned', '__unassigned__'], true)) {
+                $query->whereNull('wave_stage');
+            } else {
+                $query->where('wave_stage', $normalizedStage);
+            }
+        }
 
         match ($stage) {
+            'all' => $query,
             'payment' => $query->where(function ($q) {
                 $q->where('payment_status', '!=', 'verified')->orWhereNull('payment_status');
             }),
@@ -257,7 +373,7 @@ class PPDBInitialFlowController extends Controller
             'activation' => $query->whereIn('status', ['accepted_final', 'enrolled']),
         };
 
-        $headers = ['No. Pendaftaran', 'Nama', 'Asal Sekolah', 'Program', 'Status', 'Status Pembayaran', 'Status DPP', 'Status Seragam', 'Jadwal Ujian', 'Jadwal Wawancara', 'Lokasi Wawancara'];
+        $headers = ['No. Pendaftaran', 'Nama', 'Gelombang', 'Tahap', 'Asal Sekolah', 'Program', 'Status', 'Status Pembayaran', 'Status DPP', 'Status Seragam', 'Jadwal Ujian', 'Jadwal Wawancara', 'Lokasi Wawancara'];
         $stream = fopen('php://temp', 'r+');
         $rows = [];
         fputcsv($stream, $headers);
@@ -266,6 +382,8 @@ class PPDBInitialFlowController extends Controller
                 $row = [
                     $applicant->registration_no,
                     $applicant->full_name,
+                    $applicant->wave?->name ?? '-',
+                    $applicant->wave_stage ?? 'Belum Diklasifikasi',
                     $applicant->origin_school,
                     $applicant->program_choice,
                     $applicant->status,
@@ -708,7 +826,7 @@ class PPDBInitialFlowController extends Controller
             throw new HttpException(500, 'Gagal menyiapkan file Excel.');
         }
 
-        $zip = new \ZipArchive();
+        $zip = new \ZipArchive;
         if ($zip->open($tempPath, \ZipArchive::OVERWRITE) !== true) {
             @unlink($tempPath);
             throw new HttpException(500, 'Gagal membuat file Excel.');

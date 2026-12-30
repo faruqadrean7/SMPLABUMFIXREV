@@ -21,6 +21,7 @@ class PPDBWave extends Model
         'close_at',
         'result_publish_at',
         'status',
+        'stage_options',
     ];
 
     protected function casts(): array
@@ -29,7 +30,24 @@ class PPDBWave extends Model
             'open_at' => 'datetime',
             'close_at' => 'datetime',
             'result_publish_at' => 'datetime',
+            'stage_options' => 'array',
         ];
+    }
+
+    /**
+     * Daftar tahapan di dalam gelombang (default Tahap 1, Tahap 2, Tahap 3).
+     *
+     * @return list<string>
+     */
+    public function resolvedStageOptions(): array
+    {
+        $options = is_array($this->stage_options) ? $this->stage_options : [];
+        $cleaned = array_values(array_filter(array_map(
+            static fn ($item): string => trim((string) $item),
+            $options
+        ), static fn (string $item): bool => $item !== ''));
+
+        return $cleaned !== [] ? $cleaned : ['Tahap 1', 'Tahap 2', 'Tahap 3'];
     }
 
     public function school(): BelongsTo
