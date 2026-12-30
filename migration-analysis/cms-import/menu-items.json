@@ -1,0 +1,692 @@
+[
+  {
+    "legacy_wp_id": "759",
+    "title": "",
+    "slug": "759",
+    "url": "",
+    "object_type": "page",
+    "object_id": "394",
+    "parent_legacy_id": "0",
+    "migration_status": "needs_menu_review"
+  },
+  {
+    "legacy_wp_id": "3094",
+    "title": "Profil Sekolah",
+    "slug": "profil-sekolah-2",
+    "url": "#",
+    "object_type": "custom",
+    "object_id": "3094",
+    "parent_legacy_id": "0",
+    "migration_status": "needs_menu_review"
+  },
+  {
+    "legacy_wp_id": "3095",
+    "title": "",
+    "slug": "3095",
+    "url": "",
+    "object_type": "page",
+    "object_id": "79",
+    "parent_legacy_id": "3094",
+    "migration_status": "needs_menu_review"
+  },
+  {
+    "legacy_wp_id": "3096",
+    "title": "",
+    "slug": "3096",
+    "url": "",
+    "object_type": "page",
+    "object_id": "187",
+    "parent_legacy_id": "3094",
+    "migration_status": "needs_menu_review"
+  },
+  {
+    "legacy_wp_id": "3097",
+    "title": "",
+    "slug": "3097",
+    "url": "",
+    "object_type": "page",
+    "object_id": "81",
+    "parent_legacy_id": "3094",
+    "migration_status": "needs_menu_review"
+  },
+  {
+    "legacy_wp_id": "3098",
+    "title": "Informasi",
+    "slug": "informasi",
+    "url": "#",
+    "object_type": "custom",
+    "object_id": "3098",
+    "parent_legacy_id": "0",
+    "migration_status": "needs_menu_review"
+  },
+  {
+    "legacy_wp_id": "3099",
+    "title": "Jurnalis Camp",
+    "slug": "jurnalis-camp",
+    "url": "https://smplab-um.sch.id/category/informasi-seputar-sekolah/jurnalis-camp/",
+    "object_type": "custom",
+    "object_id": "3099",
+    "parent_legacy_id": "3098",
+    "migration_status": "needs_menu_review"
+  },
+  {
+    "legacy_wp_id": "3100",
+    "title": "Kabar Sekolah",
+    "slug": "kabar-sekolah",
+    "url": "https://smplab-um.sch.id/category/informasi-seputar-sekolah/kabar-sekolah-2/",
+    "object_type": "custom",
+    "object_id": "3100",
+    "parent_legacy_id": "3098",
+    "migration_status": "needs_menu_review"
+  },
+  {
+    "legacy_wp_id": "3101",
+    "title": "Prestasi",
+    "slug": "prestasi",
+    "url": "https://smplab-um.sch.id/category/informasi-seputar-sekolah/prestasi/",
+    "object_type": "custom",
+    "object_id": "3101",
+    "parent_legacy_id": "3098",
+    "migration_status": "needs_menu_review"
+  },
+  {
+    "legacy_wp_id": "3102",
+    "title": "Pengumuman",
+    "slug": "pengumuman",
+    "url": "https://smplab-um.sch.id/category/informasi-seputar-sekolah/pengumuman/",
+    "object_type": "custom",
+    "object_id": "3102",
+    "parent_legacy_id": "3098",
+    "migration_status": "needs_menu_review"
+  },
+  {
+    "legacy_wp_id": "3103",
+    "title": "Cek Pembayaran",
+    "slug": "cek-pembayaran",
+    "url": "#",
+    "object_type": "custom",
+    "object_id": "3103",
+    "parent_legacy_id": "3098",
+    "migration_status": "needs_menu_review"
+  },
+  {
+    "legacy_wp_id": "3104",
+    "title": "Cek Absensi",
+    "slug": "cek-absensi",
+    "url": "#",
+    "object_type": "custom",
+    "object_id": "3104",
+    "parent_legacy_id": "3098",
+    "migration_status": "needs_menu_review"
+  },
+  {
+    "legacy_wp_id": "3105",
+    "title": "SPMB",
+    "slug": "ppdb-2",
+    "url": "#",
+    "object_type": "custom",
+    "object_id": "3105",
+    "parent_legacy_id": "0",
+    "migration_status": "needs_menu_review"
+  },
+  {
+    "legacy_wp_id": "3106",
+    "title": "Agenda",
+    "slug": "agenda",
+    "url": "#",
+    "object_type": "custom",
+    "object_id": "3106",
+    "parent_legacy_id": "0",
+    "migration_status": "needs_menu_review"
+  },
+  {
+    "legacy_wp_id": "3107",
+    "title": "Kontak",
+    "slug": "kontak",
+    "url": "#",
+    "object_type": "custom",
+    "object_id": "3107",
+    "parent_legacy_id": "0",
+    "migration_status": "needs_menu_review"
+  },
+  {
+    "legacy_wp_id": "3145",
+    "title": "Yayasan P2LP",
+    "slug": "yayasan-p2lp-2",
+    "url": "#",
+    "object_type": "custom",
+    "object_id": "3145",
+    "parent_legacy_id": "0",
+    "migration_status": "needs_menu_review"
+  },
+  {
+    "legacy_wp_id": "3146",
+    "title": "SMA LAB UM Malang",
+    "slug": "sma-lab-um-malang-2",
+    "url": "https://labschool-um.sch.id",
+    "object_type": "custom",
+    "object_id": "3146",
+    "parent_legacy_id": "3145",
+    "migration_status": "needs_menu_review"
+  },
+  {
+    "legacy_wp_id": "3147",
+    "title": "P2LP UM",
+    "slug": "p2lp-um-2",
+    "url": "#",
+    "object_type": "custom",
+    "object_id": "3147",
+    "parent_legacy_id": "3145",
+    "migration_status": "needs_menu_review"
+  },
+  {
+    "legacy_wp_id": "3148",
+    "title": "SMA LAB Blitar",
+    "slug": "sma-lab-blitar",
+    "url": "#",
+    "object_type": "custom",
+    "object_id": "3148",
+    "parent_legacy_id": "3145",
+    "migration_status": "needs_menu_review"
+  },
+  {
+    "legacy_wp_id": "3149",
+    "title": "SD LAB UM",
+    "slug": "sd-lab-um",
+    "url": "https://sdlabum.ac.id",
+    "object_type": "custom",
+    "object_id": "3149",
+    "parent_legacy_id": "3145",
+    "migration_status": "needs_menu_review"
+  },
+  {
+    "legacy_wp_id": "3150",
+    "title": "PGTK LAB UM Malang",
+    "slug": "pgtk-lab-um-malang",
+    "url": "https://pgtklab-um.blogspot.com/",
+    "object_type": "custom",
+    "object_id": "3150",
+    "parent_legacy_id": "3145",
+    "migration_status": "needs_menu_review"
+  },
+  {
+    "legacy_wp_id": "3151",
+    "title": "JLFE",
+    "slug": "jlfe-2",
+    "url": "https://smplab-um.sch.id/category/fun-evolution/",
+    "object_type": "custom",
+    "object_id": "3151",
+    "parent_legacy_id": "0",
+    "migration_status": "needs_menu_review"
+  },
+  {
+    "legacy_wp_id": "3152",
+    "title": "Galeri",
+    "slug": "galeri",
+    "url": "#",
+    "object_type": "custom",
+    "object_id": "3152",
+    "parent_legacy_id": "0",
+    "migration_status": "needs_menu_review"
+  },
+  {
+    "legacy_wp_id": "3153",
+    "title": "Organisasi",
+    "slug": "organisasi-2",
+    "url": "#",
+    "object_type": "custom",
+    "object_id": "3153",
+    "parent_legacy_id": "0",
+    "migration_status": "needs_menu_review"
+  },
+  {
+    "legacy_wp_id": "3154",
+    "title": "OSIS",
+    "slug": "osis",
+    "url": "https://smplab-um.sch.id/organisasi/",
+    "object_type": "custom",
+    "object_id": "3154",
+    "parent_legacy_id": "3153",
+    "migration_status": "needs_menu_review"
+  },
+  {
+    "legacy_wp_id": "3155",
+    "title": "Pramuka",
+    "slug": "pramuka",
+    "url": "https://smplab-um.sch.id/category/ekstrakulikuler/",
+    "object_type": "custom",
+    "object_id": "3155",
+    "parent_legacy_id": "3153",
+    "migration_status": "needs_menu_review"
+  },
+  {
+    "legacy_wp_id": "3156",
+    "title": "Pojok Siswa",
+    "slug": "pojok-siswa",
+    "url": "#",
+    "object_type": "custom",
+    "object_id": "3156",
+    "parent_legacy_id": "0",
+    "migration_status": "needs_menu_review"
+  },
+  {
+    "legacy_wp_id": "3157",
+    "title": "Foto & Video",
+    "slug": "foto-video",
+    "url": "#",
+    "object_type": "custom",
+    "object_id": "3157",
+    "parent_legacy_id": "3152",
+    "migration_status": "needs_menu_review"
+  },
+  {
+    "legacy_wp_id": "3158",
+    "title": "Instagram Alumni",
+    "slug": "instagram-alumni",
+    "url": "https://www.instagram.com/smplabinspiration/",
+    "object_type": "custom",
+    "object_id": "3158",
+    "parent_legacy_id": "3152",
+    "migration_status": "needs_menu_review"
+  },
+  {
+    "legacy_wp_id": "84",
+    "title": "",
+    "slug": "84",
+    "url": "",
+    "object_type": "page",
+    "object_id": "79",
+    "parent_legacy_id": "174",
+    "migration_status": "needs_menu_review"
+  },
+  {
+    "legacy_wp_id": "92",
+    "title": "Home",
+    "slug": "home",
+    "url": "http://smplab-um.sch.id/",
+    "object_type": "custom",
+    "object_id": "92",
+    "parent_legacy_id": "0",
+    "migration_status": "needs_menu_review"
+  },
+  {
+    "legacy_wp_id": "107",
+    "title": "",
+    "slug": "107",
+    "url": "",
+    "object_type": "category",
+    "object_id": "1",
+    "parent_legacy_id": "0",
+    "migration_status": "needs_menu_review"
+  },
+  {
+    "legacy_wp_id": "174",
+    "title": "Profil Sekolah",
+    "slug": "profil-sekolah",
+    "url": "http://smplab-um.sch.id/sambutan-kepala-sekolah/",
+    "object_type": "custom",
+    "object_id": "174",
+    "parent_legacy_id": "0",
+    "migration_status": "needs_menu_review"
+  },
+  {
+    "legacy_wp_id": "184",
+    "title": "",
+    "slug": "184",
+    "url": "",
+    "object_type": "page",
+    "object_id": "81",
+    "parent_legacy_id": "174",
+    "migration_status": "needs_menu_review"
+  },
+  {
+    "legacy_wp_id": "248",
+    "title": "Visi &#038; Misi",
+    "slug": "248",
+    "url": "",
+    "object_type": "page",
+    "object_id": "187",
+    "parent_legacy_id": "184",
+    "migration_status": "needs_menu_review"
+  },
+  {
+    "legacy_wp_id": "249",
+    "title": "",
+    "slug": "249",
+    "url": "",
+    "object_type": "page",
+    "object_id": "180",
+    "parent_legacy_id": "184",
+    "migration_status": "needs_menu_review"
+  },
+  {
+    "legacy_wp_id": "295",
+    "title": "",
+    "slug": "295",
+    "url": "",
+    "object_type": "category",
+    "object_id": "43",
+    "parent_legacy_id": "184",
+    "migration_status": "needs_menu_review"
+  },
+  {
+    "legacy_wp_id": "373",
+    "title": "",
+    "slug": "373",
+    "url": "",
+    "object_type": "category",
+    "object_id": "53",
+    "parent_legacy_id": "174",
+    "migration_status": "needs_menu_review"
+  },
+  {
+    "legacy_wp_id": "576",
+    "title": "Struktur Organisasi",
+    "slug": "576",
+    "url": "",
+    "object_type": "page",
+    "object_id": "231",
+    "parent_legacy_id": "174",
+    "migration_status": "needs_menu_review"
+  },
+  {
+    "legacy_wp_id": "597",
+    "title": "",
+    "slug": "597",
+    "url": "",
+    "object_type": "page",
+    "object_id": "100",
+    "parent_legacy_id": "174",
+    "migration_status": "needs_menu_review"
+  },
+  {
+    "legacy_wp_id": "820",
+    "title": "Yayasan P2LP",
+    "slug": "yayasan-p2lp",
+    "url": "http://p2lp.um.ac.id/",
+    "object_type": "custom",
+    "object_id": "820",
+    "parent_legacy_id": "0",
+    "migration_status": "needs_menu_review"
+  },
+  {
+    "legacy_wp_id": "821",
+    "title": "SMA LAB UM Malang",
+    "slug": "sma-lab-um-malang",
+    "url": "http://labschool-um.sch.id/",
+    "object_type": "custom",
+    "object_id": "821",
+    "parent_legacy_id": "820",
+    "migration_status": "needs_menu_review"
+  },
+  {
+    "legacy_wp_id": "822",
+    "title": "SD LAB UM Malang",
+    "slug": "sd-lab-um-malang",
+    "url": "http://sdlabum.sch.id/",
+    "object_type": "custom",
+    "object_id": "822",
+    "parent_legacy_id": "820",
+    "migration_status": "needs_menu_review"
+  },
+  {
+    "legacy_wp_id": "823",
+    "title": "P2LP UM",
+    "slug": "p2lp-um",
+    "url": "http://p2lp.um.ac.id/",
+    "object_type": "custom",
+    "object_id": "823",
+    "parent_legacy_id": "820",
+    "migration_status": "needs_menu_review"
+  },
+  {
+    "legacy_wp_id": "1156",
+    "title": "SMP LAB Blitar",
+    "slug": "smp-lab-blitar",
+    "url": "http://www.smplabumblitar.com/",
+    "object_type": "custom",
+    "object_id": "1156",
+    "parent_legacy_id": "820",
+    "migration_status": "needs_menu_review"
+  },
+  {
+    "legacy_wp_id": "1158",
+    "title": "PGTK Lab UM",
+    "slug": "pgtk-lab-um",
+    "url": "http://pgtklab-um.blogspot.com/",
+    "object_type": "custom",
+    "object_id": "1158",
+    "parent_legacy_id": "820",
+    "migration_status": "needs_menu_review"
+  },
+  {
+    "legacy_wp_id": "1187",
+    "title": "Instagram",
+    "slug": "instagram",
+    "url": "https://www.instagram.com/smplabinspiration/?hl=id",
+    "object_type": "custom",
+    "object_id": "1187",
+    "parent_legacy_id": "174",
+    "migration_status": "needs_menu_review"
+  },
+  {
+    "legacy_wp_id": "3207",
+    "title": "Informasi SPMB",
+    "slug": "informasi-ppdb",
+    "url": "https://smplab-um.sch.id/spmb-2026-2027/",
+    "object_type": "custom",
+    "object_id": "3207",
+    "parent_legacy_id": "3105",
+    "migration_status": "needs_menu_review"
+  },
+  {
+    "legacy_wp_id": "3208",
+    "title": "Pengumuman SPMB",
+    "slug": "pengumuman-ppdb",
+    "url": "https://smplab-um.sch.id/spmb-2026-2027/",
+    "object_type": "custom",
+    "object_id": "3208",
+    "parent_legacy_id": "3105",
+    "migration_status": "needs_menu_review"
+  },
+  {
+    "legacy_wp_id": "108",
+    "title": "",
+    "slug": "108",
+    "url": "",
+    "object_type": "category",
+    "object_id": "23",
+    "parent_legacy_id": "640",
+    "migration_status": "needs_menu_review"
+  },
+  {
+    "legacy_wp_id": "110",
+    "title": "",
+    "slug": "110",
+    "url": "",
+    "object_type": "category",
+    "object_id": "21",
+    "parent_legacy_id": "107",
+    "migration_status": "needs_menu_review"
+  },
+  {
+    "legacy_wp_id": "111",
+    "title": "",
+    "slug": "111",
+    "url": "",
+    "object_type": "category",
+    "object_id": "24",
+    "parent_legacy_id": "107",
+    "migration_status": "needs_menu_review"
+  },
+  {
+    "legacy_wp_id": "112",
+    "title": "",
+    "slug": "112",
+    "url": "",
+    "object_type": "category",
+    "object_id": "22",
+    "parent_legacy_id": "107",
+    "migration_status": "needs_menu_review"
+  },
+  {
+    "legacy_wp_id": "117",
+    "title": "",
+    "slug": "117",
+    "url": "",
+    "object_type": "category",
+    "object_id": "28",
+    "parent_legacy_id": "0",
+    "migration_status": "needs_menu_review"
+  },
+  {
+    "legacy_wp_id": "118",
+    "title": "",
+    "slug": "118",
+    "url": "",
+    "object_type": "category",
+    "object_id": "26",
+    "parent_legacy_id": "117",
+    "migration_status": "needs_menu_review"
+  },
+  {
+    "legacy_wp_id": "119",
+    "title": "",
+    "slug": "119",
+    "url": "",
+    "object_type": "category",
+    "object_id": "27",
+    "parent_legacy_id": "117",
+    "migration_status": "needs_menu_review"
+  },
+  {
+    "legacy_wp_id": "129",
+    "title": "",
+    "slug": "129",
+    "url": "",
+    "object_type": "page",
+    "object_id": "126",
+    "parent_legacy_id": "0",
+    "migration_status": "needs_menu_review"
+  },
+  {
+    "legacy_wp_id": "195",
+    "title": "Organisasi",
+    "slug": "organisasi",
+    "url": "http://smplab-um.sch.id/organisasi/",
+    "object_type": "custom",
+    "object_id": "195",
+    "parent_legacy_id": "0",
+    "migration_status": "needs_menu_review"
+  },
+  {
+    "legacy_wp_id": "196",
+    "title": "",
+    "slug": "196",
+    "url": "",
+    "object_type": "page",
+    "object_id": "191",
+    "parent_legacy_id": "195",
+    "migration_status": "needs_menu_review"
+  },
+  {
+    "legacy_wp_id": "211",
+    "title": "",
+    "slug": "211",
+    "url": "",
+    "object_type": "category",
+    "object_id": "32",
+    "parent_legacy_id": "195",
+    "migration_status": "needs_menu_review"
+  },
+  {
+    "legacy_wp_id": "591",
+    "title": "Informasi SPMB",
+    "slug": "591",
+    "url": "",
+    "object_type": "category",
+    "object_id": "87",
+    "parent_legacy_id": "592",
+    "migration_status": "needs_menu_review"
+  },
+  {
+    "legacy_wp_id": "592",
+    "title": "SPMB",
+    "slug": "ppdb",
+    "url": "https://smplab.fadrean.web.id/ppdb",
+    "object_type": "custom",
+    "object_id": "592",
+    "parent_legacy_id": "0",
+    "migration_status": "needs_menu_review"
+  },
+  {
+    "legacy_wp_id": "881",
+    "title": "Youtube Channel",
+    "slug": "youtube-channel",
+    "url": "https://www.youtube.com/channel/UCmD0rqCqJTKVvclr4-Mlxog",
+    "object_type": "custom",
+    "object_id": "881",
+    "parent_legacy_id": "117",
+    "migration_status": "needs_menu_review"
+  },
+  {
+    "legacy_wp_id": "882",
+    "title": "Instagram Alumnus",
+    "slug": "instagram-alumnus",
+    "url": "https://www.instagram.com/smplabinspiration/",
+    "object_type": "custom",
+    "object_id": "882",
+    "parent_legacy_id": "117",
+    "migration_status": "needs_menu_review"
+  },
+  {
+    "legacy_wp_id": "1363",
+    "title": "Cek Pembayaran Siswa",
+    "slug": "cek-pembayaran-siswa",
+    "url": "http://spplab.pspsolution.com/home",
+    "object_type": "custom",
+    "object_id": "1363",
+    "parent_legacy_id": "107",
+    "migration_status": "needs_menu_review"
+  },
+  {
+    "legacy_wp_id": "1383",
+    "title": "Cek Absensi Siswa",
+    "slug": "cek-absensi-siswa",
+    "url": "http://absensmplab.pspsolution.com/",
+    "object_type": "custom",
+    "object_id": "1383",
+    "parent_legacy_id": "107",
+    "migration_status": "needs_menu_review"
+  },
+  {
+    "legacy_wp_id": "1520",
+    "title": "",
+    "slug": "jlfe",
+    "url": "",
+    "object_type": "category",
+    "object_id": "96",
+    "parent_legacy_id": "0",
+    "migration_status": "needs_menu_review"
+  },
+  {
+    "legacy_wp_id": "1595",
+    "title": "",
+    "slug": "1595",
+    "url": "",
+    "object_type": "category",
+    "object_id": "101",
+    "parent_legacy_id": "107",
+    "migration_status": "needs_menu_review"
+  },
+  {
+    "legacy_wp_id": "1675",
+    "title": "",
+    "slug": "1675",
+    "url": "",
+    "object_type": "category",
+    "object_id": "104",
+    "parent_legacy_id": "0",
+    "migration_status": "needs_menu_review"
+  }
+]

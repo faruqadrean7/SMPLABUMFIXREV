@@ -1,0 +1,216 @@
+# Media duplikat
+
+Duplikat berdasarkan SHA-256
+
+- `735b0af51ae554a13e6f8d5ca1a23169d952d8f19eb0772d647a4fce83f7e5e8`
+  - `media_library_export-smp_laboratorium-2026_12_29_21_53_21/1001525336-1.jpg`
+  - `media_library_export-smp_laboratorium-2026_12_29_21_53_21/1001525336.jpg`
+- `4ff6b052c8f7021d2290c3aa6c401a7e38bdc5b44deca167b9c6da34d11cb742`
+  - `media_library_export-smp_laboratorium-2026_12_29_21_53_21/1001525338-1.jpg`
+  - `media_library_export-smp_laboratorium-2026_12_29_21_53_21/1001525338.jpg`
+- `08af67a3c03660852f4a988536c19767d67d7ad524f85916b6c3003417ce871c`
+  - `media_library_export-smp_laboratorium-2026_12_29_21_53_21/Flyer-SMP-Lab-UM-2026-1-1-scaled.jpg`
+  - `media_library_export-smp_laboratorium-2026_12_29_21_53_21/Flyer-SMP-Lab-UM-2026-1-scaled.jpg`
+- `ddc17a689f2d00c3817d0230fd551adffa2ce1343184f11508c72d46e635390f`
+  - `media_library_export-smp_laboratorium-2026_12_29_21_53_21/Flyer-SMP-Lab-UM-2026-2.jpg`
+  - `media_library_export-smp_laboratorium-2026_12_29_21_53_21/Flyer-SMP-Lab-UM-2026.jpg`
+- `acb7d9c8b5371ead5cd55a054c648ab5cd79985646b91c00834ae2c818d08d1a`
+  - `media_library_export-smp_laboratorium-2026_12_29_21_53_21/Poster-SPMB-SMP-Lab-UM-2026-4.jpg`
+  - `media_library_export-smp_laboratorium-2026_12_29_21_53_21/Poster-SPMB-SMP-Lab-UM-2026-3.jpg`
+  - `media_library_export-smp_laboratorium-2026_12_29_21_53_21/Poster-SPMB-SMP-Lab-UM-2026-2.jpg`
+  - `media_library_export-smp_laboratorium-2026_12_29_21_53_21/Poster-SPMB-SMP-Lab-UM-2026-1.jpg`
+  - `media_library_export-smp_laboratorium-2026_12_29_21_53_21/Poster-SPMB-SMP-Lab-UM-2026.jpg`
+- `ad156624f21dba388d673ba3a8a0ea375323351a9fecfda95f873ea0c4ba6a55`
+  - `media_library_export-smp_laboratorium-2026_12_29_21_53_21/Banner-PPDB-SMP-Lab-UM-3-scaled.jpg`
+  - `media_library_export-smp_laboratorium-2026_12_29_21_53_21/Banner-PPDB-SMP-Lab-UM-2-scaled.jpg`
+  - `media_library_export-smp_laboratorium-2026_12_29_21_53_21/Banner-PPDB-SMP-Lab-UM-1-scaled.jpg`
+  - `media_library_export-smp_laboratorium-2026_12_29_21_53_21/Banner-PPDB-SMP-Lab-UM-scaled.jpg`
+- `18e0045cbf8cdfdeacfe6e7e43d401913c6bc787b61fbae36931c61e32af9c16`
+  - `media_library_export-smp_laboratorium-2026_12_29_21_53_21/PENGUMUMAN-GEL.-I-THP.-2-ORANGTUA-Tes-17-Januari-2025_page-0003-2.jpg`
+  - `media_library_export-smp_laboratorium-2026_12_29_21_53_21/PENGUMUMAN-GEL.-I-THP.-2-ORANGTUA-Tes-17-Januari-2025_page-0003-1.jpg`
+  - `media_library_export-smp_laboratorium-2026_12_29_21_53_21/PENGUMUMAN-GEL.-I-THP.-2-ORANGTUA-Tes-17-Januari-2025_page-0003.jpg`
+- `223d6d3ad3e8c0f36a6d2a45e444fd625ae7c8211ee23cfbf03da5d25707f256`
+  - `media_library_export-smp_laboratorium-2026_12_29_21_53_21/PENGUMUMAN-GEL.-I-THP.-2-ORANGTUA-Tes-17-Januari-2025_page-0002-1.jpg`
+  - `media_library_export-smp_laboratorium-2026_12_29_21_53_21/PENGUMUMAN-GEL.-I-THP.-2-ORANGTUA-Tes-17-Januari-2025_page-0002.jpg`
+- `f6c471d0daf6fa547b649b913cc81e7047b85e3c7eb788862d142795b84d6bb9`
+  - `media_library_export-smp_laboratorium-2026_12_29_21_53_21/PENGUMUMAN-GEL.-1-THP.-1-TES-TANGGAL-10-11-JANUARI-2025_page-0004-1.jpg`
+  - `media_library_export-smp_laboratorium-2026_12_29_21_53_21/PENGUMUMAN-GEL.-1-THP.-1-TES-TANGGAL-10-11-JANUARI-2025_page-0004.jpg`
+- `ee7c3b6843b480166dc785103d8a5dce0041bdfe557921adea48b33a101e8935`
+  - `media_library_export-smp_laboratorium-2026_12_29_21_53_21/PENGUMUMAN-GEL.-1-THP.-1-TES-TANGGAL-10-11-JANUARI-2025-1.pdf`
+  - `media_library_export-smp_laboratorium-2026_12_29_21_53_21/PENGUMUMAN-GEL.-1-THP.-1-TES-TANGGAL-10-11-JANUARI-2025.pdf`
+- `ddc7bf0d4433cedbe4cc81a02b7a879be9a538cce0aad95648ef1ee1642682a3`
+  - `media_library_export-smp_laboratorium-2026_12_29_21_53_21/Baliho-PPDB-SMP-Lab-UM-2-1-1-scaled.jpg`
+  - `media_library_export-smp_laboratorium-2026_12_29_21_53_21/Baliho-PPDB-SMP-Lab-UM-2-1-scaled.jpg`
+- `f9cc04420d748f522db26a4bf903d3f815a0e892d24f724fad286ad487d1e424`
+  - `media_library_export-smp_laboratorium-2026_12_29_21_53_21/Spanduk-PPDB-SMP-Lab-UM-Kecil-1.jpg`
+  - `media_library_export-smp_laboratorium-2026_12_29_21_53_21/Spanduk-PPDB-SMP-Lab-UM-Kecil.jpg`
+- `679648d3483e263cdeabd6c9ead4fc6adae522dc8d18ba77113fabbf766de4d0`
+  - `media_library_export-smp_laboratorium-2026_12_29_21_53_21/WhatsApp-Image-2023-02-27-at-08.01.35-1-2.jpeg`
+  - `media_library_export-smp_laboratorium-2026_12_29_21_53_21/WhatsApp-Image-2023-02-27-at-08.01.35-1-1.jpeg`
+- `f0d901b6e99ea5daa0d108f3c250a50fe9f0249db4661f2264418b13bd7866ab`
+  - `media_library_export-smp_laboratorium-2026_12_29_21_53_21/WhatsApp-Image-2023-02-27-at-08.01.35-1.jpeg`
+  - `media_library_export-smp_laboratorium-2026_12_29_21_53_21/WhatsApp-Image-2023-02-27-at-08.01.35.jpeg`
+- `1eb6cc4d04aac3febdf8e763a5f16aef4accf8a1cf3845bbeccf1f6e7f6a0d29`
+  - `media_library_export-smp_laboratorium-2026_12_29_21_53_21/WhatsApp-Image-2023-02-27-at-08.01.34-1.jpeg`
+  - `media_library_export-smp_laboratorium-2026_12_29_21_53_21/WhatsApp-Image-2023-02-27-at-08.01.34.jpeg`
+- `2cccce6d08cffdf8c4c59275513c605b453a3c80a3226d3f2d69088bc01772b8`
+  - `media_library_export-smp_laboratorium-2026_12_29_21_53_21/WhatsApp-Image-2023-01-30-at-07.37.43-2-1.jpeg`
+  - `media_library_export-smp_laboratorium-2026_12_29_21_53_21/WhatsApp-Image-2023-01-30-at-07.37.43-2.jpeg`
+- `bb7b3694901e36ba51f06fbbdd710e1768bbda642edf7295cda8b500788e2da1`
+  - `media_library_export-smp_laboratorium-2026_12_29_21_53_21/WhatsApp-Image-2023-01-30-at-07.37.43-1-1.jpeg`
+  - `media_library_export-smp_laboratorium-2026_12_29_21_53_21/WhatsApp-Image-2023-01-30-at-07.37.43-1.jpeg`
+- `2a520c2775e65aef158876608ad1237dcaa83527263eae6ba0b4a0c3980c30f6`
+  - `media_library_export-smp_laboratorium-2026_12_29_21_53_21/WhatsApp-Image-2023-01-30-at-08.12.20-1.jpeg`
+  - `media_library_export-smp_laboratorium-2026_12_29_21_53_21/WhatsApp-Image-2023-01-30-at-08.12.20.jpeg`
+- `37948ecaaa103949e775abc05b0e9f94c3457c3015fafdf39c033b841e14f18e`
+  - `media_library_export-smp_laboratorium-2026_12_29_21_53_21/LAMPIRAN-PENGUMUMAN-G1.1.2-1.pdf`
+  - `media_library_export-smp_laboratorium-2026_12_29_21_53_21/LAMPIRAN-PENGUMUMAN-G1.1.2.pdf`
+- `267307c0e11f90b842c3393ffbcd5cd68ec5440511951249191f5d2e0429deeb`
+  - `media_library_export-smp_laboratorium-2026_12_29_21_53_21/ekskul-2-1.jpg`
+  - `media_library_export-smp_laboratorium-2026_12_29_21_53_21/ekskul-2.jpg`
+- `9f813a6ca16af9f59480b576c45673bbd9dc5ff5d2aa51af44831e7c31488b28`
+  - `media_library_export-smp_laboratorium-2026_12_29_21_53_21/ekskul-4-1-rotated.jpg`
+  - `media_library_export-smp_laboratorium-2026_12_29_21_53_21/ekskul-4-rotated.jpg`
+- `04a33a4442ac5c24811a24b1ce3671f78bb8ea975b442560ba279fde73036b60`
+  - `media_library_export-smp_laboratorium-2026_12_29_21_53_21/up-2-1.jpg`
+  - `media_library_export-smp_laboratorium-2026_12_29_21_53_21/up-2.jpg`
+- `8778b0c1abb7a20ff6aae5fad58469b9364878ac9fd87c67ff554a46fb2822d0`
+  - `media_library_export-smp_laboratorium-2026_12_29_21_53_21/up-1-1.jpg`
+  - `media_library_export-smp_laboratorium-2026_12_29_21_53_21/up-1.jpg`
+- `ce6b01ef10e8c40b4622e9b588aacf9e173eb0a4d7a2bc36a67ea0fc6b1794cd`
+  - `media_library_export-smp_laboratorium-2026_12_29_21_53_21/bb-4-1.jpg`
+  - `media_library_export-smp_laboratorium-2026_12_29_21_53_21/bb-4.jpg`
+- `6b2a03c0ca2f4e8b541ace919ec235ad37643671ad1c3399af697e6a6c15cc0a`
+  - `media_library_export-smp_laboratorium-2026_12_29_21_53_21/bb-2-2.jpg`
+  - `media_library_export-smp_laboratorium-2026_12_29_21_53_21/bb-2-1.jpg`
+  - `media_library_export-smp_laboratorium-2026_12_29_21_53_21/bb-2.jpg`
+- `66c6ddf5a705998db3695735c458a0498bcc3e6c11b95d04b45b3cc8d4ae6090`
+  - `media_library_export-smp_laboratorium-2026_12_29_21_53_21/IMG_20211103_084751-1.jpg`
+  - `media_library_export-smp_laboratorium-2026_12_29_21_53_21/IMG_20211103_084751.jpg`
+- `60a7670eeeb606907041507e7d0a53c332ec402d6dd849f6dfcf8bdbb0710ec7`
+  - `media_library_export-smp_laboratorium-2026_12_29_21_53_21/Thedy-Anda-Wahyuda-2-scaled.jpg`
+  - `media_library_export-smp_laboratorium-2026_12_29_21_53_21/Thedy-Anda-Wahyuda-1-scaled.jpg`
+  - `media_library_export-smp_laboratorium-2026_12_29_21_53_21/Thedy-Anda-Wahyuda-scaled.jpg`
+- `b40dff1d7dee41aa6347819eb494bba6f28f74da5e917cf40daecc6033fad1c1`
+  - `media_library_export-smp_laboratorium-2026_12_29_21_53_21/m2.png`
+  - `media_library_export-smp_laboratorium-2026_12_29_21_53_21/image0.png`
+- `818f5db8334e5fe7761b2b3384ecacc251b6863edbebda9bb3c287e47c29cbe7`
+  - `media_library_export-smp_laboratorium-2026_12_29_21_53_21/IMG-20210725-WA0005-1.jpg`
+  - `media_library_export-smp_laboratorium-2026_12_29_21_53_21/IMG-20210725-WA0005.jpg`
+- `9b13454734db68458261bad24843b3adc1f37bffa983c4419134277bc40a5080`
+  - `media_library_export-smp_laboratorium-2026_12_29_21_53_21/WhatsApp-Image-2021-07-13-at-09.28.42-1.jpeg`
+  - `media_library_export-smp_laboratorium-2026_12_29_21_53_21/WhatsApp-Image-2021-07-13-at-09.28.42.jpeg`
+- `546cc4f618d240e8284dd9bf7f672c0f526ffd3faffa47f4c1b8b0aa0ff39f9c`
+  - `media_library_export-smp_laboratorium-2026_12_29_21_53_21/WhatsApp-Image-2021-06-19-at-10.04.53-1-1.jpeg`
+  - `media_library_export-smp_laboratorium-2026_12_29_21_53_21/WhatsApp-Image-2021-06-19-at-10.04.53-1.jpeg`
+- `107cc2ce58b32624baaeed5106c66ef651491256d40a9376f635ba59f0d63c85`
+  - `media_library_export-smp_laboratorium-2026_12_29_21_53_21/IMG-20210413-WA0045-1.jpg`
+  - `media_library_export-smp_laboratorium-2026_12_29_21_53_21/IMG-20210413-WA0045.jpg`
+- `83e70f90e68c4e0ed39e5eeb21476f89873185eb9c1b10890e49ec7d42a347a6`
+  - `media_library_export-smp_laboratorium-2026_12_29_21_53_21/IMG-20210330-WA0061-3.jpg`
+  - `media_library_export-smp_laboratorium-2026_12_29_21_53_21/IMG-20210330-WA0061-2.jpg`
+  - `media_library_export-smp_laboratorium-2026_12_29_21_53_21/IMG-20210330-WA0061-1.jpg`
+  - `media_library_export-smp_laboratorium-2026_12_29_21_53_21/IMG-20210330-WA0061.jpg`
+- `2493e7fa0fd612e0b2dfb8e4120b47d1b19fedea08b8a478cbaec18ed21fe868`
+  - `media_library_export-smp_laboratorium-2026_12_29_21_53_21/IMG-20210330-WA0060-4.jpg`
+  - `media_library_export-smp_laboratorium-2026_12_29_21_53_21/IMG-20210330-WA0060-3.jpg`
+  - `media_library_export-smp_laboratorium-2026_12_29_21_53_21/IMG-20210330-WA0060-2.jpg`
+  - `media_library_export-smp_laboratorium-2026_12_29_21_53_21/IMG-20210330-WA0060-1.jpg`
+  - `media_library_export-smp_laboratorium-2026_12_29_21_53_21/IMG-20210330-WA0060.jpg`
+- `e939c4076cb83899f573af0c1712de18b6c45d9adc89266faa941e50879d809a`
+  - `media_library_export-smp_laboratorium-2026_12_29_21_53_21/IMG-20210330-WA0063-2.jpg`
+  - `media_library_export-smp_laboratorium-2026_12_29_21_53_21/IMG-20210330-WA0063-1.jpg`
+  - `media_library_export-smp_laboratorium-2026_12_29_21_53_21/IMG-20210330-WA0063.jpg`
+- `e759461635d3f3e9411b9c3e6090b42eaec4dac1269c3dfc041f6336dd6f84b3`
+  - `media_library_export-smp_laboratorium-2026_12_29_21_53_21/WhatsApp-Image-2020-08-28-at-08.45.33-1.jpeg`
+  - `media_library_export-smp_laboratorium-2026_12_29_21_53_21/WhatsApp-Image-2020-08-28-at-08.45.33.jpeg`
+- `d15bccf964235e053188ce28d462a53b29cf508b046db74c28eec8665cbf80b6`
+  - `media_library_export-smp_laboratorium-2026_12_29_21_53_21/WhatsApp-Image-2020-08-28-at-08.45.32.jpeg`
+  - `media_library_export-smp_laboratorium-2026_12_29_21_53_21/IMG-20200817-WA0032-6.jpg`
+  - `media_library_export-smp_laboratorium-2026_12_29_21_53_21/IMG-20200817-WA0032-5.jpg`
+  - `media_library_export-smp_laboratorium-2026_12_29_21_53_21/IMG-20200817-WA0032-4.jpg`
+  - `media_library_export-smp_laboratorium-2026_12_29_21_53_21/IMG-20200817-WA0032-3.jpg`
+  - `media_library_export-smp_laboratorium-2026_12_29_21_53_21/IMG-20200817-WA0032-2.jpg`
+  - `media_library_export-smp_laboratorium-2026_12_29_21_53_21/IMG-20200817-WA0032-1.jpg`
+  - `media_library_export-smp_laboratorium-2026_12_29_21_53_21/IMG-20200817-WA0032.jpg`
+  - `media_library_export-smp_laboratorium-2026_12_29_21_53_21/POS.jpg`
+- `b76d36669abfa37f1df0c17d19cef8f779ad3c84d074f0b1ac043ea11a7984f3`
+  - `media_library_export-smp_laboratorium-2026_12_29_21_53_21/WhatsApp-Image-2020-08-28-at-08.45.321.jpeg`
+  - `media_library_export-smp_laboratorium-2026_12_29_21_53_21/IMG-20200827-WA0071-3.jpg`
+  - `media_library_export-smp_laboratorium-2026_12_29_21_53_21/IMG-20200827-WA0071-2.jpg`
+  - `media_library_export-smp_laboratorium-2026_12_29_21_53_21/IMG-20200827-WA0071-1.jpg`
+  - `media_library_export-smp_laboratorium-2026_12_29_21_53_21/IMG-20200827-WA0071.jpg`
+- `322ad80ea52bb6a62c361b32a1571736dcb2a8169622b3af46afc129006eb074`
+  - `media_library_export-smp_laboratorium-2026_12_29_21_53_21/IMG_20200827_185922-12.jpg`
+  - `media_library_export-smp_laboratorium-2026_12_29_21_53_21/IMG_20200827_185922-11.jpg`
+  - `media_library_export-smp_laboratorium-2026_12_29_21_53_21/IMG_20200827_185922-10.jpg`
+  - `media_library_export-smp_laboratorium-2026_12_29_21_53_21/IMG_20200827_185922-9.jpg`
+  - `media_library_export-smp_laboratorium-2026_12_29_21_53_21/IMG_20200827_185922-8.jpg`
+  - `media_library_export-smp_laboratorium-2026_12_29_21_53_21/IMG_20200827_185922-7.jpg`
+  - `media_library_export-smp_laboratorium-2026_12_29_21_53_21/IMG_20200827_185922-6.jpg`
+  - `media_library_export-smp_laboratorium-2026_12_29_21_53_21/IMG_20200827_185922-5.jpg`
+  - `media_library_export-smp_laboratorium-2026_12_29_21_53_21/IMG_20200827_185922-4.jpg`
+  - `media_library_export-smp_laboratorium-2026_12_29_21_53_21/IMG_20200827_185922-3.jpg`
+  - `media_library_export-smp_laboratorium-2026_12_29_21_53_21/IMG_20200827_185922-2.jpg`
+  - `media_library_export-smp_laboratorium-2026_12_29_21_53_21/IMG_20200827_185922-1.jpg`
+  - `media_library_export-smp_laboratorium-2026_12_29_21_53_21/IMG_20200827_185922.jpg`
+- `dc0fbc154f297d0124db20bb015daf2497265a42666a4492cad03b48a7eb6634`
+  - `media_library_export-smp_laboratorium-2026_12_29_21_53_21/IMG-20200827-WA0072-1.jpg`
+  - `media_library_export-smp_laboratorium-2026_12_29_21_53_21/IMG-20200827-WA0072.jpg`
+- `70282716b0755730e5be1ab39517700e0ae3e74c353944f67c55d2a2a1e977c8`
+  - `media_library_export-smp_laboratorium-2026_12_29_21_53_21/IMG_20200827_183947-3.jpg`
+  - `media_library_export-smp_laboratorium-2026_12_29_21_53_21/IMG_20200827_183947-2.jpg`
+  - `media_library_export-smp_laboratorium-2026_12_29_21_53_21/IMG_20200827_183947-1.jpg`
+  - `media_library_export-smp_laboratorium-2026_12_29_21_53_21/IMG_20200827_183947.jpg`
+- `44bb77e5c5b1f24823f990074bba0b12b16b403bb75bfbad853fd39ac55ea1c6`
+  - `media_library_export-smp_laboratorium-2026_12_29_21_53_21/IMG_20200827_183615-5.jpg`
+  - `media_library_export-smp_laboratorium-2026_12_29_21_53_21/IMG_20200827_183615-4.jpg`
+  - `media_library_export-smp_laboratorium-2026_12_29_21_53_21/IMG_20200827_183615-3.jpg`
+  - `media_library_export-smp_laboratorium-2026_12_29_21_53_21/IMG_20200827_183615-2.jpg`
+  - `media_library_export-smp_laboratorium-2026_12_29_21_53_21/IMG_20200827_183615-1.jpg`
+  - `media_library_export-smp_laboratorium-2026_12_29_21_53_21/IMG_20200827_183615.jpg`
+- `03f59228a0832dbc085c16106b612fb09d85f8658bf1ab0be91a71828a74d0de`
+  - `media_library_export-smp_laboratorium-2026_12_29_21_53_21/IMG_20200827_183548-2.jpg`
+  - `media_library_export-smp_laboratorium-2026_12_29_21_53_21/IMG_20200827_183548-1.jpg`
+  - `media_library_export-smp_laboratorium-2026_12_29_21_53_21/IMG_20200827_183548.jpg`
+- `1430a7c4ee4d546ff32fb3c01444f2d4625e6a41b98b0367d697a37784681c05`
+  - `media_library_export-smp_laboratorium-2026_12_29_21_53_21/IMG_20200827_183530-4.jpg`
+  - `media_library_export-smp_laboratorium-2026_12_29_21_53_21/IMG_20200827_183530-3.jpg`
+  - `media_library_export-smp_laboratorium-2026_12_29_21_53_21/IMG_20200827_183530-2.jpg`
+  - `media_library_export-smp_laboratorium-2026_12_29_21_53_21/IMG_20200827_183530-1.jpg`
+  - `media_library_export-smp_laboratorium-2026_12_29_21_53_21/IMG_20200827_183530.jpg`
+- `7e0ac32b83e9ee84f91b75960ecbe93b2dc3c0f59165aacf925bb9a0be1d93a5`
+  - `media_library_export-smp_laboratorium-2026_12_29_21_53_21/IMG-20200827-WA0062-1.jpg`
+  - `media_library_export-smp_laboratorium-2026_12_29_21_53_21/IMG-20200827-WA0062.jpg`
+- `ac0ea6b268fda349ac53fbd6f2a63ed9e2ee0798fec3677ccb903d56be88ec37`
+  - `media_library_export-smp_laboratorium-2026_12_29_21_53_21/POST-2.jpg`
+  - `media_library_export-smp_laboratorium-2026_12_29_21_53_21/POST-1.jpg`
+  - `media_library_export-smp_laboratorium-2026_12_29_21_53_21/POST.jpg`
+- `33b017743303bdecefa70be1218c613253066230a9930a6f1915a78c5e9ed3b2`
+  - `media_library_export-smp_laboratorium-2026_12_29_21_53_21/WhatsApp-Image-2020-08-17-at-13.41.15-1.jpeg`
+  - `media_library_export-smp_laboratorium-2026_12_29_21_53_21/WhatsApp-Image-2020-08-17-at-13.41.15.jpeg`
+- `da00c48d0ff85d10cce7de1f88bbdcad7983109faf64aa37cf6d3477da0c14d0`
+  - `media_library_export-smp_laboratorium-2026_12_29_21_53_21/WhatsApp-Image-2020-08-17-at-13.15.19-1.jpeg`
+  - `media_library_export-smp_laboratorium-2026_12_29_21_53_21/WhatsApp-Image-2020-08-17-at-13.15.19.jpeg`
+- `76ded2c4a310c9fa94a2abeb6ea3be3327f73dbf932dfeb93d0d3da04ff1a346`
+  - `media_library_export-smp_laboratorium-2026_12_29_21_53_21/WhatsApp-Image-2020-07-19-at-10.58.02.jpeg`
+  - `media_library_export-smp_laboratorium-2026_12_29_21_53_21/WhatsApp-Image-2020-07-18-at-13.38.24.jpeg`
+- `23ef896b71ec4937b7a4f6f5efdc5188135a45f0ac09ac1a7bc353bd9d488767`
+  - `media_library_export-smp_laboratorium-2026_12_29_21_53_21/WhatsApp-Image-2020-07-18-at-13.24.13-1.jpeg`
+  - `media_library_export-smp_laboratorium-2026_12_29_21_53_21/WhatsApp-Image-2020-07-18-at-13.24.13.jpeg`
+- `51f83762463e01687f5aee4cf7c121cc9999dfb3fcf32dfa291b465e44bff29a`
+  - `media_library_export-smp_laboratorium-2026_12_29_21_53_21/WhatsApp-Image-2020-07-18-at-13.01.261-1.jpeg`
+  - `media_library_export-smp_laboratorium-2026_12_29_21_53_21/WhatsApp-Image-2020-07-18-at-13.01.261.jpeg`
+- `d1a75e734db59453c252d5ef997bdda7f27236e342217327ac9c125b7bd4daf3`
+  - `media_library_export-smp_laboratorium-2026_12_29_21_53_21/EDARAN-MPLS-2.pdf`
+  - `media_library_export-smp_laboratorium-2026_12_29_21_53_21/EDARAN-MPLS-1.pdf`
+  - `media_library_export-smp_laboratorium-2026_12_29_21_53_21/EDARAN-MPLS.pdf`
+- `c5dca7d57dfc276571d82f397d052193222c6c4ae55cbfa1268d6e55a17ec37f`
+  - `media_library_export-smp_laboratorium-2026_12_29_21_53_21/WhatsApp-Image-2019-12-11-at-10.59.08-1.jpeg`
+  - `media_library_export-smp_laboratorium-2026_12_29_21_53_21/WhatsApp-Image-2019-12-11-at-10.59.08.jpeg`
+- `4f51a2d4e2933aa18b3170c714513e8fdd480f4254561ce85b604a76a20f4622`
+  - `media_library_export-smp_laboratorium-2026_12_29_21_53_21/WhatsApp-Image-2019-11-11-at-07.28.10-1.jpeg`
+  - `media_library_export-smp_laboratorium-2026_12_29_21_53_21/WhatsApp-Image-2019-11-11-at-07.28.10.jpeg`
+- `b5b79e7861d91acc1aa2f1ff8f396e78aeaabab423b44b9b5de47f0a9c11e127`
+  - `media_library_export-smp_laboratorium-2026_12_29_21_53_21/FOTO-BERSAMA-1.jpg`
+  - `media_library_export-smp_laboratorium-2026_12_29_21_53_21/FOTO-BERSAMA.jpg`

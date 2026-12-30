@@ -1,0 +1,62 @@
+{
+  "source": {
+    "xml": "/Users/macbookprom12020/Downloads/smplaboratorium.WordPress.2026-12-29.xml",
+    "xml_sha256": "238045faf195ccbeb15d0192a7b2cd83a14c6930b71c87d2884761bcd9c1345c",
+    "media": "/Users/macbookprom12020/Downloads/media_library_export-smp_laboratorium-2026_12_29_21_53_21.zip",
+    "media_sha256": "1cd196165c0b9dce4fe439d9e833f84452e461d052c0dd99993d0d6992715de4"
+  },
+  "output": "/Users/macbookprom12020/SISTLABUM/migration-analysis",
+  "xml_items": 1372,
+  "post_type_counts": {
+    "attachment": 907,
+    "nav_menu_item": 69,
+    "elementor_library": 2,
+    "elementor-hf": 2,
+    "page": 47,
+    "post": 343,
+    "wp_block": 1,
+    "wp_global_styles": 1
+  },
+  "status_counts": {
+    "inherit": 907,
+    "publish": 417,
+    "draft": 45,
+    "private": 2,
+    "trash": 1
+  },
+  "counts": {
+    "posts": 343,
+    "pages": 47,
+    "attachments": 907,
+    "categories": 65,
+    "tags": 34,
+    "menus": 69,
+    "elementor_templates": 4,
+    "elementor_content_items": 35,
+    "reusable_blocks": 1,
+    "custom_post_types": 3,
+    "authors": 1,
+    "links": 657,
+    "shortcode_kinds": 26
+  },
+  "media": {
+    "archive_bytes": 238536359,
+    "recovered_entries": 404,
+    "trailing_bytes": 3009736,
+    "central_directory_present": false,
+    "zip_integrity": "failed_truncated_or_incomplete",
+    "xml_attachments": 907,
+    "zip_valid_entries": 404,
+    "matched_attachment_rows": 389,
+    "matched_unique_zip_files": 381,
+    "missing_from_zip": 518,
+    "zip_without_xml_attachment": 23,
+    "duplicate_hashes": 55,
+    "ambiguous_filename_matches": 0
+  },
+  "errors": [
+    "standard ZIP validation failed: File is not a zip file",
+    "truncated payload: media_library_export-smp_laboratorium-2026_12_29_21_53_21/JUARA-LOMBA-RANGKING-1-1.jpg expected 6596573 bytes, available 3009620"
+  ],
+  "generated_at": "2026-12-29T22:43:36.316120+00:00"
+}

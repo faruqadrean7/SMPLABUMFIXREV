@@ -1,0 +1,5855 @@
+[
+  {
+    "legacy_wp_id": "759",
+    "legacy_url": "https://smplab-um.sch.id/759/",
+    "title": "",
+    "slug": "759",
+    "status": "publish",
+    "post_type": "nav_menu_item",
+    "published_at": "2018-03-28 03:07:53",
+    "updated_at": "2018-03-28 03:07:53",
+    "author": "",
+    "excerpt": "",
+    "content_html_original": " ",
+    "content_html_normalized": " ",
+    "parent": "0",
+    "guid": "http://smplab-um.sch.id/759/",
+    "featured_media_legacy_id": "",
+    "media_references": [],
+    "categories": [],
+    "tags": [],
+    "postmeta": {
+      "_menu_item_type": [
+        "post_type"
+      ],
+      "_menu_item_menu_item_parent": [
+        "0"
+      ],
+      "_menu_item_object_id": [
+        "394"
+      ],
+      "_menu_item_object": [
+        "page"
+      ],
+      "_menu_item_target": [
+        ""
+      ],
+      "_menu_item_classes": [
+        "a:1:{i:0;s:0:\"\";}"
+      ],
+      "_menu_item_xfn": [
+        ""
+      ],
+      "_menu_item_url": [
+        ""
+      ],
+      "accesspress_mag_mega_menu_cat": [
+        ""
+      ]
+    },
+    "migration_status": "ready_for_mapping"
+  },
+  {
+    "legacy_wp_id": "3094",
+    "legacy_url": "https://smplab-um.sch.id/profil-sekolah-2/",
+    "title": "Profil Sekolah",
+    "slug": "profil-sekolah-2",
+    "status": "publish",
+    "post_type": "nav_menu_item",
+    "published_at": "2024-09-12 03:50:39",
+    "updated_at": "2024-10-02 02:18:48",
+    "author": "Adminsmplab",
+    "excerpt": "",
+    "content_html_original": "",
+    "content_html_normalized": "",
+    "parent": "0",
+    "guid": "https://smplab-um.sch.id/?p=3094",
+    "featured_media_legacy_id": "",
+    "media_references": [],
+    "categories": [],
+    "tags": [],
+    "postmeta": {
+      "_menu_item_type": [
+        "custom"
+      ],
+      "_menu_item_menu_item_parent": [
+        "0"
+      ],
+      "_menu_item_object_id": [
+        "3094"
+      ],
+      "_menu_item_object": [
+        "custom"
+      ],
+      "_menu_item_target": [
+        ""
+      ],
+      "_menu_item_classes": [
+        "a:1:{i:0;s:0:\"\";}"
+      ],
+      "_menu_item_xfn": [
+        ""
+      ],
+      "_menu_item_url": [
+        "#"
+      ],
+      "accesspress_mag_mega_menu_cat": [
+        ""
+      ],
+      "_wp_old_date": [
+        "2024-09-12",
+        "2024-09-13",
+        "2024-10-01"
+      ],
+      "_menu_item_template": [
+        ""
+      ],
+      "_menu_item_mega_template": [
+        "0"
+      ],
+      "_menu_item_nolink": [
+        ""
+      ],
+      "_menu_item_category_post": [
+        ""
+      ],
+      "_menu_item_megamenu": [
+        ""
+      ],
+      "_menu_item_megamenu_auto_width": [
+        ""
+      ],
+      "_menu_item_megamenu_col": [
+        ""
+      ],
+      "_menu_item_megamenu_heading": [
+        ""
+      ],
+      "_menu_item_megamenu_widgetarea": [
+        "0"
+      ],
+      "_menu_item_icon": [
+        ""
+      ]
+    },
+    "migration_status": "ready_for_mapping"
+  },
+  {
+    "legacy_wp_id": "3095",
+    "legacy_url": "https://smplab-um.sch.id/3095/",
+    "title": "",
+    "slug": "3095",
+    "status": "publish",
+    "post_type": "nav_menu_item",
+    "published_at": "2024-09-12 03:50:40",
+    "updated_at": "2024-10-02 02:18:48",
+    "author": "Adminsmplab",
+    "excerpt": "",
+    "content_html_original": " ",
+    "content_html_normalized": " ",
+    "parent": "0",
+    "guid": "https://smplab-um.sch.id/?p=3095",
+    "featured_media_legacy_id": "",
+    "media_references": [],
+    "categories": [],
+    "tags": [],
+    "postmeta": {
+      "_menu_item_type": [
+        "post_type"
+      ],
+      "_menu_item_menu_item_parent": [
+        "3094"
+      ],
+      "_menu_item_object_id": [
+        "79"
+      ],
+      "_menu_item_object": [
+        "page"
+      ],
+      "_menu_item_target": [
+        ""
+      ],
+      "_menu_item_classes": [
+        "a:1:{i:0;s:0:\"\";}"
+      ],
+      "_menu_item_xfn": [
+        ""
+      ],
+      "_menu_item_url": [
+        ""
+      ],
+      "accesspress_mag_mega_menu_cat": [
+        ""
+      ],
+      "_wp_old_date": [
+        "2024-09-12",
+        "2024-09-13",
+        "2024-10-01"
+      ],
+      "_menu_item_template": [
+        ""
+      ],
+      "_menu_item_mega_template": [
+        "0"
+      ],
+      "_menu_item_nolink": [
+        ""
+      ],
+      "_menu_item_category_post": [
+        ""
+      ],
+      "_menu_item_megamenu": [
+        ""
+      ],
+      "_menu_item_megamenu_auto_width": [
+        ""
+      ],
+      "_menu_item_megamenu_col": [
+        ""
+      ],
+      "_menu_item_megamenu_heading": [
+        ""
+      ],
+      "_menu_item_megamenu_widgetarea": [
+        "0"
+      ],
+      "_menu_item_icon": [
+        ""
+      ]
+    },
+    "migration_status": "ready_for_mapping"
+  },
+  {
+    "legacy_wp_id": "3096",
+    "legacy_url": "https://smplab-um.sch.id/3096/",
+    "title": "",
+    "slug": "3096",
+    "status": "publish",
+    "post_type": "nav_menu_item",
+    "published_at": "2024-09-12 03:50:40",
+    "updated_at": "2024-10-02 02:18:49",
+    "author": "Adminsmplab",
+    "excerpt": "",
+    "content_html_original": " ",
+    "content_html_normalized": " ",
+    "parent": "0",
+    "guid": "https://smplab-um.sch.id/?p=3096",
+    "featured_media_legacy_id": "",
+    "media_references": [],
+    "categories": [],
+    "tags": [],
+    "postmeta": {
+      "_menu_item_type": [
+        "post_type"
+      ],
+      "_menu_item_menu_item_parent": [
+        "3094"
+      ],
+      "_menu_item_object_id": [
+        "187"
+      ],
+      "_menu_item_object": [
+        "page"
+      ],
+      "_menu_item_target": [
+        ""
+      ],
+      "_menu_item_classes": [
+        "a:1:{i:0;s:0:\"\";}"
+      ],
+      "_menu_item_xfn": [
+        ""
+      ],
+      "_menu_item_url": [
+        ""
+      ],
+      "accesspress_mag_mega_menu_cat": [
+        ""
+      ],
+      "_wp_old_date": [
+        "2024-09-12",
+        "2024-09-13",
+        "2024-10-01"
+      ],
+      "_menu_item_template": [
+        ""
+      ],
+      "_menu_item_mega_template": [
+        "0"
+      ],
+      "_menu_item_nolink": [
+        ""
+      ],
+      "_menu_item_category_post": [
+        ""
+      ],
+      "_menu_item_megamenu": [
+        ""
+      ],
+      "_menu_item_megamenu_auto_width": [
+        ""
+      ],
+      "_menu_item_megamenu_col": [
+        ""
+      ],
+      "_menu_item_megamenu_heading": [
+        ""
+      ],
+      "_menu_item_megamenu_widgetarea": [
+        "0"
+      ],
+      "_menu_item_icon": [
+        ""
+      ]
+    },
+    "migration_status": "ready_for_mapping"
+  },
+  {
+    "legacy_wp_id": "3097",
+    "legacy_url": "https://smplab-um.sch.id/3097/",
+    "title": "",
+    "slug": "3097",
+    "status": "publish",
+    "post_type": "nav_menu_item",
+    "published_at": "2024-09-12 03:50:41",
+    "updated_at": "2024-10-02 02:18:50",
+    "author": "Adminsmplab",
+    "excerpt": "",
+    "content_html_original": " ",
+    "content_html_normalized": " ",
+    "parent": "0",
+    "guid": "https://smplab-um.sch.id/?p=3097",
+    "featured_media_legacy_id": "",
+    "media_references": [],
+    "categories": [],
+    "tags": [],
+    "postmeta": {
+      "_menu_item_type": [
+        "post_type"
+      ],
+      "_menu_item_menu_item_parent": [
+        "3094"
+      ],
+      "_menu_item_object_id": [
+        "81"
+      ],
+      "_menu_item_object": [
+        "page"
+      ],
+      "_menu_item_target": [
+        ""
+      ],
+      "_menu_item_classes": [
+        "a:1:{i:0;s:0:\"\";}"
+      ],
+      "_menu_item_xfn": [
+        ""
+      ],
+      "_menu_item_url": [
+        ""
+      ],
+      "accesspress_mag_mega_menu_cat": [
+        ""
+      ],
+      "_wp_old_date": [
+        "2024-09-12",
+        "2024-09-13",
+        "2024-10-01"
+      ],
+      "_menu_item_template": [
+        ""
+      ],
+      "_menu_item_mega_template": [
+        "0"
+      ],
+      "_menu_item_nolink": [
+        ""
+      ],
+      "_menu_item_category_post": [
+        ""
+      ],
+      "_menu_item_megamenu": [
+        ""
+      ],
+      "_menu_item_megamenu_auto_width": [
+        ""
+      ],
+      "_menu_item_megamenu_col": [
+        ""
+      ],
+      "_menu_item_megamenu_heading": [
+        ""
+      ],
+      "_menu_item_megamenu_widgetarea": [
+        "0"
+      ],
+      "_menu_item_icon": [
+        ""
+      ]
+    },
+    "migration_status": "ready_for_mapping"
+  },
+  {
+    "legacy_wp_id": "3098",
+    "legacy_url": "https://smplab-um.sch.id/informasi/",
+    "title": "Informasi",
+    "slug": "informasi",
+    "status": "publish",
+    "post_type": "nav_menu_item",
+    "published_at": "2024-09-12 03:50:42",
+    "updated_at": "2024-10-02 02:18:50",
+    "author": "Adminsmplab",
+    "excerpt": "",
+    "content_html_original": "",
+    "content_html_normalized": "",
+    "parent": "0",
+    "guid": "https://smplab-um.sch.id/?p=3098",
+    "featured_media_legacy_id": "",
+    "media_references": [],
+    "categories": [],
+    "tags": [],
+    "postmeta": {
+      "_menu_item_type": [
+        "custom"
+      ],
+      "_menu_item_menu_item_parent": [
+        "0"
+      ],
+      "_menu_item_object_id": [
+        "3098"
+      ],
+      "_menu_item_object": [
+        "custom"
+      ],
+      "_menu_item_target": [
+        ""
+      ],
+      "_menu_item_classes": [
+        "a:1:{i:0;s:0:\"\";}"
+      ],
+      "_menu_item_xfn": [
+        ""
+      ],
+      "_menu_item_url": [
+        "#"
+      ],
+      "accesspress_mag_mega_menu_cat": [
+        ""
+      ],
+      "_wp_old_date": [
+        "2024-09-12",
+        "2024-09-13",
+        "2024-10-01"
+      ],
+      "_menu_item_template": [
+        ""
+      ],
+      "_menu_item_mega_template": [
+        "0"
+      ],
+      "_menu_item_nolink": [
+        ""
+      ],
+      "_menu_item_category_post": [
+        ""
+      ],
+      "_menu_item_megamenu": [
+        ""
+      ],
+      "_menu_item_megamenu_auto_width": [
+        ""
+      ],
+      "_menu_item_megamenu_col": [
+        ""
+      ],
+      "_menu_item_megamenu_heading": [
+        ""
+      ],
+      "_menu_item_megamenu_widgetarea": [
+        "0"
+      ],
+      "_menu_item_icon": [
+        ""
+      ]
+    },
+    "migration_status": "ready_for_mapping"
+  },
+  {
+    "legacy_wp_id": "3099",
+    "legacy_url": "https://smplab-um.sch.id/jurnalis-camp/",
+    "title": "Jurnalis Camp",
+    "slug": "jurnalis-camp",
+    "status": "publish",
+    "post_type": "nav_menu_item",
+    "published_at": "2024-09-12 03:50:42",
+    "updated_at": "2024-10-02 02:18:51",
+    "author": "Adminsmplab",
+    "excerpt": "",
+    "content_html_original": "",
+    "content_html_normalized": "",
+    "parent": "0",
+    "guid": "https://smplab-um.sch.id/?p=3099",
+    "featured_media_legacy_id": "",
+    "media_references": [],
+    "categories": [],
+    "tags": [],
+    "postmeta": {
+      "_menu_item_type": [
+        "custom"
+      ],
+      "_menu_item_menu_item_parent": [
+        "3098"
+      ],
+      "_menu_item_object_id": [
+        "3099"
+      ],
+      "_menu_item_object": [
+        "custom"
+      ],
+      "_menu_item_target": [
+        ""
+      ],
+      "_menu_item_classes": [
+        "a:1:{i:0;s:0:\"\";}"
+      ],
+      "_menu_item_xfn": [
+        ""
+      ],
+      "_menu_item_url": [
+        "https://smplab-um.sch.id/category/informasi-seputar-sekolah/jurnalis-camp/"
+      ],
+      "accesspress_mag_mega_menu_cat": [
+        ""
+      ],
+      "_wp_old_date": [
+        "2024-09-12",
+        "2024-09-13",
+        "2024-10-01"
+      ],
+      "_menu_item_template": [
+        ""
+      ],
+      "_menu_item_mega_template": [
+        "0"
+      ],
+      "_menu_item_nolink": [
+        ""
+      ],
+      "_menu_item_category_post": [
+        ""
+      ],
+      "_menu_item_megamenu": [
+        ""
+      ],
+      "_menu_item_megamenu_auto_width": [
+        ""
+      ],
+      "_menu_item_megamenu_col": [
+        ""
+      ],
+      "_menu_item_megamenu_heading": [
+        ""
+      ],
+      "_menu_item_megamenu_widgetarea": [
+        "0"
+      ],
+      "_menu_item_icon": [
+        ""
+      ]
+    },
+    "migration_status": "ready_for_mapping"
+  },
+  {
+    "legacy_wp_id": "3100",
+    "legacy_url": "https://smplab-um.sch.id/kabar-sekolah/",
+    "title": "Kabar Sekolah",
+    "slug": "kabar-sekolah",
+    "status": "publish",
+    "post_type": "nav_menu_item",
+    "published_at": "2024-09-12 03:50:43",
+    "updated_at": "2024-10-02 02:18:52",
+    "author": "Adminsmplab",
+    "excerpt": "",
+    "content_html_original": "",
+    "content_html_normalized": "",
+    "parent": "0",
+    "guid": "https://smplab-um.sch.id/?p=3100",
+    "featured_media_legacy_id": "",
+    "media_references": [],
+    "categories": [],
+    "tags": [],
+    "postmeta": {
+      "_menu_item_type": [
+        "custom"
+      ],
+      "_menu_item_menu_item_parent": [
+        "3098"
+      ],
+      "_menu_item_object_id": [
+        "3100"
+      ],
+      "_menu_item_object": [
+        "custom"
+      ],
+      "_menu_item_target": [
+        ""
+      ],
+      "_menu_item_classes": [
+        "a:1:{i:0;s:0:\"\";}"
+      ],
+      "_menu_item_xfn": [
+        ""
+      ],
+      "_menu_item_url": [
+        "https://smplab-um.sch.id/category/informasi-seputar-sekolah/kabar-sekolah-2/"
+      ],
+      "accesspress_mag_mega_menu_cat": [
+        ""
+      ],
+      "_wp_old_date": [
+        "2024-09-12",
+        "2024-09-13",
+        "2024-10-01"
+      ],
+      "_menu_item_template": [
+        ""
+      ],
+      "_menu_item_mega_template": [
+        "0"
+      ],
+      "_menu_item_nolink": [
+        ""
+      ],
+      "_menu_item_category_post": [
+        ""
+      ],
+      "_menu_item_megamenu": [
+        ""
+      ],
+      "_menu_item_megamenu_auto_width": [
+        ""
+      ],
+      "_menu_item_megamenu_col": [
+        ""
+      ],
+      "_menu_item_megamenu_heading": [
+        ""
+      ],
+      "_menu_item_megamenu_widgetarea": [
+        "0"
+      ],
+      "_menu_item_icon": [
+        ""
+      ]
+    },
+    "migration_status": "ready_for_mapping"
+  },
+  {
+    "legacy_wp_id": "3101",
+    "legacy_url": "https://smplab-um.sch.id/prestasi/",
+    "title": "Prestasi",
+    "slug": "prestasi",
+    "status": "publish",
+    "post_type": "nav_menu_item",
+    "published_at": "2024-09-12 03:50:43",
+    "updated_at": "2024-10-02 02:18:52",
+    "author": "Adminsmplab",
+    "excerpt": "",
+    "content_html_original": "",
+    "content_html_normalized": "",
+    "parent": "0",
+    "guid": "https://smplab-um.sch.id/?p=3101",
+    "featured_media_legacy_id": "",
+    "media_references": [],
+    "categories": [],
+    "tags": [],
+    "postmeta": {
+      "_menu_item_type": [
+        "custom"
+      ],
+      "_menu_item_menu_item_parent": [
+        "3098"
+      ],
+      "_menu_item_object_id": [
+        "3101"
+      ],
+      "_menu_item_object": [
+        "custom"
+      ],
+      "_menu_item_target": [
+        ""
+      ],
+      "_menu_item_classes": [
+        "a:1:{i:0;s:0:\"\";}"
+      ],
+      "_menu_item_xfn": [
+        ""
+      ],
+      "_menu_item_url": [
+        "https://smplab-um.sch.id/category/informasi-seputar-sekolah/prestasi/"
+      ],
+      "accesspress_mag_mega_menu_cat": [
+        ""
+      ],
+      "_wp_old_date": [
+        "2024-09-12",
+        "2024-09-13",
+        "2024-10-01"
+      ],
+      "_menu_item_template": [
+        ""
+      ],
+      "_menu_item_mega_template": [
+        "0"
+      ],
+      "_menu_item_nolink": [
+        ""
+      ],
+      "_menu_item_category_post": [
+        ""
+      ],
+      "_menu_item_megamenu": [
+        ""
+      ],
+      "_menu_item_megamenu_auto_width": [
+        ""
+      ],
+      "_menu_item_megamenu_col": [
+        ""
+      ],
+      "_menu_item_megamenu_heading": [
+        ""
+      ],
+      "_menu_item_megamenu_widgetarea": [
+        "0"
+      ],
+      "_menu_item_icon": [
+        ""
+      ]
+    },
+    "migration_status": "ready_for_mapping"
+  },
+  {
+    "legacy_wp_id": "3102",
+    "legacy_url": "https://smplab-um.sch.id/pengumuman/",
+    "title": "Pengumuman",
+    "slug": "pengumuman",
+    "status": "publish",
+    "post_type": "nav_menu_item",
+    "published_at": "2024-09-12 03:50:44",
+    "updated_at": "2024-10-02 02:18:53",
+    "author": "Adminsmplab",
+    "excerpt": "",
+    "content_html_original": "",
+    "content_html_normalized": "",
+    "parent": "0",
+    "guid": "https://smplab-um.sch.id/?p=3102",
+    "featured_media_legacy_id": "",
+    "media_references": [],
+    "categories": [],
+    "tags": [],
+    "postmeta": {
+      "_menu_item_type": [
+        "custom"
+      ],
+      "_menu_item_menu_item_parent": [
+        "3098"
+      ],
+      "_menu_item_object_id": [
+        "3102"
+      ],
+      "_menu_item_object": [
+        "custom"
+      ],
+      "_menu_item_target": [
+        ""
+      ],
+      "_menu_item_classes": [
+        "a:1:{i:0;s:0:\"\";}"
+      ],
+      "_menu_item_xfn": [
+        ""
+      ],
+      "_menu_item_url": [
+        "https://smplab-um.sch.id/category/informasi-seputar-sekolah/pengumuman/"
+      ],
+      "accesspress_mag_mega_menu_cat": [
+        ""
+      ],
+      "_wp_old_date": [
+        "2024-09-12",
+        "2024-09-13",
+        "2024-10-01"
+      ],
+      "_menu_item_template": [
+        ""
+      ],
+      "_menu_item_mega_template": [
+        "0"
+      ],
+      "_menu_item_nolink": [
+        ""
+      ],
+      "_menu_item_category_post": [
+        ""
+      ],
+      "_menu_item_megamenu": [
+        ""
+      ],
+      "_menu_item_megamenu_auto_width": [
+        ""
+      ],
+      "_menu_item_megamenu_col": [
+        ""
+      ],
+      "_menu_item_megamenu_heading": [
+        ""
+      ],
+      "_menu_item_megamenu_widgetarea": [
+        "0"
+      ],
+      "_menu_item_icon": [
+        ""
+      ]
+    },
+    "migration_status": "ready_for_mapping"
+  },
+  {
+    "legacy_wp_id": "3103",
+    "legacy_url": "https://smplab-um.sch.id/cek-pembayaran/",
+    "title": "Cek Pembayaran",
+    "slug": "cek-pembayaran",
+    "status": "publish",
+    "post_type": "nav_menu_item",
+    "published_at": "2024-09-12 03:50:44",
+    "updated_at": "2024-10-02 02:18:54",
+    "author": "Adminsmplab",
+    "excerpt": "",
+    "content_html_original": "",
+    "content_html_normalized": "",
+    "parent": "0",
+    "guid": "https://smplab-um.sch.id/?p=3103",
+    "featured_media_legacy_id": "",
+    "media_references": [],
+    "categories": [],
+    "tags": [],
+    "postmeta": {
+      "_menu_item_type": [
+        "custom"
+      ],
+      "_menu_item_menu_item_parent": [
+        "3098"
+      ],
+      "_menu_item_object_id": [
+        "3103"
+      ],
+      "_menu_item_object": [
+        "custom"
+      ],
+      "_menu_item_target": [
+        ""
+      ],
+      "_menu_item_classes": [
+        "a:1:{i:0;s:0:\"\";}"
+      ],
+      "_menu_item_xfn": [
+        ""
+      ],
+      "_menu_item_url": [
+        "#"
+      ],
+      "accesspress_mag_mega_menu_cat": [
+        ""
+      ],
+      "_wp_old_date": [
+        "2024-09-12",
+        "2024-09-13",
+        "2024-10-01"
+      ],
+      "_menu_item_template": [
+        ""
+      ],
+      "_menu_item_mega_template": [
+        "0"
+      ],
+      "_menu_item_nolink": [
+        ""
+      ],
+      "_menu_item_category_post": [
+        ""
+      ],
+      "_menu_item_megamenu": [
+        ""
+      ],
+      "_menu_item_megamenu_auto_width": [
+        ""
+      ],
+      "_menu_item_megamenu_col": [
+        ""
+      ],
+      "_menu_item_megamenu_heading": [
+        ""
+      ],
+      "_menu_item_megamenu_widgetarea": [
+        "0"
+      ],
+      "_menu_item_icon": [
+        ""
+      ]
+    },
+    "migration_status": "ready_for_mapping"
+  },
+  {
+    "legacy_wp_id": "3104",
+    "legacy_url": "https://smplab-um.sch.id/cek-absensi/",
+    "title": "Cek Absensi",
+    "slug": "cek-absensi",
+    "status": "publish",
+    "post_type": "nav_menu_item",
+    "published_at": "2024-09-12 03:50:45",
+    "updated_at": "2024-10-02 02:18:54",
+    "author": "Adminsmplab",
+    "excerpt": "",
+    "content_html_original": "",
+    "content_html_normalized": "",
+    "parent": "0",
+    "guid": "https://smplab-um.sch.id/?p=3104",
+    "featured_media_legacy_id": "",
+    "media_references": [],
+    "categories": [],
+    "tags": [],
+    "postmeta": {
+      "_menu_item_type": [
+        "custom"
+      ],
+      "_menu_item_menu_item_parent": [
+        "3098"
+      ],
+      "_menu_item_object_id": [
+        "3104"
+      ],
+      "_menu_item_object": [
+        "custom"
+      ],
+      "_menu_item_target": [
+        ""
+      ],
+      "_menu_item_classes": [
+        "a:1:{i:0;s:0:\"\";}"
+      ],
+      "_menu_item_xfn": [
+        ""
+      ],
+      "_menu_item_url": [
+        "#"
+      ],
+      "accesspress_mag_mega_menu_cat": [
+        ""
+      ],
+      "_wp_old_date": [
+        "2024-09-12",
+        "2024-09-13",
+        "2024-10-01"
+      ],
+      "_menu_item_template": [
+        ""
+      ],
+      "_menu_item_mega_template": [
+        "0"
+      ],
+      "_menu_item_nolink": [
+        ""
+      ],
+      "_menu_item_category_post": [
+        ""
+      ],
+      "_menu_item_megamenu": [
+        ""
+      ],
+      "_menu_item_megamenu_auto_width": [
+        ""
+      ],
+      "_menu_item_megamenu_col": [
+        ""
+      ],
+      "_menu_item_megamenu_heading": [
+        ""
+      ],
+      "_menu_item_megamenu_widgetarea": [
+        "0"
+      ],
+      "_menu_item_icon": [
+        ""
+      ]
+    },
+    "migration_status": "ready_for_mapping"
+  },
+  {
+    "legacy_wp_id": "3105",
+    "legacy_url": "https://smplab-um.sch.id/ppdb-2/",
+    "title": "SPMB",
+    "slug": "ppdb-2",
+    "status": "publish",
+    "post_type": "nav_menu_item",
+    "published_at": "2024-09-12 03:50:45",
+    "updated_at": "2026-01-19 00:23:43",
+    "author": "Adminsmplab",
+    "excerpt": "",
+    "content_html_original": "",
+    "content_html_normalized": "",
+    "parent": "0",
+    "guid": "https://smplab-um.sch.id/?p=3105",
+    "featured_media_legacy_id": "",
+    "media_references": [],
+    "categories": [],
+    "tags": [],
+    "postmeta": {
+      "_menu_item_type": [
+        "custom"
+      ],
+      "_menu_item_menu_item_parent": [
+        "0"
+      ],
+      "_menu_item_object_id": [
+        "3105"
+      ],
+      "_menu_item_object": [
+        "custom"
+      ],
+      "_menu_item_target": [
+        ""
+      ],
+      "_menu_item_classes": [
+        "a:1:{i:0;s:0:\"\";}"
+      ],
+      "_menu_item_xfn": [
+        ""
+      ],
+      "_menu_item_url": [
+        "#"
+      ],
+      "accesspress_mag_mega_menu_cat": [
+        ""
+      ],
+      "_wp_old_date": [
+        "2024-09-12",
+        "2024-09-13",
+        "2024-10-01",
+        "2024-10-02"
+      ],
+      "_menu_item_template": [
+        ""
+      ],
+      "_menu_item_mega_template": [
+        ""
+      ],
+      "_menu_item_nolink": [
+        ""
+      ],
+      "_menu_item_category_post": [
+        ""
+      ],
+      "_menu_item_megamenu": [
+        ""
+      ],
+      "_menu_item_megamenu_auto_width": [
+        ""
+      ],
+      "_menu_item_megamenu_col": [
+        ""
+      ],
+      "_menu_item_megamenu_heading": [
+        ""
+      ],
+      "_menu_item_megamenu_widgetarea": [
+        ""
+      ],
+      "_menu_item_icon": [
+        ""
+      ]
+    },
+    "migration_status": "ready_for_mapping"
+  },
+  {
+    "legacy_wp_id": "3106",
+    "legacy_url": "https://smplab-um.sch.id/agenda/",
+    "title": "Agenda",
+    "slug": "agenda",
+    "status": "publish",
+    "post_type": "nav_menu_item",
+    "published_at": "2024-09-12 03:51:16",
+    "updated_at": "2024-10-02 02:18:57",
+    "author": "Adminsmplab",
+    "excerpt": "",
+    "content_html_original": "",
+    "content_html_normalized": "",
+    "parent": "0",
+    "guid": "https://smplab-um.sch.id/?p=3106",
+    "featured_media_legacy_id": "",
+    "media_references": [],
+    "categories": [],
+    "tags": [],
+    "postmeta": {
+      "_menu_item_type": [
+        "custom"
+      ],
+      "_menu_item_menu_item_parent": [
+        "0"
+      ],
+      "_menu_item_object_id": [
+        "3106"
+      ],
+      "_menu_item_object": [
+        "custom"
+      ],
+      "_menu_item_target": [
+        ""
+      ],
+      "_menu_item_classes": [
+        "a:1:{i:0;s:0:\"\";}"
+      ],
+      "_menu_item_xfn": [
+        ""
+      ],
+      "_menu_item_url": [
+        "#"
+      ],
+      "accesspress_mag_mega_menu_cat": [
+        ""
+      ],
+      "_wp_old_date": [
+        "2024-09-12",
+        "2024-09-13",
+        "2024-10-01"
+      ],
+      "_menu_item_template": [
+        ""
+      ],
+      "_menu_item_mega_template": [
+        "0"
+      ],
+      "_menu_item_nolink": [
+        ""
+      ],
+      "_menu_item_category_post": [
+        ""
+      ],
+      "_menu_item_megamenu": [
+        ""
+      ],
+      "_menu_item_megamenu_auto_width": [
+        ""
+      ],
+      "_menu_item_megamenu_col": [
+        ""
+      ],
+      "_menu_item_megamenu_heading": [
+        ""
+      ],
+      "_menu_item_megamenu_widgetarea": [
+        "0"
+      ],
+      "_menu_item_icon": [
+        ""
+      ]
+    },
+    "migration_status": "ready_for_mapping"
+  },
+  {
+    "legacy_wp_id": "3107",
+    "legacy_url": "https://smplab-um.sch.id/kontak/",
+    "title": "Kontak",
+    "slug": "kontak",
+    "status": "publish",
+    "post_type": "nav_menu_item",
+    "published_at": "2024-09-12 03:51:16",
+    "updated_at": "2024-10-02 02:18:58",
+    "author": "Adminsmplab",
+    "excerpt": "",
+    "content_html_original": "",
+    "content_html_normalized": "",
+    "parent": "0",
+    "guid": "https://smplab-um.sch.id/?p=3107",
+    "featured_media_legacy_id": "",
+    "media_references": [],
+    "categories": [],
+    "tags": [],
+    "postmeta": {
+      "_menu_item_type": [
+        "custom"
+      ],
+      "_menu_item_menu_item_parent": [
+        "0"
+      ],
+      "_menu_item_object_id": [
+        "3107"
+      ],
+      "_menu_item_object": [
+        "custom"
+      ],
+      "_menu_item_target": [
+        ""
+      ],
+      "_menu_item_classes": [
+        "a:1:{i:0;s:0:\"\";}"
+      ],
+      "_menu_item_xfn": [
+        ""
+      ],
+      "_menu_item_url": [
+        "#"
+      ],
+      "accesspress_mag_mega_menu_cat": [
+        ""
+      ],
+      "_wp_old_date": [
+        "2024-09-12",
+        "2024-09-13",
+        "2024-10-01"
+      ],
+      "_menu_item_template": [
+        ""
+      ],
+      "_menu_item_mega_template": [
+        "0"
+      ],
+      "_menu_item_nolink": [
+        ""
+      ],
+      "_menu_item_category_post": [
+        ""
+      ],
+      "_menu_item_megamenu": [
+        ""
+      ],
+      "_menu_item_megamenu_auto_width": [
+        ""
+      ],
+      "_menu_item_megamenu_col": [
+        ""
+      ],
+      "_menu_item_megamenu_heading": [
+        ""
+      ],
+      "_menu_item_megamenu_widgetarea": [
+        "0"
+      ],
+      "_menu_item_icon": [
+        ""
+      ]
+    },
+    "migration_status": "ready_for_mapping"
+  },
+  {
+    "legacy_wp_id": "3145",
+    "legacy_url": "https://smplab-um.sch.id/yayasan-p2lp-2/",
+    "title": "Yayasan P2LP",
+    "slug": "yayasan-p2lp-2",
+    "status": "publish",
+    "post_type": "nav_menu_item",
+    "published_at": "2024-09-12 07:08:58",
+    "updated_at": "2024-10-02 02:19:41",
+    "author": "Adminsmplab",
+    "excerpt": "",
+    "content_html_original": "",
+    "content_html_normalized": "",
+    "parent": "0",
+    "guid": "https://smplab-um.sch.id/?p=3145",
+    "featured_media_legacy_id": "",
+    "media_references": [],
+    "categories": [],
+    "tags": [],
+    "postmeta": {
+      "_menu_item_type": [
+        "custom"
+      ],
+      "_menu_item_menu_item_parent": [
+        "0"
+      ],
+      "_menu_item_object_id": [
+        "3145"
+      ],
+      "_menu_item_object": [
+        "custom"
+      ],
+      "_menu_item_target": [
+        ""
+      ],
+      "_menu_item_classes": [
+        "a:1:{i:0;s:0:\"\";}"
+      ],
+      "_menu_item_xfn": [
+        ""
+      ],
+      "_menu_item_url": [
+        "#"
+      ],
+      "accesspress_mag_mega_menu_cat": [
+        ""
+      ],
+      "_wp_old_date": [
+        "2024-09-12",
+        "2024-09-13"
+      ],
+      "_menu_item_template": [
+        ""
+      ],
+      "_menu_item_mega_template": [
+        "0"
+      ],
+      "_menu_item_nolink": [
+        ""
+      ],
+      "_menu_item_category_post": [
+        ""
+      ],
+      "_menu_item_megamenu": [
+        ""
+      ],
+      "_menu_item_megamenu_auto_width": [
+        ""
+      ],
+      "_menu_item_megamenu_col": [
+        ""
+      ],
+      "_menu_item_megamenu_heading": [
+        ""
+      ],
+      "_menu_item_megamenu_widgetarea": [
+        "0"
+      ],
+      "_menu_item_icon": [
+        ""
+      ]
+    },
+    "migration_status": "ready_for_mapping"
+  },
+  {
+    "legacy_wp_id": "3146",
+    "legacy_url": "https://smplab-um.sch.id/sma-lab-um-malang-2/",
+    "title": "SMA LAB UM Malang",
+    "slug": "sma-lab-um-malang-2",
+    "status": "publish",
+    "post_type": "nav_menu_item",
+    "published_at": "2024-09-12 07:08:59",
+    "updated_at": "2024-10-02 02:19:43",
+    "author": "Adminsmplab",
+    "excerpt": "",
+    "content_html_original": "",
+    "content_html_normalized": "",
+    "parent": "0",
+    "guid": "https://smplab-um.sch.id/?p=3146",
+    "featured_media_legacy_id": "",
+    "media_references": [],
+    "categories": [],
+    "tags": [],
+    "postmeta": {
+      "_menu_item_type": [
+        "custom"
+      ],
+      "_menu_item_menu_item_parent": [
+        "3145"
+      ],
+      "_menu_item_object_id": [
+        "3146"
+      ],
+      "_menu_item_object": [
+        "custom"
+      ],
+      "_menu_item_target": [
+        ""
+      ],
+      "_menu_item_classes": [
+        "a:1:{i:0;s:0:\"\";}"
+      ],
+      "_menu_item_xfn": [
+        ""
+      ],
+      "_menu_item_url": [
+        "https://labschool-um.sch.id"
+      ],
+      "accesspress_mag_mega_menu_cat": [
+        ""
+      ],
+      "_wp_old_date": [
+        "2024-09-12",
+        "2024-09-13"
+      ],
+      "_menu_item_template": [
+        ""
+      ],
+      "_menu_item_mega_template": [
+        "0"
+      ],
+      "_menu_item_nolink": [
+        ""
+      ],
+      "_menu_item_category_post": [
+        ""
+      ],
+      "_menu_item_megamenu": [
+        ""
+      ],
+      "_menu_item_megamenu_auto_width": [
+        ""
+      ],
+      "_menu_item_megamenu_col": [
+        ""
+      ],
+      "_menu_item_megamenu_heading": [
+        ""
+      ],
+      "_menu_item_megamenu_widgetarea": [
+        "0"
+      ],
+      "_menu_item_icon": [
+        ""
+      ]
+    },
+    "migration_status": "ready_for_mapping"
+  },
+  {
+    "legacy_wp_id": "3147",
+    "legacy_url": "https://smplab-um.sch.id/p2lp-um-2/",
+    "title": "P2LP UM",
+    "slug": "p2lp-um-2",
+    "status": "publish",
+    "post_type": "nav_menu_item",
+    "published_at": "2024-09-12 07:08:59",
+    "updated_at": "2024-10-02 02:19:42",
+    "author": "Adminsmplab",
+    "excerpt": "",
+    "content_html_original": "",
+    "content_html_normalized": "",
+    "parent": "0",
+    "guid": "https://smplab-um.sch.id/?p=3147",
+    "featured_media_legacy_id": "",
+    "media_references": [],
+    "categories": [],
+    "tags": [],
+    "postmeta": {
+      "_menu_item_type": [
+        "custom"
+      ],
+      "_menu_item_menu_item_parent": [
+        "3145"
+      ],
+      "_menu_item_object_id": [
+        "3147"
+      ],
+      "_menu_item_object": [
+        "custom"
+      ],
+      "_menu_item_target": [
+        ""
+      ],
+      "_menu_item_classes": [
+        "a:1:{i:0;s:0:\"\";}"
+      ],
+      "_menu_item_xfn": [
+        ""
+      ],
+      "_menu_item_url": [
+        "#"
+      ],
+      "accesspress_mag_mega_menu_cat": [
+        ""
+      ],
+      "_wp_old_date": [
+        "2024-09-12",
+        "2024-09-13"
+      ],
+      "_menu_item_template": [
+        ""
+      ],
+      "_menu_item_mega_template": [
+        "0"
+      ],
+      "_menu_item_nolink": [
+        ""
+      ],
+      "_menu_item_category_post": [
+        ""
+      ],
+      "_menu_item_megamenu": [
+        ""
+      ],
+      "_menu_item_megamenu_auto_width": [
+        ""
+      ],
+      "_menu_item_megamenu_col": [
+        ""
+      ],
+      "_menu_item_megamenu_heading": [
+        ""
+      ],
+      "_menu_item_megamenu_widgetarea": [
+        "0"
+      ],
+      "_menu_item_icon": [
+        ""
+      ]
+    },
+    "migration_status": "ready_for_mapping"
+  },
+  {
+    "legacy_wp_id": "3148",
+    "legacy_url": "https://smplab-um.sch.id/sma-lab-blitar/",
+    "title": "SMA LAB Blitar",
+    "slug": "sma-lab-blitar",
+    "status": "publish",
+    "post_type": "nav_menu_item",
+    "published_at": "2024-09-12 07:09:00",
+    "updated_at": "2024-10-02 02:19:43",
+    "author": "Adminsmplab",
+    "excerpt": "",
+    "content_html_original": "",
+    "content_html_normalized": "",
+    "parent": "0",
+    "guid": "https://smplab-um.sch.id/?p=3148",
+    "featured_media_legacy_id": "",
+    "media_references": [],
+    "categories": [],
+    "tags": [],
+    "postmeta": {
+      "_menu_item_type": [
+        "custom"
+      ],
+      "_menu_item_menu_item_parent": [
+        "3145"
+      ],
+      "_menu_item_object_id": [
+        "3148"
+      ],
+      "_menu_item_object": [
+        "custom"
+      ],
+      "_menu_item_target": [
+        ""
+      ],
+      "_menu_item_classes": [
+        "a:1:{i:0;s:0:\"\";}"
+      ],
+      "_menu_item_xfn": [
+        ""
+      ],
+      "_menu_item_url": [
+        "#"
+      ],
+      "accesspress_mag_mega_menu_cat": [
+        ""
+      ],
+      "_wp_old_date": [
+        "2024-09-12",
+        "2024-09-13"
+      ],
+      "_menu_item_template": [
+        ""
+      ],
+      "_menu_item_mega_template": [
+        "0"
+      ],
+      "_menu_item_nolink": [
+        ""
+      ],
+      "_menu_item_category_post": [
+        ""
+      ],
+      "_menu_item_megamenu": [
+        ""
+      ],
+      "_menu_item_megamenu_auto_width": [
+        ""
+      ],
+      "_menu_item_megamenu_col": [
+        ""
+      ],
+      "_menu_item_megamenu_heading": [
+        ""
+      ],
+      "_menu_item_megamenu_widgetarea": [
+        "0"
+      ],
+      "_menu_item_icon": [
+        ""
+      ]
+    },
+    "migration_status": "ready_for_mapping"
+  },
+  {
+    "legacy_wp_id": "3149",
+    "legacy_url": "https://smplab-um.sch.id/sd-lab-um/",
+    "title": "SD LAB UM",
+    "slug": "sd-lab-um",
+    "status": "publish",
+    "post_type": "nav_menu_item",
+    "published_at": "2024-09-12 07:09:00",
+    "updated_at": "2024-10-02 02:19:44",
+    "author": "Adminsmplab",
+    "excerpt": "",
+    "content_html_original": "",
+    "content_html_normalized": "",
+    "parent": "0",
+    "guid": "https://smplab-um.sch.id/?p=3149",
+    "featured_media_legacy_id": "",
+    "media_references": [],
+    "categories": [],
+    "tags": [],
+    "postmeta": {
+      "_menu_item_type": [
+        "custom"
+      ],
+      "_menu_item_menu_item_parent": [
+        "3145"
+      ],
+      "_menu_item_object_id": [
+        "3149"
+      ],
+      "_menu_item_object": [
+        "custom"
+      ],
+      "_menu_item_target": [
+        ""
+      ],
+      "_menu_item_classes": [
+        "a:1:{i:0;s:0:\"\";}"
+      ],
+      "_menu_item_xfn": [
+        ""
+      ],
+      "_menu_item_url": [
+        "https://sdlabum.ac.id"
+      ],
+      "accesspress_mag_mega_menu_cat": [
+        ""
+      ],
+      "_wp_old_date": [
+        "2024-09-12",
+        "2024-09-13"
+      ],
+      "_menu_item_template": [
+        ""
+      ],
+      "_menu_item_mega_template": [
+        "0"
+      ],
+      "_menu_item_nolink": [
+        ""
+      ],
+      "_menu_item_category_post": [
+        ""
+      ],
+      "_menu_item_megamenu": [
+        ""
+      ],
+      "_menu_item_megamenu_auto_width": [
+        ""
+      ],
+      "_menu_item_megamenu_col": [
+        ""
+      ],
+      "_menu_item_megamenu_heading": [
+        ""
+      ],
+      "_menu_item_megamenu_widgetarea": [
+        "0"
+      ],
+      "_menu_item_icon": [
+        ""
+      ]
+    },
+    "migration_status": "ready_for_mapping"
+  },
+  {
+    "legacy_wp_id": "3150",
+    "legacy_url": "https://smplab-um.sch.id/pgtk-lab-um-malang/",
+    "title": "PGTK LAB UM Malang",
+    "slug": "pgtk-lab-um-malang",
+    "status": "publish",
+    "post_type": "nav_menu_item",
+    "published_at": "2024-09-12 07:09:01",
+    "updated_at": "2024-10-02 02:19:45",
+    "author": "Adminsmplab",
+    "excerpt": "",
+    "content_html_original": "",
+    "content_html_normalized": "",
+    "parent": "0",
+    "guid": "https://smplab-um.sch.id/?p=3150",
+    "featured_media_legacy_id": "",
+    "media_references": [],
+    "categories": [],
+    "tags": [],
+    "postmeta": {
+      "_menu_item_type": [
+        "custom"
+      ],
+      "_menu_item_menu_item_parent": [
+        "3145"
+      ],
+      "_menu_item_object_id": [
+        "3150"
+      ],
+      "_menu_item_object": [
+        "custom"
+      ],
+      "_menu_item_target": [
+        ""
+      ],
+      "_menu_item_classes": [
+        "a:1:{i:0;s:0:\"\";}"
+      ],
+      "_menu_item_xfn": [
+        ""
+      ],
+      "_menu_item_url": [
+        "https://pgtklab-um.blogspot.com/"
+      ],
+      "accesspress_mag_mega_menu_cat": [
+        ""
+      ],
+      "_wp_old_date": [
+        "2024-09-12",
+        "2024-09-13"
+      ],
+      "_menu_item_template": [
+        ""
+      ],
+      "_menu_item_mega_template": [
+        "0"
+      ],
+      "_menu_item_nolink": [
+        ""
+      ],
+      "_menu_item_category_post": [
+        ""
+      ],
+      "_menu_item_megamenu": [
+        ""
+      ],
+      "_menu_item_megamenu_auto_width": [
+        ""
+      ],
+      "_menu_item_megamenu_col": [
+        ""
+      ],
+      "_menu_item_megamenu_heading": [
+        ""
+      ],
+      "_menu_item_megamenu_widgetarea": [
+        "0"
+      ],
+      "_menu_item_icon": [
+        ""
+      ]
+    },
+    "migration_status": "ready_for_mapping"
+  },
+  {
+    "legacy_wp_id": "3151",
+    "legacy_url": "https://smplab-um.sch.id/jlfe-2/",
+    "title": "JLFE",
+    "slug": "jlfe-2",
+    "status": "publish",
+    "post_type": "nav_menu_item",
+    "published_at": "2024-09-12 07:09:02",
+    "updated_at": "2024-10-02 02:19:45",
+    "author": "Adminsmplab",
+    "excerpt": "",
+    "content_html_original": "",
+    "content_html_normalized": "",
+    "parent": "0",
+    "guid": "https://smplab-um.sch.id/?p=3151",
+    "featured_media_legacy_id": "",
+    "media_references": [],
+    "categories": [],
+    "tags": [],
+    "postmeta": {
+      "_menu_item_type": [
+        "custom"
+      ],
+      "_menu_item_menu_item_parent": [
+        "0"
+      ],
+      "_menu_item_object_id": [
+        "3151"
+      ],
+      "_menu_item_object": [
+        "custom"
+      ],
+      "_menu_item_target": [
+        ""
+      ],
+      "_menu_item_classes": [
+        "a:1:{i:0;s:0:\"\";}"
+      ],
+      "_menu_item_xfn": [
+        ""
+      ],
+      "_menu_item_url": [
+        "https://smplab-um.sch.id/category/fun-evolution/"
+      ],
+      "accesspress_mag_mega_menu_cat": [
+        ""
+      ],
+      "_wp_old_date": [
+        "2024-09-12",
+        "2024-09-13"
+      ],
+      "_menu_item_template": [
+        ""
+      ],
+      "_menu_item_mega_template": [
+        "0"
+      ],
+      "_menu_item_nolink": [
+        ""
+      ],
+      "_menu_item_category_post": [
+        ""
+      ],
+      "_menu_item_megamenu": [
+        ""
+      ],
+      "_menu_item_megamenu_auto_width": [
+        ""
+      ],
+      "_menu_item_megamenu_col": [
+        ""
+      ],
+      "_menu_item_megamenu_heading": [
+        ""
+      ],
+      "_menu_item_megamenu_widgetarea": [
+        "0"
+      ],
+      "_menu_item_icon": [
+        ""
+      ]
+    },
+    "migration_status": "ready_for_mapping"
+  },
+  {
+    "legacy_wp_id": "3152",
+    "legacy_url": "https://smplab-um.sch.id/galeri/",
+    "title": "Galeri",
+    "slug": "galeri",
+    "status": "publish",
+    "post_type": "nav_menu_item",
+    "published_at": "2024-09-12 07:09:02",
+    "updated_at": "2024-10-02 02:19:46",
+    "author": "Adminsmplab",
+    "excerpt": "",
+    "content_html_original": "",
+    "content_html_normalized": "",
+    "parent": "0",
+    "guid": "https://smplab-um.sch.id/?p=3152",
+    "featured_media_legacy_id": "",
+    "media_references": [],
+    "categories": [],
+    "tags": [],
+    "postmeta": {
+      "_menu_item_type": [
+        "custom"
+      ],
+      "_menu_item_menu_item_parent": [
+        "0"
+      ],
+      "_menu_item_object_id": [
+        "3152"
+      ],
+      "_menu_item_object": [
+        "custom"
+      ],
+      "_menu_item_target": [
+        ""
+      ],
+      "_menu_item_classes": [
+        "a:1:{i:0;s:0:\"\";}"
+      ],
+      "_menu_item_xfn": [
+        ""
+      ],
+      "_menu_item_url": [
+        "#"
+      ],
+      "accesspress_mag_mega_menu_cat": [
+        ""
+      ],
+      "_wp_old_date": [
+        "2024-09-12",
+        "2024-09-13"
+      ],
+      "_menu_item_template": [
+        ""
+      ],
+      "_menu_item_mega_template": [
+        "0"
+      ],
+      "_menu_item_nolink": [
+        ""
+      ],
+      "_menu_item_category_post": [
+        ""
+      ],
+      "_menu_item_megamenu": [
+        ""
+      ],
+      "_menu_item_megamenu_auto_width": [
+        ""
+      ],
+      "_menu_item_megamenu_col": [
+        ""
+      ],
+      "_menu_item_megamenu_heading": [
+        ""
+      ],
+      "_menu_item_megamenu_widgetarea": [
+        "0"
+      ],
+      "_menu_item_icon": [
+        ""
+      ]
+    },
+    "migration_status": "ready_for_mapping"
+  },
+  {
+    "legacy_wp_id": "3153",
+    "legacy_url": "https://smplab-um.sch.id/organisasi-2/",
+    "title": "Organisasi",
+    "slug": "organisasi-2",
+    "status": "publish",
+    "post_type": "nav_menu_item",
+    "published_at": "2024-09-12 07:09:03",
+    "updated_at": "2024-10-02 02:19:48",
+    "author": "Adminsmplab",
+    "excerpt": "",
+    "content_html_original": "",
+    "content_html_normalized": "",
+    "parent": "0",
+    "guid": "https://smplab-um.sch.id/?p=3153",
+    "featured_media_legacy_id": "",
+    "media_references": [],
+    "categories": [],
+    "tags": [],
+    "postmeta": {
+      "_menu_item_type": [
+        "custom"
+      ],
+      "_menu_item_menu_item_parent": [
+        "0"
+      ],
+      "_menu_item_object_id": [
+        "3153"
+      ],
+      "_menu_item_object": [
+        "custom"
+      ],
+      "_menu_item_target": [
+        ""
+      ],
+      "_menu_item_classes": [
+        "a:1:{i:0;s:0:\"\";}"
+      ],
+      "_menu_item_xfn": [
+        ""
+      ],
+      "_menu_item_url": [
+        "#"
+      ],
+      "accesspress_mag_mega_menu_cat": [
+        ""
+      ],
+      "_wp_old_date": [
+        "2024-09-12",
+        "2024-09-13"
+      ],
+      "_menu_item_template": [
+        ""
+      ],
+      "_menu_item_mega_template": [
+        "0"
+      ],
+      "_menu_item_nolink": [
+        ""
+      ],
+      "_menu_item_category_post": [
+        ""
+      ],
+      "_menu_item_megamenu": [
+        ""
+      ],
+      "_menu_item_megamenu_auto_width": [
+        ""
+      ],
+      "_menu_item_megamenu_col": [
+        ""
+      ],
+      "_menu_item_megamenu_heading": [
+        ""
+      ],
+      "_menu_item_megamenu_widgetarea": [
+        "0"
+      ],
+      "_menu_item_icon": [
+        ""
+      ]
+    },
+    "migration_status": "ready_for_mapping"
+  },
+  {
+    "legacy_wp_id": "3154",
+    "legacy_url": "https://smplab-um.sch.id/osis/",
+    "title": "OSIS",
+    "slug": "osis",
+    "status": "publish",
+    "post_type": "nav_menu_item",
+    "published_at": "2024-09-12 07:09:04",
+    "updated_at": "2024-10-02 02:19:49",
+    "author": "Adminsmplab",
+    "excerpt": "",
+    "content_html_original": "",
+    "content_html_normalized": "",
+    "parent": "0",
+    "guid": "https://smplab-um.sch.id/?p=3154",
+    "featured_media_legacy_id": "",
+    "media_references": [],
+    "categories": [],
+    "tags": [],
+    "postmeta": {
+      "_menu_item_type": [
+        "custom"
+      ],
+      "_menu_item_menu_item_parent": [
+        "3153"
+      ],
+      "_menu_item_object_id": [
+        "3154"
+      ],
+      "_menu_item_object": [
+        "custom"
+      ],
+      "_menu_item_target": [
+        ""
+      ],
+      "_menu_item_classes": [
+        "a:1:{i:0;s:0:\"\";}"
+      ],
+      "_menu_item_xfn": [
+        ""
+      ],
+      "_menu_item_url": [
+        "https://smplab-um.sch.id/organisasi/"
+      ],
+      "accesspress_mag_mega_menu_cat": [
+        ""
+      ],
+      "_wp_old_date": [
+        "2024-09-12",
+        "2024-09-13"
+      ],
+      "_menu_item_template": [
+        ""
+      ],
+      "_menu_item_mega_template": [
+        "0"
+      ],
+      "_menu_item_nolink": [
+        ""
+      ],
+      "_menu_item_category_post": [
+        ""
+      ],
+      "_menu_item_megamenu": [
+        ""
+      ],
+      "_menu_item_megamenu_auto_width": [
+        ""
+      ],
+      "_menu_item_megamenu_col": [
+        ""
+      ],
+      "_menu_item_megamenu_heading": [
+        ""
+      ],
+      "_menu_item_megamenu_widgetarea": [
+        "0"
+      ],
+      "_menu_item_icon": [
+        ""
+      ]
+    },
+    "migration_status": "ready_for_mapping"
+  },
+  {
+    "legacy_wp_id": "3155",
+    "legacy_url": "https://smplab-um.sch.id/pramuka/",
+    "title": "Pramuka",
+    "slug": "pramuka",
+    "status": "publish",
+    "post_type": "nav_menu_item",
+    "published_at": "2024-09-12 07:09:04",
+    "updated_at": "2024-10-02 02:19:49",
+    "author": "Adminsmplab",
+    "excerpt": "",
+    "content_html_original": "",
+    "content_html_normalized": "",
+    "parent": "0",
+    "guid": "https://smplab-um.sch.id/?p=3155",
+    "featured_media_legacy_id": "",
+    "media_references": [],
+    "categories": [],
+    "tags": [],
+    "postmeta": {
+      "_menu_item_type": [
+        "custom"
+      ],
+      "_menu_item_menu_item_parent": [
+        "3153"
+      ],
+      "_menu_item_object_id": [
+        "3155"
+      ],
+      "_menu_item_object": [
+        "custom"
+      ],
+      "_menu_item_target": [
+        ""
+      ],
+      "_menu_item_classes": [
+        "a:1:{i:0;s:0:\"\";}"
+      ],
+      "_menu_item_xfn": [
+        ""
+      ],
+      "_menu_item_url": [
+        "https://smplab-um.sch.id/category/ekstrakulikuler/"
+      ],
+      "accesspress_mag_mega_menu_cat": [
+        ""
+      ],
+      "_wp_old_date": [
+        "2024-09-12",
+        "2024-09-13"
+      ],
+      "_menu_item_template": [
+        ""
+      ],
+      "_menu_item_mega_template": [
+        "0"
+      ],
+      "_menu_item_nolink": [
+        ""
+      ],
+      "_menu_item_category_post": [
+        ""
+      ],
+      "_menu_item_megamenu": [
+        ""
+      ],
+      "_menu_item_megamenu_auto_width": [
+        ""
+      ],
+      "_menu_item_megamenu_col": [
+        ""
+      ],
+      "_menu_item_megamenu_heading": [
+        ""
+      ],
+      "_menu_item_megamenu_widgetarea": [
+        "0"
+      ],
+      "_menu_item_icon": [
+        ""
+      ]
+    },
+    "migration_status": "ready_for_mapping"
+  },
+  {
+    "legacy_wp_id": "3156",
+    "legacy_url": "https://smplab-um.sch.id/pojok-siswa/",
+    "title": "Pojok Siswa",
+    "slug": "pojok-siswa",
+    "status": "publish",
+    "post_type": "nav_menu_item",
+    "published_at": "2024-09-12 07:09:05",
+    "updated_at": "2024-10-02 02:19:50",
+    "author": "Adminsmplab",
+    "excerpt": "",
+    "content_html_original": "",
+    "content_html_normalized": "",
+    "parent": "0",
+    "guid": "https://smplab-um.sch.id/?p=3156",
+    "featured_media_legacy_id": "",
+    "media_references": [],
+    "categories": [],
+    "tags": [],
+    "postmeta": {
+      "_menu_item_type": [
+        "custom"
+      ],
+      "_menu_item_menu_item_parent": [
+        "0"
+      ],
+      "_menu_item_object_id": [
+        "3156"
+      ],
+      "_menu_item_object": [
+        "custom"
+      ],
+      "_menu_item_target": [
+        ""
+      ],
+      "_menu_item_classes": [
+        "a:1:{i:0;s:0:\"\";}"
+      ],
+      "_menu_item_xfn": [
+        ""
+      ],
+      "_menu_item_url": [
+        "#"
+      ],
+      "accesspress_mag_mega_menu_cat": [
+        ""
+      ],
+      "_wp_old_date": [
+        "2024-09-12",
+        "2024-09-13"
+      ],
+      "_menu_item_template": [
+        ""
+      ],
+      "_menu_item_mega_template": [
+        "0"
+      ],
+      "_menu_item_nolink": [
+        ""
+      ],
+      "_menu_item_category_post": [
+        ""
+      ],
+      "_menu_item_megamenu": [
+        ""
+      ],
+      "_menu_item_megamenu_auto_width": [
+        ""
+      ],
+      "_menu_item_megamenu_col": [
+        ""
+      ],
+      "_menu_item_megamenu_heading": [
+        ""
+      ],
+      "_menu_item_megamenu_widgetarea": [
+        "0"
+      ],
+      "_menu_item_icon": [
+        ""
+      ]
+    },
+    "migration_status": "ready_for_mapping"
+  },
+  {
+    "legacy_wp_id": "3157",
+    "legacy_url": "https://smplab-um.sch.id/foto-video/",
+    "title": "Foto & Video",
+    "slug": "foto-video",
+    "status": "publish",
+    "post_type": "nav_menu_item",
+    "published_at": "2024-09-13 01:48:41",
+    "updated_at": "2024-10-02 02:19:47",
+    "author": "Adminsmplab",
+    "excerpt": "",
+    "content_html_original": "",
+    "content_html_normalized": "",
+    "parent": "0",
+    "guid": "https://smplab-um.sch.id/?p=3157",
+    "featured_media_legacy_id": "",
+    "media_references": [],
+    "categories": [],
+    "tags": [],
+    "postmeta": {
+      "_menu_item_type": [
+        "custom"
+      ],
+      "_menu_item_menu_item_parent": [
+        "3152"
+      ],
+      "_menu_item_object_id": [
+        "3157"
+      ],
+      "_menu_item_object": [
+        "custom"
+      ],
+      "_menu_item_target": [
+        ""
+      ],
+      "_menu_item_classes": [
+        "a:1:{i:0;s:0:\"\";}"
+      ],
+      "_menu_item_xfn": [
+        ""
+      ],
+      "_menu_item_url": [
+        "#"
+      ],
+      "accesspress_mag_mega_menu_cat": [
+        ""
+      ],
+      "_wp_old_date": [
+        "2024-09-13"
+      ],
+      "_menu_item_template": [
+        ""
+      ],
+      "_menu_item_mega_template": [
+        "0"
+      ],
+      "_menu_item_nolink": [
+        ""
+      ],
+      "_menu_item_category_post": [
+        ""
+      ],
+      "_menu_item_megamenu": [
+        ""
+      ],
+      "_menu_item_megamenu_auto_width": [
+        ""
+      ],
+      "_menu_item_megamenu_col": [
+        ""
+      ],
+      "_menu_item_megamenu_heading": [
+        ""
+      ],
+      "_menu_item_megamenu_widgetarea": [
+        "0"
+      ],
+      "_menu_item_icon": [
+        ""
+      ]
+    },
+    "migration_status": "ready_for_mapping"
+  },
+  {
+    "legacy_wp_id": "3158",
+    "legacy_url": "https://smplab-um.sch.id/instagram-alumni/",
+    "title": "Instagram Alumni",
+    "slug": "instagram-alumni",
+    "status": "publish",
+    "post_type": "nav_menu_item",
+    "published_at": "2024-09-13 01:48:42",
+    "updated_at": "2024-10-02 02:19:48",
+    "author": "Adminsmplab",
+    "excerpt": "",
+    "content_html_original": "",
+    "content_html_normalized": "",
+    "parent": "0",
+    "guid": "https://smplab-um.sch.id/?p=3158",
+    "featured_media_legacy_id": "",
+    "media_references": [],
+    "categories": [],
+    "tags": [],
+    "postmeta": {
+      "_menu_item_type": [
+        "custom"
+      ],
+      "_menu_item_menu_item_parent": [
+        "3152"
+      ],
+      "_menu_item_object_id": [
+        "3158"
+      ],
+      "_menu_item_object": [
+        "custom"
+      ],
+      "_menu_item_target": [
+        ""
+      ],
+      "_menu_item_classes": [
+        "a:1:{i:0;s:0:\"\";}"
+      ],
+      "_menu_item_xfn": [
+        ""
+      ],
+      "_menu_item_url": [
+        "https://www.instagram.com/smplabinspiration/"
+      ],
+      "accesspress_mag_mega_menu_cat": [
+        ""
+      ],
+      "_wp_old_date": [
+        "2024-09-13"
+      ],
+      "_menu_item_template": [
+        ""
+      ],
+      "_menu_item_mega_template": [
+        "0"
+      ],
+      "_menu_item_nolink": [
+        ""
+      ],
+      "_menu_item_category_post": [
+        ""
+      ],
+      "_menu_item_megamenu": [
+        ""
+      ],
+      "_menu_item_megamenu_auto_width": [
+        ""
+      ],
+      "_menu_item_megamenu_col": [
+        ""
+      ],
+      "_menu_item_megamenu_heading": [
+        ""
+      ],
+      "_menu_item_megamenu_widgetarea": [
+        "0"
+      ],
+      "_menu_item_icon": [
+        ""
+      ]
+    },
+    "migration_status": "ready_for_mapping"
+  },
+  {
+    "legacy_wp_id": "84",
+    "legacy_url": "https://smplab-um.sch.id/84/",
+    "title": "",
+    "slug": "84",
+    "status": "publish",
+    "post_type": "nav_menu_item",
+    "published_at": "2018-02-26 11:20:34",
+    "updated_at": "2026-12-29 06:15:35",
+    "author": "",
+    "excerpt": "",
+    "content_html_original": " ",
+    "content_html_normalized": " ",
+    "parent": "0",
+    "guid": "http://smplab-um.sch.id/2018/02/26/84/",
+    "featured_media_legacy_id": "",
+    "media_references": [],
+    "categories": [],
+    "tags": [],
+    "postmeta": {
+      "_menu_item_type": [
+        "post_type"
+      ],
+      "_menu_item_menu_item_parent": [
+        "174"
+      ],
+      "_menu_item_object_id": [
+        "79"
+      ],
+      "_menu_item_object": [
+        "page"
+      ],
+      "_menu_item_target": [
+        ""
+      ],
+      "_menu_item_classes": [
+        "a:1:{i:0;s:0:\"\";}"
+      ],
+      "_menu_item_xfn": [
+        ""
+      ],
+      "_menu_item_url": [
+        ""
+      ],
+      "accesspress_mag_mega_menu_cat": [
+        ""
+      ],
+      "_wp_old_date": [
+        "2018-02-26",
+        "2022-01-07",
+        "2023-01-02",
+        "2026-12-18"
+      ],
+      "_menu_item_template": [
+        ""
+      ],
+      "_menu_item_mega_template": [
+        "0"
+      ],
+      "_menu_item_nolink": [
+        ""
+      ],
+      "_menu_item_category_post": [
+        ""
+      ],
+      "_menu_item_megamenu": [
+        ""
+      ],
+      "_menu_item_megamenu_auto_width": [
+        ""
+      ],
+      "_menu_item_megamenu_col": [
+        ""
+      ],
+      "_menu_item_megamenu_heading": [
+        ""
+      ],
+      "_menu_item_megamenu_widgetarea": [
+        "0"
+      ],
+      "_menu_item_icon": [
+        ""
+      ]
+    },
+    "migration_status": "ready_for_mapping"
+  },
+  {
+    "legacy_wp_id": "92",
+    "legacy_url": "https://smplab-um.sch.id/home/",
+    "title": "Home",
+    "slug": "home",
+    "status": "publish",
+    "post_type": "nav_menu_item",
+    "published_at": "2018-02-26 11:32:06",
+    "updated_at": "2026-12-29 06:15:34",
+    "author": "",
+    "excerpt": "",
+    "content_html_original": "",
+    "content_html_normalized": "",
+    "parent": "0",
+    "guid": "http://smplab-um.sch.id/?p=92",
+    "featured_media_legacy_id": "",
+    "media_references": [],
+    "categories": [],
+    "tags": [],
+    "postmeta": {
+      "_menu_item_type": [
+        "custom"
+      ],
+      "_menu_item_menu_item_parent": [
+        "0"
+      ],
+      "_menu_item_object_id": [
+        "92"
+      ],
+      "_menu_item_object": [
+        "custom"
+      ],
+      "_menu_item_target": [
+        ""
+      ],
+      "_menu_item_classes": [
+        "a:1:{i:0;s:0:\"\";}"
+      ],
+      "_menu_item_xfn": [
+        ""
+      ],
+      "_menu_item_url": [
+        "http://smplab-um.sch.id/"
+      ],
+      "accesspress_mag_mega_menu_cat": [
+        ""
+      ],
+      "_wp_old_date": [
+        "2018-02-26",
+        "2022-01-07",
+        "2023-01-02",
+        "2026-12-18"
+      ],
+      "_menu_item_template": [
+        ""
+      ],
+      "_menu_item_mega_template": [
+        "0"
+      ],
+      "_menu_item_nolink": [
+        ""
+      ],
+      "_menu_item_category_post": [
+        ""
+      ],
+      "_menu_item_megamenu": [
+        ""
+      ],
+      "_menu_item_megamenu_auto_width": [
+        ""
+      ],
+      "_menu_item_megamenu_col": [
+        ""
+      ],
+      "_menu_item_megamenu_heading": [
+        ""
+      ],
+      "_menu_item_megamenu_widgetarea": [
+        "0"
+      ],
+      "_menu_item_icon": [
+        ""
+      ]
+    },
+    "migration_status": "ready_for_mapping"
+  },
+  {
+    "legacy_wp_id": "107",
+    "legacy_url": "https://smplab-um.sch.id/107/",
+    "title": "",
+    "slug": "107",
+    "status": "publish",
+    "post_type": "nav_menu_item",
+    "published_at": "2018-02-27 01:01:05",
+    "updated_at": "2026-12-29 06:15:41",
+    "author": "",
+    "excerpt": "",
+    "content_html_original": " ",
+    "content_html_normalized": " ",
+    "parent": "0",
+    "guid": "http://smplab-um.sch.id/?p=107",
+    "featured_media_legacy_id": "",
+    "media_references": [],
+    "categories": [],
+    "tags": [],
+    "postmeta": {
+      "_menu_item_type": [
+        "taxonomy"
+      ],
+      "_menu_item_menu_item_parent": [
+        "0"
+      ],
+      "_menu_item_object_id": [
+        "1"
+      ],
+      "_menu_item_object": [
+        "category"
+      ],
+      "_menu_item_target": [
+        ""
+      ],
+      "_menu_item_classes": [
+        "a:1:{i:0;s:0:\"\";}"
+      ],
+      "_menu_item_xfn": [
+        ""
+      ],
+      "_menu_item_url": [
+        ""
+      ],
+      "accesspress_mag_mega_menu_cat": [
+        ""
+      ],
+      "_wp_old_date": [
+        "2018-02-27",
+        "2022-01-07",
+        "2023-01-02",
+        "2026-12-18"
+      ],
+      "_menu_item_template": [
+        ""
+      ],
+      "_menu_item_mega_template": [
+        "0"
+      ],
+      "_menu_item_nolink": [
+        ""
+      ],
+      "_menu_item_category_post": [
+        ""
+      ],
+      "_menu_item_megamenu": [
+        ""
+      ],
+      "_menu_item_megamenu_auto_width": [
+        ""
+      ],
+      "_menu_item_megamenu_col": [
+        ""
+      ],
+      "_menu_item_megamenu_heading": [
+        ""
+      ],
+      "_menu_item_megamenu_widgetarea": [
+        "0"
+      ],
+      "_menu_item_icon": [
+        ""
+      ]
+    },
+    "migration_status": "ready_for_mapping"
+  },
+  {
+    "legacy_wp_id": "174",
+    "legacy_url": "https://smplab-um.sch.id/profil-sekolah/",
+    "title": "Profil Sekolah",
+    "slug": "profil-sekolah",
+    "status": "publish",
+    "post_type": "nav_menu_item",
+    "published_at": "2018-02-27 05:18:03",
+    "updated_at": "2026-12-29 06:15:35",
+    "author": "",
+    "excerpt": "",
+    "content_html_original": "",
+    "content_html_normalized": "",
+    "parent": "0",
+    "guid": "http://smplab-um.sch.id/?p=174",
+    "featured_media_legacy_id": "",
+    "media_references": [],
+    "categories": [],
+    "tags": [],
+    "postmeta": {
+      "_menu_item_type": [
+        "custom"
+      ],
+      "_menu_item_menu_item_parent": [
+        "0"
+      ],
+      "_menu_item_object_id": [
+        "174"
+      ],
+      "_menu_item_object": [
+        "custom"
+      ],
+      "_menu_item_target": [
+        ""
+      ],
+      "_menu_item_classes": [
+        "a:1:{i:0;s:0:\"\";}"
+      ],
+      "_menu_item_xfn": [
+        ""
+      ],
+      "_menu_item_url": [
+        "http://smplab-um.sch.id/sambutan-kepala-sekolah/"
+      ],
+      "accesspress_mag_mega_menu_cat": [
+        ""
+      ],
+      "_wp_old_date": [
+        "2018-02-27",
+        "2022-01-07",
+        "2023-01-02",
+        "2026-12-18"
+      ],
+      "_menu_item_template": [
+        ""
+      ],
+      "_menu_item_mega_template": [
+        "0"
+      ],
+      "_menu_item_nolink": [
+        ""
+      ],
+      "_menu_item_category_post": [
+        ""
+      ],
+      "_menu_item_megamenu": [
+        ""
+      ],
+      "_menu_item_megamenu_auto_width": [
+        ""
+      ],
+      "_menu_item_megamenu_col": [
+        ""
+      ],
+      "_menu_item_megamenu_heading": [
+        ""
+      ],
+      "_menu_item_megamenu_widgetarea": [
+        "0"
+      ],
+      "_menu_item_icon": [
+        ""
+      ]
+    },
+    "migration_status": "ready_for_mapping"
+  },
+  {
+    "legacy_wp_id": "184",
+    "legacy_url": "https://smplab-um.sch.id/184/",
+    "title": "",
+    "slug": "184",
+    "status": "publish",
+    "post_type": "nav_menu_item",
+    "published_at": "2018-02-27 06:54:00",
+    "updated_at": "2026-12-29 06:15:36",
+    "author": "",
+    "excerpt": "",
+    "content_html_original": " ",
+    "content_html_normalized": " ",
+    "parent": "0",
+    "guid": "http://smplab-um.sch.id/?p=184",
+    "featured_media_legacy_id": "",
+    "media_references": [],
+    "categories": [],
+    "tags": [],
+    "postmeta": {
+      "_menu_item_type": [
+        "post_type"
+      ],
+      "_menu_item_menu_item_parent": [
+        "174"
+      ],
+      "_menu_item_object_id": [
+        "81"
+      ],
+      "_menu_item_object": [
+        "page"
+      ],
+      "_menu_item_target": [
+        ""
+      ],
+      "_menu_item_classes": [
+        "a:1:{i:0;s:0:\"\";}"
+      ],
+      "_menu_item_xfn": [
+        ""
+      ],
+      "_menu_item_url": [
+        ""
+      ],
+      "accesspress_mag_mega_menu_cat": [
+        ""
+      ],
+      "_wp_old_date": [
+        "2018-02-27",
+        "2022-01-07",
+        "2023-01-02",
+        "2026-12-18"
+      ],
+      "_menu_item_template": [
+        ""
+      ],
+      "_menu_item_mega_template": [
+        "0"
+      ],
+      "_menu_item_nolink": [
+        ""
+      ],
+      "_menu_item_category_post": [
+        ""
+      ],
+      "_menu_item_megamenu": [
+        ""
+      ],
+      "_menu_item_megamenu_auto_width": [
+        ""
+      ],
+      "_menu_item_megamenu_col": [
+        ""
+      ],
+      "_menu_item_megamenu_heading": [
+        ""
+      ],
+      "_menu_item_megamenu_widgetarea": [
+        "0"
+      ],
+      "_menu_item_icon": [
+        ""
+      ]
+    },
+    "migration_status": "ready_for_mapping"
+  },
+  {
+    "legacy_wp_id": "248",
+    "legacy_url": "https://smplab-um.sch.id/248/",
+    "title": "Visi &#038; Misi",
+    "slug": "248",
+    "status": "publish",
+    "post_type": "nav_menu_item",
+    "published_at": "2018-02-27 07:34:49",
+    "updated_at": "2026-12-29 06:15:36",
+    "author": "",
+    "excerpt": "",
+    "content_html_original": "",
+    "content_html_normalized": "",
+    "parent": "0",
+    "guid": "http://smplab-um.sch.id/?p=248",
+    "featured_media_legacy_id": "",
+    "media_references": [],
+    "categories": [],
+    "tags": [],
+    "postmeta": {
+      "_menu_item_type": [
+        "post_type"
+      ],
+      "_menu_item_menu_item_parent": [
+        "184"
+      ],
+      "_menu_item_object_id": [
+        "187"
+      ],
+      "_menu_item_object": [
+        "page"
+      ],
+      "_menu_item_target": [
+        ""
+      ],
+      "_menu_item_classes": [
+        "a:1:{i:0;s:0:\"\";}"
+      ],
+      "_menu_item_xfn": [
+        ""
+      ],
+      "_menu_item_url": [
+        ""
+      ],
+      "accesspress_mag_mega_menu_cat": [
+        ""
+      ],
+      "_wp_old_date": [
+        "2018-02-27",
+        "2022-01-07",
+        "2023-01-02",
+        "2026-12-18"
+      ],
+      "_menu_item_template": [
+        ""
+      ],
+      "_menu_item_mega_template": [
+        "0"
+      ],
+      "_menu_item_nolink": [
+        ""
+      ],
+      "_menu_item_category_post": [
+        ""
+      ],
+      "_menu_item_megamenu": [
+        ""
+      ],
+      "_menu_item_megamenu_auto_width": [
+        ""
+      ],
+      "_menu_item_megamenu_col": [
+        ""
+      ],
+      "_menu_item_megamenu_heading": [
+        ""
+      ],
+      "_menu_item_megamenu_widgetarea": [
+        "0"
+      ],
+      "_menu_item_icon": [
+        ""
+      ]
+    },
+    "migration_status": "ready_for_mapping"
+  },
+  {
+    "legacy_wp_id": "249",
+    "legacy_url": "https://smplab-um.sch.id/249/",
+    "title": "",
+    "slug": "249",
+    "status": "publish",
+    "post_type": "nav_menu_item",
+    "published_at": "2018-02-27 07:34:49",
+    "updated_at": "2026-12-29 06:15:36",
+    "author": "",
+    "excerpt": "",
+    "content_html_original": " ",
+    "content_html_normalized": " ",
+    "parent": "0",
+    "guid": "http://smplab-um.sch.id/?p=249",
+    "featured_media_legacy_id": "",
+    "media_references": [],
+    "categories": [],
+    "tags": [],
+    "postmeta": {
+      "_menu_item_type": [
+        "post_type"
+      ],
+      "_menu_item_menu_item_parent": [
+        "184"
+      ],
+      "_menu_item_object_id": [
+        "180"
+      ],
+      "_menu_item_object": [
+        "page"
+      ],
+      "_menu_item_target": [
+        ""
+      ],
+      "_menu_item_classes": [
+        "a:1:{i:0;s:0:\"\";}"
+      ],
+      "_menu_item_xfn": [
+        ""
+      ],
+      "_menu_item_url": [
+        ""
+      ],
+      "accesspress_mag_mega_menu_cat": [
+        ""
+      ],
+      "_wp_old_date": [
+        "2018-02-27",
+        "2022-01-07",
+        "2023-01-02",
+        "2026-12-18"
+      ],
+      "_menu_item_template": [
+        ""
+      ],
+      "_menu_item_mega_template": [
+        "0"
+      ],
+      "_menu_item_nolink": [
+        ""
+      ],
+      "_menu_item_category_post": [
+        ""
+      ],
+      "_menu_item_megamenu": [
+        ""
+      ],
+      "_menu_item_megamenu_auto_width": [
+        ""
+      ],
+      "_menu_item_megamenu_col": [
+        ""
+      ],
+      "_menu_item_megamenu_heading": [
+        ""
+      ],
+      "_menu_item_megamenu_widgetarea": [
+        "0"
+      ],
+      "_menu_item_icon": [
+        ""
+      ]
+    },
+    "migration_status": "ready_for_mapping"
+  },
+  {
+    "legacy_wp_id": "295",
+    "legacy_url": "https://smplab-um.sch.id/295/",
+    "title": "",
+    "slug": "295",
+    "status": "publish",
+    "post_type": "nav_menu_item",
+    "published_at": "2018-02-27 07:59:08",
+    "updated_at": "2026-12-29 06:15:37",
+    "author": "",
+    "excerpt": "",
+    "content_html_original": "fasilitas smp lab um malang",
+    "content_html_normalized": "fasilitas smp lab um malang",
+    "parent": "0",
+    "guid": "http://smplab-um.sch.id/?p=295",
+    "featured_media_legacy_id": "",
+    "media_references": [],
+    "categories": [],
+    "tags": [],
+    "postmeta": {
+      "_menu_item_type": [
+        "taxonomy"
+      ],
+      "_menu_item_menu_item_parent": [
+        "184"
+      ],
+      "_menu_item_object_id": [
+        "43"
+      ],
+      "_menu_item_object": [
+        "category"
+      ],
+      "_menu_item_target": [
+        ""
+      ],
+      "_menu_item_classes": [
+        "a:1:{i:0;s:0:\"\";}"
+      ],
+      "_menu_item_xfn": [
+        ""
+      ],
+      "_menu_item_url": [
+        ""
+      ],
+      "accesspress_mag_mega_menu_cat": [
+        ""
+      ],
+      "_wp_old_date": [
+        "2018-02-27",
+        "2022-01-07",
+        "2023-01-02",
+        "2026-12-18"
+      ],
+      "_menu_item_template": [
+        ""
+      ],
+      "_menu_item_mega_template": [
+        "0"
+      ],
+      "_menu_item_nolink": [
+        ""
+      ],
+      "_menu_item_category_post": [
+        ""
+      ],
+      "_menu_item_megamenu": [
+        ""
+      ],
+      "_menu_item_megamenu_auto_width": [
+        ""
+      ],
+      "_menu_item_megamenu_col": [
+        ""
+      ],
+      "_menu_item_megamenu_heading": [
+        ""
+      ],
+      "_menu_item_megamenu_widgetarea": [
+        "0"
+      ],
+      "_menu_item_icon": [
+        ""
+      ]
+    },
+    "migration_status": "ready_for_mapping"
+  },
+  {
+    "legacy_wp_id": "373",
+    "legacy_url": "https://smplab-um.sch.id/373/",
+    "title": "",
+    "slug": "373",
+    "status": "publish",
+    "post_type": "nav_menu_item",
+    "published_at": "2018-02-28 03:26:18",
+    "updated_at": "2026-12-29 06:15:38",
+    "author": "",
+    "excerpt": "",
+    "content_html_original": " ",
+    "content_html_normalized": " ",
+    "parent": "0",
+    "guid": "http://smplab-um.sch.id/?p=373",
+    "featured_media_legacy_id": "",
+    "media_references": [],
+    "categories": [],
+    "tags": [],
+    "postmeta": {
+      "_menu_item_type": [
+        "taxonomy"
+      ],
+      "_menu_item_menu_item_parent": [
+        "174"
+      ],
+      "_menu_item_object_id": [
+        "53"
+      ],
+      "_menu_item_object": [
+        "category"
+      ],
+      "_menu_item_target": [
+        ""
+      ],
+      "_menu_item_classes": [
+        "a:1:{i:0;s:0:\"\";}"
+      ],
+      "_menu_item_xfn": [
+        ""
+      ],
+      "_menu_item_url": [
+        ""
+      ],
+      "accesspress_mag_mega_menu_cat": [
+        ""
+      ],
+      "_wp_old_date": [
+        "2018-02-28",
+        "2022-01-07",
+        "2023-01-02",
+        "2026-12-18"
+      ],
+      "_menu_item_template": [
+        ""
+      ],
+      "_menu_item_mega_template": [
+        "0"
+      ],
+      "_menu_item_nolink": [
+        ""
+      ],
+      "_menu_item_category_post": [
+        ""
+      ],
+      "_menu_item_megamenu": [
+        ""
+      ],
+      "_menu_item_megamenu_auto_width": [
+        ""
+      ],
+      "_menu_item_megamenu_col": [
+        ""
+      ],
+      "_menu_item_megamenu_heading": [
+        ""
+      ],
+      "_menu_item_megamenu_widgetarea": [
+        "0"
+      ],
+      "_menu_item_icon": [
+        ""
+      ]
+    },
+    "migration_status": "ready_for_mapping"
+  },
+  {
+    "legacy_wp_id": "576",
+    "legacy_url": "https://smplab-um.sch.id/576/",
+    "title": "Struktur Organisasi",
+    "slug": "576",
+    "status": "publish",
+    "post_type": "nav_menu_item",
+    "published_at": "2018-03-01 08:55:12",
+    "updated_at": "2026-12-29 06:15:37",
+    "author": "",
+    "excerpt": "",
+    "content_html_original": "",
+    "content_html_normalized": "",
+    "parent": "86",
+    "guid": "http://smplab-um.sch.id/?p=576",
+    "featured_media_legacy_id": "",
+    "media_references": [],
+    "categories": [],
+    "tags": [],
+    "postmeta": {
+      "_menu_item_type": [
+        "post_type"
+      ],
+      "_menu_item_menu_item_parent": [
+        "174"
+      ],
+      "_menu_item_object_id": [
+        "231"
+      ],
+      "_menu_item_object": [
+        "page"
+      ],
+      "_menu_item_target": [
+        ""
+      ],
+      "_menu_item_classes": [
+        "a:1:{i:0;s:0:\"\";}"
+      ],
+      "_menu_item_xfn": [
+        ""
+      ],
+      "_menu_item_url": [
+        ""
+      ],
+      "accesspress_mag_mega_menu_cat": [
+        ""
+      ],
+      "_wp_old_date": [
+        "2018-03-01",
+        "2022-01-07",
+        "2023-01-02",
+        "2026-12-18"
+      ],
+      "_menu_item_template": [
+        ""
+      ],
+      "_menu_item_mega_template": [
+        "0"
+      ],
+      "_menu_item_nolink": [
+        ""
+      ],
+      "_menu_item_category_post": [
+        ""
+      ],
+      "_menu_item_megamenu": [
+        ""
+      ],
+      "_menu_item_megamenu_auto_width": [
+        ""
+      ],
+      "_menu_item_megamenu_col": [
+        ""
+      ],
+      "_menu_item_megamenu_heading": [
+        ""
+      ],
+      "_menu_item_megamenu_widgetarea": [
+        "0"
+      ],
+      "_menu_item_icon": [
+        ""
+      ]
+    },
+    "migration_status": "ready_for_mapping"
+  },
+  {
+    "legacy_wp_id": "597",
+    "legacy_url": "https://smplab-um.sch.id/597/",
+    "title": "",
+    "slug": "597",
+    "status": "publish",
+    "post_type": "nav_menu_item",
+    "published_at": "2018-03-01 09:41:09",
+    "updated_at": "2026-12-29 06:15:38",
+    "author": "",
+    "excerpt": "",
+    "content_html_original": " ",
+    "content_html_normalized": " ",
+    "parent": "0",
+    "guid": "http://smplab-um.sch.id/?p=597",
+    "featured_media_legacy_id": "",
+    "media_references": [],
+    "categories": [],
+    "tags": [],
+    "postmeta": {
+      "_menu_item_type": [
+        "post_type"
+      ],
+      "_menu_item_menu_item_parent": [
+        "174"
+      ],
+      "_menu_item_object_id": [
+        "100"
+      ],
+      "_menu_item_object": [
+        "page"
+      ],
+      "_menu_item_target": [
+        ""
+      ],
+      "_menu_item_classes": [
+        "a:1:{i:0;s:0:\"\";}"
+      ],
+      "_menu_item_xfn": [
+        ""
+      ],
+      "_menu_item_url": [
+        ""
+      ],
+      "accesspress_mag_mega_menu_cat": [
+        ""
+      ],
+      "_wp_old_date": [
+        "2018-03-01",
+        "2022-01-07",
+        "2023-01-02",
+        "2026-12-18"
+      ],
+      "_menu_item_template": [
+        ""
+      ],
+      "_menu_item_mega_template": [
+        "0"
+      ],
+      "_menu_item_nolink": [
+        ""
+      ],
+      "_menu_item_category_post": [
+        ""
+      ],
+      "_menu_item_megamenu": [
+        ""
+      ],
+      "_menu_item_megamenu_auto_width": [
+        ""
+      ],
+      "_menu_item_megamenu_col": [
+        ""
+      ],
+      "_menu_item_megamenu_heading": [
+        ""
+      ],
+      "_menu_item_megamenu_widgetarea": [
+        "0"
+      ],
+      "_menu_item_icon": [
+        ""
+      ]
+    },
+    "migration_status": "ready_for_mapping"
+  },
+  {
+    "legacy_wp_id": "820",
+    "legacy_url": "https://smplab-um.sch.id/yayasan-p2lp/",
+    "title": "Yayasan P2LP",
+    "slug": "yayasan-p2lp",
+    "status": "publish",
+    "post_type": "nav_menu_item",
+    "published_at": "2018-04-09 05:57:22",
+    "updated_at": "2026-12-29 06:15:39",
+    "author": "",
+    "excerpt": "",
+    "content_html_original": "",
+    "content_html_normalized": "",
+    "parent": "0",
+    "guid": "http://smplab-um.sch.id/?p=820",
+    "featured_media_legacy_id": "",
+    "media_references": [],
+    "categories": [],
+    "tags": [],
+    "postmeta": {
+      "_menu_item_type": [
+        "custom"
+      ],
+      "_menu_item_menu_item_parent": [
+        "0"
+      ],
+      "_menu_item_object_id": [
+        "820"
+      ],
+      "_menu_item_object": [
+        "custom"
+      ],
+      "_menu_item_target": [
+        ""
+      ],
+      "_menu_item_classes": [
+        "a:1:{i:0;s:0:\"\";}"
+      ],
+      "_menu_item_xfn": [
+        ""
+      ],
+      "_menu_item_url": [
+        "http://p2lp.um.ac.id/"
+      ],
+      "accesspress_mag_mega_menu_cat": [
+        ""
+      ],
+      "_wp_old_date": [
+        "2018-04-09",
+        "2022-01-07",
+        "2023-01-02",
+        "2026-12-18"
+      ],
+      "_menu_item_template": [
+        ""
+      ],
+      "_menu_item_mega_template": [
+        "0"
+      ],
+      "_menu_item_nolink": [
+        ""
+      ],
+      "_menu_item_category_post": [
+        ""
+      ],
+      "_menu_item_megamenu": [
+        ""
+      ],
+      "_menu_item_megamenu_auto_width": [
+        ""
+      ],
+      "_menu_item_megamenu_col": [
+        ""
+      ],
+      "_menu_item_megamenu_heading": [
+        ""
+      ],
+      "_menu_item_megamenu_widgetarea": [
+        "0"
+      ],
+      "_menu_item_icon": [
+        ""
+      ]
+    },
+    "migration_status": "ready_for_mapping"
+  },
+  {
+    "legacy_wp_id": "821",
+    "legacy_url": "https://smplab-um.sch.id/sma-lab-um-malang/",
+    "title": "SMA LAB UM Malang",
+    "slug": "sma-lab-um-malang",
+    "status": "publish",
+    "post_type": "nav_menu_item",
+    "published_at": "2018-04-09 06:05:01",
+    "updated_at": "2026-12-29 06:15:40",
+    "author": "",
+    "excerpt": "",
+    "content_html_original": "",
+    "content_html_normalized": "",
+    "parent": "0",
+    "guid": "http://smplab-um.sch.id/?p=821",
+    "featured_media_legacy_id": "",
+    "media_references": [],
+    "categories": [],
+    "tags": [],
+    "postmeta": {
+      "_menu_item_type": [
+        "custom"
+      ],
+      "_menu_item_menu_item_parent": [
+        "820"
+      ],
+      "_menu_item_object_id": [
+        "821"
+      ],
+      "_menu_item_object": [
+        "custom"
+      ],
+      "_menu_item_target": [
+        ""
+      ],
+      "_menu_item_classes": [
+        "a:1:{i:0;s:0:\"\";}"
+      ],
+      "_menu_item_xfn": [
+        ""
+      ],
+      "_menu_item_url": [
+        "http://labschool-um.sch.id/"
+      ],
+      "accesspress_mag_mega_menu_cat": [
+        ""
+      ],
+      "_wp_old_date": [
+        "2018-04-09",
+        "2022-01-07",
+        "2023-01-02",
+        "2026-12-18"
+      ],
+      "_menu_item_template": [
+        ""
+      ],
+      "_menu_item_mega_template": [
+        "0"
+      ],
+      "_menu_item_nolink": [
+        ""
+      ],
+      "_menu_item_category_post": [
+        ""
+      ],
+      "_menu_item_megamenu": [
+        ""
+      ],
+      "_menu_item_megamenu_auto_width": [
+        ""
+      ],
+      "_menu_item_megamenu_col": [
+        ""
+      ],
+      "_menu_item_megamenu_heading": [
+        ""
+      ],
+      "_menu_item_megamenu_widgetarea": [
+        "0"
+      ],
+      "_menu_item_icon": [
+        ""
+      ]
+    },
+    "migration_status": "ready_for_mapping"
+  },
+  {
+    "legacy_wp_id": "822",
+    "legacy_url": "https://smplab-um.sch.id/sd-lab-um-malang/",
+    "title": "SD LAB UM Malang",
+    "slug": "sd-lab-um-malang",
+    "status": "publish",
+    "post_type": "nav_menu_item",
+    "published_at": "2018-04-09 06:05:02",
+    "updated_at": "2026-12-29 06:15:40",
+    "author": "",
+    "excerpt": "",
+    "content_html_original": "",
+    "content_html_normalized": "",
+    "parent": "0",
+    "guid": "http://smplab-um.sch.id/?p=822",
+    "featured_media_legacy_id": "",
+    "media_references": [],
+    "categories": [],
+    "tags": [],
+    "postmeta": {
+      "_menu_item_type": [
+        "custom"
+      ],
+      "_menu_item_menu_item_parent": [
+        "820"
+      ],
+      "_menu_item_object_id": [
+        "822"
+      ],
+      "_menu_item_object": [
+        "custom"
+      ],
+      "_menu_item_target": [
+        ""
+      ],
+      "_menu_item_classes": [
+        "a:1:{i:0;s:0:\"\";}"
+      ],
+      "_menu_item_xfn": [
+        ""
+      ],
+      "_menu_item_url": [
+        "http://sdlabum.sch.id/"
+      ],
+      "accesspress_mag_mega_menu_cat": [
+        ""
+      ],
+      "_wp_old_date": [
+        "2018-04-09",
+        "2022-01-07",
+        "2023-01-02",
+        "2026-12-18"
+      ],
+      "_menu_item_template": [
+        ""
+      ],
+      "_menu_item_mega_template": [
+        "0"
+      ],
+      "_menu_item_nolink": [
+        ""
+      ],
+      "_menu_item_category_post": [
+        ""
+      ],
+      "_menu_item_megamenu": [
+        ""
+      ],
+      "_menu_item_megamenu_auto_width": [
+        ""
+      ],
+      "_menu_item_megamenu_col": [
+        ""
+      ],
+      "_menu_item_megamenu_heading": [
+        ""
+      ],
+      "_menu_item_megamenu_widgetarea": [
+        "0"
+      ],
+      "_menu_item_icon": [
+        ""
+      ]
+    },
+    "migration_status": "ready_for_mapping"
+  },
+  {
+    "legacy_wp_id": "823",
+    "legacy_url": "https://smplab-um.sch.id/p2lp-um/",
+    "title": "P2LP UM",
+    "slug": "p2lp-um",
+    "status": "publish",
+    "post_type": "nav_menu_item",
+    "published_at": "2018-04-09 06:10:17",
+    "updated_at": "2026-12-29 06:15:39",
+    "author": "",
+    "excerpt": "",
+    "content_html_original": "",
+    "content_html_normalized": "",
+    "parent": "0",
+    "guid": "http://smplab-um.sch.id/?p=823",
+    "featured_media_legacy_id": "",
+    "media_references": [],
+    "categories": [],
+    "tags": [],
+    "postmeta": {
+      "_menu_item_type": [
+        "custom"
+      ],
+      "_menu_item_menu_item_parent": [
+        "820"
+      ],
+      "_menu_item_object_id": [
+        "823"
+      ],
+      "_menu_item_object": [
+        "custom"
+      ],
+      "_menu_item_target": [
+        ""
+      ],
+      "_menu_item_classes": [
+        "a:1:{i:0;s:0:\"\";}"
+      ],
+      "_menu_item_xfn": [
+        ""
+      ],
+      "_menu_item_url": [
+        "http://p2lp.um.ac.id/"
+      ],
+      "accesspress_mag_mega_menu_cat": [
+        ""
+      ],
+      "_wp_old_date": [
+        "2018-04-09",
+        "2022-01-07",
+        "2023-01-02",
+        "2026-12-18"
+      ],
+      "_menu_item_template": [
+        ""
+      ],
+      "_menu_item_mega_template": [
+        "0"
+      ],
+      "_menu_item_nolink": [
+        ""
+      ],
+      "_menu_item_category_post": [
+        ""
+      ],
+      "_menu_item_megamenu": [
+        ""
+      ],
+      "_menu_item_megamenu_auto_width": [
+        ""
+      ],
+      "_menu_item_megamenu_col": [
+        ""
+      ],
+      "_menu_item_megamenu_heading": [
+        ""
+      ],
+      "_menu_item_megamenu_widgetarea": [
+        "0"
+      ],
+      "_menu_item_icon": [
+        ""
+      ]
+    },
+    "migration_status": "ready_for_mapping"
+  },
+  {
+    "legacy_wp_id": "1156",
+    "legacy_url": "https://smplab-um.sch.id/smp-lab-blitar/",
+    "title": "SMP LAB Blitar",
+    "slug": "smp-lab-blitar",
+    "status": "publish",
+    "post_type": "nav_menu_item",
+    "published_at": "2018-07-18 04:59:28",
+    "updated_at": "2026-12-29 06:15:40",
+    "author": "",
+    "excerpt": "",
+    "content_html_original": "",
+    "content_html_normalized": "",
+    "parent": "0",
+    "guid": "http://smplab-um.sch.id/smp-lab-blitar/",
+    "featured_media_legacy_id": "",
+    "media_references": [],
+    "categories": [],
+    "tags": [],
+    "postmeta": {
+      "_menu_item_type": [
+        "custom"
+      ],
+      "_menu_item_menu_item_parent": [
+        "820"
+      ],
+      "_menu_item_object_id": [
+        "1156"
+      ],
+      "_menu_item_object": [
+        "custom"
+      ],
+      "_menu_item_target": [
+        ""
+      ],
+      "_menu_item_classes": [
+        "a:1:{i:0;s:0:\"\";}"
+      ],
+      "_menu_item_xfn": [
+        ""
+      ],
+      "_menu_item_url": [
+        "http://www.smplabumblitar.com/"
+      ],
+      "accesspress_mag_mega_menu_cat": [
+        ""
+      ],
+      "_wp_old_date": [
+        "2018-07-18",
+        "2022-01-07",
+        "2023-01-02",
+        "2026-12-18"
+      ],
+      "_menu_item_template": [
+        ""
+      ],
+      "_menu_item_mega_template": [
+        "0"
+      ],
+      "_menu_item_nolink": [
+        ""
+      ],
+      "_menu_item_category_post": [
+        ""
+      ],
+      "_menu_item_megamenu": [
+        ""
+      ],
+      "_menu_item_megamenu_auto_width": [
+        ""
+      ],
+      "_menu_item_megamenu_col": [
+        ""
+      ],
+      "_menu_item_megamenu_heading": [
+        ""
+      ],
+      "_menu_item_megamenu_widgetarea": [
+        "0"
+      ],
+      "_menu_item_icon": [
+        ""
+      ]
+    },
+    "migration_status": "ready_for_mapping"
+  },
+  {
+    "legacy_wp_id": "1158",
+    "legacy_url": "https://smplab-um.sch.id/pgtk-lab-um/",
+    "title": "PGTK Lab UM",
+    "slug": "pgtk-lab-um",
+    "status": "publish",
+    "post_type": "nav_menu_item",
+    "published_at": "2018-07-18 05:01:33",
+    "updated_at": "2026-12-29 06:15:41",
+    "author": "",
+    "excerpt": "",
+    "content_html_original": "",
+    "content_html_normalized": "",
+    "parent": "0",
+    "guid": "http://smplab-um.sch.id/pgtk-lab-um/",
+    "featured_media_legacy_id": "",
+    "media_references": [],
+    "categories": [],
+    "tags": [],
+    "postmeta": {
+      "_menu_item_type": [
+        "custom"
+      ],
+      "_menu_item_menu_item_parent": [
+        "820"
+      ],
+      "_menu_item_object_id": [
+        "1158"
+      ],
+      "_menu_item_object": [
+        "custom"
+      ],
+      "_menu_item_target": [
+        ""
+      ],
+      "_menu_item_classes": [
+        "a:1:{i:0;s:0:\"\";}"
+      ],
+      "_menu_item_xfn": [
+        ""
+      ],
+      "_menu_item_url": [
+        "http://pgtklab-um.blogspot.com/"
+      ],
+      "accesspress_mag_mega_menu_cat": [
+        ""
+      ],
+      "_wp_old_date": [
+        "2018-07-18",
+        "2022-01-07",
+        "2023-01-02",
+        "2026-12-18"
+      ],
+      "_menu_item_template": [
+        ""
+      ],
+      "_menu_item_mega_template": [
+        "0"
+      ],
+      "_menu_item_nolink": [
+        ""
+      ],
+      "_menu_item_category_post": [
+        ""
+      ],
+      "_menu_item_megamenu": [
+        ""
+      ],
+      "_menu_item_megamenu_auto_width": [
+        ""
+      ],
+      "_menu_item_megamenu_col": [
+        ""
+      ],
+      "_menu_item_megamenu_heading": [
+        ""
+      ],
+      "_menu_item_megamenu_widgetarea": [
+        "0"
+      ],
+      "_menu_item_icon": [
+        ""
+      ]
+    },
+    "migration_status": "ready_for_mapping"
+  },
+  {
+    "legacy_wp_id": "1187",
+    "legacy_url": "https://smplab-um.sch.id/instagram/",
+    "title": "Instagram",
+    "slug": "instagram",
+    "status": "publish",
+    "post_type": "nav_menu_item",
+    "published_at": "2018-08-07 07:50:46",
+    "updated_at": "2026-12-29 06:15:38",
+    "author": "",
+    "excerpt": "",
+    "content_html_original": "",
+    "content_html_normalized": "",
+    "parent": "0",
+    "guid": "http://smplab-um.sch.id/?p=1187",
+    "featured_media_legacy_id": "",
+    "media_references": [],
+    "categories": [],
+    "tags": [],
+    "postmeta": {
+      "_menu_item_type": [
+        "custom"
+      ],
+      "_menu_item_menu_item_parent": [
+        "174"
+      ],
+      "_menu_item_object_id": [
+        "1187"
+      ],
+      "_menu_item_object": [
+        "custom"
+      ],
+      "_menu_item_target": [
+        ""
+      ],
+      "_menu_item_classes": [
+        "a:1:{i:0;s:0:\"\";}"
+      ],
+      "_menu_item_xfn": [
+        ""
+      ],
+      "_menu_item_url": [
+        "https://www.instagram.com/smplabinspiration/?hl=id"
+      ],
+      "accesspress_mag_mega_menu_cat": [
+        ""
+      ],
+      "_wp_old_date": [
+        "2018-08-07",
+        "2022-01-07",
+        "2023-01-02",
+        "2026-12-18"
+      ],
+      "_menu_item_template": [
+        ""
+      ],
+      "_menu_item_mega_template": [
+        "0"
+      ],
+      "_menu_item_nolink": [
+        ""
+      ],
+      "_menu_item_category_post": [
+        ""
+      ],
+      "_menu_item_megamenu": [
+        ""
+      ],
+      "_menu_item_megamenu_auto_width": [
+        ""
+      ],
+      "_menu_item_megamenu_col": [
+        ""
+      ],
+      "_menu_item_megamenu_heading": [
+        ""
+      ],
+      "_menu_item_megamenu_widgetarea": [
+        "0"
+      ],
+      "_menu_item_icon": [
+        ""
+      ]
+    },
+    "migration_status": "ready_for_mapping"
+  },
+  {
+    "legacy_wp_id": "3207",
+    "legacy_url": "https://smplab-um.sch.id/informasi-ppdb/",
+    "title": "Informasi SPMB",
+    "slug": "informasi-ppdb",
+    "status": "publish",
+    "post_type": "nav_menu_item",
+    "published_at": "2024-10-01 03:05:24",
+    "updated_at": "2026-01-19 05:13:47",
+    "author": "Adminsmplab",
+    "excerpt": "",
+    "content_html_original": "",
+    "content_html_normalized": "",
+    "parent": "0",
+    "guid": "https://smplab-um.sch.id/?p=3207",
+    "featured_media_legacy_id": "",
+    "media_references": [],
+    "categories": [],
+    "tags": [],
+    "postmeta": {
+      "_menu_item_type": [
+        "custom"
+      ],
+      "_menu_item_menu_item_parent": [
+        "3105"
+      ],
+      "_menu_item_object_id": [
+        "3207"
+      ],
+      "_menu_item_object": [
+        "custom"
+      ],
+      "_menu_item_target": [
+        ""
+      ],
+      "_menu_item_classes": [
+        "a:1:{i:0;s:0:\"\";}"
+      ],
+      "_menu_item_xfn": [
+        ""
+      ],
+      "_menu_item_url": [
+        "https://smplab-um.sch.id/spmb-2026-2027/"
+      ],
+      "accesspress_mag_mega_menu_cat": [
+        ""
+      ],
+      "_wp_old_date": [
+        "2024-10-01",
+        "2024-10-02"
+      ],
+      "_menu_item_template": [
+        ""
+      ],
+      "_menu_item_mega_template": [
+        ""
+      ],
+      "_menu_item_nolink": [
+        ""
+      ],
+      "_menu_item_category_post": [
+        ""
+      ],
+      "_menu_item_megamenu": [
+        ""
+      ],
+      "_menu_item_megamenu_auto_width": [
+        ""
+      ],
+      "_menu_item_megamenu_col": [
+        ""
+      ],
+      "_menu_item_megamenu_heading": [
+        ""
+      ],
+      "_menu_item_megamenu_widgetarea": [
+        ""
+      ],
+      "_menu_item_icon": [
+        ""
+      ]
+    },
+    "migration_status": "ready_for_mapping"
+  },
+  {
+    "legacy_wp_id": "3208",
+    "legacy_url": "https://smplab-um.sch.id/pengumuman-ppdb/",
+    "title": "Pengumuman SPMB",
+    "slug": "pengumuman-ppdb",
+    "status": "publish",
+    "post_type": "nav_menu_item",
+    "published_at": "2024-10-01 03:05:25",
+    "updated_at": "2026-01-19 05:13:47",
+    "author": "Adminsmplab",
+    "excerpt": "",
+    "content_html_original": "",
+    "content_html_normalized": "",
+    "parent": "0",
+    "guid": "https://smplab-um.sch.id/?p=3208",
+    "featured_media_legacy_id": "",
+    "media_references": [],
+    "categories": [],
+    "tags": [],
+    "postmeta": {
+      "_menu_item_type": [
+        "custom"
+      ],
+      "_menu_item_menu_item_parent": [
+        "3105"
+      ],
+      "_menu_item_object_id": [
+        "3208"
+      ],
+      "_menu_item_object": [
+        "custom"
+      ],
+      "_menu_item_target": [
+        ""
+      ],
+      "_menu_item_classes": [
+        "a:1:{i:0;s:0:\"\";}"
+      ],
+      "_menu_item_xfn": [
+        ""
+      ],
+      "_menu_item_url": [
+        "https://smplab-um.sch.id/spmb-2026-2027/"
+      ],
+      "accesspress_mag_mega_menu_cat": [
+        ""
+      ],
+      "_wp_old_date": [
+        "2024-10-01",
+        "2024-10-02"
+      ],
+      "_menu_item_template": [
+        ""
+      ],
+      "_menu_item_mega_template": [
+        ""
+      ],
+      "_menu_item_nolink": [
+        ""
+      ],
+      "_menu_item_category_post": [
+        ""
+      ],
+      "_menu_item_megamenu": [
+        ""
+      ],
+      "_menu_item_megamenu_auto_width": [
+        ""
+      ],
+      "_menu_item_megamenu_col": [
+        ""
+      ],
+      "_menu_item_megamenu_heading": [
+        ""
+      ],
+      "_menu_item_megamenu_widgetarea": [
+        ""
+      ],
+      "_menu_item_icon": [
+        ""
+      ]
+    },
+    "migration_status": "ready_for_mapping"
+  },
+  {
+    "legacy_wp_id": "108",
+    "legacy_url": "https://smplab-um.sch.id/108/",
+    "title": "",
+    "slug": "108",
+    "status": "publish",
+    "post_type": "nav_menu_item",
+    "published_at": "2018-02-27 01:02:12",
+    "updated_at": "2026-12-29 06:15:50",
+    "author": "",
+    "excerpt": "",
+    "content_html_original": " ",
+    "content_html_normalized": " ",
+    "parent": "0",
+    "guid": "http://smplab-um.sch.id/?p=108",
+    "featured_media_legacy_id": "",
+    "media_references": [],
+    "categories": [],
+    "tags": [],
+    "postmeta": {
+      "_menu_item_type": [
+        "taxonomy"
+      ],
+      "_menu_item_menu_item_parent": [
+        "640"
+      ],
+      "_menu_item_object_id": [
+        "23"
+      ],
+      "_menu_item_object": [
+        "category"
+      ],
+      "_menu_item_target": [
+        ""
+      ],
+      "_menu_item_classes": [
+        "a:1:{i:0;s:0:\"\";}"
+      ],
+      "_menu_item_xfn": [
+        ""
+      ],
+      "_menu_item_url": [
+        ""
+      ],
+      "accesspress_mag_mega_menu_cat": [
+        ""
+      ],
+      "_wp_old_date": [
+        "2018-02-27",
+        "2022-01-07",
+        "2023-01-02",
+        "2026-12-18"
+      ],
+      "_menu_item_template": [
+        ""
+      ],
+      "_menu_item_mega_template": [
+        "0"
+      ],
+      "_menu_item_nolink": [
+        ""
+      ],
+      "_menu_item_category_post": [
+        ""
+      ],
+      "_menu_item_megamenu": [
+        ""
+      ],
+      "_menu_item_megamenu_auto_width": [
+        ""
+      ],
+      "_menu_item_megamenu_col": [
+        ""
+      ],
+      "_menu_item_megamenu_heading": [
+        ""
+      ],
+      "_menu_item_megamenu_widgetarea": [
+        "0"
+      ],
+      "_menu_item_icon": [
+        ""
+      ]
+    },
+    "migration_status": "ready_for_mapping"
+  },
+  {
+    "legacy_wp_id": "110",
+    "legacy_url": "https://smplab-um.sch.id/110/",
+    "title": "",
+    "slug": "110",
+    "status": "publish",
+    "post_type": "nav_menu_item",
+    "published_at": "2018-02-27 01:02:12",
+    "updated_at": "2026-12-29 06:15:42",
+    "author": "",
+    "excerpt": "",
+    "content_html_original": " ",
+    "content_html_normalized": " ",
+    "parent": "1",
+    "guid": "http://smplab-um.sch.id/?p=110",
+    "featured_media_legacy_id": "",
+    "media_references": [],
+    "categories": [],
+    "tags": [],
+    "postmeta": {
+      "_menu_item_type": [
+        "taxonomy"
+      ],
+      "_menu_item_menu_item_parent": [
+        "107"
+      ],
+      "_menu_item_object_id": [
+        "21"
+      ],
+      "_menu_item_object": [
+        "category"
+      ],
+      "_menu_item_target": [
+        ""
+      ],
+      "_menu_item_classes": [
+        "a:1:{i:0;s:0:\"\";}"
+      ],
+      "_menu_item_xfn": [
+        ""
+      ],
+      "_menu_item_url": [
+        ""
+      ],
+      "accesspress_mag_mega_menu_cat": [
+        ""
+      ],
+      "_wp_old_date": [
+        "2018-02-27",
+        "2022-01-07",
+        "2023-01-02",
+        "2026-12-18"
+      ],
+      "_menu_item_template": [
+        ""
+      ],
+      "_menu_item_mega_template": [
+        "0"
+      ],
+      "_menu_item_nolink": [
+        ""
+      ],
+      "_menu_item_category_post": [
+        ""
+      ],
+      "_menu_item_megamenu": [
+        ""
+      ],
+      "_menu_item_megamenu_auto_width": [
+        ""
+      ],
+      "_menu_item_megamenu_col": [
+        ""
+      ],
+      "_menu_item_megamenu_heading": [
+        ""
+      ],
+      "_menu_item_megamenu_widgetarea": [
+        "0"
+      ],
+      "_menu_item_icon": [
+        ""
+      ]
+    },
+    "migration_status": "ready_for_mapping"
+  },
+  {
+    "legacy_wp_id": "111",
+    "legacy_url": "https://smplab-um.sch.id/111/",
+    "title": "",
+    "slug": "111",
+    "status": "publish",
+    "post_type": "nav_menu_item",
+    "published_at": "2018-02-27 01:02:12",
+    "updated_at": "2026-12-29 06:15:43",
+    "author": "",
+    "excerpt": "",
+    "content_html_original": " ",
+    "content_html_normalized": " ",
+    "parent": "1",
+    "guid": "http://smplab-um.sch.id/?p=111",
+    "featured_media_legacy_id": "",
+    "media_references": [],
+    "categories": [],
+    "tags": [],
+    "postmeta": {
+      "_menu_item_type": [
+        "taxonomy"
+      ],
+      "_menu_item_menu_item_parent": [
+        "107"
+      ],
+      "_menu_item_object_id": [
+        "24"
+      ],
+      "_menu_item_object": [
+        "category"
+      ],
+      "_menu_item_target": [
+        ""
+      ],
+      "_menu_item_classes": [
+        "a:1:{i:0;s:0:\"\";}"
+      ],
+      "_menu_item_xfn": [
+        ""
+      ],
+      "_menu_item_url": [
+        ""
+      ],
+      "accesspress_mag_mega_menu_cat": [
+        ""
+      ],
+      "_wp_old_date": [
+        "2018-02-27",
+        "2022-01-07",
+        "2023-01-02",
+        "2026-12-18"
+      ],
+      "_menu_item_template": [
+        ""
+      ],
+      "_menu_item_mega_template": [
+        "0"
+      ],
+      "_menu_item_nolink": [
+        ""
+      ],
+      "_menu_item_category_post": [
+        ""
+      ],
+      "_menu_item_megamenu": [
+        ""
+      ],
+      "_menu_item_megamenu_auto_width": [
+        ""
+      ],
+      "_menu_item_megamenu_col": [
+        ""
+      ],
+      "_menu_item_megamenu_heading": [
+        ""
+      ],
+      "_menu_item_megamenu_widgetarea": [
+        "0"
+      ],
+      "_menu_item_icon": [
+        ""
+      ]
+    },
+    "migration_status": "ready_for_mapping"
+  },
+  {
+    "legacy_wp_id": "112",
+    "legacy_url": "https://smplab-um.sch.id/112/",
+    "title": "",
+    "slug": "112",
+    "status": "publish",
+    "post_type": "nav_menu_item",
+    "published_at": "2018-02-27 01:02:12",
+    "updated_at": "2026-12-29 06:15:42",
+    "author": "",
+    "excerpt": "",
+    "content_html_original": " ",
+    "content_html_normalized": " ",
+    "parent": "1",
+    "guid": "http://smplab-um.sch.id/?p=112",
+    "featured_media_legacy_id": "",
+    "media_references": [],
+    "categories": [],
+    "tags": [],
+    "postmeta": {
+      "_menu_item_type": [
+        "taxonomy"
+      ],
+      "_menu_item_menu_item_parent": [
+        "107"
+      ],
+      "_menu_item_object_id": [
+        "22"
+      ],
+      "_menu_item_object": [
+        "category"
+      ],
+      "_menu_item_target": [
+        ""
+      ],
+      "_menu_item_classes": [
+        "a:1:{i:0;s:0:\"\";}"
+      ],
+      "_menu_item_xfn": [
+        ""
+      ],
+      "_menu_item_url": [
+        ""
+      ],
+      "accesspress_mag_mega_menu_cat": [
+        ""
+      ],
+      "_wp_old_date": [
+        "2018-02-27",
+        "2022-01-07",
+        "2023-01-02",
+        "2026-12-18"
+      ],
+      "_menu_item_template": [
+        ""
+      ],
+      "_menu_item_mega_template": [
+        "0"
+      ],
+      "_menu_item_nolink": [
+        ""
+      ],
+      "_menu_item_category_post": [
+        ""
+      ],
+      "_menu_item_megamenu": [
+        ""
+      ],
+      "_menu_item_megamenu_auto_width": [
+        ""
+      ],
+      "_menu_item_megamenu_col": [
+        ""
+      ],
+      "_menu_item_megamenu_heading": [
+        ""
+      ],
+      "_menu_item_megamenu_widgetarea": [
+        "0"
+      ],
+      "_menu_item_icon": [
+        ""
+      ]
+    },
+    "migration_status": "ready_for_mapping"
+  },
+  {
+    "legacy_wp_id": "117",
+    "legacy_url": "https://smplab-um.sch.id/117/",
+    "title": "",
+    "slug": "117",
+    "status": "publish",
+    "post_type": "nav_menu_item",
+    "published_at": "2018-02-27 01:06:45",
+    "updated_at": "2026-12-29 06:15:46",
+    "author": "",
+    "excerpt": "",
+    "content_html_original": " ",
+    "content_html_normalized": " ",
+    "parent": "0",
+    "guid": "http://smplab-um.sch.id/?p=117",
+    "featured_media_legacy_id": "",
+    "media_references": [],
+    "categories": [],
+    "tags": [],
+    "postmeta": {
+      "_menu_item_type": [
+        "taxonomy"
+      ],
+      "_menu_item_menu_item_parent": [
+        "0"
+      ],
+      "_menu_item_object_id": [
+        "28"
+      ],
+      "_menu_item_object": [
+        "category"
+      ],
+      "_menu_item_target": [
+        ""
+      ],
+      "_menu_item_classes": [
+        "a:1:{i:0;s:0:\"\";}"
+      ],
+      "_menu_item_xfn": [
+        ""
+      ],
+      "_menu_item_url": [
+        ""
+      ],
+      "accesspress_mag_mega_menu_cat": [
+        ""
+      ],
+      "_wp_old_date": [
+        "2018-02-27",
+        "2022-01-07",
+        "2023-01-02",
+        "2026-12-18"
+      ],
+      "_menu_item_template": [
+        ""
+      ],
+      "_menu_item_mega_template": [
+        "0"
+      ],
+      "_menu_item_nolink": [
+        ""
+      ],
+      "_menu_item_category_post": [
+        ""
+      ],
+      "_menu_item_megamenu": [
+        ""
+      ],
+      "_menu_item_megamenu_auto_width": [
+        ""
+      ],
+      "_menu_item_megamenu_col": [
+        ""
+      ],
+      "_menu_item_megamenu_heading": [
+        ""
+      ],
+      "_menu_item_megamenu_widgetarea": [
+        "0"
+      ],
+      "_menu_item_icon": [
+        ""
+      ]
+    },
+    "migration_status": "ready_for_mapping"
+  },
+  {
+    "legacy_wp_id": "118",
+    "legacy_url": "https://smplab-um.sch.id/118/",
+    "title": "",
+    "slug": "118",
+    "status": "publish",
+    "post_type": "nav_menu_item",
+    "published_at": "2018-02-27 01:06:45",
+    "updated_at": "2026-12-29 06:15:46",
+    "author": "",
+    "excerpt": "",
+    "content_html_original": " ",
+    "content_html_normalized": " ",
+    "parent": "28",
+    "guid": "http://smplab-um.sch.id/?p=118",
+    "featured_media_legacy_id": "",
+    "media_references": [],
+    "categories": [],
+    "tags": [],
+    "postmeta": {
+      "_menu_item_type": [
+        "taxonomy"
+      ],
+      "_menu_item_menu_item_parent": [
+        "117"
+      ],
+      "_menu_item_object_id": [
+        "26"
+      ],
+      "_menu_item_object": [
+        "category"
+      ],
+      "_menu_item_target": [
+        ""
+      ],
+      "_menu_item_classes": [
+        "a:1:{i:0;s:0:\"\";}"
+      ],
+      "_menu_item_xfn": [
+        ""
+      ],
+      "_menu_item_url": [
+        ""
+      ],
+      "accesspress_mag_mega_menu_cat": [
+        ""
+      ],
+      "_wp_old_date": [
+        "2018-02-27",
+        "2022-01-07",
+        "2023-01-02",
+        "2026-12-18"
+      ],
+      "_menu_item_template": [
+        ""
+      ],
+      "_menu_item_mega_template": [
+        "0"
+      ],
+      "_menu_item_nolink": [
+        ""
+      ],
+      "_menu_item_category_post": [
+        ""
+      ],
+      "_menu_item_megamenu": [
+        ""
+      ],
+      "_menu_item_megamenu_auto_width": [
+        ""
+      ],
+      "_menu_item_megamenu_col": [
+        ""
+      ],
+      "_menu_item_megamenu_heading": [
+        ""
+      ],
+      "_menu_item_megamenu_widgetarea": [
+        "0"
+      ],
+      "_menu_item_icon": [
+        ""
+      ]
+    },
+    "migration_status": "ready_for_mapping"
+  },
+  {
+    "legacy_wp_id": "119",
+    "legacy_url": "https://smplab-um.sch.id/119/",
+    "title": "",
+    "slug": "119",
+    "status": "publish",
+    "post_type": "nav_menu_item",
+    "published_at": "2018-02-27 01:06:45",
+    "updated_at": "2026-12-29 06:15:46",
+    "author": "",
+    "excerpt": "",
+    "content_html_original": " ",
+    "content_html_normalized": " ",
+    "parent": "0",
+    "guid": "http://smplab-um.sch.id/?p=119",
+    "featured_media_legacy_id": "",
+    "media_references": [],
+    "categories": [],
+    "tags": [],
+    "postmeta": {
+      "_menu_item_type": [
+        "taxonomy"
+      ],
+      "_menu_item_menu_item_parent": [
+        "117"
+      ],
+      "_menu_item_object_id": [
+        "27"
+      ],
+      "_menu_item_object": [
+        "category"
+      ],
+      "_menu_item_target": [
+        ""
+      ],
+      "_menu_item_classes": [
+        "a:1:{i:0;s:0:\"\";}"
+      ],
+      "_menu_item_xfn": [
+        ""
+      ],
+      "_menu_item_url": [
+        ""
+      ],
+      "accesspress_mag_mega_menu_cat": [
+        ""
+      ],
+      "_wp_old_date": [
+        "2018-02-27",
+        "2022-01-07",
+        "2023-01-02",
+        "2026-12-18"
+      ],
+      "_menu_item_template": [
+        ""
+      ],
+      "_menu_item_mega_template": [
+        "0"
+      ],
+      "_menu_item_nolink": [
+        ""
+      ],
+      "_menu_item_category_post": [
+        ""
+      ],
+      "_menu_item_megamenu": [
+        ""
+      ],
+      "_menu_item_megamenu_auto_width": [
+        ""
+      ],
+      "_menu_item_megamenu_col": [
+        ""
+      ],
+      "_menu_item_megamenu_heading": [
+        ""
+      ],
+      "_menu_item_megamenu_widgetarea": [
+        "0"
+      ],
+      "_menu_item_icon": [
+        ""
+      ]
+    },
+    "migration_status": "ready_for_mapping"
+  },
+  {
+    "legacy_wp_id": "129",
+    "legacy_url": "https://smplab-um.sch.id/129/",
+    "title": "",
+    "slug": "129",
+    "status": "publish",
+    "post_type": "nav_menu_item",
+    "published_at": "2018-02-27 01:19:17",
+    "updated_at": "2026-12-29 06:15:49",
+    "author": "",
+    "excerpt": "",
+    "content_html_original": " ",
+    "content_html_normalized": " ",
+    "parent": "0",
+    "guid": "http://smplab-um.sch.id/?p=129",
+    "featured_media_legacy_id": "",
+    "media_references": [],
+    "categories": [],
+    "tags": [],
+    "postmeta": {
+      "_menu_item_type": [
+        "post_type"
+      ],
+      "_menu_item_menu_item_parent": [
+        "0"
+      ],
+      "_menu_item_object_id": [
+        "126"
+      ],
+      "_menu_item_object": [
+        "page"
+      ],
+      "_menu_item_target": [
+        ""
+      ],
+      "_menu_item_classes": [
+        "a:1:{i:0;s:0:\"\";}"
+      ],
+      "_menu_item_xfn": [
+        ""
+      ],
+      "_menu_item_url": [
+        ""
+      ],
+      "accesspress_mag_mega_menu_cat": [
+        ""
+      ],
+      "_wp_old_date": [
+        "2018-02-27",
+        "2022-01-07",
+        "2023-01-02",
+        "2026-12-18"
+      ],
+      "_menu_item_template": [
+        ""
+      ],
+      "_menu_item_mega_template": [
+        "0"
+      ],
+      "_menu_item_nolink": [
+        ""
+      ],
+      "_menu_item_category_post": [
+        ""
+      ],
+      "_menu_item_megamenu": [
+        ""
+      ],
+      "_menu_item_megamenu_auto_width": [
+        ""
+      ],
+      "_menu_item_megamenu_col": [
+        ""
+      ],
+      "_menu_item_megamenu_heading": [
+        ""
+      ],
+      "_menu_item_megamenu_widgetarea": [
+        "0"
+      ],
+      "_menu_item_icon": [
+        ""
+      ]
+    },
+    "migration_status": "ready_for_mapping"
+  },
+  {
+    "legacy_wp_id": "195",
+    "legacy_url": "https://smplab-um.sch.id/organisasi/",
+    "title": "Organisasi",
+    "slug": "organisasi",
+    "status": "publish",
+    "post_type": "nav_menu_item",
+    "published_at": "2018-02-27 07:01:32",
+    "updated_at": "2026-12-29 06:15:47",
+    "author": "",
+    "excerpt": "",
+    "content_html_original": "",
+    "content_html_normalized": "",
+    "parent": "0",
+    "guid": "http://smplab-um.sch.id/?p=195",
+    "featured_media_legacy_id": "",
+    "media_references": [],
+    "categories": [],
+    "tags": [],
+    "postmeta": {
+      "_menu_item_type": [
+        "custom"
+      ],
+      "_menu_item_menu_item_parent": [
+        "0"
+      ],
+      "_menu_item_object_id": [
+        "195"
+      ],
+      "_menu_item_object": [
+        "custom"
+      ],
+      "_menu_item_target": [
+        ""
+      ],
+      "_menu_item_classes": [
+        "a:1:{i:0;s:0:\"\";}"
+      ],
+      "_menu_item_xfn": [
+        ""
+      ],
+      "_menu_item_url": [
+        "http://smplab-um.sch.id/organisasi/"
+      ],
+      "accesspress_mag_mega_menu_cat": [
+        ""
+      ],
+      "_wp_old_date": [
+        "2018-02-27",
+        "2022-01-07",
+        "2023-01-02",
+        "2026-12-18"
+      ],
+      "_menu_item_template": [
+        ""
+      ],
+      "_menu_item_mega_template": [
+        "0"
+      ],
+      "_menu_item_nolink": [
+        ""
+      ],
+      "_menu_item_category_post": [
+        ""
+      ],
+      "_menu_item_megamenu": [
+        ""
+      ],
+      "_menu_item_megamenu_auto_width": [
+        ""
+      ],
+      "_menu_item_megamenu_col": [
+        ""
+      ],
+      "_menu_item_megamenu_heading": [
+        ""
+      ],
+      "_menu_item_megamenu_widgetarea": [
+        "0"
+      ],
+      "_menu_item_icon": [
+        ""
+      ]
+    },
+    "migration_status": "ready_for_mapping"
+  },
+  {
+    "legacy_wp_id": "196",
+    "legacy_url": "https://smplab-um.sch.id/196/",
+    "title": "",
+    "slug": "196",
+    "status": "publish",
+    "post_type": "nav_menu_item",
+    "published_at": "2018-02-27 07:01:32",
+    "updated_at": "2026-12-29 06:15:48",
+    "author": "",
+    "excerpt": "",
+    "content_html_original": " ",
+    "content_html_normalized": " ",
+    "parent": "0",
+    "guid": "http://smplab-um.sch.id/?p=196",
+    "featured_media_legacy_id": "",
+    "media_references": [],
+    "categories": [],
+    "tags": [],
+    "postmeta": {
+      "_menu_item_type": [
+        "post_type"
+      ],
+      "_menu_item_menu_item_parent": [
+        "195"
+      ],
+      "_menu_item_object_id": [
+        "191"
+      ],
+      "_menu_item_object": [
+        "page"
+      ],
+      "_menu_item_target": [
+        ""
+      ],
+      "_menu_item_classes": [
+        "a:1:{i:0;s:0:\"\";}"
+      ],
+      "_menu_item_xfn": [
+        ""
+      ],
+      "_menu_item_url": [
+        ""
+      ],
+      "accesspress_mag_mega_menu_cat": [
+        ""
+      ],
+      "_wp_old_date": [
+        "2018-02-27",
+        "2022-01-07",
+        "2023-01-02",
+        "2026-12-18"
+      ],
+      "_menu_item_template": [
+        ""
+      ],
+      "_menu_item_mega_template": [
+        "0"
+      ],
+      "_menu_item_nolink": [
+        ""
+      ],
+      "_menu_item_category_post": [
+        ""
+      ],
+      "_menu_item_megamenu": [
+        ""
+      ],
+      "_menu_item_megamenu_auto_width": [
+        ""
+      ],
+      "_menu_item_megamenu_col": [
+        ""
+      ],
+      "_menu_item_megamenu_heading": [
+        ""
+      ],
+      "_menu_item_megamenu_widgetarea": [
+        "0"
+      ],
+      "_menu_item_icon": [
+        ""
+      ]
+    },
+    "migration_status": "ready_for_mapping"
+  },
+  {
+    "legacy_wp_id": "211",
+    "legacy_url": "https://smplab-um.sch.id/211/",
+    "title": "",
+    "slug": "211",
+    "status": "publish",
+    "post_type": "nav_menu_item",
+    "published_at": "2018-02-27 07:15:01",
+    "updated_at": "2026-12-29 06:15:48",
+    "author": "",
+    "excerpt": "",
+    "content_html_original": " ",
+    "content_html_normalized": " ",
+    "parent": "0",
+    "guid": "http://smplab-um.sch.id/?p=211",
+    "featured_media_legacy_id": "",
+    "media_references": [],
+    "categories": [],
+    "tags": [],
+    "postmeta": {
+      "_menu_item_type": [
+        "taxonomy"
+      ],
+      "_menu_item_menu_item_parent": [
+        "195"
+      ],
+      "_menu_item_object_id": [
+        "32"
+      ],
+      "_menu_item_object": [
+        "category"
+      ],
+      "_menu_item_target": [
+        ""
+      ],
+      "_menu_item_classes": [
+        "a:1:{i:0;s:0:\"\";}"
+      ],
+      "_menu_item_xfn": [
+        ""
+      ],
+      "_menu_item_url": [
+        ""
+      ],
+      "accesspress_mag_mega_menu_cat": [
+        ""
+      ],
+      "_wp_old_date": [
+        "2018-02-27",
+        "2022-01-07",
+        "2023-01-02",
+        "2026-12-18"
+      ],
+      "_menu_item_template": [
+        ""
+      ],
+      "_menu_item_mega_template": [
+        "0"
+      ],
+      "_menu_item_nolink": [
+        ""
+      ],
+      "_menu_item_category_post": [
+        ""
+      ],
+      "_menu_item_megamenu": [
+        ""
+      ],
+      "_menu_item_megamenu_auto_width": [
+        ""
+      ],
+      "_menu_item_megamenu_col": [
+        ""
+      ],
+      "_menu_item_megamenu_heading": [
+        ""
+      ],
+      "_menu_item_megamenu_widgetarea": [
+        "0"
+      ],
+      "_menu_item_icon": [
+        ""
+      ]
+    },
+    "migration_status": "ready_for_mapping"
+  },
+  {
+    "legacy_wp_id": "591",
+    "legacy_url": "https://smplab-um.sch.id/591/",
+    "title": "Informasi SPMB",
+    "slug": "591",
+    "status": "publish",
+    "post_type": "nav_menu_item",
+    "published_at": "2018-03-01 09:32:06",
+    "updated_at": "2026-12-29 06:15:45",
+    "author": "",
+    "excerpt": "",
+    "content_html_original": "",
+    "content_html_normalized": "",
+    "parent": "29",
+    "guid": "http://smplab-um.sch.id/?p=591",
+    "featured_media_legacy_id": "",
+    "media_references": [],
+    "categories": [],
+    "tags": [],
+    "postmeta": {
+      "_menu_item_type": [
+        "taxonomy"
+      ],
+      "_menu_item_menu_item_parent": [
+        "592"
+      ],
+      "_menu_item_object_id": [
+        "87"
+      ],
+      "_menu_item_object": [
+        "category"
+      ],
+      "_menu_item_target": [
+        ""
+      ],
+      "_menu_item_classes": [
+        "a:1:{i:0;s:0:\"\";}"
+      ],
+      "_menu_item_xfn": [
+        ""
+      ],
+      "_menu_item_url": [
+        ""
+      ],
+      "accesspress_mag_mega_menu_cat": [
+        ""
+      ],
+      "_wp_old_date": [
+        "2018-03-01",
+        "2022-01-07",
+        "2023-01-02",
+        "2026-01-19",
+        "2026-12-18"
+      ],
+      "_menu_item_template": [
+        ""
+      ],
+      "_menu_item_mega_template": [
+        "0"
+      ],
+      "_menu_item_nolink": [
+        ""
+      ],
+      "_menu_item_category_post": [
+        ""
+      ],
+      "_menu_item_megamenu": [
+        ""
+      ],
+      "_menu_item_megamenu_auto_width": [
+        ""
+      ],
+      "_menu_item_megamenu_col": [
+        ""
+      ],
+      "_menu_item_megamenu_heading": [
+        ""
+      ],
+      "_menu_item_megamenu_widgetarea": [
+        "0"
+      ],
+      "_menu_item_icon": [
+        ""
+      ]
+    },
+    "migration_status": "ready_for_mapping"
+  },
+  {
+    "legacy_wp_id": "592",
+    "legacy_url": "https://smplab-um.sch.id/ppdb/",
+    "title": "SPMB",
+    "slug": "ppdb",
+    "status": "publish",
+    "post_type": "nav_menu_item",
+    "published_at": "2018-03-01 09:32:06",
+    "updated_at": "2026-12-29 06:15:44",
+    "author": "",
+    "excerpt": "",
+    "content_html_original": "",
+    "content_html_normalized": "",
+    "parent": "0",
+    "guid": "http://smplab-um.sch.id/?p=592",
+    "featured_media_legacy_id": "",
+    "media_references": [],
+    "categories": [],
+    "tags": [],
+    "postmeta": {
+      "_menu_item_type": [
+        "custom"
+      ],
+      "_menu_item_menu_item_parent": [
+        "0"
+      ],
+      "_menu_item_object_id": [
+        "592"
+      ],
+      "_menu_item_object": [
+        "custom"
+      ],
+      "_menu_item_target": [
+        ""
+      ],
+      "_menu_item_classes": [
+        "a:1:{i:0;s:0:\"\";}"
+      ],
+      "_menu_item_xfn": [
+        ""
+      ],
+      "_menu_item_url": [
+        "https://smplab.fadrean.web.id/ppdb"
+      ],
+      "accesspress_mag_mega_menu_cat": [
+        ""
+      ],
+      "_wp_old_date": [
+        "2018-03-01",
+        "2022-01-07",
+        "2023-01-02",
+        "2026-01-19",
+        "2026-12-18"
+      ],
+      "_menu_item_template": [
+        ""
+      ],
+      "_menu_item_mega_template": [
+        "0"
+      ],
+      "_menu_item_nolink": [
+        ""
+      ],
+      "_menu_item_category_post": [
+        ""
+      ],
+      "_menu_item_megamenu": [
+        ""
+      ],
+      "_menu_item_megamenu_auto_width": [
+        ""
+      ],
+      "_menu_item_megamenu_col": [
+        ""
+      ],
+      "_menu_item_megamenu_heading": [
+        ""
+      ],
+      "_menu_item_megamenu_widgetarea": [
+        "0"
+      ],
+      "_menu_item_icon": [
+        ""
+      ]
+    },
+    "migration_status": "ready_for_mapping"
+  },
+  {
+    "legacy_wp_id": "881",
+    "legacy_url": "https://smplab-um.sch.id/youtube-channel/",
+    "title": "Youtube Channel",
+    "slug": "youtube-channel",
+    "status": "publish",
+    "post_type": "nav_menu_item",
+    "published_at": "2018-04-27 01:59:50",
+    "updated_at": "2026-12-29 06:15:47",
+    "author": "",
+    "excerpt": "",
+    "content_html_original": "",
+    "content_html_normalized": "",
+    "parent": "0",
+    "guid": "http://smplab-um.sch.id/?p=881",
+    "featured_media_legacy_id": "",
+    "media_references": [],
+    "categories": [],
+    "tags": [],
+    "postmeta": {
+      "_menu_item_type": [
+        "custom"
+      ],
+      "_menu_item_menu_item_parent": [
+        "117"
+      ],
+      "_menu_item_object_id": [
+        "881"
+      ],
+      "_menu_item_object": [
+        "custom"
+      ],
+      "_menu_item_target": [
+        ""
+      ],
+      "_menu_item_classes": [
+        "a:1:{i:0;s:0:\"\";}"
+      ],
+      "_menu_item_xfn": [
+        ""
+      ],
+      "_menu_item_url": [
+        "https://www.youtube.com/channel/UCmD0rqCqJTKVvclr4-Mlxog"
+      ],
+      "accesspress_mag_mega_menu_cat": [
+        ""
+      ],
+      "_wp_old_date": [
+        "2018-04-27",
+        "2022-01-07",
+        "2023-01-02",
+        "2026-12-18"
+      ],
+      "_menu_item_template": [
+        ""
+      ],
+      "_menu_item_mega_template": [
+        "0"
+      ],
+      "_menu_item_nolink": [
+        ""
+      ],
+      "_menu_item_category_post": [
+        ""
+      ],
+      "_menu_item_megamenu": [
+        ""
+      ],
+      "_menu_item_megamenu_auto_width": [
+        ""
+      ],
+      "_menu_item_megamenu_col": [
+        ""
+      ],
+      "_menu_item_megamenu_heading": [
+        ""
+      ],
+      "_menu_item_megamenu_widgetarea": [
+        "0"
+      ],
+      "_menu_item_icon": [
+        ""
+      ]
+    },
+    "migration_status": "ready_for_mapping"
+  },
+  {
+    "legacy_wp_id": "882",
+    "legacy_url": "https://smplab-um.sch.id/instagram-alumnus/",
+    "title": "Instagram Alumnus",
+    "slug": "instagram-alumnus",
+    "status": "publish",
+    "post_type": "nav_menu_item",
+    "published_at": "2018-04-27 01:59:50",
+    "updated_at": "2026-12-29 06:15:47",
+    "author": "",
+    "excerpt": "",
+    "content_html_original": "",
+    "content_html_normalized": "",
+    "parent": "0",
+    "guid": "http://smplab-um.sch.id/?p=882",
+    "featured_media_legacy_id": "",
+    "media_references": [],
+    "categories": [],
+    "tags": [],
+    "postmeta": {
+      "_menu_item_type": [
+        "custom"
+      ],
+      "_menu_item_menu_item_parent": [
+        "117"
+      ],
+      "_menu_item_object_id": [
+        "882"
+      ],
+      "_menu_item_object": [
+        "custom"
+      ],
+      "_menu_item_target": [
+        ""
+      ],
+      "_menu_item_classes": [
+        "a:1:{i:0;s:0:\"\";}"
+      ],
+      "_menu_item_xfn": [
+        ""
+      ],
+      "_menu_item_url": [
+        "https://www.instagram.com/smplabinspiration/"
+      ],
+      "accesspress_mag_mega_menu_cat": [
+        ""
+      ],
+      "_wp_old_date": [
+        "2018-04-27",
+        "2022-01-07",
+        "2023-01-02",
+        "2026-12-18"
+      ],
+      "_menu_item_template": [
+        ""
+      ],
+      "_menu_item_mega_template": [
+        "0"
+      ],
+      "_menu_item_nolink": [
+        ""
+      ],
+      "_menu_item_category_post": [
+        ""
+      ],
+      "_menu_item_megamenu": [
+        ""
+      ],
+      "_menu_item_megamenu_auto_width": [
+        ""
+      ],
+      "_menu_item_megamenu_col": [
+        ""
+      ],
+      "_menu_item_megamenu_heading": [
+        ""
+      ],
+      "_menu_item_megamenu_widgetarea": [
+        "0"
+      ],
+      "_menu_item_icon": [
+        ""
+      ]
+    },
+    "migration_status": "ready_for_mapping"
+  },
+  {
+    "legacy_wp_id": "1363",
+    "legacy_url": "https://smplab-um.sch.id/cek-pembayaran-siswa/",
+    "title": "Cek Pembayaran Siswa",
+    "slug": "cek-pembayaran-siswa",
+    "status": "publish",
+    "post_type": "nav_menu_item",
+    "published_at": "2018-11-13 01:02:04",
+    "updated_at": "2026-12-29 06:15:43",
+    "author": "",
+    "excerpt": "",
+    "content_html_original": "",
+    "content_html_normalized": "",
+    "parent": "0",
+    "guid": "http://smplab-um.sch.id/?p=1363",
+    "featured_media_legacy_id": "",
+    "media_references": [],
+    "categories": [],
+    "tags": [],
+    "postmeta": {
+      "_menu_item_type": [
+        "custom"
+      ],
+      "_menu_item_menu_item_parent": [
+        "107"
+      ],
+      "_menu_item_object_id": [
+        "1363"
+      ],
+      "_menu_item_object": [
+        "custom"
+      ],
+      "_menu_item_target": [
+        ""
+      ],
+      "_menu_item_classes": [
+        "a:1:{i:0;s:0:\"\";}"
+      ],
+      "_menu_item_xfn": [
+        ""
+      ],
+      "_menu_item_url": [
+        "http://spplab.pspsolution.com/home"
+      ],
+      "accesspress_mag_mega_menu_cat": [
+        ""
+      ],
+      "_wp_old_date": [
+        "2018-11-13",
+        "2022-01-07",
+        "2023-01-02",
+        "2026-12-18"
+      ],
+      "_menu_item_template": [
+        ""
+      ],
+      "_menu_item_mega_template": [
+        "0"
+      ],
+      "_menu_item_nolink": [
+        ""
+      ],
+      "_menu_item_category_post": [
+        ""
+      ],
+      "_menu_item_megamenu": [
+        ""
+      ],
+      "_menu_item_megamenu_auto_width": [
+        ""
+      ],
+      "_menu_item_megamenu_col": [
+        ""
+      ],
+      "_menu_item_megamenu_heading": [
+        ""
+      ],
+      "_menu_item_megamenu_widgetarea": [
+        "0"
+      ],
+      "_menu_item_icon": [
+        ""
+      ]
+    },
+    "migration_status": "ready_for_mapping"
+  },
+  {
+    "legacy_wp_id": "1383",
+    "legacy_url": "https://smplab-um.sch.id/cek-absensi-siswa/",
+    "title": "Cek Absensi Siswa",
+    "slug": "cek-absensi-siswa",
+    "status": "publish",
+    "post_type": "nav_menu_item",
+    "published_at": "2018-11-27 08:22:16",
+    "updated_at": "2026-12-29 06:15:44",
+    "author": "",
+    "excerpt": "",
+    "content_html_original": "",
+    "content_html_normalized": "",
+    "parent": "0",
+    "guid": "http://smplab-um.sch.id/?p=1383",
+    "featured_media_legacy_id": "",
+    "media_references": [],
+    "categories": [],
+    "tags": [],
+    "postmeta": {
+      "_menu_item_type": [
+        "custom"
+      ],
+      "_menu_item_menu_item_parent": [
+        "107"
+      ],
+      "_menu_item_object_id": [
+        "1383"
+      ],
+      "_menu_item_object": [
+        "custom"
+      ],
+      "_menu_item_target": [
+        ""
+      ],
+      "_menu_item_classes": [
+        "a:1:{i:0;s:0:\"\";}"
+      ],
+      "_menu_item_xfn": [
+        ""
+      ],
+      "_menu_item_url": [
+        "http://absensmplab.pspsolution.com/"
+      ],
+      "accesspress_mag_mega_menu_cat": [
+        ""
+      ],
+      "_wp_old_date": [
+        "2018-11-27",
+        "2022-01-07",
+        "2023-01-02",
+        "2026-12-18"
+      ],
+      "_menu_item_template": [
+        ""
+      ],
+      "_menu_item_mega_template": [
+        "0"
+      ],
+      "_menu_item_nolink": [
+        ""
+      ],
+      "_menu_item_category_post": [
+        ""
+      ],
+      "_menu_item_megamenu": [
+        ""
+      ],
+      "_menu_item_megamenu_auto_width": [
+        ""
+      ],
+      "_menu_item_megamenu_col": [
+        ""
+      ],
+      "_menu_item_megamenu_heading": [
+        ""
+      ],
+      "_menu_item_megamenu_widgetarea": [
+        "0"
+      ],
+      "_menu_item_icon": [
+        ""
+      ]
+    },
+    "migration_status": "ready_for_mapping"
+  },
+  {
+    "legacy_wp_id": "1520",
+    "legacy_url": "https://smplab-um.sch.id/jlfe/",
+    "title": "",
+    "slug": "jlfe",
+    "status": "publish",
+    "post_type": "nav_menu_item",
+    "published_at": "2019-03-04 03:22:49",
+    "updated_at": "2026-12-29 06:15:45",
+    "author": "",
+    "excerpt": "",
+    "content_html_original": " ",
+    "content_html_normalized": " ",
+    "parent": "0",
+    "guid": "http://smplab-um.sch.id/?p=1520",
+    "featured_media_legacy_id": "",
+    "media_references": [],
+    "categories": [],
+    "tags": [],
+    "postmeta": {
+      "_menu_item_type": [
+        "taxonomy"
+      ],
+      "_menu_item_menu_item_parent": [
+        "0"
+      ],
+      "_menu_item_object_id": [
+        "96"
+      ],
+      "_menu_item_object": [
+        "category"
+      ],
+      "_menu_item_target": [
+        ""
+      ],
+      "_menu_item_classes": [
+        "a:1:{i:0;s:0:\"\";}"
+      ],
+      "_menu_item_xfn": [
+        ""
+      ],
+      "_menu_item_url": [
+        ""
+      ],
+      "accesspress_mag_mega_menu_cat": [
+        ""
+      ],
+      "_wp_old_date": [
+        "2019-03-04",
+        "2022-01-07",
+        "2023-01-02",
+        "2026-12-18"
+      ],
+      "_menu_item_template": [
+        ""
+      ],
+      "_menu_item_mega_template": [
+        "0"
+      ],
+      "_menu_item_nolink": [
+        ""
+      ],
+      "_menu_item_category_post": [
+        ""
+      ],
+      "_menu_item_megamenu": [
+        ""
+      ],
+      "_menu_item_megamenu_auto_width": [
+        ""
+      ],
+      "_menu_item_megamenu_col": [
+        ""
+      ],
+      "_menu_item_megamenu_heading": [
+        ""
+      ],
+      "_menu_item_megamenu_widgetarea": [
+        "0"
+      ],
+      "_menu_item_icon": [
+        ""
+      ]
+    },
+    "migration_status": "ready_for_mapping"
+  },
+  {
+    "legacy_wp_id": "1595",
+    "legacy_url": "https://smplab-um.sch.id/1595/",
+    "title": "",
+    "slug": "1595",
+    "status": "publish",
+    "post_type": "nav_menu_item",
+    "published_at": "2019-04-22 05:01:57",
+    "updated_at": "2026-12-29 06:15:42",
+    "author": "",
+    "excerpt": "",
+    "content_html_original": " ",
+    "content_html_normalized": " ",
+    "parent": "1",
+    "guid": "http://smplab-um.sch.id/?p=1595",
+    "featured_media_legacy_id": "",
+    "media_references": [],
+    "categories": [],
+    "tags": [],
+    "postmeta": {
+      "_menu_item_type": [
+        "taxonomy"
+      ],
+      "_menu_item_menu_item_parent": [
+        "107"
+      ],
+      "_menu_item_object_id": [
+        "101"
+      ],
+      "_menu_item_object": [
+        "category"
+      ],
+      "_menu_item_target": [
+        ""
+      ],
+      "_menu_item_classes": [
+        "a:1:{i:0;s:0:\"\";}"
+      ],
+      "_menu_item_xfn": [
+        ""
+      ],
+      "_menu_item_url": [
+        ""
+      ],
+      "accesspress_mag_mega_menu_cat": [
+        ""
+      ],
+      "_wp_old_date": [
+        "2019-04-22",
+        "2022-01-07",
+        "2023-01-02",
+        "2026-12-18"
+      ],
+      "_menu_item_template": [
+        ""
+      ],
+      "_menu_item_mega_template": [
+        "0"
+      ],
+      "_menu_item_nolink": [
+        ""
+      ],
+      "_menu_item_category_post": [
+        ""
+      ],
+      "_menu_item_megamenu": [
+        ""
+      ],
+      "_menu_item_megamenu_auto_width": [
+        ""
+      ],
+      "_menu_item_megamenu_col": [
+        ""
+      ],
+      "_menu_item_megamenu_heading": [
+        ""
+      ],
+      "_menu_item_megamenu_widgetarea": [
+        "0"
+      ],
+      "_menu_item_icon": [
+        ""
+      ]
+    },
+    "migration_status": "ready_for_mapping"
+  },
+  {
+    "legacy_wp_id": "1675",
+    "legacy_url": "https://smplab-um.sch.id/1675/",
+    "title": "",
+    "slug": "1675",
+    "status": "publish",
+    "post_type": "nav_menu_item",
+    "published_at": "2019-07-31 02:21:00",
+    "updated_at": "2026-12-29 06:15:49",
+    "author": "",
+    "excerpt": "",
+    "content_html_original": "Tentang Aktifitas siswa, hobi, diluar dan didalam sekolah",
+    "content_html_normalized": "Tentang Aktifitas siswa, hobi, diluar dan didalam sekolah",
+    "parent": "0",
+    "guid": "http://smplab-um.sch.id/?p=1675",
+    "featured_media_legacy_id": "",
+    "media_references": [],
+    "categories": [],
+    "tags": [],
+    "postmeta": {
+      "_menu_item_type": [
+        "taxonomy"
+      ],
+      "_menu_item_menu_item_parent": [
+        "0"
+      ],
+      "_menu_item_object_id": [
+        "104"
+      ],
+      "_menu_item_object": [
+        "category"
+      ],
+      "_menu_item_target": [
+        ""
+      ],
+      "_menu_item_classes": [
+        "a:1:{i:0;s:0:\"\";}"
+      ],
+      "_menu_item_xfn": [
+        ""
+      ],
+      "_menu_item_url": [
+        ""
+      ],
+      "accesspress_mag_mega_menu_cat": [
+        ""
+      ],
+      "_wp_old_date": [
+        "2019-07-31",
+        "2022-01-07",
+        "2023-01-02",
+        "2026-12-18"
+      ],
+      "_menu_item_template": [
+        ""
+      ],
+      "_menu_item_mega_template": [
+        "0"
+      ],
+      "_menu_item_nolink": [
+        ""
+      ],
+      "_menu_item_category_post": [
+        ""
+      ],
+      "_menu_item_megamenu": [
+        ""
+      ],
+      "_menu_item_megamenu_auto_width": [
+        ""
+      ],
+      "_menu_item_megamenu_col": [
+        ""
+      ],
+      "_menu_item_megamenu_heading": [
+        ""
+      ],
+      "_menu_item_megamenu_widgetarea": [
+        "0"
+      ],
+      "_menu_item_icon": [
+        ""
+      ]
+    },
+    "migration_status": "ready_for_mapping"
+  }
+]

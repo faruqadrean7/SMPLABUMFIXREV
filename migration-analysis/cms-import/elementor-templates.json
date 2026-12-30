@@ -1,0 +1,213 @@
+[
+  {
+    "legacy_wp_id": "2398",
+    "legacy_url": "https://smplab-um.sch.id/?elementor_library=default-kit",
+    "title": "Default Kit",
+    "slug": "default-kit",
+    "status": "publish",
+    "post_type": "elementor_library",
+    "published_at": "2021-04-20 04:12:58",
+    "updated_at": "2021-04-20 04:12:58",
+    "author": "",
+    "excerpt": "",
+    "content_html_original": "",
+    "content_html_normalized": "",
+    "parent": "0",
+    "guid": "https://smplab-um.sch.id/?elementor_library=default-kit",
+    "featured_media_legacy_id": "",
+    "media_references": [],
+    "categories": [],
+    "tags": [],
+    "postmeta": {
+      "_elementor_edit_mode": [
+        "builder"
+      ],
+      "_elementor_template_type": [
+        "kit"
+      ],
+      "_elementor_page_settings": [
+        "a:8:{s:21:\"space_between_widgets\";a:5:{s:4:\"unit\";s:2:\"px\";s:4:\"size\";s:0:\"\";s:6:\"column\";s:0:\"\";s:3:\"row\";s:0:\"\";s:8:\"isLinked\";b:1;}s:11:\"viewport_md\";s:0:\"\";s:11:\"viewport_lg\";s:0:\"\";s:13:\"system_colors\";a:4:{i:0;a:3:{s:3:\"_id\";s:7:\"primary\";s:5:\"title\";s:7:\"Primary\";s:5:\"color\";s:7:\"#6EC1E4\";}i:1;a:3:{s:3:\"_id\";s:9:\"secondary\";s:5:\"title\";s:9:\"Secondary\";s:5:\"color\";s:7:\"#54595F\";}i:2;a:3:{s:3:\"_id\";s:4:\"text\";s:5:\"title\";s:4:\"Text\";s:5:\"color\";s:7:\"#7A7A7A\";}i:3;a:3:{s:3:\"_id\";s:6:\"accent\";s:5:\"title\";s:6:\"Accent\";s:5:\"color\";s:7:\"#61CE70\";}}s:13:\"custom_colors\";a:4:{i:0;a:3:{s:3:\"_id\";s:7:\"e4345ab\";s:5:\"title\";s:14:\"Saved Color #5\";s:5:\"color\";s:7:\"#4054B2\";}i:1;a:3:{s:3:\"_id\";s:8:\"3ddc8029\";s:5:\"title\";s:14:\"Saved Color #6\";s:5:\"color\";s:7:\"#23A455\";}i:2;a:3:{s:3:\"_id\";s:8:\"222c0bae\";s:5:\"title\";s:14:\"Saved Color #7\";s:5:\"color\";s:4:\"#000\";}i:3;a:3:{s:3:\"_id\";s:8:\"34a7911c\";s:5:\"title\";s:14:\"Saved Color #8\";s:5:\"color\";s:4:\"#FFF\";}}s:17:\"system_typography\";a:4:{i:0;a:5:{s:3:\"_id\";s:7:\"primary\";s:5:\"title\";s:16:\"Primary Headline\";s:21:\"typography_typography\";s:6:\"custom\";s:22:\"typography_font_family\";s:6:\"Roboto\";s:22:\"typography_font_weight\";s:3:\"600\";}i:1;a:5:{s:3:\"_id\";s:9:\"secondary\";s:5:\"title\";s:18:\"Secondary Headline\";s:21:\"typography_typography\";s:6:\"custom\";s:22:\"typography_font_family\";s:11:\"Roboto Slab\";s:22:\"typography_font_weight\";s:3:\"400\";}i:2;a:5:{s:3:\"_id\";s:4:\"text\";s:5:\"title\";s:9:\"Body Text\";s:21:\"typography_typography\";s:6:\"custom\";s:22:\"typography_font_family\";s:6:\"Roboto\";s:22:\"typography_font_weight\";s:3:\"400\";}i:3;a:5:{s:3:\"_id\";s:6:\"accent\";s:5:\"title\";s:11:\"Accent Text\";s:21:\"typography_typography\";s:6:\"custom\";s:22:\"typography_font_family\";s:6:\"Roboto\";s:22:\"typography_font_weight\";s:3:\"500\";}}s:15:\"viewport_mobile\";s:0:\"\";s:15:\"viewport_tablet\";s:0:\"\";}"
+      ],
+      "_eael_post_view_count": [
+        "54"
+      ]
+    },
+    "migration_status": "ready_for_mapping"
+  },
+  {
+    "legacy_wp_id": "3108",
+    "legacy_url": "https://smplab-um.sch.id/elementor-hf/footer-utama/",
+    "title": "Footer Utama",
+    "slug": "footer-utama",
+    "status": "publish",
+    "post_type": "elementor-hf",
+    "published_at": "2024-09-12 05:49:27",
+    "updated_at": "2024-10-09 04:23:37",
+    "author": "Adminsmplab",
+    "excerpt": "",
+    "content_html_original": "<img width=\"1024\" height=\"1024\" src=\"https://smplab-um.sch.id/wp-content/uploads/2018/03/LOGO-BARU-EDIT-2-1024x1024.png\" alt=\"\" srcset=\"https://smplab-um.sch.id/wp-content/uploads/2018/03/LOGO-BARU-EDIT-2-1024x1024.png 1024w, https://smplab-um.sch.id/wp-content/uploads/2018/03/LOGO-BARU-EDIT-2-150x150.png 150w, https://smplab-um.sch.id/wp-content/uploads/2018/03/LOGO-BARU-EDIT-2-300x300.png 300w, https://smplab-um.sch.id/wp-content/uploads/2018/03/LOGO-BARU-EDIT-2-768x768.png 768w\" sizes=\"(max-width: 1024px) 100vw, 1024px\" />\t\t\t\t\t\t\t\t\t\t\t\t\t\n\t\t\t<h2>SMP Laboratorium</h2>\t\t\n\t\t<p>Universitas Negeri Malang</p><p>Jl. Simpang Bogor No.T-7, Sumbersari, Kec. Lowokwaru,&nbsp;Kota Malang, Jawa Timur 65145</p><p>Jl. Simpang Bogor No.T-7, Sumbersari, Kec. Lowokwaru, </p><p>Kota Malang, Jawa Timur 65145</p>\t\t\n\t\t\t\t\t<ul>\n\t\t\t\t\t\t\t<li>\n\t\t\t\t\t\t\t\t\t\t(0341) 588550\n\t\t\t\t\t\t\t\t\t</li>\n\t\t\t\t\t\t\t\t<li>\n\t\t\t\t\t\t\t\t\t\tsmp.laboratorium.um@gmail.com\n\t\t\t\t\t\t\t\t\t</li>\n\t\t\t\t\t\t</ul>\n\t\t<p>Temukan kami:</p>\t\t\n\t\t\t\t\t<a target=\"_blank\" rel=\"noopener\">\n\t\t\t\t\t\tFacebook\n\t\t\t\t\t\t\t\t\t\t\t</a>\n\t\t\t\t\t<a target=\"_blank\" rel=\"noopener\">\n\t\t\t\t\t\tTwitter\n\t\t\t\t\t\t\t\t\t\t\t</a>\n\t\t\t\t\t<a target=\"_blank\" rel=\"noopener\">\n\t\t\t\t\t\tYoutube\n\t\t\t\t\t\t\t\t\t\t\t</a>",
+    "content_html_normalized": "<img width=\"1024\" height=\"1024\" src=\"https://smplab-um.sch.id/wp-content/uploads/2018/03/LOGO-BARU-EDIT-2-1024x1024.png\" alt=\"\" srcset=\"https://smplab-um.sch.id/wp-content/uploads/2018/03/LOGO-BARU-EDIT-2-1024x1024.png 1024w, https://smplab-um.sch.id/wp-content/uploads/2018/03/LOGO-BARU-EDIT-2-150x150.png 150w, https://smplab-um.sch.id/wp-content/uploads/2018/03/LOGO-BARU-EDIT-2-300x300.png 300w, https://smplab-um.sch.id/wp-content/uploads/2018/03/LOGO-BARU-EDIT-2-768x768.png 768w\" sizes=\"(max-width: 1024px) 100vw, 1024px\" />\t\t\t\t\t\t\t\t\t\t\t\t\t\n\t\t\t<h2>SMP Laboratorium</h2>\t\t\n\t\t<p>Universitas Negeri Malang</p><p>Jl. Simpang Bogor No.T-7, Sumbersari, Kec. Lowokwaru,&nbsp;Kota Malang, Jawa Timur 65145</p><p>Jl. Simpang Bogor No.T-7, Sumbersari, Kec. Lowokwaru, </p><p>Kota Malang, Jawa Timur 65145</p>\t\t\n\t\t\t\t\t<ul>\n\t\t\t\t\t\t\t<li>\n\t\t\t\t\t\t\t\t\t\t(0341) 588550\n\t\t\t\t\t\t\t\t\t</li>\n\t\t\t\t\t\t\t\t<li>\n\t\t\t\t\t\t\t\t\t\tsmp.laboratorium.um@gmail.com\n\t\t\t\t\t\t\t\t\t</li>\n\t\t\t\t\t\t</ul>\n\t\t<p>Temukan kami:</p>\t\t\n\t\t\t\t\t<a target=\"_blank\" rel=\"noopener\">\n\t\t\t\t\t\tFacebook\n\t\t\t\t\t\t\t\t\t\t\t</a>\n\t\t\t\t\t<a target=\"_blank\" rel=\"noopener\">\n\t\t\t\t\t\tTwitter\n\t\t\t\t\t\t\t\t\t\t\t</a>\n\t\t\t\t\t<a target=\"_blank\" rel=\"noopener\">\n\t\t\t\t\t\tYoutube\n\t\t\t\t\t\t\t\t\t\t\t</a>",
+    "parent": "0",
+    "guid": "https://smplab-um.sch.id/?post_type=elementor-hf&p=3108",
+    "featured_media_legacy_id": "",
+    "media_references": [
+      "https://smplab-um.sch.id/wp-content/uploads/2018/03/LOGO-BARU-EDIT-2-1024x1024.png"
+    ],
+    "categories": [],
+    "tags": [],
+    "postmeta": {
+      "_edit_last": [
+        "70"
+      ],
+      "_wp_page_template": [
+        "default"
+      ],
+      "ehf_target_include_locations": [
+        "a:2:{s:4:\"rule\";a:1:{i:0;s:12:\"basic-global\";}s:8:\"specific\";a:0:{}}"
+      ],
+      "ehf_target_exclude_locations": [
+        "a:0:{}"
+      ],
+      "ehf_target_user_roles": [
+        "a:1:{i:0;s:3:\"all\";}"
+      ],
+      "ehf_template_type": [
+        "type_footer"
+      ],
+      "_elementor_edit_mode": [
+        "builder"
+      ],
+      "_elementor_template_type": [
+        "wp-post"
+      ],
+      "_elementor_version": [
+        "3.23.4"
+      ],
+      "_eael_post_view_count": [
+        "2"
+      ],
+      "_elementor_page_settings": [
+        "a:1:{s:18:\"eael_ext_toc_title\";s:17:\"Table of Contents\";}"
+      ],
+      "_elementor_data": [
+        "[{\"id\":\"740cf7a\",\"elType\":\"section\",\"settings\":{\"background_background\":\"classic\",\"background_color\":\"#F3F3F3\",\"border_border\":\"solid\",\"border_width\":{\"unit\":\"px\",\"top\":\"10\",\"right\":\"0\",\"bottom\":\"0\",\"left\":\"0\",\"isLinked\":false},\"margin\":{\"unit\":\"px\",\"top\":\"60\",\"right\":0,\"bottom\":\"0\",\"left\":0,\"isLinked\":false},\"padding\":{\"unit\":\"px\",\"top\":\"40\",\"right\":\"0\",\"bottom\":\"40\",\"left\":\"0\",\"isLinked\":false},\"__globals__\":{\"border_color\":\"globals\\/colors?id=e4345ab\"}},\"elements\":[{\"id\":\"dac7ed8\",\"elType\":\"column\",\"settings\":{\"_column_size\":100,\"_inline_size\":null},\"elements\":[{\"id\":\"606a768\",\"elType\":\"section\",\"settings\":{\"structure\":\"30\"},\"elements\":[{\"id\":\"7928961\",\"elType\":\"column\",\"settings\":{\"_column_size\":33,\"_inline_size\":18,\"space_between_widgets\":0,\"padding_mobile\":{\"unit\":\"px\",\"top\":\"0\",\"right\":\"0\",\"bottom\":\"0\",\"left\":\"34\",\"isLinked\":false}},\"elements\":[{\"id\":\"93cab29\",\"elType\":\"widget\",\"settings\":{\"image\":{\"url\":\"https:\\/\\/smplab-um.sch.id\\/wp-content\\/uploads\\/2018\\/03\\/LOGO-BARU-EDIT-2.png\",\"id\":595,\"size\":\"\",\"alt\":\"\",\"source\":\"library\"},\"align\":\"left\",\"width\":{\"unit\":\"%\",\"size\":100,\"sizes\":[]},\"width_mobile\":{\"unit\":\"%\",\"size\":45,\"sizes\":[]}},\"elements\":[],\"widgetType\":\"image\"}],\"isInner\":true},{\"id\":\"72be25b\",\"elType\":\"column\",\"settings\":{\"_column_size\":33,\"_inline_size\":50,\"space_between_widgets\":0,\"margin\":{\"unit\":\"px\",\"top\":\"0\",\"right\":\"0\",\"bottom\":\"0\",\"left\":\"0\",\"isLinked\":false},\"padding\":{\"unit\":\"px\",\"top\":\"0\",\"right\":\"0\",\"bottom\":\"0\",\"left\":\"40\",\"isLinked\":false},\"margin_mobile\":{\"unit\":\"px\",\"top\":\"0\",\"right\":\"0\",\"bottom\":\"0\",\"left\":\"0\",\"isLinked\":true}},\"elements\":[{\"id\":\"c78636d\",\"elType\":\"widget\",\"settings\":{\"title\":\"SMP Laboratorium\",\"typography_typography\":\"custom\",\"typography_font_family\":\"Poppins\",\"typography_font_size\":{\"unit\":\"px\",\"size\":24,\"sizes\":[]},\"typography_font_weight\":\"600\",\"typography_text_transform\":\"capitalize\",\"_margin\":{\"unit\":\"px\",\"top\":\"10\",\"right\":\"0\",\"bottom\":\"0\",\"left\":\"0\",\"isLinked\":false},\"__globals__\":{\"title_color\":\"globals\\/colors?id=e4345ab\"}},\"elements\":[],\"widgetType\":\"heading\"},{\"id\":\"27b8920\",\"elType\":\"widget\",\"settings\":{\"editor\":\"<p>Universitas Negeri Malang<\\/p>\",\"typography_typography\":\"custom\",\"typography_font_family\":\"Poppins\",\"typography_font_size\":{\"unit\":\"px\",\"size\":18,\"sizes\":[]},\"typography_font_weight\":\"400\",\"_margin\":{\"unit\":\"px\",\"top\":\"0\",\"right\":\"0\",\"bottom\":\"0\",\"left\":\"0\",\"isLinked\":false},\"__globals__\":{\"text_color\":\"globals\\/colors?id=e4345ab\"}},\"elements\":[],\"widgetType\":\"text-editor\"},{\"id\":\"c803de5\",\"elType\":\"widget\",\"settings\":{\"editor\":\"<p>Jl. Simpang Bogor No.T-7, Sumbersari, Kec. Lowokwaru,&nbsp;<span style=\\\"font-size: 18px; color: var( --e-global-color-secondary );\\\">Kota Malang, Jawa Timur 65145<\\/span><\\/p>\",\"typography_typography\":\"custom\",\"typography_font_family\":\"Roboto\",\"typography_font_size\":{\"unit\":\"px\",\"size\":18,\"sizes\":[]},\"typography_font_weight\":\"400\",\"typography_line_height\":{\"unit\":\"px\",\"size\":4,\"sizes\":[]},\"__globals__\":{\"text_color\":\"globals\\/colors?id=secondary\"},\"typography_line_height_mobile\":{\"unit\":\"em\",\"size\":1.6,\"sizes\":[]},\"hide_desktop\":\"hidden-desktop\"},\"elements\":[],\"widgetType\":\"text-editor\"},{\"id\":\"5c63632\",\"elType\":\"widget\",\"settings\":{\"editor\":\"<p>Jl. Simpang Bogor No.T-7, Sumbersari, Kec. Lowokwaru,\\u00a0<\\/p><p>Kota Malang, Jawa Timur 65145<\\/p>\",\"typography_typography\":\"custom\",\"typography_font_family\":\"Roboto\",\"typography_font_size\":{\"unit\":\"px\",\"size\":18,\"sizes\":[]},\"typography_font_weight\":\"400\",\"typography_line_height\":{\"unit\":\"px\",\"size\":4,\"sizes\":[]},\"__globals__\":{\"text_color\":\"globals\\/colors?id=secondary\"},\"typography_line_height_mobile\":{\"unit\":\"em\",\"size\":1.6,\"sizes\":[]},\"hide_tablet\":\"hidden-tablet\",\"hide_mobile\":\"hidden-mobile\"},\"elements\":[],\"widgetType\":\"text-editor\"},{\"id\":\"dd76cc4\",\"elType\":\"widget\",\"settings\":{\"icon_list\":[{\"text\":\"(0341) 588550\",\"selected_icon\":{\"value\":\"fas fa-phone-square-alt\",\"library\":\"fa-solid\"},\"_id\":\"08be82f\"},{\"_id\":\"cf6b2a6\",\"text\":\"smp.laboratorium.um@gmail.com\",\"selected_icon\":{\"value\":\"fas fa-envelope\",\"library\":\"fa-solid\"}}],\"space_between\":{\"unit\":\"px\",\"size\":4,\"sizes\":[]},\"icon_size\":{\"unit\":\"px\",\"size\":20,\"sizes\":[]},\"icon_typography_typography\":\"custom\",\"icon_typography_font_family\":\"Roboto\",\"icon_typography_font_size\":{\"unit\":\"px\",\"size\":16,\"sizes\":[]},\"icon_typography_font_weight\":\"400\",\"_margin\":{\"unit\":\"px\",\"top\":\"10\",\"right\":\"0\",\"bottom\":\"0\",\"left\":\"0\",\"isLinked\":false},\"__globals__\":{\"icon_color\":\"globals\\/colors?id=secondary\"}},\"elements\":[],\"widgetType\":\"icon-list\"}],\"isInner\":true},{\"id\":\"97b15d8\",\"elType\":\"column\",\"settings\":{\"_column_size\":33,\"_inline_size\":31.666,\"space_between_widgets\":0,\"padding_mobile\":{\"unit\":\"px\",\"top\":\"10\",\"right\":\"0\",\"bottom\":\"0\",\"left\":\"36\",\"isLinked\":false}},\"elements\":[{\"id\":\"82d324d\",\"elType\":\"widget\",\"settings\":{\"editor\":\"<p>Temukan kami:<\\/p>\",\"typography_typography\":\"custom\",\"typography_font_family\":\"Poppins\",\"typography_font_size\":{\"unit\":\"px\",\"size\":18,\"sizes\":[]},\"typography_font_weight\":\"400\",\"_margin\":{\"unit\":\"px\",\"top\":\"0\",\"right\":\"0\",\"bottom\":\"0\",\"left\":\"0\",\"isLinked\":false},\"__globals__\":{\"text_color\":\"globals\\/colors?id=e4345ab\"}},\"elements\":[],\"widgetType\":\"text-editor\"},{\"id\":\"db2492a\",\"elType\":\"widget\",\"settings\":{\"social_icon_list\":[{\"social_icon\":{\"value\":\"fab fa-facebook\",\"library\":\"fa-brands\"},\"_id\":\"750f7e8\"},{\"social_icon\":{\"value\":\"fab fa-twitter\",\"library\":\"fa-brands\"},\"_id\":\"6376659\"},{\"social_icon\":{\"value\":\"fab fa-youtube\",\"library\":\"fa-brands\"},\"_id\":\"f6754fc\"}],\"shape\":\"circle\",\"align\":\"left\"},\"elements\":[],\"widgetType\":\"social-icons\"}],\"isInner\":true}],\"isInner\":true}],\"isInner\":false}],\"isInner\":false}]"
+      ],
+      "_eael_custom_js": [
+        ""
+      ],
+      "_elementor_page_assets": [
+        "a:2:{s:6:\"styles\";a:5:{i:0;s:12:\"widget-image\";i:1;s:14:\"widget-heading\";i:2;s:16:\"widget-icon-list\";i:3;s:19:\"widget-social-icons\";i:4;s:14:\"e-apple-webkit\";}s:7:\"scripts\";a:1:{i:0;s:18:\"elementor-frontend\";}}"
+      ],
+      "_elementor_element_cache": [
+        "{\"timeout\":1798615658,\"value\":{\"content\":\"\\t\\t<section class=\\\"elementor-section elementor-top-section elementor-element elementor-element-740cf7a elementor-section-boxed elementor-section-height-default elementor-section-height-default\\\" data-id=\\\"740cf7a\\\" data-element_type=\\\"section\\\" data-settings=\\\"{&quot;background_background&quot;:&quot;classic&quot;}\\\">\\n\\t\\t\\t\\t\\t\\t<div class=\\\"elementor-container elementor-column-gap-default\\\">\\n\\t\\t\\t\\t\\t<div class=\\\"elementor-column elementor-col-100 elementor-top-column elementor-element elementor-element-dac7ed8\\\" data-id=\\\"dac7ed8\\\" data-element_type=\\\"column\\\">\\n\\t\\t\\t<div class=\\\"elementor-widget-wrap elementor-element-populated\\\">\\n\\t\\t\\t\\t\\t\\t<section class=\\\"elementor-section elementor-inner-section elementor-element elementor-element-606a768 elementor-section-boxed elementor-section-height-default elementor-section-height-default\\\" data-id=\\\"606a768\\\" data-element_type=\\\"section\\\">\\n\\t\\t\\t\\t\\t\\t<div class=\\\"elementor-container elementor-column-gap-default\\\">\\n\\t\\t\\t\\t\\t<div class=\\\"elementor-column elementor-col-33 elementor-inner-column elementor-element elementor-element-7928961\\\" data-id=\\\"7928961\\\" data-element_type=\\\"column\\\">\\n\\t\\t\\t<div class=\\\"elementor-widget-wrap elementor-element-populated\\\">\\n\\t\\t\\t\\t\\t\\t<div class=\\\"elementor-element elementor-element-93cab29 elementor-widget elementor-widget-image\\\" data-id=\\\"93cab29\\\" data-element_type=\\\"widget\\\" data-widget_type=\\\"image.default\\\">\\n\\t\\t\\t\\t<div class=\\\"elementor-widget-container\\\">\\n\\t\\t\\t\\t\\t\\t\\t\\t\\t\\t\\t\\t\\t\\t\\t<img width=\\\"1024\\\" height=\\\"1024\\\" src=\\\"https:\\/\\/smplab-um.sch.id\\/wp-content\\/uploads\\/2018\\/03\\/LOGO-BARU-EDIT-2-1024x1024.png\\\" class=\\\"attachment-large size-large wp-image-595\\\" alt=\\\"\\\" srcset=\\\"https:\\/\\/smplab-um.sch.id\\/wp-content\\/uploads\\/2018\\/03\\/LOGO-BARU-EDIT-2-1024x1024.png 1024w, https:\\/\\/smplab-um.sch.id\\/wp-content\\/uploads\\/2018\\/03\\/LOGO-BARU-EDIT-2-150x150.png 150w, https:\\/\\/smplab-um.sch.id\\/wp-content\\/uploads\\/2018\\/03\\/LOGO-BARU-EDIT-2-300x300.png 300w, https:\\/\\/smplab-um.sch.id\\/wp-content\\/uploads\\/2018\\/03\\/LOGO-BARU-EDIT-2-768x768.png 768w\\\" sizes=\\\"(max-width: 1024px) 100vw, 1024px\\\" \\/>\\t\\t\\t\\t\\t\\t\\t\\t\\t\\t\\t\\t\\t\\t\\t<\\/div>\\n\\t\\t\\t\\t<\\/div>\\n\\t\\t\\t\\t\\t<\\/div>\\n\\t\\t<\\/div>\\n\\t\\t\\t\\t<div class=\\\"elementor-column elementor-col-33 elementor-inner-column elementor-element elementor-element-72be25b\\\" data-id=\\\"72be25b\\\" data-element_type=\\\"column\\\">\\n\\t\\t\\t<div class=\\\"elementor-widget-wrap elementor-element-populated\\\">\\n\\t\\t\\t\\t\\t\\t<div class=\\\"elementor-element elementor-element-c78636d elementor-widget elementor-widget-heading\\\" data-id=\\\"c78636d\\\" data-element_type=\\\"widget\\\" data-widget_type=\\\"heading.default\\\">\\n\\t\\t\\t\\t<div class=\\\"elementor-widget-container\\\">\\n\\t\\t\\t\\t\\t<h2 class=\\\"elementor-heading-title elementor-size-default\\\">SMP Laboratorium<\\/h2>\\t\\t\\t\\t<\\/div>\\n\\t\\t\\t\\t<\\/div>\\n\\t\\t[elementor-element k=\\\"55de9acf539ce6a78edd567921856b7a\\\" data=\\\"eyJpZCI6IjI3Yjg5MjAiLCJlbFR5cGUiOiJ3aWRnZXQiLCJzZXR0aW5ncyI6eyJlZGl0b3IiOiI8cD5Vbml2ZXJzaXRhcyBOZWdlcmkgTWFsYW5nPFwvcD4iLCJ0eXBvZ3JhcGh5X3R5cG9ncmFwaHkiOiJjdXN0b20iLCJ0eXBvZ3JhcGh5X2ZvbnRfZmFtaWx5IjoiUG9wcGlucyIsInR5cG9ncmFwaHlfZm9udF9zaXplIjp7InVuaXQiOiJweCIsInNpemUiOjE4LCJzaXplcyI6W119LCJ0eXBvZ3JhcGh5X2ZvbnRfd2VpZ2h0IjoiNDAwIiwiX21hcmdpbiI6eyJ1bml0IjoicHgiLCJ0b3AiOiIwIiwicmlnaHQiOiIwIiwiYm90dG9tIjoiMCIsImxlZnQiOiIwIiwiaXNMaW5rZWQiOmZhbHNlfSwiX19nbG9iYWxzX18iOnsidGV4dF9jb2xvciI6Imdsb2JhbHNcL2NvbG9ycz9pZD1lNDM0NWFiIn19LCJlbGVtZW50cyI6W10sIndpZGdldFR5cGUiOiJ0ZXh0LWVkaXRvciJ9\\\"][elementor-element k=\\\"55de9acf539ce6a78edd567921856b7a\\\" data=\\\"eyJpZCI6ImM4MDNkZTUiLCJlbFR5cGUiOiJ3aWRnZXQiLCJzZXR0aW5ncyI6eyJlZGl0b3IiOiI8cD5KbC4gU2ltcGFuZyBCb2dvciBOby5ULTcsIFN1bWJlcnNhcmksIEtlYy4gTG93b2t3YXJ1LCZuYnNwOzxzcGFuIHN0eWxlPVwiZm9udC1zaXplOiAxOHB4OyBjb2xvcjogdmFyKCAtLWUtZ2xvYmFsLWNvbG9yLXNlY29uZGFyeSApO1wiPktvdGEgTWFsYW5nLCBKYXdhIFRpbXVyIDY1MTQ1PFwvc3Bhbj48XC9wPiIsInR5cG9ncmFwaHlfdHlwb2dyYXBoeSI6ImN1c3RvbSIsInR5cG9ncmFwaHlfZm9udF9mYW1pbHkiOiJSb2JvdG8iLCJ0eXBvZ3JhcGh5X2ZvbnRfc2l6ZSI6eyJ1bml0IjoicHgiLCJzaXplIjoxOCwic2l6ZXMiOltdfSwidHlwb2dyYXBoeV9mb250X3dlaWdodCI6IjQwMCIsInR5cG9ncmFwaHlfbGluZV9oZWlnaHQiOnsidW5pdCI6InB4Iiwic2l6ZSI6NCwic2l6ZXMiOltdfSwiX19nbG9iYWxzX18iOnsidGV4dF9jb2xvciI6Imdsb2JhbHNcL2NvbG9ycz9pZD1zZWNvbmRhcnkifSwidHlwb2dyYXBoeV9saW5lX2hlaWdodF9tb2JpbGUiOnsidW5pdCI6ImVtIiwic2l6ZSI6MS42LCJzaXplcyI6W119LCJoaWRlX2Rlc2t0b3AiOiJoaWRkZW4tZGVza3RvcCJ9LCJlbGVtZW50cyI6W10sIndpZGdldFR5cGUiOiJ0ZXh0LWVkaXRvciJ9\\\"][elementor-element k=\\\"55de9acf539ce6a78edd567921856b7a\\\" data=\\\"eyJpZCI6IjVjNjM2MzIiLCJlbFR5cGUiOiJ3aWRnZXQiLCJzZXR0aW5ncyI6eyJlZGl0b3IiOiI8cD5KbC4gU2ltcGFuZyBCb2dvciBOby5ULTcsIFN1bWJlcnNhcmksIEtlYy4gTG93b2t3YXJ1LFx1MDBhMDxcL3A+PHA+S290YSBNYWxhbmcsIEphd2EgVGltdXIgNjUxNDU8XC9wPiIsInR5cG9ncmFwaHlfdHlwb2dyYXBoeSI6ImN1c3RvbSIsInR5cG9ncmFwaHlfZm9udF9mYW1pbHkiOiJSb2JvdG8iLCJ0eXBvZ3JhcGh5X2ZvbnRfc2l6ZSI6eyJ1bml0IjoicHgiLCJzaXplIjoxOCwic2l6ZXMiOltdfSwidHlwb2dyYXBoeV9mb250X3dlaWdodCI6IjQwMCIsInR5cG9ncmFwaHlfbGluZV9oZWlnaHQiOnsidW5pdCI6InB4Iiwic2l6ZSI6NCwic2l6ZXMiOltdfSwiX19nbG9iYWxzX18iOnsidGV4dF9jb2xvciI6Imdsb2JhbHNcL2NvbG9ycz9pZD1zZWNvbmRhcnkifSwidHlwb2dyYXBoeV9saW5lX2hlaWdodF9tb2JpbGUiOnsidW5pdCI6ImVtIiwic2l6ZSI6MS42LCJzaXplcyI6W119LCJoaWRlX3RhYmxldCI6ImhpZGRlbi10YWJsZXQiLCJoaWRlX21vYmlsZSI6ImhpZGRlbi1tb2JpbGUifSwiZWxlbWVudHMiOltdLCJ3aWRnZXRUeXBlIjoidGV4dC1lZGl0b3IifQ==\\\"]\\t\\t<div class=\\\"elementor-element elementor-element-dd76cc4 elementor-icon-list--layout-traditional elementor-list-item-link-full_width elementor-widget elementor-widget-icon-list\\\" data-id=\\\"dd76cc4\\\" data-element_type=\\\"widget\\\" data-widget_type=\\\"icon-list.default\\\">\\n\\t\\t\\t\\t<div class=\\\"elementor-widget-container\\\">\\n\\t\\t\\t\\t\\t\\t\\t<ul class=\\\"elementor-icon-list-items\\\">\\n\\t\\t\\t\\t\\t\\t\\t<li class=\\\"elementor-icon-list-item\\\">\\n\\t\\t\\t\\t\\t\\t\\t\\t\\t\\t\\t<span class=\\\"elementor-icon-list-icon\\\">\\n\\t\\t\\t\\t\\t\\t\\t<i aria-hidden=\\\"true\\\" class=\\\"fas fa-phone-square-alt\\\"><\\/i>\\t\\t\\t\\t\\t\\t<\\/span>\\n\\t\\t\\t\\t\\t\\t\\t\\t\\t\\t<span class=\\\"elementor-icon-list-text\\\">(0341) 588550<\\/span>\\n\\t\\t\\t\\t\\t\\t\\t\\t\\t<\\/li>\\n\\t\\t\\t\\t\\t\\t\\t\\t<li class=\\\"elementor-icon-list-item\\\">\\n\\t\\t\\t\\t\\t\\t\\t\\t\\t\\t\\t<span class=\\\"elementor-icon-list-icon\\\">\\n\\t\\t\\t\\t\\t\\t\\t<i aria-hidden=\\\"true\\\" class=\\\"fas fa-envelope\\\"><\\/i>\\t\\t\\t\\t\\t\\t<\\/span>\\n\\t\\t\\t\\t\\t\\t\\t\\t\\t\\t<span class=\\\"elementor-icon-list-text\\\">smp.laboratorium.um@gmail.com<\\/span>\\n\\t\\t\\t\\t\\t\\t\\t\\t\\t<\\/li>\\n\\t\\t\\t\\t\\t\\t<\\/ul>\\n\\t\\t\\t\\t\\t\\t<\\/div>\\n\\t\\t\\t\\t<\\/div>\\n\\t\\t\\t\\t\\t<\\/div>\\n\\t\\t<\\/div>\\n\\t\\t\\t\\t<div class=\\\"elementor-column elementor-col-33 elementor-inner-column elementor-element elementor-element-97b15d8\\\" data-id=\\\"97b15d8\\\" data-element_type=\\\"column\\\">\\n\\t\\t\\t<div class=\\\"elementor-widget-wrap elementor-element-populated\\\">\\n\\t\\t\\t\\t[elementor-element k=\\\"55de9acf539ce6a78edd567921856b7a\\\" data=\\\"eyJpZCI6IjgyZDMyNGQiLCJlbFR5cGUiOiJ3aWRnZXQiLCJzZXR0aW5ncyI6eyJlZGl0b3IiOiI8cD5UZW11a2FuIGthbWk6PFwvcD4iLCJ0eXBvZ3JhcGh5X3R5cG9ncmFwaHkiOiJjdXN0b20iLCJ0eXBvZ3JhcGh5X2ZvbnRfZmFtaWx5IjoiUG9wcGlucyIsInR5cG9ncmFwaHlfZm9udF9zaXplIjp7InVuaXQiOiJweCIsInNpemUiOjE4LCJzaXplcyI6W119LCJ0eXBvZ3JhcGh5X2ZvbnRfd2VpZ2h0IjoiNDAwIiwiX21hcmdpbiI6eyJ1bml0IjoicHgiLCJ0b3AiOiIwIiwicmlnaHQiOiIwIiwiYm90dG9tIjoiMCIsImxlZnQiOiIwIiwiaXNMaW5rZWQiOmZhbHNlfSwiX19nbG9iYWxzX18iOnsidGV4dF9jb2xvciI6Imdsb2JhbHNcL2NvbG9ycz9pZD1lNDM0NWFiIn19LCJlbGVtZW50cyI6W10sIndpZGdldFR5cGUiOiJ0ZXh0LWVkaXRvciJ9\\\"]\\t\\t<div class=\\\"elementor-element elementor-element-db2492a elementor-shape-circle e-grid-align-left elementor-grid-0 elementor-widget elementor-widget-social-icons\\\" data-id=\\\"db2492a\\\" data-element_type=\\\"widget\\\" data-widget_type=\\\"social-icons.default\\\">\\n\\t\\t\\t\\t<div class=\\\"elementor-widget-container\\\">\\n\\t\\t\\t\\t\\t\\t\\t<div class=\\\"elementor-social-icons-wrapper elementor-grid\\\" role=\\\"list\\\">\\n\\t\\t\\t\\t\\t\\t\\t<span class=\\\"elementor-grid-item\\\" role=\\\"listitem\\\">\\n\\t\\t\\t\\t\\t<a class=\\\"elementor-icon elementor-social-icon elementor-social-icon-facebook elementor-repeater-item-750f7e8\\\" target=\\\"_blank\\\">\\n\\t\\t\\t\\t\\t\\t<span class=\\\"elementor-screen-only\\\">Facebook<\\/span>\\n\\t\\t\\t\\t\\t\\t<i aria-hidden=\\\"true\\\" class=\\\"fab fa-facebook\\\"><\\/i>\\t\\t\\t\\t\\t<\\/a>\\n\\t\\t\\t\\t<\\/span>\\n\\t\\t\\t\\t\\t\\t\\t<span class=\\\"elementor-grid-item\\\" role=\\\"listitem\\\">\\n\\t\\t\\t\\t\\t<a class=\\\"elementor-icon elementor-social-icon elementor-social-icon-twitter elementor-repeater-item-6376659\\\" target=\\\"_blank\\\">\\n\\t\\t\\t\\t\\t\\t<span class=\\\"elementor-screen-only\\\">Twitter<\\/span>\\n\\t\\t\\t\\t\\t\\t<i aria-hidden=\\\"true\\\" class=\\\"fab fa-twitter\\\"><\\/i>\\t\\t\\t\\t\\t<\\/a>\\n\\t\\t\\t\\t<\\/span>\\n\\t\\t\\t\\t\\t\\t\\t<span class=\\\"elementor-grid-item\\\" role=\\\"listitem\\\">\\n\\t\\t\\t\\t\\t<a class=\\\"elementor-icon elementor-social-icon elementor-social-icon-youtube elementor-repeater-item-f6754fc\\\" target=\\\"_blank\\\">\\n\\t\\t\\t\\t\\t\\t<span class=\\\"elementor-screen-only\\\">Youtube<\\/span>\\n\\t\\t\\t\\t\\t\\t<i aria-hidden=\\\"true\\\" class=\\\"fab fa-youtube\\\"><\\/i>\\t\\t\\t\\t\\t<\\/a>\\n\\t\\t\\t\\t<\\/span>\\n\\t\\t\\t\\t\\t<\\/div>\\n\\t\\t\\t\\t\\t\\t<\\/div>\\n\\t\\t\\t\\t<\\/div>\\n\\t\\t\\t\\t\\t<\\/div>\\n\\t\\t<\\/div>\\n\\t\\t\\t\\t\\t<\\/div>\\n\\t\\t<\\/section>\\n\\t\\t\\t\\t\\t<\\/div>\\n\\t\\t<\\/div>\\n\\t\\t\\t\\t\\t<\\/div>\\n\\t\\t<\\/section>\\n\\t\\t\",\"scripts\":[\"elementor-frontend\"],\"styles\":[\"widget-image\",\"widget-heading\",\"widget-icon-list\",\"widget-social-icons\",\"e-apple-webkit\"]}}"
+      ]
+    },
+    "migration_status": "ready_for_mapping"
+  },
+  {
+    "legacy_wp_id": "3144",
+    "legacy_url": "https://smplab-um.sch.id/?post_type=elementor-hf&p=3144",
+    "title": "Header Utama",
+    "slug": "header-utama",
+    "status": "draft",
+    "post_type": "elementor-hf",
+    "published_at": "2024-09-13 01:53:11",
+    "updated_at": "2024-09-13 02:03:50",
+    "author": "Adminsmplab",
+    "excerpt": "",
+    "content_html_original": "",
+    "content_html_normalized": "",
+    "parent": "0",
+    "guid": "https://smplab-um.sch.id/?post_type=elementor-hf&p=3144",
+    "featured_media_legacy_id": "",
+    "media_references": [],
+    "categories": [],
+    "tags": [],
+    "postmeta": {
+      "_edit_last": [
+        "70"
+      ],
+      "_wp_page_template": [
+        "default"
+      ],
+      "_wp_old_date": [
+        "2024-09-12"
+      ],
+      "ehf_target_include_locations": [
+        "a:2:{s:4:\"rule\";a:1:{i:0;s:12:\"basic-global\";}s:8:\"specific\";a:0:{}}"
+      ],
+      "ehf_target_exclude_locations": [
+        "a:0:{}"
+      ],
+      "ehf_target_user_roles": [
+        "a:1:{i:0;s:0:\"\";}"
+      ],
+      "ehf_template_type": [
+        "type_header"
+      ],
+      "_elementor_edit_mode": [
+        "builder"
+      ],
+      "_elementor_template_type": [
+        "wp-post"
+      ],
+      "_elementor_version": [
+        "3.23.4"
+      ],
+      "_eael_post_view_count": [
+        "2"
+      ],
+      "_elementor_page_settings": [
+        "a:1:{s:18:\"eael_ext_toc_title\";s:17:\"Table of Contents\";}"
+      ],
+      "_elementor_data": [
+        "[{\"id\":\"b344a51\",\"elType\":\"section\",\"settings\":[],\"elements\":[{\"id\":\"daaf79e\",\"elType\":\"column\",\"settings\":{\"_column_size\":100,\"_inline_size\":null},\"elements\":[],\"isInner\":false}],\"isInner\":false}]"
+      ],
+      "_eael_custom_js": [
+        ""
+      ]
+    },
+    "migration_status": "needs_review"
+  },
+  {
+    "legacy_wp_id": "3428",
+    "legacy_url": "https://smplab-um.sch.id/?elementor_library=spmb-2026-2027",
+    "title": "SPMB 2026/2027",
+    "slug": "spmb-2026-2027",
+    "status": "publish",
+    "post_type": "elementor_library",
+    "published_at": "2026-01-17 06:28:39",
+    "updated_at": "2026-01-17 06:33:03",
+    "author": "Adminsmplab",
+    "excerpt": "",
+    "content_html_original": "",
+    "content_html_normalized": "",
+    "parent": "0",
+    "guid": "https://smplab-um.sch.id/?post_type=elementor_library&p=3428",
+    "featured_media_legacy_id": "",
+    "media_references": [],
+    "categories": [],
+    "tags": [],
+    "postmeta": {
+      "_elementor_edit_mode": [
+        "builder"
+      ],
+      "_elementor_template_type": [
+        "section"
+      ],
+      "_elementor_version": [
+        "3.34.1"
+      ],
+      "_wp_page_template": [
+        "default"
+      ],
+      "_elementor_data": [
+        "[]"
+      ],
+      "_eael_custom_js": [
+        ""
+      ]
+    },
+    "migration_status": "ready_for_mapping"
+  }
+]

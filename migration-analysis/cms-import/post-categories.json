@@ -1,0 +1,162 @@
+[
+  {
+    "legacy_category_names": [
+      "Berita",
+      "E-MODUL",
+      "Guru dan Karyawan",
+      "IDK",
+      "IDPTK",
+      "IPS",
+      "Informasi",
+      "JLFE",
+      "Jurnalis Camp",
+      "KELAS 7",
+      "KELAS 8",
+      "KELAS 9",
+      "KOMUNITAS",
+      "Kabar Sekolah",
+      "MPLS",
+      "Periode Kepala Sekolah",
+      "Pojok siswa",
+      "RUANG BELAJAR",
+      "Statistik",
+      "Tech and Gadgets"
+    ],
+    "name": "Berita Sekolah",
+    "slug": "berita-sekolah",
+    "migration_status": "ready_for_import"
+  },
+  {
+    "legacy_category_names": [
+      "Agenda",
+      "Berita",
+      "Don't Miss",
+      "Editor's Pick",
+      "Ekstra Pramuka Arsimbo",
+      "FASHION AND TRENDS",
+      "Fasilitas",
+      "Galeri",
+      "Galeri Foto",
+      "Galeri Video",
+      "Guru dan Karyawan",
+      "Informasi",
+      "Jurnalis Camp",
+      "KOMUNITAS",
+      "Kabar Sekolah",
+      "Pengumpulan Ijazah",
+      "Pengumuman",
+      "Pojok siswa",
+      "Tech and Gadgets",
+      "Video"
+    ],
+    "name": "Agenda",
+    "slug": "agenda",
+    "migration_status": "ready_for_import"
+  },
+  {
+    "legacy_category_names": [
+      "Berita",
+      "Informasi",
+      "Kabar Sekolah",
+      "Pengumpulan Ijazah",
+      "Pengumuman"
+    ],
+    "name": "Pengumuman",
+    "slug": "pengumuman",
+    "migration_status": "ready_for_import"
+  },
+  {
+    "legacy_category_names": [
+      "Agenda",
+      "Berita",
+      "Informasi",
+      "Informasi PPDB",
+      "Kabar Sekolah",
+      "MPLS",
+      "PPDB",
+      "PPDB 2019",
+      "PPDB 2023/2024",
+      "PPDB2021",
+      "PPDB2023/2024",
+      "Pengumuman",
+      "Pengumuman PPDB",
+      "Pengumuman PPDB 2019",
+      "Pengumuman PPDB 2020",
+      "SPMB 2026/2027"
+    ],
+    "name": "Informasi SPMB",
+    "slug": "informasi-spmb",
+    "migration_status": "ready_for_import"
+  },
+  {
+    "legacy_category_names": [
+      "Agenda",
+      "Berita",
+      "Ekskul Renang",
+      "Ekstra Jurnalistik",
+      "Ekstra Pencak Silat Nur Harias",
+      "Ekstrakulikuler",
+      "Eskul ECC",
+      "Eskul Karawitan",
+      "FASHION AND TRENDS",
+      "Galeri",
+      "Galeri Foto",
+      "Guru dan Karyawan",
+      "Informasi",
+      "Jurnalis Camp",
+      "KOMUNITAS",
+      "Kabar Sekolah",
+      "Pengumuman",
+      "Pojok siswa",
+      "Prestasi"
+    ],
+    "name": "Prestasi",
+    "slug": "prestasi",
+    "migration_status": "ready_for_import"
+  },
+  {
+    "legacy_category_names": [
+      "Berita",
+      "Galeri",
+      "Galeri Foto",
+      "Galeri Video",
+      "Informasi",
+      "Kabar Sekolah",
+      "Pengumuman",
+      "Video"
+    ],
+    "name": "Galeri dan Dokumentasi",
+    "slug": "galeri-dokumentasi",
+    "migration_status": "ready_for_import"
+  },
+  {
+    "legacy_category_names": [
+      "Fasilitas",
+      "Informasi",
+      "KOMUNITAS"
+    ],
+    "name": "Fasilitas",
+    "slug": "fasilitas",
+    "migration_status": "ready_for_import"
+  },
+  {
+    "legacy_category_names": [
+      "Ekskul Basket",
+      "Ekskul Renang",
+      "Ekstra Jurnalistik",
+      "Ekstra PMR",
+      "Ekstra Pencak Silat Nur Harias",
+      "Ekstra Pramuka Arsimbo",
+      "Ekstrakulikuler",
+      "Eskul Badan Dakwah Islam (BDI)",
+      "Eskul ECC",
+      "Eskul Karawitan",
+      "Eskul Olimpiade IPA Fisika",
+      "Eskul Olimpiade Matematika",
+      "Eskul Olimpiade Sains"
+    ],
+    "name": "Kesiswaan dan Ekstrakurikuler",
+    "slug": "kesiswaan-ekstrakurikuler",
+    "migration_status": "ready_for_import"
+  }
+]

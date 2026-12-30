@@ -1,0 +1,29 @@
+{
+  "source": "/Users/macbookprom12020/SISTLABUM/migration-analysis",
+  "generated_at": "2026-12-30T00:23:24.189984+00:00",
+  "target": "SISTLABUM CMS",
+  "counts": {
+    "categories": 8,
+    "posts_total": 343,
+    "posts_ready": 300,
+    "posts_review": 43,
+    "pages_total": 47,
+    "pages_ready": 14,
+    "pages_review": 33,
+    "media_files": 404,
+    "download_candidates": 29,
+    "agenda_candidates": 52,
+    "gallery_candidates": 160,
+    "bulletin_candidates": 1,
+    "menu_items": 69
+  },
+  "policy": {
+    "recent_posts_from_2024": "terbit",
+    "historical_evergreen": "terbit",
+    "historical_operational": "arsip",
+    "draft_private_trash": "review_only",
+    "invented_event_dates": false,
+    "invented_album_membership": false,
+    "elementor_rendered_as_final": false
+  }
+}

@@ -1,0 +1,8 @@
+started_at=2026-12-29T22:43:35.456209+00:00
+xml=/Users/macbookprom12020/Downloads/smplaboratorium.WordPress.2026-12-29.xml
+media=/Users/macbookprom12020/Downloads/media_library_export-smp_laboratorium-2026_12_29_21_53_21.zip
+output=/Users/macbookprom12020/SISTLABUM/migration-analysis
+xml_items=1372
+media_valid_entries=404
+standard ZIP validation failed: File is not a zip file
+truncated payload: media_library_export-smp_laboratorium-2026_12_29_21_53_21/JUARA-LOMBA-RANGKING-1-1.jpg expected 6596573 bytes, available 3009620

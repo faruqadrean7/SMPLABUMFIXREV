@@ -1,0 +1,457 @@
+[
+  {
+    "legacy_wp_id": "123",
+    "slug": "bez-rubriki",
+    "name": "! Без рубрики",
+    "description": "",
+    "parent": ""
+  },
+  {
+    "legacy_wp_id": "23",
+    "slug": "agenda",
+    "name": "Agenda",
+    "description": "",
+    "parent": ""
+  },
+  {
+    "legacy_wp_id": "54",
+    "slug": "dont-miss",
+    "name": "Don't Miss",
+    "description": "",
+    "parent": ""
+  },
+  {
+    "legacy_wp_id": "122",
+    "slug": "download-firmware",
+    "name": "Download Firmware",
+    "description": "",
+    "parent": ""
+  },
+  {
+    "legacy_wp_id": "111",
+    "slug": "e-modul",
+    "name": "E-MODUL",
+    "description": "Laman ini berisi E-Modul SMP LAB UM",
+    "parent": ""
+  },
+  {
+    "legacy_wp_id": "55",
+    "slug": "editors-pick",
+    "name": "Editor's Pick",
+    "description": "",
+    "parent": ""
+  },
+  {
+    "legacy_wp_id": "32",
+    "slug": "ekstrakulikuler",
+    "name": "Ekstrakulikuler",
+    "description": "",
+    "parent": ""
+  },
+  {
+    "legacy_wp_id": "33",
+    "slug": "ektra-basket",
+    "name": "Ektra Basket",
+    "description": "",
+    "parent": "ekstrakulikuler"
+  },
+  {
+    "legacy_wp_id": "35",
+    "slug": "esktra-drumband",
+    "name": "Esktra Drumband",
+    "description": "",
+    "parent": "ekstrakulikuler"
+  },
+  {
+    "legacy_wp_id": "86",
+    "slug": "eskul-badan-dakwah-islam-bdi",
+    "name": "Eskul Badan Dakwah Islam (BDI)",
+    "description": "",
+    "parent": "ekstrakulikuler"
+  },
+  {
+    "legacy_wp_id": "80",
+    "slug": "eskul-ecc",
+    "name": "Eskul ECC",
+    "description": "",
+    "parent": "ekstrakulikuler"
+  },
+  {
+    "legacy_wp_id": "79",
+    "slug": "eskul-karawitan",
+    "name": "Eskul Karawitan",
+    "description": "",
+    "parent": "ekstrakulikuler"
+  },
+  {
+    "legacy_wp_id": "83",
+    "slug": "eskul-olimpiade-ipa-fisika",
+    "name": "Eskul Olimpiade IPA Fisika",
+    "description": "",
+    "parent": "ekstrakulikuler"
+  },
+  {
+    "legacy_wp_id": "82",
+    "slug": "eskul-olimpiade-matematika",
+    "name": "Eskul Olimpiade Matematika",
+    "description": "",
+    "parent": "ekstrakulikuler"
+  },
+  {
+    "legacy_wp_id": "81",
+    "slug": "eskul-olimpiade-sains",
+    "name": "Eskul Olimpiade Sains",
+    "description": "",
+    "parent": "ekstrakulikuler"
+  },
+  {
+    "legacy_wp_id": "56",
+    "slug": "fashion-and-trends",
+    "name": "FASHION AND TRENDS",
+    "description": "",
+    "parent": ""
+  },
+  {
+    "legacy_wp_id": "43",
+    "slug": "fasilitas",
+    "name": "Fasilitas",
+    "description": "fasilitas smp lab um malang",
+    "parent": ""
+  },
+  {
+    "legacy_wp_id": "28",
+    "slug": "galeri",
+    "name": "Galeri",
+    "description": "",
+    "parent": ""
+  },
+  {
+    "legacy_wp_id": "26",
+    "slug": "galeri-foto",
+    "name": "Galeri Foto",
+    "description": "",
+    "parent": "galeri"
+  },
+  {
+    "legacy_wp_id": "94",
+    "slug": "galeri-video",
+    "name": "Galeri Video",
+    "description": "",
+    "parent": "galeri"
+  },
+  {
+    "legacy_wp_id": "106",
+    "slug": "guru-dan-karyawan",
+    "name": "Guru dan Karyawan",
+    "description": "",
+    "parent": ""
+  },
+  {
+    "legacy_wp_id": "116",
+    "slug": "idk",
+    "name": "IDK",
+    "description": "",
+    "parent": ""
+  },
+  {
+    "legacy_wp_id": "117",
+    "slug": "idptk",
+    "name": "IDPTK",
+    "description": "",
+    "parent": ""
+  },
+  {
+    "legacy_wp_id": "1",
+    "slug": "informasi-seputar-sekolah",
+    "name": "Informasi",
+    "description": "",
+    "parent": ""
+  },
+  {
+    "legacy_wp_id": "112",
+    "slug": "ips",
+    "name": "IPS",
+    "description": "Modul IPS ",
+    "parent": "e-modul"
+  },
+  {
+    "legacy_wp_id": "96",
+    "slug": "fun-evolution",
+    "name": "JLFE",
+    "description": "JUNIOR LABSCHOOL FUN EVOLUTION",
+    "parent": ""
+  },
+  {
+    "legacy_wp_id": "101",
+    "slug": "jurnalis-camp",
+    "name": "Jurnalis Camp",
+    "description": "",
+    "parent": "informasi-seputar-sekolah"
+  },
+  {
+    "legacy_wp_id": "21",
+    "slug": "kabar-sekolah-2",
+    "name": "Kabar Sekolah",
+    "description": "",
+    "parent": "informasi-seputar-sekolah"
+  },
+  {
+    "legacy_wp_id": "113",
+    "slug": "kelas-7",
+    "name": "KELAS 7",
+    "description": "",
+    "parent": "ips"
+  },
+  {
+    "legacy_wp_id": "114",
+    "slug": "kelas-8",
+    "name": "KELAS 8",
+    "description": "",
+    "parent": "ips"
+  },
+  {
+    "legacy_wp_id": "115",
+    "slug": "kelas-9",
+    "name": "KELAS 9",
+    "description": "",
+    "parent": "ips"
+  },
+  {
+    "legacy_wp_id": "105",
+    "slug": "komunitas",
+    "name": "KOMUNITAS",
+    "description": "",
+    "parent": ""
+  },
+  {
+    "legacy_wp_id": "110",
+    "slug": "mefolab",
+    "name": "MEFOLAB",
+    "description": "",
+    "parent": ""
+  },
+  {
+    "legacy_wp_id": "103",
+    "slug": "mpls",
+    "name": "MPLS",
+    "description": "",
+    "parent": "informasi-seputar-sekolah"
+  },
+  {
+    "legacy_wp_id": "121",
+    "slug": "online-dating",
+    "name": "Online Dating",
+    "description": "",
+    "parent": ""
+  },
+  {
+    "legacy_wp_id": "102",
+    "slug": "pengumpulan-ijazah",
+    "name": "Pengumpulan Ijazah",
+    "description": "",
+    "parent": ""
+  },
+  {
+    "legacy_wp_id": "24",
+    "slug": "pengumuman",
+    "name": "Pengumuman",
+    "description": "",
+    "parent": "informasi-seputar-sekolah"
+  },
+  {
+    "legacy_wp_id": "97",
+    "slug": "periode-kepala-sekolah",
+    "name": "Periode Kepala Sekolah",
+    "description": "",
+    "parent": ""
+  },
+  {
+    "legacy_wp_id": "104",
+    "slug": "siswa",
+    "name": "Pojok siswa",
+    "description": "Tentang Aktifitas siswa, hobi, diluar dan didalam sekolah",
+    "parent": ""
+  },
+  {
+    "legacy_wp_id": "29",
+    "slug": "ppdb",
+    "name": "PPDB",
+    "description": "",
+    "parent": ""
+  },
+  {
+    "legacy_wp_id": "98",
+    "slug": "ppdb-2019",
+    "name": "PPDB 2019",
+    "description": "",
+    "parent": ""
+  },
+  {
+    "legacy_wp_id": "118",
+    "slug": "ppdb-2023-2024",
+    "name": "PPDB 2023/2024",
+    "description": "",
+    "parent": "ppdb"
+  },
+  {
+    "legacy_wp_id": "109",
+    "slug": "ppdb2021",
+    "name": "PPDB2021",
+    "description": "",
+    "parent": ""
+  },
+  {
+    "legacy_wp_id": "119",
+    "slug": "ppdb2023-2024",
+    "name": "PPDB2023/2024",
+    "description": "",
+    "parent": ""
+  },
+  {
+    "legacy_wp_id": "22",
+    "slug": "prestasi",
+    "name": "Prestasi",
+    "description": "",
+    "parent": "informasi-seputar-sekolah"
+  },
+  {
+    "legacy_wp_id": "108",
+    "slug": "ruang-belajar",
+    "name": "RUANG BELAJAR",
+    "description": "",
+    "parent": ""
+  },
+  {
+    "legacy_wp_id": "127",
+    "slug": "https-smplab-fadrean-web-id-ppdb",
+    "name": "SPMB 2026/2027",
+    "description": "",
+    "parent": "ppdb"
+  },
+  {
+    "legacy_wp_id": "53",
+    "slug": "statistik",
+    "name": "Statistik",
+    "description": "",
+    "parent": ""
+  },
+  {
+    "legacy_wp_id": "59",
+    "slug": "tech-and-gadgets",
+    "name": "Tech and Gadgets",
+    "description": "",
+    "parent": ""
+  },
+  {
+    "legacy_wp_id": "60",
+    "slug": "travel-guides",
+    "name": "Travel Guides",
+    "description": "",
+    "parent": ""
+  },
+  {
+    "legacy_wp_id": "61",
+    "slug": "uncategorized",
+    "name": "Uncategorized",
+    "description": "",
+    "parent": ""
+  },
+  {
+    "legacy_wp_id": "95",
+    "slug": "user",
+    "name": "User",
+    "description": "",
+    "parent": ""
+  },
+  {
+    "legacy_wp_id": "27",
+    "slug": "video",
+    "name": "Video",
+    "description": "",
+    "parent": ""
+  },
+  {
+    "legacy_wp_id": "93",
+    "slug": "informasi-smp-lab-um",
+    "name": "Berita",
+    "description": "",
+    "parent": "informasi-seputar-sekolah"
+  },
+  {
+    "legacy_wp_id": "42",
+    "slug": "ekskul-basket",
+    "name": "Ekskul Basket",
+    "description": "",
+    "parent": "ekstrakulikuler"
+  },
+  {
+    "legacy_wp_id": "41",
+    "slug": "ekskul-renang",
+    "name": "Ekskul Renang",
+    "description": "",
+    "parent": "ekstrakulikuler"
+  },
+  {
+    "legacy_wp_id": "40",
+    "slug": "ekstra-jurnalistik",
+    "name": "Ekstra Jurnalistik",
+    "description": "",
+    "parent": "ekstrakulikuler"
+  },
+  {
+    "legacy_wp_id": "36",
+    "slug": "ekstra-pencak-silat-nur-harias",
+    "name": "Ekstra Pencak Silat Nur Harias",
+    "description": "",
+    "parent": "ekstrakulikuler"
+  },
+  {
+    "legacy_wp_id": "31",
+    "slug": "ekstra-pmr",
+    "name": "Ekstra PMR",
+    "description": "",
+    "parent": "ekstrakulikuler"
+  },
+  {
+    "legacy_wp_id": "30",
+    "slug": "ekstra-pramuka-arsimbo",
+    "name": "Ekstra Pramuka Arsimbo",
+    "description": "",
+    "parent": "ekstrakulikuler"
+  },
+  {
+    "legacy_wp_id": "87",
+    "slug": "informasi-ppdb",
+    "name": "Informasi PPDB",
+    "description": "",
+    "parent": "ppdb"
+  },
+  {
+    "legacy_wp_id": "25",
+    "slug": "pengumuman-ppdb",
+    "name": "Pengumuman PPDB",
+    "description": "",
+    "parent": "ppdb"
+  },
+  {
+    "legacy_wp_id": "107",
+    "slug": "pengumuman-ppdb-2020",
+    "name": "Pengumuman PPDB 2020",
+    "description": "",
+    "parent": "ppdb"
+  },
+  {
+    "legacy_wp_id": "99",
+    "slug": "ppdb-2019-informasi-ppdb",
+    "name": "PPDB 2019",
+    "description": "",
+    "parent": "informasi-ppdb"
+  },
+  {
+    "legacy_wp_id": "100",
+    "slug": "pengumuman-ppdb-2019",
+    "name": "Pengumuman PPDB 2019",
+    "description": "",
+    "parent": "ppdb-2019-informasi-ppdb"
+  }
+]
