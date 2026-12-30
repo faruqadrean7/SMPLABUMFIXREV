@@ -722,7 +722,7 @@ class PpdbFourStageFlowTest extends TestCase
         ], ['Accept' => 'application/json']);
 
         $regRes->assertCreated();
-        $applicantId = (string) $regRes->json('data.applicant_id');
+        $applicantId = (string) $regRes->json('data.id');
 
         // Validasi gagal bila applicant_ids kosong
         $this->actingAs($this->admin, 'sanctum')
