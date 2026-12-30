@@ -11,9 +11,12 @@ class Album extends Model
 {
     use HasUuids;
 
+    public const STATUSES = ['draft', 'terbit', 'arsip'];
+
     protected $fillable = [
         'school_id',
         'title',
+        'status',
         'cover_file_id',
     ];
 

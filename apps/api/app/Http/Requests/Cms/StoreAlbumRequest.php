@@ -3,6 +3,8 @@
 namespace App\Http\Requests\Cms;
 
 use App\Http\Requests\BaseApiRequest;
+use App\Models\Album;
+use Illuminate\Validation\Rule;
 
 class StoreAlbumRequest extends BaseApiRequest
 {
@@ -10,6 +12,7 @@ class StoreAlbumRequest extends BaseApiRequest
     {
         return [
             'title' => ['required', 'string', 'max:200'],
+            'status' => ['sometimes', 'string', Rule::in(Album::STATUSES)],
             'cover_file_id' => ['nullable', 'uuid', 'exists:files,id'],
             'school_id' => ['nullable', 'uuid'],
         ];

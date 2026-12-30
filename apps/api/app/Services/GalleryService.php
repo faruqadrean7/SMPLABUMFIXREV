@@ -20,13 +20,19 @@ class GalleryService
     /**
      * BE-CMS-03: List albums with search, school filter, and item counts.
      */
-    public function listAlbums(Request $request): LengthAwarePaginator
+    public function listAlbums(Request $request, bool $isPublic = false): LengthAwarePaginator
     {
         $perPage = PaginationHelper::clamp($request->query('per_page'), 15);
         $search = $request->query('search');
         $schoolId = $request->query('school_id');
 
         $query = Album::with(['cover'])->withCount('items');
+
+        if ($isPublic) {
+            $query->where('status', 'terbit');
+        } elseif ($status = $request->query('status')) {
+            $query->where('status', $status);
+        }
 
         if ($search) {
             $query->where('title', 'like', "%{$search}%");
@@ -42,9 +48,14 @@ class GalleryService
     /**
      * BE-CMS-03: Get single album detail with media items.
      */
-    public function getAlbum(string $id): Album
+    public function getAlbum(string $id, bool $isPublic = false): Album
     {
-        return Album::with(['cover', 'items.file'])->withCount('items')->findOrFail($id);
+        $query = Album::with(['cover', 'items.file'])->withCount('items');
+        if ($isPublic) {
+            $query->where('status', 'terbit');
+        }
+
+        return $query->findOrFail($id);
     }
 
     /**
@@ -56,6 +67,7 @@ class GalleryService
             $album = Album::create([
                 'school_id' => $data['school_id'] ?? $request->user()?->school_id,
                 'title' => $data['title'],
+                'status' => $data['status'] ?? 'terbit',
                 'cover_file_id' => $data['cover_file_id'] ?? null,
             ]);
 
@@ -84,6 +96,10 @@ class GalleryService
 
             if (isset($data['title'])) {
                 $album->title = $data['title'];
+            }
+
+            if (isset($data['status'])) {
+                $album->status = $data['status'];
             }
 
             if (array_key_exists('cover_file_id', $data)) {

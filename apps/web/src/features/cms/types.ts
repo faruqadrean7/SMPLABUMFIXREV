@@ -205,6 +205,7 @@ export interface CreateMediaItemPayload {
 export interface AlbumItem {
   id: string;
   title: string;
+  status?: 'draft' | 'terbit' | 'arsip';
   cover_file_id?: string;
   photos_count?: number;
   items_count?: number;
@@ -221,6 +222,7 @@ export interface AlbumItem {
 
 export interface CreateAlbumPayload {
   title: string;
+  status?: 'draft' | 'terbit' | 'arsip';
   cover_file_id?: string;
   school_id?: string;
 }

@@ -489,4 +489,36 @@ class GalleryTest extends TestCase
         $this->getJson('/api/v1/public/bulletins/00000000-0000-0000-0000-000000000000')
             ->assertStatus(404);
     }
+
+    /**
+     * BE-CMS-03: Imported draft albums are visible to admin review but hidden from public.
+     */
+    public function test_be_cms_03_draft_album_is_hidden_from_public_until_published(): void
+    {
+        $draft = $this->actingAs($this->adminUser)
+            ->postJson('/api/v1/albums', [
+                'title' => 'Review Import WordPress',
+                'status' => 'draft',
+            ])
+            ->assertStatus(201)
+            ->json('data');
+
+        $this->actingAs($this->adminUser)
+            ->getJson('/api/v1/albums?status=draft')
+            ->assertStatus(200)
+            ->assertJsonPath('data.0.id', $draft['id']);
+
+        $this->getJson('/api/v1/public/albums')
+            ->assertStatus(200)
+            ->assertJsonMissing(['id' => $draft['id']]);
+
+        $this->actingAs($this->adminUser)
+            ->putJson("/api/v1/albums/{$draft['id']}", ['status' => 'terbit'])
+            ->assertStatus(200)
+            ->assertJsonPath('data.status', 'terbit');
+
+        $this->getJson('/api/v1/public/albums')
+            ->assertStatus(200)
+            ->assertJsonFragment(['id' => $draft['id']]);
+    }
 }

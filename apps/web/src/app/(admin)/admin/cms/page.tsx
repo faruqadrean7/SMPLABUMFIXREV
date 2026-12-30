@@ -696,6 +696,16 @@ export default function CmsAdminPage() {
     });
   };
 
+  const handlePublishAlbum = async (album: AlbumItem) => {
+    try {
+      await cmsApi.updateAlbum(album.id, { status: 'terbit' });
+      setSuccessMessage('Album berhasil dipublikasikan ke galeri publik.');
+      fetchData();
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : 'Gagal mempublikasikan album.');
+    }
+  };
+
   // =========================================================================
   // ACTIONS: ALBUM MEDIA ITEMS (INT-01)
   // =========================================================================
@@ -2207,6 +2217,9 @@ export default function CmsAdminPage() {
                       </div>
                       <CardContent className="p-4 space-y-2">
                         <h4 className="font-semibold text-sm text-slate-900 line-clamp-2">{album.title}</h4>
+                        <Badge variant={album.status === 'terbit' ? 'info' : 'outline'}>
+                          {album.status === 'draft' ? 'Menunggu review' : album.status === 'arsip' ? 'Arsip' : 'Publik'}
+                        </Badge>
                         <p className="text-xs text-slate-500">
                           Dibuat pada {album.created_at ? new Date(album.created_at).toLocaleDateString('id-ID') : '-'}
                         </p>
@@ -2222,6 +2235,17 @@ export default function CmsAdminPage() {
                         <Images className="h-3.5 w-3.5" />
                         Kelola Foto ({photoCount})
                       </Button>
+                      {album.status === 'draft' && (
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          onClick={() => handlePublishAlbum(album)}
+                          className="h-8 px-2 text-emerald-700 border-emerald-200 hover:bg-emerald-50"
+                        >
+                          <CheckCircle2 className="h-3.5 w-3.5" />
+                          Tayang
+                        </Button>
+                      )}
                       <Button
                         variant="outline"
                         size="sm"

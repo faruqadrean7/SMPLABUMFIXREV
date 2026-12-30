@@ -7,9 +7,9 @@ Paket ini dibuat dari hasil audit WordPress di `/Users/macbookprom12020/SISTLABU
 - `posts.json` berisi seluruh post WordPress berstatus publish atau historis yang dapat dipetakan ke CMS berita. Post terbaru mulai 2024 dan konten evergreen diberi `status=terbit`. Pengumuman operasional lama diberi `status=arsip`.
 - `pages.json` berisi halaman yang dapat dipetakan ke CMS halaman. Template tema, halaman akun, duplikat Home dan halaman Elementor ditahan dalam `pages-review.json`.
 - `media.json` berisi 404 file media yang pulih dengan checksum. File ini masih perlu dibuatkan record `files` sebelum dipakai sebagai cover atau unduhan.
-- `downloads-candidates.json` berisi 29 file PDF/dokumen yang dapat dipertimbangkan untuk pusat unduhan.
-- `agenda-candidates.json` berisi 52 artikel yang berkaitan dengan agenda. Tanggal acara sengaja kosong karena tanggal publikasi bukan bukti tanggal kegiatan.
-- `gallery-candidates.json` berisi 160 kandidat album. WordPress lama tidak memberikan struktur album yang dapat dipercaya.
+- `downloads-candidates.json` berisi 29 file PDF/dokumen yang akan dipetakan ke `files` dan `downloads` bila command dijalankan dengan `--with-media`.
+- `agenda-candidates.json` berisi 52 artikel yang diubah menjadi agenda. Tanggal sumber dipakai bila tersedia; tiga record tanpa tanggal diberi tanggal estimasi deterministik dan judulnya ditandai `Tanggal estimasi migrasi`.
+- `gallery-candidates.json` berisi 160 kandidat album. Kandidat yang memiliki media cocok dibuat sebagai album `draft` untuk review admin, tidak langsung tampil publik.
 - `bulletin-candidates.json` berisi 1 kandidat buletin/newsletter yang masih perlu pemeriksaan.
 - `menu-items.json` berisi item navigasi lama untuk penataan ulang menu baru.
 
@@ -38,20 +38,19 @@ php artisan cms:import-wordpress \
   --with-media
 ```
 
-Tanpa `--with-media`, berita dan halaman tetap diimpor tetapi media tidak
-disalin ke storage. Command memakai transaksi database, melewati record
-`needs_manual_review`, men-sanitasi HTML berbahaya, dan tidak mengimpor halaman
-lama yang terdeteksi sebagai defacement. Agenda, galeri, buletin, dan unduhan
-belum ditulis ke database karena masih membutuhkan review manual dari file
-candidate.
+Tanpa `--with-media`, berita, halaman, dan agenda tetap diimpor tetapi media,
+unduhan, dan album tidak dibuat karena tidak memiliki `file_id`. Command memakai
+transaksi database, men-sanitasi HTML berbahaya, dan tidak mengimpor halaman lama
+yang terdeteksi sebagai defacement. Album hasil migrasi harus diubah dari
+`draft` menjadi `terbit` oleh admin setelah foto ditinjau.
 
 ## Rekomendasi impor
 
 1. Import kategori target.
-2. Upload `media.json` ke storage privat dengan idempotency berdasarkan SHA-256.
-3. Buat record CMS `pages.json` dan `posts.json`. Paket tetap menyimpan `legacy_wp_id` untuk audit; command yang disediakan melakukan upsert idempoten berdasarkan slug karena skema CMS saat ini belum memiliki kolom ID WordPress legacy.
-4. Tinjau halaman dan post berstatus `needs_manual_review`.
-5. Pilih tanggal agenda, anggota galeri dan dokumen unduhan melalui admin CMS.
+2. Upload `media.json` ke storage publik dengan idempotency berdasarkan SHA-256.
+3. Buat record CMS `pages.json`, `posts.json`, `downloads-candidates.json`, dan `agenda-candidates.json`.
+4. Tinjau album hasil import berstatus `draft` di admin, lalu klik `Tayang` setelah disetujui.
+5. Tinjau halaman dan post berstatus `needs_manual_review`.
 6. Buat redirect dari `legacy_url` setelah domain target disetujui.
 
 Paket tidak mempromosikan draft, private atau trash. Konten Elementor, shortcode, tautan lama dan media yang belum cocok tidak diubah menjadi data seolah-olah sudah valid.

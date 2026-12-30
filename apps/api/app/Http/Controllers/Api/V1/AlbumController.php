@@ -27,7 +27,7 @@ class AlbumController extends Controller
     public function index(Request $request): JsonResponse
     {
         try {
-            $albums = $this->service->listAlbums($request);
+            $albums = $this->service->listAlbums($request, false);
 
             return $this->paginatedResponse($albums);
         } catch (Throwable $e) {
@@ -44,7 +44,7 @@ class AlbumController extends Controller
     public function publicIndex(Request $request): JsonResponse
     {
         try {
-            $albums = $this->service->listAlbums($request);
+            $albums = $this->service->listAlbums($request, true);
 
             return $this->paginatedResponse($albums);
         } catch (Throwable $e) {
@@ -61,7 +61,7 @@ class AlbumController extends Controller
     public function show(string $id): JsonResponse
     {
         try {
-            $album = $this->service->getAlbum($id);
+            $album = $this->service->getAlbum($id, false);
 
             return $this->successResponse($album);
         } catch (ModelNotFoundException) {
@@ -80,7 +80,7 @@ class AlbumController extends Controller
     public function publicShow(string $id): JsonResponse
     {
         try {
-            $album = $this->service->getAlbum($id);
+            $album = $this->service->getAlbum($id, true);
 
             return $this->successResponse($album);
         } catch (ModelNotFoundException) {

@@ -2,12 +2,17 @@
 
 namespace App\Console\Commands;
 
+use App\Models\Album;
+use App\Models\Download;
 use App\Models\File;
+use App\Models\MediaItem;
 use App\Models\Page;
 use App\Models\Post;
 use App\Models\PostCategory;
 use App\Models\School;
+use App\Models\SchoolEvent;
 use App\Models\User;
+use Carbon\Carbon;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
@@ -28,6 +33,9 @@ class ImportWordPressCms extends Command
     /** @var array<string, string> */
     private array $mediaByLegacyId = [];
 
+    /** @var array<string, string> */
+    private array $mediaByFilename = [];
+
     public function handle(): int
     {
         $source = $this->resolveSource();
@@ -45,6 +53,9 @@ class ImportWordPressCms extends Command
         $categories = $this->readJson($source.'/post-categories.json');
         $pages = $this->readJson($source.'/pages.json');
         $posts = $this->readJson($source.'/posts.json');
+        $downloads = $this->readJson($source.'/downloads-candidates.json');
+        $events = $this->readJson($source.'/agenda-candidates.json');
+        $galleryCandidates = $this->readJson($source.'/gallery-candidates.json');
 
         if (! $dryRun) {
             School::query()->findOrFail($schoolId);
@@ -67,18 +78,21 @@ class ImportWordPressCms extends Command
 
         try {
             $result = $dryRun
-                ? $this->runImport($files, $categories, $pages, $posts, $schoolId, $source, $author?->id, true)
+                ? $this->runImport($files, $categories, $pages, $posts, $downloads, $events, $galleryCandidates, $schoolId, $source, $author?->id, true)
                 : DB::transaction(fn (): array => $this->runImport(
                     $files,
                     $categories,
                     $pages,
                     $posts,
+                    $downloads,
+                    $events,
+                    $galleryCandidates,
                     $schoolId,
                     $source,
                     $author?->id,
                     false,
                 ));
-            [$mediaCount, $categoryMap, $pageCount, $postCount] = $result;
+            [$mediaCount, $categoryMap, $pageCount, $postCount, $downloadCount, $eventCount, $albumCount] = $result;
         } catch (Throwable $exception) {
             report($exception);
             $this->error('Import gagal: '.$exception->getMessage());
@@ -93,9 +107,12 @@ class ImportWordPressCms extends Command
                 ['Kategori', count($categoryMap)],
                 ['Halaman siap impor', $pageCount],
                 ['Berita siap impor', $postCount],
+                ['Dokumen unduhan', $downloadCount],
+                ['Agenda', $eventCount],
+                ['Album review', $albumCount],
             ]
         );
-        $this->line('Agenda, galeri, buletin, dan unduhan tetap menunggu review dari cms-import/*-candidates.json.');
+        $this->line('Album hasil migrasi dibuat berstatus draft dan harus dipublikasikan dari admin. Tanggal agenda bertanda estimasi jika tanggal sumber kosong.');
 
         return self::SUCCESS;
     }
@@ -124,15 +141,21 @@ class ImportWordPressCms extends Command
     /** @param list<array<string, mixed>> $categories */
     /** @param list<array<string, mixed>> $pages */
     /** @param list<array<string, mixed>> $posts */
-    /** @return array{0: int, 1: array<string, string>, 2: int, 3: int} */
-    private function runImport(array $files, array $categories, array $pages, array $posts, string $schoolId, string $source, ?string $authorId, bool $dryRun): array
+    /** @param list<array<string, mixed>> $downloads */
+    /** @param list<array<string, mixed>> $events */
+    /** @param list<array<string, mixed>> $galleryCandidates */
+    /** @return array{0: int, 1: array<string, string>, 2: int, 3: int, 4: int, 5: int, 6: int} */
+    private function runImport(array $files, array $categories, array $pages, array $posts, array $downloads, array $events, array $galleryCandidates, string $schoolId, string $source, ?string $authorId, bool $dryRun): array
     {
         $mediaCount = $this->importMedia($files, $schoolId, $source, $dryRun);
         $categoryMap = $this->importCategories($categories, $schoolId, $dryRun);
         $pageCount = $this->importPages($pages, $schoolId, $dryRun);
         $postCount = $this->importPosts($posts, $schoolId, $authorId, $categoryMap, $dryRun);
+        $downloadCount = $this->importDownloads($downloads, $schoolId, $dryRun);
+        $eventCount = $this->importEvents($events, $schoolId, $dryRun);
+        $albumCount = $this->importGallery($galleryCandidates, $schoolId, $dryRun);
 
-        return [$mediaCount, $categoryMap, $pageCount, $postCount];
+        return [$mediaCount, $categoryMap, $pageCount, $postCount, $downloadCount, $eventCount, $albumCount];
     }
 
     /** @return list<array<string, mixed>> */
@@ -183,6 +206,11 @@ class ImportWordPressCms extends Command
 
             $extension = strtolower(pathinfo($relative, PATHINFO_EXTENSION));
             $objectKey = 'cms/wordpress/'.$checksum.($extension !== '' ? '.'.$extension : '');
+            $dryRunFileId = 'dry-run';
+            foreach ((array) ($item['legacy_attachment_ids'] ?? []) as $legacyId) {
+                $this->mediaByLegacyId[(string) $legacyId] = $dryRun ? $dryRunFileId : ($this->mediaByLegacyId[(string) $legacyId] ?? '');
+            }
+            $this->mediaByFilename[$this->normalizeFilename((string) ($item['filename'] ?? $relative))] = $dryRun ? $dryRunFileId : ($this->mediaByFilename[$this->normalizeFilename((string) ($item['filename'] ?? $relative))] ?? '');
             if (! $dryRun) {
                 $bytes = file_get_contents($input);
                 if ($bytes === false || hash('sha256', $bytes) !== strtolower($checksum)) {
@@ -204,6 +232,7 @@ class ImportWordPressCms extends Command
                 foreach ((array) ($item['legacy_attachment_ids'] ?? []) as $legacyId) {
                     $this->mediaByLegacyId[(string) $legacyId] = (string) $file->id;
                 }
+                $this->mediaByFilename[$this->normalizeFilename((string) ($item['filename'] ?? $relative))] = (string) $file->id;
             }
             $count++;
         }
@@ -307,6 +336,165 @@ class ImportWordPressCms extends Command
         }
 
         return $count;
+    }
+
+    /** @param list<array<string, mixed>> $items */
+    private function importDownloads(array $items, string $schoolId, bool $dryRun): int
+    {
+        if (! $this->option('with-media')) {
+            return 0;
+        }
+
+        $count = 0;
+        foreach ($items as $item) {
+            $fileId = $this->resolveMediaId($item['legacy_media_legacy_id'] ?? null, (string) ($item['filename'] ?? ''));
+            if ($fileId === null) {
+                $this->warn('Dokumen unduhan dilewati karena file tidak cocok: '.(string) ($item['filename'] ?? 'tanpa-nama'));
+
+                continue;
+            }
+
+            if (! $dryRun) {
+                $download = Download::query()
+                    ->where('school_id', $schoolId)
+                    ->where('file_id', $fileId)
+                    ->first() ?? new Download;
+                $download->school_id = $schoolId;
+                $download->title = $this->humanizeFilename((string) ($item['filename'] ?? 'Dokumen WordPress'));
+                $download->category = (string) ($item['category'] ?? 'Dokumen publik');
+                $download->visibility = ($item['visibility'] ?? 'publik') === 'publik' ? 'publik' : 'internal';
+                $download->file_id = $fileId;
+                $download->save();
+            }
+            $count++;
+        }
+
+        return $count;
+    }
+
+    /** @param list<array<string, mixed>> $items */
+    private function importEvents(array $items, string $schoolId, bool $dryRun): int
+    {
+        $count = 0;
+        foreach ($items as $index => $item) {
+            $sourceDate = $this->parseImportDate((string) ($item['source_published_at'] ?? ''));
+            $synthetic = $sourceDate === null;
+            $startAt = $sourceDate ?? $this->syntheticEventDate((string) ($item['title'] ?? ''), $index);
+            $title = (string) ($item['title'] ?? 'Agenda WordPress');
+            if ($synthetic && ! Str::contains($title, 'Tanggal estimasi migrasi')) {
+                $title .= ' (Tanggal estimasi migrasi)';
+            }
+
+            if (! $dryRun) {
+                $event = SchoolEvent::query()
+                    ->where('school_id', $schoolId)
+                    ->where('title', $title)
+                    ->first() ?? new SchoolEvent;
+                $event->school_id = $schoolId;
+                $event->title = $title;
+                $event->category = in_array($item['category'] ?? 'event', SchoolEvent::CATEGORIES, true) ? $item['category'] : 'event';
+                $event->visibility = ($item['visibility'] ?? 'publik') === 'publik' ? 'publik' : 'internal';
+                $event->start_at = $startAt;
+                $event->end_at = $startAt->copy()->addHours(2);
+                $event->save();
+            }
+            $count++;
+        }
+
+        return $count;
+    }
+
+    /** @param list<array<string, mixed>> $items */
+    private function importGallery(array $items, string $schoolId, bool $dryRun): int
+    {
+        if (! $this->option('with-media')) {
+            return 0;
+        }
+
+        $count = 0;
+        foreach ($items as $item) {
+            $fileIds = [];
+            foreach ((array) ($item['media_references'] ?? []) as $reference) {
+                $fileId = $this->resolveMediaId(null, (string) $reference);
+                if ($fileId !== null && ! in_array($fileId, $fileIds, true)) {
+                    $fileIds[] = $fileId;
+                }
+            }
+            if ($fileIds === []) {
+                continue;
+            }
+
+            if (! $dryRun) {
+                $title = (string) ($item['suggested_album_title'] ?? $item['title'] ?? 'Album WordPress');
+                $album = Album::query()->where('school_id', $schoolId)->where('title', $title)->first();
+                if (! $album) {
+                    $album = Album::query()->create([
+                        'school_id' => $schoolId,
+                        'title' => $title,
+                        'status' => 'draft',
+                        'cover_file_id' => $fileIds[0],
+                    ]);
+                } elseif (! $album->cover_file_id) {
+                    $album->update(['cover_file_id' => $fileIds[0]]);
+                }
+                foreach ($fileIds as $fileId) {
+                    MediaItem::query()->firstOrCreate(
+                        ['album_id' => $album->id, 'file_id' => $fileId],
+                        ['media_type' => 'image', 'caption' => null]
+                    );
+                }
+            }
+            $count++;
+        }
+
+        return $count;
+    }
+
+    private function resolveMediaId(mixed $legacyId, string $reference): ?string
+    {
+        if ($legacyId !== null && ($id = $this->mediaByLegacyId[(string) $legacyId] ?? null) !== null && $id !== '') {
+            return $id;
+        }
+
+        $filename = $this->normalizeFilename($reference);
+
+        return $filename !== '' ? ($this->mediaByFilename[$filename] ?? null) : null;
+    }
+
+    private function normalizeFilename(string $value): string
+    {
+        $path = (string) (parse_url($value, PHP_URL_PATH) ?: $value);
+        $filename = strtolower(rawurldecode(basename($path)));
+
+        return (string) preg_replace('/-\d+x\d+(?=\.[^.]+$)/', '', $filename);
+    }
+
+    private function humanizeFilename(string $filename): string
+    {
+        $withoutExtension = pathinfo($filename, PATHINFO_FILENAME);
+
+        return Str::headline(str_replace(['_', '-'], ' ', $withoutExtension));
+    }
+
+    private function parseImportDate(string $value): ?Carbon
+    {
+        if ($value === '' || str_starts_with($value, '0000-')) {
+            return null;
+        }
+
+        try {
+            return Carbon::parse($value)->setTime(8, 0, 0);
+        } catch (Throwable) {
+            return null;
+        }
+    }
+
+    private function syntheticEventDate(string $title, int $index): Carbon
+    {
+        preg_match('/\b(20\d{2})\b/', $title, $matches);
+        $year = isset($matches[1]) ? (int) $matches[1] : 2020;
+
+        return Carbon::create($year, 1, 1, 8, 0, 0)->addDays($index);
     }
 
     private function sanitizeHtml(string $html): string
