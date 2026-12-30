@@ -114,21 +114,24 @@ export function AdminLoginForm() {
       </div>
 
       <div className="space-y-1.5">
-        <label className="text-xs font-semibold text-slate-700">Kata Sandi</label>
+        <label htmlFor="password" className="text-xs font-semibold text-slate-700">Kata Sandi</label>
         <div className="relative">
           <Input
             id="password"
             {...register('password')}
             type={showPassword ? 'text' : 'password'}
+            autoComplete="current-password"
             placeholder="••••••••••••"
-            className="h-10 text-sm pl-9 pr-9"
+            className="h-10 text-sm pl-9 pr-10"
             disabled={isSubmitting}
           />
-          <Lock className="absolute left-3 top-2.5 h-4 w-4 text-slate-400" />
+          <Lock className="absolute left-3 top-2.5 h-4 w-4 text-slate-400 pointer-events-none" />
           <button
             type="button"
-            onClick={() => setShowPassword(!showPassword)}
-            className="absolute right-3 top-2.5 text-slate-400 hover:text-slate-600"
+            onClick={() => setShowPassword((prev) => !prev)}
+            className="absolute inset-y-0 right-0 pr-3 flex items-center text-slate-400 hover:text-slate-600 focus:outline-none focus-visible:text-slate-700"
+            aria-label={showPassword ? 'Sembunyikan kata sandi' : 'Tampilkan kata sandi'}
+            aria-pressed={showPassword}
           >
             {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
           </button>

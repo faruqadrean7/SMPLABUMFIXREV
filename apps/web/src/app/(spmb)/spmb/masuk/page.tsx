@@ -17,6 +17,8 @@ import {
   UserCheck,
   HelpCircle,
   ExternalLink,
+  Eye,
+  EyeOff,
 } from 'lucide-react';
 
 export default function PPDBLoginPage() {
@@ -25,6 +27,7 @@ export default function PPDBLoginPage() {
   // Form State
   const [identifier, setIdentifier] = useState('');
   const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [isHydrated, setIsHydrated] = useState(false);
@@ -136,20 +139,31 @@ export default function PPDBLoginPage() {
             {/* Password */}
             <div>
               <div className="flex items-center justify-between mb-1">
-                <label className="block text-xs font-semibold text-slate-700">
+                <label htmlFor="spmb-password" className="block text-xs font-semibold text-slate-700">
                   Kata Sandi <span className="text-red-500">*</span>
                 </label>
               </div>
               <div className="relative">
-                <Lock className="absolute left-3.5 top-3 h-4 w-4 text-slate-400" />
+                <Lock className="absolute left-3.5 top-3 h-4 w-4 text-slate-400 pointer-events-none" />
                 <Input
-                  type="password"
+                  id="spmb-password"
+                  type={showPassword ? 'text' : 'password'}
+                  autoComplete="current-password"
                   placeholder="Masukkan kata sandi Anda"
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
-                  className="pl-10 text-sm"
+                  className="pl-10 pr-10 text-sm"
                   required
                 />
+                <button
+                  type="button"
+                  onClick={() => setShowPassword((prev) => !prev)}
+                  className="absolute inset-y-0 right-0 pr-3 flex items-center text-slate-400 hover:text-slate-600 focus:outline-none focus-visible:text-slate-700"
+                  aria-label={showPassword ? 'Sembunyikan kata sandi' : 'Tampilkan kata sandi'}
+                  aria-pressed={showPassword}
+                >
+                  {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                </button>
               </div>
             </div>
 
