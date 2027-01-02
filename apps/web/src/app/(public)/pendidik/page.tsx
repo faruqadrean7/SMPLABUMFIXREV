@@ -165,8 +165,12 @@ export default function PublicDirectoryPage() {
       {/* =========================================================================
           HERO BANNER
           ========================================================================= */}
-      <section className="bg-gradient-to-b from-[#062940] to-[#0A3D62] text-white py-12 sm:py-16 border-b border-white/10">
-        <div className="w-full px-4 sm:px-8 lg:px-12 xl:px-16">
+      <section
+        className="relative overflow-hidden bg-[#062940] text-white py-12 sm:py-16 border-b border-white/10 bg-cover bg-center"
+        style={{ backgroundImage: "url('/images/educators-hero.png')" }}
+      >
+        <div className="absolute inset-0 bg-gradient-to-r from-[#062940] via-[#062940]/95 to-[#062940]/35" aria-hidden="true" />
+        <div className="relative w-full px-4 sm:px-8 lg:px-12 xl:px-16">
           <nav aria-label="Breadcrumb" className="mb-4">
             <ol className="flex items-center gap-2 text-xs text-white/70">
               <li>
