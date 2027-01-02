@@ -181,5 +181,10 @@
         </td>
     </tr>
 </table>
+@if(!empty($activeTemplateBody))
+    <div class="note-box" style="margin-top: 8px;">
+        {{ $activeTemplateBody }}
+    </div>
+@endif
 </body>
 </html>

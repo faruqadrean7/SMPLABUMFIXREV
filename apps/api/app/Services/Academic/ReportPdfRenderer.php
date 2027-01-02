@@ -2,6 +2,7 @@
 
 namespace App\Services\Academic;
 
+use App\Models\DocumentTemplateVersion;
 use App\Models\EmployeeProfile;
 use App\Models\HrmPayroll;
 use App\Models\ProgressReport;
@@ -23,7 +24,52 @@ class ReportPdfRenderer
     ) {}
 
     /**
-     * Render PDF resmi A4 E-Rapor Semester lengkap dengan kop SiteSetting, tabel UTF-8, & QR Code.
+     * Cari versi templat aktif berdasarkan sekolah & jenis dokumen (P0-2).
+     */
+    protected function resolveActiveTemplate(?string $schoolId, string $docType): ?DocumentTemplateVersion
+    {
+        $query = DocumentTemplateVersion::query()
+            ->where('status', 'active')
+            ->whereHas('template', function ($q) use ($schoolId, $docType) {
+                $q->where('doc_type', $docType);
+                if ($schoolId !== null) {
+                    $q->where(fn ($s) => $s->where('school_id', $schoolId)->orWhereNull('school_id'));
+                } else {
+                    $q->whereNull('school_id');
+                }
+            })
+            ->with('template')
+            ->orderByDesc('activated_at')
+            ->orderByDesc('version_number');
+
+        if ($schoolId !== null) {
+            $scoped = (clone $query)->whereHas('template', fn ($q) => $q->where('school_id', $schoolId))->first();
+            if ($scoped) {
+                return $scoped;
+            }
+        }
+
+        return $query->first();
+    }
+
+    /**
+     * Konversi ukuran kertas templat (termasuk F4) ke format DomPDF.
+     *
+     * @return string|array<int, float>
+     */
+    protected function resolvePaperSpec(?DocumentTemplateVersion $template): string|array
+    {
+        $size = strtolower((string) ($template?->paper_size ?? 'a4'));
+
+        return match ($size) {
+            'f4' => [0.0, 0.0, 612.28, 935.43],
+            'letter' => 'letter',
+            default => 'a4',
+        };
+    }
+
+    /**
+     * Render PDF resmi E-Rapor Semester lengkap dengan templat aktif, kop, tabel UTF-8, & QR Code.
      */
     public function renderReportCard(ReportCard $report): string
     {
@@ -31,6 +77,8 @@ class ReportPdfRenderer
         $snapshot = $report->data_snapshot ?? [];
         $verifyUrl = url('/verifikasi/'.$report->verify_token);
         $qrDataUri = $this->generateQrDataUri($verifyUrl);
+        $activeTemplate = $this->resolveActiveTemplate($report->student?->school_id, 'rapor_semester');
+        $orientation = strtolower((string) ($activeTemplate?->orientation ?? 'portrait')) === 'landscape' ? 'landscape' : 'portrait';
 
         $homeroomTeacher = $this->resolveHomeroomTeacher($report->student, $snapshot);
 
@@ -44,11 +92,13 @@ class ReportPdfRenderer
             'issuedAtLabel' => $this->formatIssuedDate($report->updated_at ?? $report->created_at),
             'homeroomTeacherName' => $homeroomTeacher['name'],
             'homeroomTeacherNip' => $homeroomTeacher['nip'],
-            'approverName' => $report->approver?->full_name
+            'approverName' => $snapshot['approval']['approved_by']
+                ?? $report->approver?->full_name
                 ?? $report->approver?->name
                 ?? $report->approver?->username
                 ?? null,
-        ])->setPaper('a4', 'portrait')->setOption([
+            'activeTemplateBody' => $activeTemplate?->body_template,
+        ])->setPaper($this->resolvePaperSpec($activeTemplate), $orientation)->setOption([
             'isHtml5ParserEnabled' => true,
             'isRemoteEnabled' => false,
             'defaultFont' => 'Helvetica',
@@ -58,7 +108,7 @@ class ReportPdfRenderer
     }
 
     /**
-     * Render PDF resmi A4 E-Progress Report Bulanan lengkap dengan kop SiteSetting, tabel UTF-8, & QR Code.
+     * Render PDF resmi E-Progress Report Bulanan lengkap dengan templat aktif, kop, tabel UTF-8, & QR Code.
      */
     public function renderProgressReport(ProgressReport $report): string
     {
@@ -66,6 +116,8 @@ class ReportPdfRenderer
         $snapshot = $report->data_snapshot ?? [];
         $verifyUrl = url('/verifikasi/'.$report->verify_token);
         $qrDataUri = $this->generateQrDataUri($verifyUrl);
+        $activeTemplate = $this->resolveActiveTemplate($report->student?->school_id, 'laporan_bulanan');
+        $orientation = strtolower((string) ($activeTemplate?->orientation ?? 'portrait')) === 'landscape' ? 'landscape' : 'portrait';
 
         $pdf = Pdf::loadView('reports.progress-report', [
             'report' => $report,
@@ -75,11 +127,13 @@ class ReportPdfRenderer
             'verifyUrl' => $verifyUrl,
             'qrDataUri' => $qrDataUri,
             'issuedAtLabel' => $this->formatIssuedDate($report->updated_at ?? $report->created_at),
-            'approverName' => $report->approver?->full_name
+            'approverName' => $snapshot['approval']['approved_by']
+                ?? $report->approver?->full_name
                 ?? $report->approver?->name
                 ?? $report->approver?->username
                 ?? null,
-        ])->setPaper('a4', 'portrait')->setOption([
+            'activeTemplateBody' => $activeTemplate?->body_template,
+        ])->setPaper($this->resolvePaperSpec($activeTemplate), $orientation)->setOption([
             'isHtml5ParserEnabled' => true,
             'isRemoteEnabled' => false,
             'defaultFont' => 'Helvetica',
@@ -89,7 +143,7 @@ class ReportPdfRenderer
     }
 
     /**
-     * Render PDF resmi A4 Surat Keterangan / Legalisir Tata Usaha ber-Kop & QR Code.
+     * Render PDF resmi Surat Keterangan / Legalisir Tata Usaha ber-Kop & QR Code.
      * Bila $frozenHeader diberikan (ERP-05), gunakan metadata terbitan agar cetak ulang tidak berubah.
      *
      * @param  array<string, mixed>|null  $frozenHeader
@@ -102,10 +156,14 @@ class ReportPdfRenderer
         ?array $frozenHeader = null,
         ?string $processorName = null,
         mixed $issuedAt = null,
+        ?string $issuedNotes = null,
     ): string {
         $siteProfile = $frozenHeader ? [] : $this->siteSettingService->getSiteProfile();
         $verifyUrl = $serviceRequest->verify_token ? url('/verifikasi/'.$serviceRequest->verify_token) : null;
         $qrDataUri = $verifyUrl ? $this->generateQrDataUri($verifyUrl) : null;
+        $docType = $serviceRequest->service_type === 'legalisir' ? 'bukti_legalisir' : 'surat_keterangan_aktif';
+        $activeTemplate = $this->resolveActiveTemplate($serviceRequest->school_id, $docType);
+        $orientation = strtolower((string) ($activeTemplate?->orientation ?? 'portrait')) === 'landscape' ? 'landscape' : 'portrait';
 
         $schoolHeader = $frozenHeader
             ? [
@@ -128,7 +186,9 @@ class ReportPdfRenderer
             'principalName' => $principalName ?: 'Kepala Sekolah',
             'principalNip' => $principalNip,
             'processorName' => $processorName ?? $serviceRequest->processor?->name ?? $serviceRequest->processor?->username ?? 'Admin Tata Usaha',
-        ])->setPaper('a4', 'portrait')->setOption([
+            'issuedNotes' => $issuedNotes,
+            'activeTemplateBody' => $activeTemplate?->body_template,
+        ])->setPaper($this->resolvePaperSpec($activeTemplate), $orientation)->setOption([
             'isHtml5ParserEnabled' => true,
             'isRemoteEnabled' => false,
             'defaultFont' => 'Helvetica',

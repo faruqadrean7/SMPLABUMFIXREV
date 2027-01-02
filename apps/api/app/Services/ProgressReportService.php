@@ -12,6 +12,7 @@ use App\Models\GradePeriod;
 use App\Models\Guardian;
 use App\Models\ProgressReport;
 use App\Models\ReportCard;
+use App\Models\School;
 use App\Models\SchoolClass;
 use App\Models\Student;
 use App\Models\Teacher;
@@ -219,13 +220,17 @@ class ProgressReportService
             'author_name' => $charNote?->author?->name ?? 'Wali Kelas',
         ];
 
+        $schoolName = $student->school_id
+            ? (School::find($student->school_id)?->name ?? 'SMP Laboratorium UM')
+            : 'SMP Laboratorium UM';
+
         return [
             'student' => $studentData,
             'period' => $periodData,
             'grades' => $gradesSnapshot,
             'attendance' => $attendanceSnapshot,
             'character' => $characterSnapshot,
-            'school_name' => 'Portal Sekolah Satu Pintu SISTLABUM',
+            'school_name' => $schoolName,
             'generated_at' => now()->toIso8601String(),
         ];
     }
@@ -644,16 +649,18 @@ class ProgressReportService
     }
 
     /**
-     * BE-GRD-03: Verifikasi Dokumen Publik berdasarkan token QR (tanpa autentikasi).
+     * BE-GRD-03 & WEB-VER-01: Verifikasi Dokumen Publik berdasarkan token QR (tanpa autentikasi).
+     * Membatasi identitas anak: hanya nama tersamar untuk dokumen yang disahkan, tanpa NIS/NISN.
+     * Dokumen belum disahkan tidak menampilkan identitas siswa.
      */
     public function verifyPublicToken(string $token): array
     {
-        $report = ProgressReport::with(['student', 'period.semester.academicYear', 'approver'])
+        $report = ProgressReport::with(['student', 'period.semester.academicYear', 'approver.teacher'])
             ->where('verify_token', $token)
             ->first();
 
         if (! $report) {
-            $reportCard = ReportCard::with(['student', 'semester.academicYear', 'approver'])
+            $reportCard = ReportCard::with(['student', 'semester.academicYear', 'approver.teacher'])
                 ->where('verify_token', $token)
                 ->first();
 
@@ -664,28 +671,30 @@ class ProgressReportService
             $snapshot = $reportCard->data_snapshot ?? [];
             $studentSnapshot = $snapshot['student'] ?? [];
             $semSnapshot = $snapshot['semester'] ?? [];
-            $isApprovedOrPublished = in_array($reportCard->status, ['disetujui', 'terbit']);
+            $isApprovedOrPublished = in_array($reportCard->status, ['disetujui', 'terbit'], true);
+            $rawName = $studentSnapshot['full_name'] ?? $reportCard->student?->full_name;
+            $approvedBy = $snapshot['approval']['approved_by']
+                ?? $reportCard->approver?->teacher?->full_name
+                ?? $reportCard->approver?->username
+                ?? 'Kepala Sekolah';
 
             return [
                 'is_valid' => $isApprovedOrPublished,
                 'status' => $reportCard->status,
                 'verification_token' => $reportCard->verify_token,
                 'document_title' => 'Laporan Hasil Belajar (E-Rapor Semester)',
-                'school_name' => $snapshot['school_name'] ?? 'Portal Sekolah Satu Pintu SISTLABUM',
-                'student' => [
-                    'nis' => $studentSnapshot['nis'] ?? $reportCard->student?->nis,
-                    'nisn' => $studentSnapshot['nisn'] ?? $reportCard->student?->nisn,
-                    'name' => $studentSnapshot['full_name'] ?? $reportCard->student?->full_name,
-                    'class' => $studentSnapshot['class_name'] ?? 'Rombel',
-                ],
+                'school_name' => $snapshot['school_name'] ?? 'SMP Laboratorium UM',
+                'student' => $isApprovedOrPublished ? [
+                    'name' => $this->maskPersonName($rawName),
+                ] : null,
                 'period' => [
                     'semester' => $semSnapshot['name'] ?? $reportCard->semester?->name,
                     'academic_year' => $semSnapshot['academic_year'] ?? $reportCard->semester?->academicYear?->name,
                 ],
-                'approval' => [
-                    'approved_by' => $reportCard->approver?->teacher?->full_name ?? $reportCard->approver?->username ?? 'Kepala Sekolah',
-                    'approved_at' => $reportCard->updated_at?->toIso8601String(),
-                ],
+                'approval' => $isApprovedOrPublished ? [
+                    'approved_by' => $approvedBy,
+                    'approved_at' => $snapshot['approval']['approved_at'] ?? $reportCard->updated_at?->toIso8601String(),
+                ] : null,
                 'message' => $isApprovedOrPublished
                     ? 'Dokumen E-Rapor Semester ini ASLI dan terverifikasi secara resmi oleh Kepala Sekolah.'
                     : 'Dokumen ini berstatus draf / belum disahkan oleh Kepala Sekolah.',
@@ -695,33 +704,54 @@ class ProgressReportService
         $snapshot = $report->data_snapshot ?? [];
         $studentSnapshot = $snapshot['student'] ?? [];
         $periodSnapshot = $snapshot['period'] ?? [];
-        $isApprovedOrPublished = in_array($report->status, ['disetujui', 'terbit']);
+        $isApprovedOrPublished = in_array($report->status, ['disetujui', 'terbit'], true);
+        $rawName = $studentSnapshot['full_name'] ?? $report->student?->full_name;
+        $approvedBy = $snapshot['approval']['approved_by']
+            ?? $report->approver?->teacher?->full_name
+            ?? $report->approver?->username
+            ?? 'Kepala Sekolah';
 
         return [
             'is_valid' => $isApprovedOrPublished,
             'status' => $report->status,
             'verification_token' => $report->verify_token,
             'document_title' => 'E-Progress Report Bulanan',
-            'school_name' => $snapshot['school_name'] ?? 'Portal Sekolah Satu Pintu SISTLABUM',
-            'student' => [
-                'nis' => $studentSnapshot['nis'] ?? $report->student?->nis,
-                'nisn' => $studentSnapshot['nisn'] ?? $report->student?->nisn,
-                'name' => $studentSnapshot['full_name'] ?? $report->student?->full_name,
-                'class' => $studentSnapshot['class_name'] ?? 'Rombel',
-            ],
+            'school_name' => $snapshot['school_name'] ?? 'SMP Laboratorium UM',
+            'student' => $isApprovedOrPublished ? [
+                'name' => $this->maskPersonName($rawName),
+            ] : null,
             'period' => [
                 'month' => $periodSnapshot['month'] ?? $report->period?->month,
                 'semester' => $periodSnapshot['semester_name'] ?? $report->period?->semester?->name,
                 'academic_year' => $periodSnapshot['academic_year'] ?? $report->period?->semester?->academicYear?->name,
             ],
-            'approval' => [
-                'approved_by' => $report->approver?->teacher?->full_name ?? $report->approver?->username ?? 'Kepala Sekolah',
-                'approved_at' => $report->updated_at?->toIso8601String(),
-            ],
+            'approval' => $isApprovedOrPublished ? [
+                'approved_by' => $approvedBy,
+                'approved_at' => $snapshot['approval']['approved_at'] ?? $report->updated_at?->toIso8601String(),
+            ] : null,
             'message' => $isApprovedOrPublished
                 ? 'Dokumen E-Progress Report ini ASLI dan terverifikasi secara resmi oleh Kepala Sekolah.'
                 : 'Dokumen ini berstatus draf / belum disahkan oleh Kepala Sekolah.',
         ];
+    }
+
+    protected function maskPersonName(?string $name): ?string
+    {
+        if ($name === null || trim($name) === '') {
+            return null;
+        }
+
+        $parts = preg_split('/\s+/', trim($name)) ?: [];
+        $masked = array_map(function (string $part): string {
+            $len = mb_strlen($part);
+            if ($len <= 2) {
+                return mb_substr($part, 0, 1).'*';
+            }
+
+            return mb_substr($part, 0, 2).str_repeat('*', min($len - 2, 4));
+        }, $parts);
+
+        return implode(' ', $masked);
     }
 
     /**

@@ -697,8 +697,9 @@ class ReportCardTest extends TestCase
         $response->assertStatus(200)
             ->assertJsonPath('data.is_valid', true)
             ->assertJsonPath('data.document_title', 'Laporan Hasil Belajar (E-Rapor Semester)')
-            ->assertJsonPath('data.student.name', 'Muhammad Danang')
-            ->assertJsonPath('data.student.nisn', '0098765501')
+            ->assertJsonPath('data.student.name', 'Mu**** Da****')
+            ->assertJsonMissingPath('data.student.nisn')
+            ->assertJsonMissingPath('data.student.nis')
             ->assertJsonPath('data.approval.approved_by', $this->principalUser->username);
     }
 

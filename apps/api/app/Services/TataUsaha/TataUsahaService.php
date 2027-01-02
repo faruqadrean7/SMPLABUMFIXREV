@@ -576,10 +576,10 @@ class TataUsahaService
         $address = is_array($siteProfile['address'] ?? null) ? $siteProfile['address'] : [];
         $contact = is_array($siteProfile['contact'] ?? null) ? $siteProfile['contact'] : [];
 
-        $headerName = trim((string) ($identity['name'] ?? ''));
-        if ($headerName === '') {
-            $headerName = $schoolName;
-        }
+        // P0-3: Samakan nama penerbit pada kop PDF dan verifikasi QR.
+        $resolvedIssuerName = $schoolId
+            ? (School::find($schoolId)?->name ?? trim((string) ($identity['name'] ?? '')) ?: 'SMP Laboratorium UM')
+            : (trim((string) ($identity['name'] ?? '')) !== '' ? trim((string) $identity['name']) : 'SMP Laboratorium UM');
         $addressParts = array_filter([
             $address['street'] ?? null,
             $address['city'] ?? null,
@@ -588,9 +588,9 @@ class TataUsahaService
 
         return [
             'school_id' => $schoolId,
-            'school_name' => $schoolName,
+            'school_name' => $resolvedIssuerName,
             'school_header' => [
-                'name' => $headerName,
+                'name' => $resolvedIssuerName,
                 'tagline' => (string) ($identity['tagline'] ?? 'P2LP Universitas Negeri Malang'),
                 'address' => ! empty($addressParts) ? implode(', ', $addressParts) : 'Malang, Jawa Timur',
                 'phone' => (string) ($contact['phone'] ?? ''),
@@ -609,6 +609,7 @@ class TataUsahaService
             'applicant_role' => $item->applicant_role,
             'applicant_identifier' => $item->applicant_identifier,
             'purpose' => $item->purpose,
+            'notes' => $item->notes,
             'copies_count' => $item->copies_count,
             'issued_at' => $issuedAtIso,
         ];
@@ -669,7 +670,8 @@ class TataUsahaService
             $principalNip,
             $frozenHeader,
             $processorName,
-            $issuedAt
+            $issuedAt,
+            $snapshot && array_key_exists('notes', $snapshot) ? (string) ($snapshot['notes'] ?? '') : null
         );
     }
 

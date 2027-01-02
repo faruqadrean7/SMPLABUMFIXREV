@@ -494,7 +494,9 @@ class AcademicIntegrationAuditTest extends TestCase
         $resVerifyMonthly = $this->getJson("/api/v1/public/verify/{$verifyTokenMonthly}");
         $resVerifyMonthly->assertStatus(200)
             ->assertJsonPath('data.is_valid', true)
-            ->assertJsonPath('data.student.name', 'Muhammad Danang')
+            ->assertJsonPath('data.student.name', 'Mu**** Da****')
+            ->assertJsonMissingPath('data.student.nis')
+            ->assertJsonMissingPath('data.student.nisn')
             ->assertJsonMissingPath('data.grades'); // Non-sensitive
 
         // Download PDF Bulanan (valid PDF 1.4)
@@ -579,7 +581,9 @@ class AcademicIntegrationAuditTest extends TestCase
         $resVerifySem = $this->getJson("/api/v1/public/verify/{$verifyTokenSem}");
         $resVerifySem->assertStatus(200)
             ->assertJsonPath('data.is_valid', true)
-            ->assertJsonPath('data.student.name', 'Muhammad Danang')
+            ->assertJsonPath('data.student.name', 'Mu**** Da****')
+            ->assertJsonMissingPath('data.student.nis')
+            ->assertJsonMissingPath('data.student.nisn')
             ->assertJsonMissingPath('data.subjects');
 
         // Download PDF E-Rapor Semester (multi-page PDF 1.4 dengan deskripsi utuh tanpa truncation)

@@ -2,6 +2,8 @@
 
 namespace Tests\Feature\TataUsaha;
 
+use App\Models\DocumentTemplate;
+use App\Models\DocumentTemplateVersion;
 use App\Models\Permission;
 use App\Models\Role;
 use App\Models\School;
@@ -477,5 +479,67 @@ class TataUsahaTest extends TestCase
             ->assertJsonPath('data.is_valid', true)
             ->assertJsonPath('data.school_name', 'SMP Lab Awal')
             ->assertJsonPath('data.registration_no', $issuedNumber);
+
+        // Reprocessing with new notes must not alter the frozen PDF notes
+        $this->actingAs($tuAdmin)->patchJson("/api/v1/tata-usaha/service-requests/{$reqId}/process", [
+            'status' => 'selesai',
+            'notes' => 'CATATAN-BARU-TIDAK-BOLEH-MUNCUL',
+        ])->assertOk();
+
+        $pdfReprocessed = (string) $this->actingAs($tuAdmin)
+            ->get("/api/v1/tata-usaha/service-requests/{$reqId}/pdf")
+            ->assertOk()
+            ->getContent();
+        $this->assertStringNotContainsString('CATATAN-BARU-TIDAK-BOLEH-MUNCUL', $pdfReprocessed);
+    }
+
+    /**
+     * P0-2: Active DocumentTemplateVersion (paper size, orientation, and body marker) is applied to rendered PDF.
+     */
+    public function test_p0_active_document_template_applies_to_tu_certificate_pdf(): void
+    {
+        $school = School::create(['name' => 'SMP Templat Uji', 'npsn' => '20533100']);
+        $tuAdmin = $this->createTuAdmin($school);
+
+        $template = DocumentTemplate::create([
+            'school_id' => $school->id,
+            'domain' => 'surat_tu',
+            'doc_type' => 'surat_keterangan_aktif',
+            'code' => 'SK-AKTIF-F4',
+            'name' => 'Surat Aktif F4',
+        ]);
+
+        DocumentTemplateVersion::create([
+            'template_id' => $template->id,
+            'version_number' => 1,
+            'status' => 'active',
+            'paper_size' => 'f4',
+            'orientation' => 'landscape',
+            'layout_json' => ['sections' => []],
+            'body_template' => 'PENANDA-TEMPLAT-AKTIF-F4',
+            'activated_at' => now(),
+        ]);
+
+        $reqRes = $this->actingAs($tuAdmin)->postJson('/api/v1/tata-usaha/service-requests', [
+            'service_type' => 'surat_keterangan',
+            'applicant_name' => 'Sari Contoh',
+            'purpose' => 'Uji Templat F4',
+        ])->assertCreated();
+
+        $reqId = $reqRes->json('data.id');
+
+        $this->actingAs($tuAdmin)->patchJson("/api/v1/tata-usaha/service-requests/{$reqId}/process", [
+            'status' => 'selesai',
+        ])->assertOk();
+
+        $pdf = (string) $this->actingAs($tuAdmin)
+            ->get("/api/v1/tata-usaha/service-requests/{$reqId}/pdf")
+            ->assertOk()
+            ->getContent();
+
+        $this->assertStringContainsString('PENANDA-TEMPLAT-AKTIF-F4', $pdf);
+        // F4 landscape MediaBox width ~935.43pt, height ~612.28pt
+        $this->assertStringContainsString('935.43', $pdf);
+        $this->assertStringContainsString('612.28', $pdf);
     }
 }

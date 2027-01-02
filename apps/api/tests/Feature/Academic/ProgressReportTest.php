@@ -628,8 +628,9 @@ class ProgressReportTest extends TestCase
         $response->assertStatus(200)
             ->assertJsonPath('data.is_valid', true)
             ->assertJsonPath('data.document_title', 'E-Progress Report Bulanan')
-            ->assertJsonPath('data.student.name', 'Ahmad Fikri Pratama')
-            ->assertJsonPath('data.student.nisn', '0098765431')
+            ->assertJsonPath('data.student.name', 'Ah*** Fi*** Pr****')
+            ->assertJsonMissingPath('data.student.nisn')
+            ->assertJsonMissingPath('data.student.nis')
             ->assertJsonPath('data.approval.approved_by', $this->principalUser->username);
     }
 
@@ -655,7 +656,8 @@ class ProgressReportTest extends TestCase
         $responseDraft = $this->getJson('/api/v1/public/verify/qr-token-draft-112233');
         $responseDraft->assertStatus(200)
             ->assertJsonPath('data.is_valid', false)
-            ->assertJsonPath('data.status', 'menunggu_acc');
+            ->assertJsonPath('data.status', 'menunggu_acc')
+            ->assertJsonPath('data.student', null);
     }
 
     /**

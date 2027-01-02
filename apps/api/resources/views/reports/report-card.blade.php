@@ -285,6 +285,12 @@
     @endif
 @endif
 
+@if(!empty($activeTemplateBody))
+    <div class="note-box" style="margin-bottom: 10px;">
+        {{ $activeTemplateBody }}
+    </div>
+@endif
+
 <table class="ttd-table">
     <tr>
         <td>

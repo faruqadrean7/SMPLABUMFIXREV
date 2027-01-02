@@ -111,10 +111,17 @@
     <strong>{{ $req->purpose }}</strong>.
 </p>
 
-@if(!empty($req->notes))
+@php
+    $effectiveNotes = $issuedNotes ?? $req->notes;
+@endphp
+@if(!empty($effectiveNotes))
     <p class="paragraph">
-        <strong>Catatan Tata Usaha:</strong> {{ $req->notes }}
+        <strong>Catatan Tata Usaha:</strong> {{ $effectiveNotes }}
     </p>
+@endif
+
+@if(!empty($activeTemplateBody))
+    <p class="paragraph">{{ $activeTemplateBody }}</p>
 @endif
 
 <p class="paragraph">
