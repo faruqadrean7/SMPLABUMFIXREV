@@ -29,6 +29,7 @@ use App\Models\User;
 use Database\Seeders\TeacherDemoSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
@@ -108,27 +109,29 @@ class GapFixesSixModulesVerificationTest extends TestCase
             $guardian->id => ['relationship' => 'Ayah', 'is_primary' => true],
         ]);
 
-        // Clear seeded attendance for this student and record 2 deterministic days (1 hadir, 1 alpa => 50%)
+        // Clear seeded attendance for this student and record 2 deterministic days within active semester (1 hadir, 1 alpa => 50%)
         Attendance::where('student_id', $this->student7A->id)->delete();
         $schedule = Schedule::where('class_id', $this->class7A->id)->firstOrFail();
+        $day1 = Carbon::parse($this->semesterGanjil->start_date)->addDays(10)->toDateString();
+        $day2 = Carbon::parse($this->semesterGanjil->start_date)->addDays(11)->toDateString();
         $journal1 = Journal::create([
             'schedule_id' => $schedule->id,
             'teacher_id' => $this->teacherMtk->id,
-            'session_date' => now()->subDays(3)->toDateString(),
+            'session_date' => $day1,
             'topic' => 'Persamaan Linear 1',
             'method' => 'Diskusi',
         ]);
         $journal2 = Journal::create([
             'schedule_id' => $schedule->id,
             'teacher_id' => $this->teacherMtk->id,
-            'session_date' => now()->subDays(2)->toDateString(),
+            'session_date' => $day2,
             'topic' => 'Persamaan Linear 2',
             'method' => 'Latihan',
         ]);
         Attendance::create([
             'journal_id' => $journal1->id,
             'student_id' => $this->student7A->id,
-            'att_date' => now()->subDays(3)->toDateString(),
+            'att_date' => $day1,
             'status' => 'hadir',
             'source' => 'manual',
             'recorded_by' => $this->userMtk->id,
@@ -136,7 +139,7 @@ class GapFixesSixModulesVerificationTest extends TestCase
         Attendance::create([
             'journal_id' => $journal2->id,
             'student_id' => $this->student7A->id,
-            'att_date' => now()->toDateString(),
+            'att_date' => $day2,
             'status' => 'alpa',
             'source' => 'manual',
             'recorded_by' => $this->userMtk->id,

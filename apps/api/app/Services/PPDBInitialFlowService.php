@@ -1000,7 +1000,7 @@ class PPDBInitialFlowService
             }
 
             $eligible = $applicant->selection_status === 'passed'
-                || in_array($applicant->status, ['selected', 're_registration_submitted', 'revision'], true);
+                || in_array($applicant->status, ['selected', 're_registration_submitted'], true);
             if (! $eligible) {
                 throw new HttpException(422, 'Hanya calon siswa yang lulus seleksi yang dapat mengisi data daftar ulang.');
             }
