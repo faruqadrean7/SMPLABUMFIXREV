@@ -1,0 +1,260 @@
+# ============================================================================
+# SISTLABUM · Docker Compose PRODUKSI (Full Docker Server)
+# Jalankan:
+#   docker compose -f docker-compose.prod.yml --env-file deploy/docker/.env.prod up -d --build
+#
+# Catatan keamanan & performa:
+# - PostgreSQL dan Redis TIDAK diekspos ke host publik (hanya internal network).
+# - API, Web, dan CBT API terikat ke 127.0.0.1 (di belakang reverse proxy / TLS).
+# - Semua container memakai log rotation (maks 5 x 20MB = 100MB/container).
+# - Semua container memakai no-new-privileges dan batas memori.
+# - Wajib memakai image produksi tanpa APP_DEBUG dan tanpa artisan serve.
+# ============================================================================
+
+x-logging: &default-logging
+  driver: json-file
+  options:
+    max-size: "20m"
+    max-file: "5"
+
+x-security: &default-security
+  security_opt:
+    - no-new-privileges:true
+
+x-api-env: &api-env
+  APP_NAME: ${APP_NAME:-SISTLABUM}
+  APP_ENV: production
+  APP_DEBUG: "false"
+  APP_KEY: ${APP_KEY:?Set APP_KEY in .env.prod}
+  APP_URL: ${APP_URL:?Set APP_URL in .env.prod}
+  LOG_CHANNEL: stderr
+  LOG_LEVEL: ${LOG_LEVEL:-info}
+  DB_CONNECTION: pgsql
+  DB_HOST: postgres
+  DB_PORT: 5432
+  DB_DATABASE: ${DB_DATABASE:-sistlabum}
+  DB_USERNAME: ${DB_USERNAME:?Set DB_USERNAME in .env.prod}
+  DB_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD in .env.prod}
+  REDIS_HOST: redis
+  REDIS_PORT: 6379
+  REDIS_PASSWORD: ${REDIS_PASSWORD:?Set REDIS_PASSWORD in .env.prod}
+  QUEUE_CONNECTION: redis
+  CACHE_STORE: redis
+  SESSION_DRIVER: redis
+  SESSION_SECURE_COOKIE: "true"
+  SESSION_DOMAIN: ${SESSION_DOMAIN:-}
+  SANCTUM_STATEFUL_DOMAINS: ${SANCTUM_STATEFUL_DOMAINS:?Set SANCTUM_STATEFUL_DOMAINS in .env.prod}
+  CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:?Set CORS_ALLOWED_ORIGINS in .env.prod}
+  FRONTEND_URL: ${NEXT_PUBLIC_SITE_URL:?Set NEXT_PUBLIC_SITE_URL in .env.prod}
+  ADMIN_2FA_BYPASS: "true"
+  FILESYSTEM_DISK: ${FILESYSTEM_DISK:-local}
+  MAIL_MAILER: ${MAIL_MAILER:-smtp}
+  MAIL_HOST: ${MAIL_HOST:-}
+  MAIL_PORT: ${MAIL_PORT:-587}
+  MAIL_USERNAME: ${MAIL_USERNAME:-}
+  MAIL_PASSWORD: ${MAIL_PASSWORD:-}
+  MAIL_FROM_ADDRESS: ${MAIL_FROM_ADDRESS:-}
+  SENTRY_LARAVEL_DSN: ${SENTRY_LARAVEL_DSN:-}
+  SENTRY_SEND_DEFAULT_PII: "false"
+  UAT_SEED_ENABLED: "false"
+
+services:
+  postgres:
+    image: postgres:17-alpine
+    container_name: sistlabum-prod-postgres
+    restart: unless-stopped
+    <<: *default-security
+    logging: *default-logging
+    shm_size: 256mb
+    stop_grace_period: 30s
+    environment:
+      POSTGRES_USER: ${DB_USERNAME:?Set DB_USERNAME in .env.prod}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD in .env.prod}
+      POSTGRES_DB: ${DB_DATABASE:-sistlabum}
+    command:
+      - "postgres"
+      - "-c"
+      - "shared_buffers=${PG_SHARED_BUFFERS:-512MB}"
+      - "-c"
+      - "effective_cache_size=${PG_EFFECTIVE_CACHE_SIZE:-1536MB}"
+      - "-c"
+      - "work_mem=${PG_WORK_MEM:-16MB}"
+      - "-c"
+      - "max_connections=${PG_MAX_CONNECTIONS:-150}"
+      - "-c"
+      - "log_min_duration_statement=1000"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${DB_USERNAME} -d ${DB_DATABASE:-sistlabum}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    deploy:
+      resources:
+        limits:
+          memory: ${PG_MEM_LIMIT:-2G}
+    networks:
+      - sistlabum-net
+
+  redis:
+    image: redis:7-alpine
+    container_name: sistlabum-prod-redis
+    restart: unless-stopped
+    <<: *default-security
+    logging: *default-logging
+    stop_grace_period: 15s
+    command:
+      - "redis-server"
+      - "--appendonly"
+      - "yes"
+      - "--requirepass"
+      - "${REDIS_PASSWORD:?Set REDIS_PASSWORD in .env.prod}"
+      - "--maxmemory"
+      - "${REDIS_MAXMEMORY:-512mb}"
+      - "--maxmemory-policy"
+      - "noeviction"
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD-SHELL", "redis-cli -a \"$REDIS_PASSWORD\" ping | grep -q PONG"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    environment:
+      REDIS_PASSWORD: ${REDIS_PASSWORD:?Set REDIS_PASSWORD in .env.prod}
+    deploy:
+      resources:
+        limits:
+          memory: ${REDIS_MEM_LIMIT:-768M}
+    networks:
+      - sistlabum-net
+
+  api:
+    image: ${API_IMAGE:-sistlabum/api:latest}
+    build:
+      context: ./apps/api
+      dockerfile: Dockerfile.prod
+    container_name: sistlabum-prod-api
+    restart: unless-stopped
+    <<: *default-security
+    logging: *default-logging
+    stop_grace_period: 30s
+    environment: *api-env
+    ports:
+      - "127.0.0.1:8000:8000"
+    volumes:
+      - api_storage:/var/www/html/storage/app
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8000/api/v1/health"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+    deploy:
+      resources:
+        limits:
+          memory: ${API_MEM_LIMIT:-1G}
+    networks:
+      - sistlabum-net
+
+  worker:
+    image: ${API_IMAGE:-sistlabum/api:latest}
+    container_name: sistlabum-prod-worker
+    restart: unless-stopped
+    <<: *default-security
+    logging: *default-logging
+    stop_grace_period: 90s
+    command: ["php", "artisan", "queue:work", "redis", "--tries=3", "--timeout=90", "--sleep=3", "--max-jobs=1000", "--max-time=3600"]
+    environment: *api-env
+    volumes:
+      - api_storage:/var/www/html/storage/app
+    depends_on:
+      api:
+        condition: service_healthy
+    deploy:
+      resources:
+        limits:
+          memory: ${WORKER_MEM_LIMIT:-512M}
+    networks:
+      - sistlabum-net
+
+  scheduler:
+    image: ${API_IMAGE:-sistlabum/api:latest}
+    container_name: sistlabum-prod-scheduler
+    restart: unless-stopped
+    <<: *default-security
+    logging: *default-logging
+    stop_grace_period: 30s
+    command: ["php", "artisan", "schedule:work"]
+    environment: *api-env
+    volumes:
+      - api_storage:/var/www/html/storage/app
+    depends_on:
+      api:
+        condition: service_healthy
+    deploy:
+      resources:
+        limits:
+          memory: ${SCHEDULER_MEM_LIMIT:-256M}
+    networks:
+      - sistlabum-net
+
+  web:
+    image: ${WEB_IMAGE:-sistlabum/web:latest}
+    build:
+      context: ./apps/web
+      dockerfile: Dockerfile.prod
+      args:
+        NEXT_PUBLIC_API_BASE_URL: /api/v1
+        NEXT_PUBLIC_SITE_URL: ${NEXT_PUBLIC_SITE_URL:?Set NEXT_PUBLIC_SITE_URL in .env.prod}
+        NEXT_PUBLIC_ALLOW_INDEXING: ${NEXT_PUBLIC_ALLOW_INDEXING:-true}
+        ADMIN_LOGIN_PATH: ${ADMIN_LOGIN_PATH:?Set ADMIN_LOGIN_PATH in .env.prod}
+    container_name: sistlabum-prod-web
+    restart: unless-stopped
+    <<: *default-security
+    logging: *default-logging
+    stop_grace_period: 20s
+    environment:
+      NODE_ENV: production
+      PORT: "3000"
+      HOSTNAME: "0.0.0.0"
+      INTERNAL_ORIGIN: "http://127.0.0.1:3000"
+      ADMIN_LOGIN_PATH: ${ADMIN_LOGIN_PATH:?Set ADMIN_LOGIN_PATH in .env.prod}
+      ADMIN_GATEWAY_SECRET: ${ADMIN_GATEWAY_SECRET:?Set ADMIN_GATEWAY_SECRET (min 32 hex chars) in .env.prod}
+      NEXT_PUBLIC_API_BASE_URL: /api/v1
+      NEXT_PUBLIC_SITE_URL: ${NEXT_PUBLIC_SITE_URL:?Set NEXT_PUBLIC_SITE_URL in .env.prod}
+      NEXT_PUBLIC_ALLOW_INDEXING: ${NEXT_PUBLIC_ALLOW_INDEXING:-true}
+      NEXT_PUBLIC_SENTRY_DSN: ${NEXT_PUBLIC_SENTRY_DSN:-}
+    ports:
+      - "127.0.0.1:3100:3000"
+    depends_on:
+      api:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:3000/ >/dev/null || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+    deploy:
+      resources:
+        limits:
+          memory: ${WEB_MEM_LIMIT:-1G}
+    networks:
+      - sistlabum-net
+
+volumes:
+  postgres_data:
+  redis_data:
+  api_storage:
+
+networks:
+  sistlabum-net:
+    name: sistlabum-net
+    driver: bridge

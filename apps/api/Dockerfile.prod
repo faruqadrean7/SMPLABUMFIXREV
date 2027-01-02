@@ -1,0 +1,57 @@
+# ============================================================================
+# SISTLABUM API (Laravel) · Production Multi-Stage Dockerfile (PHP-FPM + Nginx)
+# ============================================================================
+
+FROM composer:2 AS vendor
+WORKDIR /app
+COPY composer.json composer.lock ./
+RUN composer install \
+    --no-dev \
+    --no-interaction \
+    --no-progress \
+    --no-scripts \
+    --prefer-dist \
+    --optimize-autoloader
+
+FROM php:8.4-fpm-alpine AS runtime
+
+RUN apk add --no-cache \
+        nginx \
+        curl \
+        postgresql-libs \
+        libzip \
+        freetype \
+        libjpeg-turbo \
+        libpng \
+    && apk add --no-cache --virtual .build-deps \
+        $PHPIZE_DEPS \
+        postgresql-dev \
+        libzip-dev \
+        linux-headers \
+        freetype-dev \
+        libjpeg-turbo-dev \
+        libpng-dev \
+    && docker-php-ext-configure gd --with-freetype --with-jpeg \
+    && docker-php-ext-install -j"$(nproc)" pdo pdo_pgsql pgsql zip pcntl bcmath gd opcache \
+    && pecl install redis \
+    && docker-php-ext-enable redis \
+    && apk del .build-deps \
+    && rm -rf /tmp/pear
+
+WORKDIR /var/www/html
+
+COPY docker/php-prod.ini /usr/local/etc/php/conf.d/99-sistlabum-prod.ini
+COPY docker/nginx.conf /etc/nginx/http.d/default.conf
+COPY docker/entrypoint.sh /usr/local/bin/sistlabum-entrypoint.sh
+RUN chmod +x /usr/local/bin/sistlabum-entrypoint.sh
+
+COPY --from=vendor /app/vendor ./vendor
+COPY . .
+
+RUN mkdir -p storage/framework/cache storage/framework/sessions storage/framework/views storage/logs bootstrap/cache \
+    && chown -R www-data:www-data storage bootstrap/cache \
+    && chmod -R ug+rwx storage bootstrap/cache
+
+EXPOSE 8000
+
+ENTRYPOINT ["/usr/local/bin/sistlabum-entrypoint.sh"]

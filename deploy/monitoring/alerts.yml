@@ -1,0 +1,47 @@
+groups:
+  - name: sistlabum_infra
+    rules:
+      - alert: SistlabumExporterDown
+        expr: up == 0
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Target monitoring {{ $labels.job }} tidak merespons"
+          description: "Instance {{ $labels.instance }} down lebih dari 2 menit."
+
+      - alert: SistlabumDiskUsageHigh
+        expr: (1 - (node_filesystem_avail_bytes{fstype!~"tmpfs|overlay"} / node_filesystem_size_bytes{fstype!~"tmpfs|overlay"})) * 100 > 85
+        for: 5m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Penggunaan disk > 85% pada {{ $labels.mountpoint }}"
+          description: "Segera bersihkan release lama / log atau tambah kapasitas disk."
+
+      - alert: SistlabumMemoryUsageHigh
+        expr: (1 - (node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes)) * 100 > 90
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Penggunaan RAM > 90%"
+          description: "Periksa beban PHP-FPM, Next.js, PostgreSQL, Redis, dan Rust CBT."
+
+      - alert: SistlabumPostgresDown
+        expr: pg_up == 0
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "PostgreSQL tidak dapat diakses oleh exporter"
+          description: "Periksa layanan PostgreSQL dan kredensial read-only exporter."
+
+      - alert: SistlabumRedisDown
+        expr: redis_up == 0
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Redis tidak dapat diakses oleh exporter"
+          description: "Periksa layanan Redis (berdampak pada cache, session, dan queue)."
