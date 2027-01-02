@@ -55,8 +55,8 @@ class PPDBScheduleService
         'uniform_account_number' => '',
         'uniform_account_name' => '',
         'uniform_fee_note' => '',
-        // Seragam masih dikelola manual sampai panitia mengaktifkannya secara eksplisit.
-        'uniform_enabled' => false,
+        // Pembayaran & ukuran seragam aktif secara default agar 2 kwitansi (DPP & Seragam) dapat terbit pada daftar ulang.
+        'uniform_enabled' => true,
         'operational_hours_enabled' => true,
         'operational_weekday_start' => '07:00',
         'operational_weekday_end' => '15:30',
@@ -92,6 +92,9 @@ class PPDBScheduleService
         $merged['operational_saturday_enabled'] = array_key_exists('operational_saturday_enabled', $stored)
             ? (bool) $stored['operational_saturday_enabled']
             : true;
+        $merged['uniform_enabled'] = array_key_exists('uniform_enabled', $stored)
+            ? (bool) $stored['uniform_enabled']
+            : true;
         $merged['has_schedule'] = $this->hasAnyDate($merged);
 
         return $this->enrichWithQuotaAndStatus($merged);
@@ -114,7 +117,9 @@ class PPDBScheduleService
         $payload['uniform_account_number'] = trim((string) ($payload['uniform_account_number'] ?? ''));
         $payload['uniform_account_name'] = trim((string) ($payload['uniform_account_name'] ?? ''));
         $payload['uniform_fee_note'] = trim((string) ($payload['uniform_fee_note'] ?? ''));
-        $payload['uniform_enabled'] = (bool) ($data['uniform_enabled'] ?? false);
+        $payload['uniform_enabled'] = array_key_exists('uniform_enabled', $data)
+            ? (bool) $data['uniform_enabled']
+            : (array_key_exists('uniform_enabled', $old) ? (bool) $old['uniform_enabled'] : true);
         $payload['operational_hours_enabled'] = array_key_exists('operational_hours_enabled', $data)
             ? (bool) $data['operational_hours_enabled']
             : (array_key_exists('operational_hours_enabled', $old) ? (bool) $old['operational_hours_enabled'] : true);

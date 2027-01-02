@@ -12,12 +12,14 @@ interface ReRegistrationSummary {
   payment_proof_file_id?: string | null;
   payment_reject_reason?: string | null;
   dpp_amount?: number | string | null;
+  dpp_status?: string | null;
   has_dpp_proof?: boolean;
   dpp_paid_verified?: boolean;
   dpp_receipt_no?: string | null;
   dpp_reject_reason?: string | null;
   dpp_rejection_reason?: string | null;
   uniform_amount?: number | string | null;
+  uniform_status?: string | null;
   has_uniform_proof?: boolean;
   uniform_paid_verified?: boolean;
   uniform_receipt_no?: string | null;
@@ -80,6 +82,18 @@ interface ApplicantDocumentDetail {
   } | null;
 }
 
+interface ApplicantUniformDetail {
+  id: string;
+  uniform_item_id?: string | null;
+  item_name: string;
+  size?: string | null;
+  quantity?: number | null;
+  is_delivered?: boolean;
+  delivered_at?: string | null;
+  received_by_name?: string | null;
+  notes?: string | null;
+}
+
 interface ApplicantDetailData {
   id: string;
   registration_no: string;
@@ -99,10 +113,13 @@ interface ApplicantDetailData {
   step_data?: {
     personal?: Record<string, string | number | boolean | null | undefined>;
     origin_school?: Record<string, string | number | boolean | null | undefined>;
+    school?: Record<string, string | number | boolean | null | undefined>;
     grades?: Record<string, string | number | null | undefined>;
+    parents?: Array<Record<string, string | number | boolean | null | undefined>>;
   };
   parents?: ApplicantParentDetail[];
   documents?: ApplicantDocumentDetail[];
+  uniforms?: ApplicantUniformDetail[];
   re_registration?: ReRegistrationSummary | null;
 }
 
@@ -140,12 +157,41 @@ interface ApplicantItem {
   document_extension_count?: number;
   user_id?: string | null;
   student_id?: string | null;
+  student_account?: {
+    student_id: string;
+    nis?: string | null;
+    nisn?: string | null;
+    username?: string | null;
+    email?: string | null;
+    status?: string | null;
+    guardian_username?: string | null;
+    guardian_name?: string | null;
+    guardian_phone?: string | null;
+  } | null;
   wave_id?: string | null;
   wave_stage?: string | null;
   wave?: { id: string; name?: string | null; stage_options?: string[] | null } | null;
-  parents?: Array<{ id: string; parent_type: string; name: string }>;
-  documents?: Array<{ id: string; document_type: string; status: string }>;
+  parents?: ApplicantParentDetail[];
+  documents?: ApplicantDocumentDetail[];
+  uniforms?: ApplicantUniformDetail[];
+  step_data?: ApplicantDetailData['step_data'];
+  documents_summary?: {
+    is_complete: boolean;
+    required_count: number;
+    uploaded_count: number;
+    valid_count: number;
+    rejected_count: number;
+    missing_labels: string[];
+  } | null;
   re_registration?: ReRegistrationSummary | null;
+}
+
+interface GenericWaDispatchItem {
+  id: string;
+  title: string;
+  subtitle: string;
+  whatsapp_url: string | null;
+  wa_status?: string | null;
 }
 
 interface IssuedAccountInfo {
@@ -176,15 +222,18 @@ interface GlobalScheduleHint {
   interview_time?: string | null;
   interview_location?: string | null;
   uniform_enabled?: boolean;
+  dpp_va_portal_url?: string | null;
+  dpp_fee_note?: string | null;
 }
 
 interface EnrolledCredentialsInfo {
   nis?: string;
   student?: {
     username: string;
+    nis?: string;
     nisn?: string;
     email: string;
-    password: string;
+    password?: string;
     whatsapp_number?: string | null;
     whatsapp_url?: string | null;
     wa_status?: string;
@@ -193,7 +242,7 @@ interface EnrolledCredentialsInfo {
     full_name: string;
     username: string;
     email: string;
-    password: string;
+    password?: string;
     whatsapp_number?: string | null;
     whatsapp_url?: string | null;
     wa_status?: string;
@@ -278,9 +327,9 @@ const MODE_META: Record<WorkspaceMode, { title: string; description: string; sta
     query: 'selection',
   },
   re_registration: {
-    title: 'Verifikasi Daftar Ulang',
+    title: 'Dashboard Daftar Ulang — Verifikasi 3 Hal',
     description:
-      'Tahap 3 — Periksa kelengkapan data lengkap, berkas dokumen, dan bukti pembayaran daftar ulang dari calon murid yang sudah lulus seleksi.',
+      'Tahap 3 — Pantau & verifikasi kelengkapan daftar ulang dari satu dashboard: (1) Pembayaran Daftar Ulang, (2) Pembayaran Seragam, dan (3) Berkas & Data Calon Murid.',
     stage: 'stage3',
     query: 're_registration',
   },
@@ -359,23 +408,32 @@ function AuthFilePreviewBox({
   apiUrl,
   emptyMessage = 'Berkas belum diunggah atau tidak dapat diakses.',
   linkLabel = 'Buka Berkas di Tab Baru ↗',
+  skipFetch = false,
 }: {
   apiUrl: string;
   emptyMessage?: string;
   linkLabel?: string;
+  skipFetch?: boolean;
 }) {
   const [blobUrl, setBlobUrl] = useState<string | null>(null);
   const [mimeType, setMimeType] = useState<string>('');
-  const [loading, setLoading] = useState(true);
-  const [err, setErr] = useState<string | null>(null);
+  const [loading, setLoading] = useState(!skipFetch);
+  const [err, setErr] = useState<string | null>(skipFetch ? emptyMessage : null);
 
   useEffect(() => {
+    if (skipFetch) {
+      setLoading(false);
+      setBlobUrl(null);
+      setErr(emptyMessage);
+      return;
+    }
+
     let active = true;
     let createdUrl: string | null = null;
     setLoading(true);
     setErr(null);
 
-    apiFetch(apiUrl, { credentials: 'include' })
+    apiFetch(apiUrl, { credentials: 'include', headers: { Accept: '*/*' } })
       .then(async (res) => {
         if (!res.ok) throw new Error(emptyMessage);
         const ct = res.headers.get('content-type') || '';
@@ -397,7 +455,7 @@ function AuthFilePreviewBox({
       active = false;
       if (createdUrl) URL.revokeObjectURL(createdUrl);
     };
-  }, [apiUrl, emptyMessage]);
+  }, [apiUrl, emptyMessage, skipFetch]);
 
   if (loading) {
     return (
@@ -446,15 +504,18 @@ function AuthFilePreviewBox({
 function ProofPreviewBox({
   applicantId,
   type,
+  hasProof,
 }: {
   applicantId: string;
   type: 'initial' | 're-registration' | 'dpp' | 'uniform';
+  hasProof?: boolean;
 }) {
   return (
     <AuthFilePreviewBox
       apiUrl={`/api/v1/spmb/applications/${applicantId}/payment-proof/${type}`}
-      emptyMessage="Bukti pembayaran belum diunggah atau tidak dapat diakses."
+      emptyMessage="Bukti pembayaran belum diunggah oleh calon murid."
       linkLabel="Buka Bukti Pembayaran di Tab Baru ↗"
+      skipFetch={hasProof === false}
     />
   );
 }
@@ -526,12 +587,22 @@ export function PpdbAdminWorkspace({ mode = 'all' }: { mode?: WorkspaceMode }) {
   // Seleksi Massal & Impor Excel/CSV/Word/Google Sheet
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [bulkProgramChoice, setBulkProgramChoice] = useState<string>('');
+  const [bulkExamAt, setBulkExamAt] = useState('');
+  const [bulkExamLoc, setBulkExamLoc] = useState('');
   const [bulkInterviewAt, setBulkInterviewAt] = useState('');
   const [bulkInterviewLoc, setBulkInterviewLoc] = useState('');
   const [bulkClassifyWaveId, setBulkClassifyWaveId] = useState('');
   const [bulkClassifyWaveStage, setBulkClassifyWaveStage] = useState('');
   const [bulkBusy, setBulkBusy] = useState(false);
   const [bulkWaResults, setBulkWaResults] = useState<SelectionBulkUpdatedItem[] | null>(null);
+  const [bulkGenericWaList, setBulkGenericWaList] = useState<GenericWaDispatchItem[] | null>(null);
+  const [reRegQuickFilter, setReRegQuickFilter] = useState<'all' | 'pending_review' | 'not_submitted' | 'revision' | 'complete_3'>('all');
+  const [viewLayout, setViewLayout] = useState<'table' | 'spreadsheet'>('table');
+  const [vaBlastModalOpen, setVaBlastModalOpen] = useState(false);
+  const [vaBlastLink, setVaBlastLink] = useState('');
+  const [vaBlastNotes, setVaBlastNotes] = useState('');
+  const [vaBlastSyncDashboard, setVaBlastSyncDashboard] = useState(true);
+  const [vaBlastBusy, setVaBlastBusy] = useState(false);
   const [importModalOpen, setImportModalOpen] = useState(false);
   const [importSourceMode, setImportSourceMode] = useState<'file' | 'sheet'>('file');
   const [importFile, setImportFile] = useState<File | null>(null);
@@ -544,8 +615,10 @@ export function PpdbAdminWorkspace({ mode = 'all' }: { mode?: WorkspaceMode }) {
   const [verifyingReReg, setVerifyingReReg] = useState<ApplicantItem | null>(null);
   const [reRegDetail, setReRegDetail] = useState<ApplicantDetailData | null>(null);
   const [reRegDetailLoading, setReRegDetailLoading] = useState(false);
-  const [reRegTab, setReRegTab] = useState<'payment' | 'personal' | 'parents' | 'school' | 'docs'>('payment');
+  const [reRegDetailError, setReRegDetailError] = useState<string | null>(null);
+  const [reRegTab, setReRegTab] = useState<'all' | 'payment' | 'personal' | 'parents' | 'school' | 'docs'>('all');
   const [previewDocId, setPreviewDocId] = useState<string | null>(null);
+  const [showAllDocPreviews, setShowAllDocPreviews] = useState(false);
   const [rejectingDocId, setRejectingDocId] = useState<string | null>(null);
   const [docRejectReason, setDocRejectReason] = useState('');
   const [reRegDecision, setReRegDecision] = useState<'approve' | 'revision'>('approve');
@@ -562,7 +635,7 @@ export function PpdbAdminWorkspace({ mode = 'all' }: { mode?: WorkspaceMode }) {
     setLoading(true);
     setError(null);
     try {
-      const params = new URLSearchParams({ limit: '200' });
+      const params = new URLSearchParams({ limit: '500' });
       if (meta.query) params.set('stage', meta.query);
       if (waveFilter !== 'all') params.set('wave_id', waveFilter);
       if (waveStageFilter !== 'all') params.set('wave_stage', waveStageFilter);
@@ -641,6 +714,28 @@ export function PpdbAdminWorkspace({ mode = 'all' }: { mode?: WorkspaceMode }) {
     return { stage1, stage2, stage3, stage4 };
   }, [applicants]);
 
+  const reRegSummary = useMemo(() => {
+    const total = applicants.length;
+    const submitted = applicants.filter((a) => ['re_registration_submitted', 'accepted_final', 'enrolled'].includes(a.status)).length;
+    const notSubmitted = applicants.filter((a) => a.status === 'selected').length;
+    const revision = applicants.filter((a) => a.status === 'revision').length;
+    const dppVerified = applicants.filter((a) => Boolean(a.re_registration?.dpp_paid_verified)).length;
+    const uniformVerified = applicants.filter((a) => Boolean(a.re_registration?.uniform_paid_verified)).length;
+    const docsComplete = applicants.filter((a) => {
+      const docs = a.documents ?? [];
+      return docs.length > 0 && !docs.some((d) => d.status === 'ditolak');
+    }).length;
+    const threeComplete = applicants.filter((a) => {
+      const dppOk = Boolean(a.re_registration?.dpp_paid_verified);
+      const uniformOk = globalSchedule?.uniform_enabled === false || Boolean(a.re_registration?.uniform_paid_verified);
+      const docs = a.documents ?? [];
+      const docsOk = docs.length > 0 && !docs.some((d) => d.status === 'ditolak');
+      return dppOk && uniformOk && docsOk && ['re_registration_submitted', 'accepted_final', 'enrolled'].includes(a.status);
+    }).length;
+
+    return { total, submitted, notSubmitted, revision, dppVerified, uniformVerified, docsComplete, threeComplete };
+  }, [applicants, globalSchedule?.uniform_enabled]);
+
   const availableWaveStages = useMemo(() => {
     const selectedWave = waves.find((w) => w.id === waveFilter);
     const base = selectedWave?.stage_options ?? waves.flatMap((w) => w.stage_options ?? []);
@@ -668,6 +763,16 @@ export function PpdbAdminWorkspace({ mode = 'all' }: { mode?: WorkspaceMode }) {
         const hay = `${item.full_name} ${item.registration_no} ${item.nisn ?? ''} ${item.nis ?? ''} ${item.origin_school ?? ''} ${item.whatsapp_number ?? ''} ${item.mother_name ?? ''}`.toLowerCase();
         if (!hay.includes(q)) return false;
       }
+      if (mode === 're_registration' && reRegQuickFilter !== 'all') {
+        const dppOk = Boolean(item.re_registration?.dpp_paid_verified);
+        const uniformOk = globalSchedule?.uniform_enabled === false || Boolean(item.re_registration?.uniform_paid_verified);
+        const docs = item.documents ?? [];
+        const docsOk = docs.length > 0 && !docs.some((d) => d.status === 'ditolak');
+        if (reRegQuickFilter === 'pending_review' && item.status !== 're_registration_submitted') return false;
+        if (reRegQuickFilter === 'not_submitted' && item.status !== 'selected') return false;
+        if (reRegQuickFilter === 'revision' && item.status !== 'revision') return false;
+        if (reRegQuickFilter === 'complete_3' && !(dppOk && uniformOk && docsOk)) return false;
+      }
       if (focused) return true;
       if (stageFilter === 'stage1') return item.payment_status !== 'verified' && !item.user_id;
       if (stageFilter === 'stage2') {
@@ -684,7 +789,18 @@ export function PpdbAdminWorkspace({ mode = 'all' }: { mode?: WorkspaceMode }) {
       }
       return true;
     });
-  }, [applicants, stageFilter, programFilter, waveFilter, waveStageFilter, searchQuery, focused]);
+  }, [
+    applicants,
+    stageFilter,
+    programFilter,
+    waveFilter,
+    waveStageFilter,
+    searchQuery,
+    focused,
+    mode,
+    reRegQuickFilter,
+    globalSchedule?.uniform_enabled,
+  ]);
 
   // Preview live nilai akhir seleksi saat admin mengisi nilai ujian/wawancara/tes program
   const computedAutoFinalScore = useMemo(() => {
@@ -798,6 +914,11 @@ export function PpdbAdminWorkspace({ mode = 'all' }: { mode?: WorkspaceMode }) {
 
   async function handleSaveSelection() {
     if (!editing) return;
+    if (selectionStatus === 'scheduled' && editing.documents_summary && !editing.documents_summary.is_complete) {
+      const missing = editing.documents_summary.missing_labels.join(', ');
+      setError(`Tidak dapat menjadwalkan ujian karena berkas persyaratan ${editing.full_name} belum lengkap${missing ? ` (${missing})` : ''}.`);
+      return;
+    }
     setBusyId(editing.id);
     setError(null);
     setFeedback(null);
@@ -818,6 +939,7 @@ export function PpdbAdminWorkspace({ mode = 'all' }: { mode?: WorkspaceMode }) {
           selection_status: selectionStatus,
           program_choice: selectionProgramChoice,
           selection_notes: selectionNotes || null,
+          ...(selectionStatus === 'scheduled' ? { enforce_complete_documents: true } : {}),
         }),
       });
       const json = await res.json();
@@ -842,10 +964,11 @@ export function PpdbAdminWorkspace({ mode = 'all' }: { mode?: WorkspaceMode }) {
     }
   }
 
-  async function handleExportSelectionTemplate() {
+  async function handleExportSelectionTemplate(format: 'xlsx' | 'csv' = 'xlsx') {
     setError(null);
     try {
       const params = new URLSearchParams();
+      params.set('format', format);
       if (waveFilter !== 'all') params.set('wave_id', waveFilter);
       if (waveStageFilter !== 'all') params.set('wave_stage', waveStageFilter);
       const query = params.toString();
@@ -857,7 +980,7 @@ export function PpdbAdminWorkspace({ mode = 'all' }: { mode?: WorkspaceMode }) {
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
-      a.download = `template-hasil-seleksi-spmb-${new Date().toISOString().slice(0, 10)}.csv`;
+      a.download = `template-hasil-seleksi-spmb-${new Date().toISOString().slice(0, 10)}.${format}`;
       document.body.appendChild(a);
       a.click();
       a.remove();
@@ -954,6 +1077,8 @@ export function PpdbAdminWorkspace({ mode = 'all' }: { mode?: WorkspaceMode }) {
       selection_status: string;
       program_choice?: string | null;
       selection_notes?: string | null;
+      exam_schedule_at?: string | null;
+      exam_location?: string | null;
       interview_schedule_at?: string | null;
       interview_location?: string | null;
     }>
@@ -962,15 +1087,26 @@ export function PpdbAdminWorkspace({ mode = 'all' }: { mode?: WorkspaceMode }) {
     setError(null);
     setFeedback(null);
     try {
+      const hasScheduled = items.some((i) => i.selection_status === 'scheduled');
       const res = await apiFetch('/api/v1/spmb/selection-stage/bulk', {
         method: 'POST',
         credentials: 'include',
         headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-        body: JSON.stringify({ items }),
+        body: JSON.stringify({
+          items,
+          ...(hasScheduled ? { enforce_complete_documents: true } : {}),
+        }),
       });
       const json = await res.json();
       if (!res.ok) throw new Error(json.message ?? 'Gagal menerapkan hasil seleksi massal.');
-      setFeedback(json.message ?? `Berhasil memperbarui ${json.data?.updated_count ?? items.length} pendaftar.`);
+      const skippedItems: Array<{ registration_no?: string; reason?: string }> = Array.isArray(json.data?.skipped) ? json.data.skipped : [];
+      if ((json.data?.updated_count ?? 0) === 0 && skippedItems.length > 0) {
+        throw new Error(skippedItems[0]?.reason ?? 'Tidak ada pendaftar yang memenuhi syarat penjadwalan.');
+      }
+      const skippedSuffix = skippedItems.length > 0
+        ? ` (${skippedItems.length} pendaftar dilewati karena berkas/syarat belum lengkap)`
+        : '';
+      setFeedback((json.message ?? `Berhasil memperbarui ${json.data?.updated_count ?? items.length} pendaftar.`) + skippedSuffix);
       if (Array.isArray(json.data?.updated) && json.data.updated.length > 0) {
         setBulkWaResults(json.data.updated);
       }
@@ -1000,22 +1136,241 @@ export function PpdbAdminWorkspace({ mode = 'all' }: { mode?: WorkspaceMode }) {
     );
   }
 
+  function handleCopyGlobalToBulkSchedule() {
+    if (!globalSchedule) return;
+    if (globalSchedule.exam_date) {
+      const time = (globalSchedule.exam_time || '08:00').slice(0, 5);
+      setBulkExamAt(`${globalSchedule.exam_date.slice(0, 10)}T${time}`);
+    }
+    if (globalSchedule.exam_location) setBulkExamLoc(globalSchedule.exam_location);
+    if (globalSchedule.interview_date) {
+      const time = (globalSchedule.interview_time || '09:00').slice(0, 5);
+      setBulkInterviewAt(`${globalSchedule.interview_date.slice(0, 10)}T${time}`);
+    }
+    if (globalSchedule.interview_location) setBulkInterviewLoc(globalSchedule.interview_location);
+  }
+
   async function handleBulkInterviewSchedule() {
     if (selectedIds.length === 0) return;
-    if (!bulkInterviewAt || !bulkInterviewLoc.trim()) {
-      setError('Isi waktu dan lokasi wawancara terlebih dahulu.');
+    const hasExam = Boolean(bulkExamAt);
+    const hasInterview = Boolean(bulkInterviewAt);
+    if (!hasExam && !hasInterview) {
+      setError('Isi minimal salah satu waktu Ujian atau Wawancara terlebih dahulu.');
+      return;
+    }
+    if (hasExam && !bulkExamLoc.trim()) {
+      setError('Isi lokasi ujian massal terlebih dahulu.');
+      return;
+    }
+    if (hasInterview && !bulkInterviewLoc.trim()) {
+      setError('Isi lokasi wawancara massal terlebih dahulu.');
       return;
     }
     await submitBulkSelectionItems(
       selectedIds.map((applicant_id) => ({
         applicant_id,
         selection_status: 'scheduled',
-        interview_schedule_at: fromLocalDateTimeInput(bulkInterviewAt),
-        interview_location: bulkInterviewLoc.trim(),
+        ...(hasExam ? { exam_schedule_at: fromLocalDateTimeInput(bulkExamAt), exam_location: bulkExamLoc.trim() } : {}),
+        ...(hasInterview ? { interview_schedule_at: fromLocalDateTimeInput(bulkInterviewAt), interview_location: bulkInterviewLoc.trim() } : {}),
       }))
     );
+    setBulkExamAt('');
+    setBulkExamLoc('');
     setBulkInterviewAt('');
     setBulkInterviewLoc('');
+  }
+
+  function isRowBulkSelectable(item: ApplicantItem): boolean {
+    const payKey = item.payment_status || (item.user_id ? 'verified' : 'pending');
+    const isPaymentVerified = payKey === 'verified' || Boolean(item.user_id);
+    return (
+      mode === 'wave_stages' ||
+      mode === 'payment' ||
+      mode === 'activation' ||
+      mode === 're_registration' ||
+      (isPaymentVerified && !['accepted_final', 'enrolled'].includes(item.status))
+    );
+  }
+
+  function handleSelectFirstN(limitCount: number) {
+    const eligible = filtered.filter(isRowBulkSelectable).slice(0, limitCount).map((a) => a.id);
+    setSelectedIds(eligible);
+  }
+
+  async function handleBulkApproveReRegistration() {
+    if (selectedIds.length === 0) return;
+    setBulkBusy(true);
+    setError(null);
+    setFeedback(null);
+    try {
+      const res = await apiFetch('/api/v1/spmb/applications/bulk-reregistration-verify', {
+        method: 'POST',
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+        body: JSON.stringify({ applicant_ids: selectedIds, decision: 'approve' }),
+      });
+      const json = await res.json();
+      if (!res.ok) throw new Error(json.message ?? 'Gagal menyetujui daftar ulang secara massal.');
+      const items = Array.isArray(json.data?.items) ? json.data.items : [];
+      setBulkGenericWaList(
+        items.map((item: { applicant_id: string; full_name?: string; registration_no: string; whatsapp_url?: string | null; wa_status?: string }) => ({
+          id: item.applicant_id,
+          title: item.full_name ?? item.registration_no,
+          subtitle: `No. ${item.registration_no} • Daftar Ulang Disetujui`,
+          whatsapp_url: item.whatsapp_url ?? null,
+          wa_status: item.wa_status,
+        }))
+      );
+      const skipped = Number(json.data?.skipped_count ?? 0);
+      setFeedback(
+        (json.message ?? `Berhasil menyetujui daftar ulang ${items.length} pendaftar.`) +
+          (skipped > 0 ? ` (${skipped} dilewati — periksa status berkas ditolak)` : '')
+      );
+      setSelectedIds([]);
+      await fetchApplicants();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Gagal menyetujui daftar ulang massal.');
+    } finally {
+      setBulkBusy(false);
+    }
+  }
+
+  function openVaBlastModal() {
+    setError(null);
+    setVaBlastLink(globalSchedule?.dpp_va_portal_url ?? '');
+    setVaBlastNotes(globalSchedule?.dpp_fee_note ?? '');
+    setVaBlastSyncDashboard(true);
+    setVaBlastModalOpen(true);
+  }
+
+  async function handleSubmitVaBlast() {
+    if (selectedIds.length === 0) return;
+    if (!vaBlastLink.trim()) {
+      setError('Masukkan link atau nomor VA Daftar Ulang terlebih dahulu.');
+      return;
+    }
+    setVaBlastBusy(true);
+    setError(null);
+    setFeedback(null);
+    try {
+      const res = await apiFetch('/api/v1/spmb/applications/bulk-va-blast', {
+        method: 'POST',
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+        body: JSON.stringify({
+          applicant_ids: selectedIds,
+          va_link: vaBlastLink.trim(),
+          notes: vaBlastNotes.trim() || null,
+          sync_to_dashboard: vaBlastSyncDashboard,
+        }),
+      });
+      const json = await res.json();
+      if (!res.ok) throw new Error(json.message ?? 'Gagal memproses WA Blast Link VA Daftar Ulang.');
+      const items = Array.isArray(json.data?.items) ? json.data.items : [];
+      setBulkGenericWaList(
+        items.map((item: { applicant_id: string; full_name?: string; registration_no: string; whatsapp_url?: string | null; wa_status?: string }) => ({
+          id: `${item.applicant_id}-va`,
+          title: item.full_name ?? item.registration_no,
+          subtitle: `No. ${item.registration_no} • VA Daftar Ulang`,
+          whatsapp_url: item.whatsapp_url ?? null,
+          wa_status: item.wa_status,
+        }))
+      );
+      setVaBlastModalOpen(false);
+      setFeedback(json.message ?? `WA Blast Link VA diproses untuk ${items.length} peserta.`);
+      setSelectedIds([]);
+      await fetchApplicants();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Gagal mengirim WA Blast Link VA.');
+    } finally {
+      setVaBlastBusy(false);
+    }
+  }
+
+  async function handleBulkIssueAccounts() {
+    if (selectedIds.length === 0) return;
+    setBulkBusy(true);
+    setError(null);
+    setFeedback(null);
+    try {
+      const res = await apiFetch('/api/v1/spmb/applications/bulk-issue-account', {
+        method: 'POST',
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+        body: JSON.stringify({ applicant_ids: selectedIds }),
+      });
+      const json = await res.json();
+      if (!res.ok) throw new Error(json.message ?? 'Gagal menerbitkan & mengirim akun massal.');
+      const items = Array.isArray(json.data?.items) ? json.data.items : [];
+      setBulkGenericWaList(
+        items.map((item: { applicant_id: string; full_name?: string; registration_no: string; username?: string; password?: string; whatsapp_url?: string | null; wa_status?: string }) => ({
+          id: item.applicant_id,
+          title: item.full_name ?? item.registration_no,
+          subtitle: `No. ${item.registration_no} • Akun: ${item.username ?? '-'}`,
+          whatsapp_url: item.whatsapp_url ?? null,
+          wa_status: item.wa_status,
+        }))
+      );
+      setFeedback(json.message ?? `Berhasil menerbitkan ${items.length} akun calon murid.`);
+      setSelectedIds([]);
+      await fetchApplicants();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Gagal menerbitkan akun massal.');
+    } finally {
+      setBulkBusy(false);
+    }
+  }
+
+  async function handleBulkEnrollAndSend() {
+    if (selectedIds.length === 0) return;
+    setBulkBusy(true);
+    setError(null);
+    setFeedback(null);
+    try {
+      const res = await apiFetch('/api/v1/spmb/applications/bulk-enroll', {
+        method: 'POST',
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+        body: JSON.stringify({ applicant_ids: selectedIds, resend_if_enrolled: true }),
+      });
+      const json = await res.json();
+      if (!res.ok) throw new Error(json.message ?? 'Gagal memproses aktivasi & kirim akun massal.');
+      const items = Array.isArray(json.data?.items) ? json.data.items : [];
+      const waEntries: GenericWaDispatchItem[] = [];
+      for (const item of items) {
+        const stu = item.credentials?.student;
+        const gua = item.credentials?.guardian;
+        if (stu) {
+          waEntries.push({
+            id: `${item.applicant_id}-stu`,
+            title: `${item.full_name ?? item.registration_no} (Akun Siswa)`,
+            subtitle: `NIS: ${stu.nis ?? item.student?.nis ?? '-'} • NISN: ${stu.username ?? '-'}`,
+            whatsapp_url: stu.whatsapp_url ?? null,
+            wa_status: stu.wa_status,
+          });
+        }
+        if (gua) {
+          waEntries.push({
+            id: `${item.applicant_id}-gua`,
+            title: `${gua.full_name ?? 'Orang Tua'} (Wali ${item.full_name ?? ''})`,
+            subtitle: `Username: ${gua.username ?? '-'}`,
+            whatsapp_url: gua.whatsapp_url ?? null,
+            wa_status: gua.wa_status,
+          });
+        }
+      }
+      setBulkGenericWaList(waEntries);
+      setFeedback(
+        `Selesai memproses ${json.data?.processed_count ?? items.length} pendaftar` +
+          (json.data?.skipped_count ? ` (${json.data.skipped_count} dilewati).` : '.')
+      );
+      setSelectedIds([]);
+      await fetchApplicants();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Gagal memproses aktivasi massal.');
+    } finally {
+      setBulkBusy(false);
+    }
   }
 
   async function handlePreviewSelectionImport() {
@@ -1074,8 +1429,10 @@ export function PpdbAdminWorkspace({ mode = 'all' }: { mode?: WorkspaceMode }) {
   async function openReRegModal(item: ApplicantItem) {
     setVerifyingReReg(item);
     setReRegDetail(null);
-    setReRegTab('payment');
+    setReRegDetailError(null);
+    setReRegTab('all');
     setPreviewDocId(null);
+    setShowAllDocPreviews(false);
     setRejectingDocId(null);
     setDocRejectReason('');
     setReRegDecision('approve');
@@ -1118,9 +1475,11 @@ export function PpdbAdminWorkspace({ mode = 'all' }: { mode?: WorkspaceMode }) {
             setUniformAmountInput(String(detail.re_registration.uniform_amount));
           }
         }
+      } else {
+        setReRegDetailError('Gagal memuat detail lengkap pendaftar. Menampilkan data ringkas.');
       }
     } catch {
-      // Fallback memakai ringkasan item jika gagal fetch detail
+      setReRegDetailError('Koneksi terputus saat memuat detail pendaftar. Menampilkan data ringkas.');
     } finally {
       setReRegDetailLoading(false);
     }
@@ -1214,7 +1573,7 @@ export function PpdbAdminWorkspace({ mode = 'all' }: { mode?: WorkspaceMode }) {
           decision: reRegDecision,
           reject_payment: reRegDecision === 'revision' ? rejectReRegPayment : false,
           ...(reRegDecision === 'approve' && parsedAmount !== undefined ? { payment_amount: parsedAmount } : {}),
-          dpp_paid_verified: dppPaidVerified,
+          dpp_paid_verified: reRegDecision === 'approve' ? true : dppPaidVerified,
           uniform_paid_verified: uniformPaidVerified,
           notes: reRegNotes || null,
         }),
@@ -1261,20 +1620,31 @@ export function PpdbAdminWorkspace({ mode = 'all' }: { mode?: WorkspaceMode }) {
         credentials: 'include',
         headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
         body: JSON.stringify({
-          dpp_paid_verified: dppPaidVerified,
+          dpp_paid_verified: true,
           ...(parsedDpp !== undefined ? { dpp_amount: parsedDpp } : {}),
           uniform_paid_verified: uniformPaidVerified,
           ...(parsedUniform !== undefined ? { uniform_amount: parsedUniform } : {}),
         }),
       });
       const json = await res.json();
-      if (!res.ok) throw new Error(json.message ?? 'Gagal menyimpan verifikasi pembayaran DPP & Seragam.');
+      if (!res.ok) throw new Error(json.message ?? 'Gagal menyimpan verifikasi pembayaran Daftar Ulang & Seragam.');
       const updatedReReg = json.data?.re_registration;
       if (updatedReReg) {
         setReRegDetail((prev) => (prev ? { ...prev, re_registration: updatedReReg } : prev));
         setVerifyingReReg((prev) => (prev ? { ...prev, re_registration: updatedReReg } : prev));
       }
-      setFeedback('Status pembayaran DPP & Seragam diperbarui. Kwitansi digital otomatis tersedia di akun orang tua.');
+      setFeedback('Status pembayaran Daftar Ulang & Seragam diperbarui. Kwitansi digital otomatis tersedia di akun orang tua.');
+      const waPay = json.data?.whatsapp_notification;
+      if (waPay?.whatsapp_url) {
+        setSelectionWaInfo({
+          title: `Kwitansi Digital ${verifyingReReg.full_name}`,
+          full_name: verifyingReReg.full_name,
+          selection_status: 'approved_receipts',
+          final_score: null,
+          whatsapp_url: waPay.whatsapp_url,
+          wa_status: waPay.wa_status,
+        });
+      }
       await fetchApplicants();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Gagal menyimpan verifikasi pembayaran.');
@@ -1375,6 +1745,61 @@ export function PpdbAdminWorkspace({ mode = 'all' }: { mode?: WorkspaceMode }) {
       </div>
 
       )}
+
+      {/* Dashboard Ringkas Daftar Ulang: 1 Layar untuk Verifikasi 3 Hal */}
+      {mode === 're_registration' && (
+        <div className="space-y-3 rounded-2xl border border-emerald-200/80 bg-gradient-to-br from-emerald-50/70 via-white to-blue-50/60 p-4 shadow-xs">
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            <div className="rounded-xl border border-slate-200 bg-white p-3.5">
+              <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">Status Pengiriman Data</p>
+              <p className="mt-1 text-2xl font-bold text-slate-900">
+                {reRegSummary.submitted} <span className="text-xs font-medium text-slate-500">/ {reRegSummary.total} Terkirim</span>
+              </p>
+              <p className="mt-0.5 text-[11px] text-amber-700">
+                Belum kirim: {reRegSummary.notSubmitted} • Revisi: {reRegSummary.revision}
+              </p>
+            </div>
+            <div className="rounded-xl border border-blue-200 bg-blue-50/60 p-3.5">
+              <p className="text-[11px] font-semibold uppercase tracking-wide text-blue-800">1. Pembayaran Daftar Ulang</p>
+              <p className="mt-1 text-2xl font-bold text-blue-950">{reRegSummary.dppVerified}</p>
+              <p className="mt-0.5 text-[11px] text-blue-700">Lunas &amp; kwitansi daftar ulang terbit</p>
+            </div>
+            <div className="rounded-xl border border-teal-200 bg-teal-50/60 p-3.5">
+              <p className="text-[11px] font-semibold uppercase tracking-wide text-teal-800">2. Pembayaran Seragam</p>
+              <p className="mt-1 text-2xl font-bold text-teal-950">{reRegSummary.uniformVerified}</p>
+              <p className="mt-0.5 text-[11px] text-teal-700">Lunas &amp; kwitansi Seragam terbit</p>
+            </div>
+            <div className="rounded-xl border border-emerald-200 bg-emerald-50/60 p-3.5">
+              <p className="text-[11px] font-semibold uppercase tracking-wide text-emerald-800">3. Berkas &amp; 3 Hal Lengkap</p>
+              <p className="mt-1 text-2xl font-bold text-emerald-950">{reRegSummary.threeComplete}</p>
+              <p className="mt-0.5 text-[11px] text-emerald-700">Berkas valid: {reRegSummary.docsComplete} pendaftar</p>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            {[
+              { id: 'all', label: `Semua (${reRegSummary.total})` },
+              { id: 'pending_review', label: `Perlu Verifikasi (${applicants.filter((a) => a.status === 're_registration_submitted').length})` },
+              { id: 'not_submitted', label: `Belum Kirim (${reRegSummary.notSubmitted})` },
+              { id: 'revision', label: `Revisi (${reRegSummary.revision})` },
+              { id: 'complete_3', label: `3 Hal Lengkap (${reRegSummary.threeComplete})` },
+            ].map((pill) => (
+              <button
+                key={pill.id}
+                type="button"
+                onClick={() => setReRegQuickFilter(pill.id as typeof reRegQuickFilter)}
+                className={`rounded-full px-3 py-1 text-xs font-semibold transition-colors ${
+                  reRegQuickFilter === pill.id
+                    ? 'bg-emerald-700 text-white'
+                    : 'border border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
+                }`}
+              >
+                {pill.label}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
       {/* Filter 4 Tahap + Pencarian */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         {!focused && (
@@ -1456,10 +1881,10 @@ export function PpdbAdminWorkspace({ mode = 'all' }: { mode?: WorkspaceMode }) {
             <>
               <button
                 type="button"
-                onClick={handleExportSelectionTemplate}
+                onClick={() => handleExportSelectionTemplate('xlsx')}
                 className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
               >
-                Unduh Template Excel/CSV
+                Unduh Template Excel (.xlsx)
               </button>
               <button
                 type="button"
@@ -1492,6 +1917,45 @@ export function PpdbAdminWorkspace({ mode = 'all' }: { mode?: WorkspaceMode }) {
           >
             {mode === 'all' || mode === 'wave_stages' ? 'Ekspor Excel (Filter Ini)' : 'Ekspor Rekap Tahap Ini'}
           </button>
+
+          <div className="inline-flex rounded-lg border border-slate-300 bg-white p-0.5">
+            <button
+              type="button"
+              onClick={() => setViewLayout('table')}
+              className={`rounded-md px-2.5 py-1.5 text-xs font-semibold transition-colors ${
+                viewLayout === 'table' ? 'bg-slate-900 text-white' : 'text-slate-600 hover:bg-slate-100'
+              }`}
+            >
+              Tabel Ringkas
+            </button>
+            <button
+              type="button"
+              onClick={() => setViewLayout('spreadsheet')}
+              className={`rounded-md px-2.5 py-1.5 text-xs font-semibold transition-colors ${
+                viewLayout === 'spreadsheet' ? 'bg-emerald-700 text-white' : 'text-slate-600 hover:bg-slate-100'
+              }`}
+            >
+              Monitoring Spreadsheet
+            </button>
+          </div>
+
+          <div className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-slate-50 px-2 py-1">
+            <span className="text-[11px] font-medium text-slate-500">Pilih Cepat:</span>
+            <button
+              type="button"
+              onClick={() => handleSelectFirstN(25)}
+              className="rounded border border-slate-300 bg-white px-2 py-1 text-[11px] font-semibold text-slate-700 hover:bg-slate-100"
+            >
+              25 Siswa
+            </button>
+            <button
+              type="button"
+              onClick={() => handleSelectFirstN(50)}
+              className="rounded border border-slate-300 bg-white px-2 py-1 text-[11px] font-semibold text-slate-700 hover:bg-slate-100"
+            >
+              50 Siswa
+            </button>
+          </div>
 
           <input
             type="search"
@@ -1586,8 +2050,14 @@ export function PpdbAdminWorkspace({ mode = 'all' }: { mode?: WorkspaceMode }) {
             {enrolledInfo.student && (
               <div className="rounded-lg border bg-white p-3 text-xs space-y-1">
                 <p className="font-bold text-slate-900">Akun Belajar Resmi Murid</p>
+                <p>NIS: <span className="font-mono font-semibold text-slate-800">{enrolledInfo.student.nis ?? enrolledInfo.nis ?? '-'}</span></p>
                 <p>Username (NISN): <span className="font-mono font-bold text-blue-700">{enrolledInfo.student.username}</span><CopyCredentialButton value={enrolledInfo.student.username} /></p>
-                <p>Password Awal Acak: <span className="font-mono font-semibold">{enrolledInfo.student.password}</span><CopyCredentialButton value={enrolledInfo.student.password} /> <span className="text-slate-400">(bisa diganti murid)</span></p>
+                <p>Email Portal: <span className="font-mono text-slate-700">{enrolledInfo.student.email || '-'}</span></p>
+                {enrolledInfo.student.password ? (
+                  <p>Password Awal Acak: <span className="font-mono font-semibold">{enrolledInfo.student.password}</span><CopyCredentialButton value={enrolledInfo.student.password} /> <span className="text-slate-400">(bisa diganti murid)</span></p>
+                ) : (
+                  <p className="text-[11px] text-slate-500">Password tidak diubah. Klik &quot;Kirim Akun WA (Murid &amp; Ortu)&quot; bila ingin menerbitkan password baru.</p>
+                )}
                 <p>No. WA Murid: <span className="font-mono">{enrolledInfo.student.whatsapp_number || '-'}</span></p>
                 {enrolledInfo.student.whatsapp_url && (
                   <a href={enrolledInfo.student.whatsapp_url} target="_blank" rel="noreferrer" className="mt-2 inline-flex rounded bg-emerald-600 px-3 py-1.5 font-semibold text-white hover:bg-emerald-700">
@@ -1600,7 +2070,12 @@ export function PpdbAdminWorkspace({ mode = 'all' }: { mode?: WorkspaceMode }) {
               <div className="rounded-lg border bg-white p-3 text-xs space-y-1">
                 <p className="font-bold text-slate-900">Akun Portal Orang Tua Utama ({enrolledInfo.guardian.full_name})</p>
                 <p>Username (No. WA): <span className="font-mono font-bold text-blue-700">{enrolledInfo.guardian.username}</span><CopyCredentialButton value={enrolledInfo.guardian.username} /></p>
-                <p>Password Awal Acak: <span className="font-mono font-semibold">{enrolledInfo.guardian.password}</span><CopyCredentialButton value={enrolledInfo.guardian.password} /> <span className="text-slate-400">(bisa diganti ortu)</span></p>
+                <p>Email Portal: <span className="font-mono text-slate-700">{enrolledInfo.guardian.email || '-'}</span></p>
+                {enrolledInfo.guardian.password ? (
+                  <p>Password Awal Acak: <span className="font-mono font-semibold">{enrolledInfo.guardian.password}</span><CopyCredentialButton value={enrolledInfo.guardian.password} /> <span className="text-slate-400">(bisa diganti ortu)</span></p>
+                ) : (
+                  <p className="text-[11px] text-slate-500">Gunakan &quot;Kirim Akun WA&quot; untuk reset sandi awal baru.</p>
+                )}
                 <p>No. WA Orang Tua: <span className="font-mono">{enrolledInfo.guardian.whatsapp_number || '-'}</span></p>
                 {enrolledInfo.guardian.whatsapp_url && (
                   <a href={enrolledInfo.guardian.whatsapp_url} target="_blank" rel="noreferrer" className="mt-2 inline-flex rounded bg-blue-600 px-3 py-1.5 font-semibold text-white hover:bg-blue-700">
@@ -1609,6 +2084,42 @@ export function PpdbAdminWorkspace({ mode = 'all' }: { mode?: WorkspaceMode }) {
                 )}
               </div>
             )}
+          </div>
+        </div>
+      )}
+
+      {bulkGenericWaList && bulkGenericWaList.length > 0 && (
+        <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-4 space-y-2">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <p className="text-xs font-bold text-emerald-950">
+              Antrean Kirim Massal WhatsApp ({bulkGenericWaList.length} pesan siap)
+            </p>
+            <button type="button" onClick={() => setBulkGenericWaList(null)} className="text-xs text-emerald-800 underline">
+              Tutup
+            </button>
+          </div>
+          <div className="max-h-48 overflow-y-auto grid gap-1.5 sm:grid-cols-2 lg:grid-cols-3">
+            {bulkGenericWaList.map((row) => (
+              <div key={row.id} className="flex items-center justify-between rounded-lg border border-emerald-100 bg-white px-2.5 py-1.5 text-xs">
+                <div className="truncate pr-2">
+                  <span className="font-semibold text-slate-800">{row.title}</span>
+                  <span className="block text-[10px] text-slate-500">{row.subtitle}</span>
+                  <span className="block text-[10px] text-emerald-700">
+                    {row.wa_status === 'sent' ? 'Terkirim otomatis gateway' : 'Siap kirim lewat WhatsApp'}
+                  </span>
+                </div>
+                {row.whatsapp_url && (
+                  <a
+                    href={row.whatsapp_url}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="shrink-0 rounded bg-emerald-600 px-2 py-1 text-[10px] font-semibold text-white hover:bg-emerald-700"
+                  >
+                    WA
+                  </a>
+                )}
+              </div>
+            ))}
           </div>
         </div>
       )}
@@ -1644,6 +2155,77 @@ export function PpdbAdminWorkspace({ mode = 'all' }: { mode?: WorkspaceMode }) {
                 )}
               </div>
             ))}
+          </div>
+        </div>
+      )}
+
+      {mode === 'payment' && selectedIds.length > 0 && (
+        <div className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+          <div className="text-xs font-semibold text-emerald-950">
+            {selectedIds.length} pendaftar dipilih (Tahap 1 • Pembayaran &amp; Kirim Akun Massal)
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              disabled={bulkBusy}
+              onClick={handleBulkIssueAccounts}
+              className="rounded-lg bg-emerald-600 px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-emerald-700 disabled:opacity-50"
+            >
+              Verifikasi &amp; Kirim Akun Massal ({selectedIds.length})
+            </button>
+            <button type="button" onClick={() => setSelectedIds([])} className="text-xs text-slate-600 underline">
+              Batal Pilih
+            </button>
+          </div>
+        </div>
+      )}
+
+      {mode === 'activation' && selectedIds.length > 0 && (
+        <div className="rounded-xl border border-indigo-200 bg-indigo-50 px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+          <div className="text-xs font-semibold text-indigo-950">
+            {selectedIds.length} murid dipilih (Tahap 4 • Aktivasi &amp; Kirim Massal Akun Sekolah)
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              disabled={bulkBusy}
+              onClick={handleBulkEnrollAndSend}
+              className="rounded-lg bg-indigo-600 px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-indigo-700 disabled:opacity-50"
+            >
+              Aktivasi &amp; Kirim Akun Massal ({selectedIds.length})
+            </button>
+            <button type="button" onClick={() => setSelectedIds([])} className="text-xs text-slate-600 underline">
+              Batal Pilih
+            </button>
+          </div>
+        </div>
+      )}
+
+      {mode === 're_registration' && selectedIds.length > 0 && (
+        <div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+          <div className="text-xs font-semibold text-amber-950">
+            {selectedIds.length} calon murid dipilih (Tahap 3 • Setujui Daftar Ulang Massal)
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              disabled={bulkBusy}
+              onClick={openVaBlastModal}
+              className="rounded-lg bg-teal-700 px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-teal-800 disabled:opacity-50"
+            >
+              Kirim Link VA Daftar Ulang ({selectedIds.length})
+            </button>
+            <button
+              type="button"
+              disabled={bulkBusy}
+              onClick={handleBulkApproveReRegistration}
+              className="rounded-lg bg-emerald-600 px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-emerald-700 disabled:opacity-50"
+            >
+              Setujui Daftar Ulang Massal ({selectedIds.length})
+            </button>
+            <button type="button" onClick={() => setSelectedIds([])} className="text-xs text-slate-600 underline">
+              Batal Pilih
+            </button>
           </div>
         </div>
       )}
@@ -1685,31 +2267,67 @@ export function PpdbAdminWorkspace({ mode = 'all' }: { mode?: WorkspaceMode }) {
             >
               Klasifikasikan Tahap ({selectedIds.length})
             </button>
+            <button
+              type="button"
+              disabled={bulkBusy}
+              onClick={openVaBlastModal}
+              className="rounded-lg bg-teal-700 px-3 py-1.5 text-xs font-semibold text-white hover:bg-teal-800 disabled:opacity-50"
+            >
+              Kirim Link VA Daftar Ulang ({selectedIds.length})
+            </button>
             {(mode === 'selection' || mode === 'all') && (
               <>
-                <input
-                  type="datetime-local"
-                  aria-label="Waktu wawancara massal"
-                  value={bulkInterviewAt}
-                  onChange={(e) => setBulkInterviewAt(e.target.value)}
-                  className="rounded-lg border border-blue-200 bg-white px-2.5 py-1.5 text-xs text-slate-700"
-                />
-                <input
-                  type="text"
-                  aria-label="Lokasi wawancara massal"
-                  placeholder="Lokasi wawancara"
-                  value={bulkInterviewLoc}
-                  onChange={(e) => setBulkInterviewLoc(e.target.value)}
-                  className="w-40 rounded-lg border border-blue-200 bg-white px-2.5 py-1.5 text-xs text-slate-700"
-                />
-                <button
-                  type="button"
-                  disabled={bulkBusy}
-                  onClick={handleBulkInterviewSchedule}
-                  className="rounded-lg bg-blue-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-blue-700 disabled:opacity-50"
-                >
-                  Jadwalkan Wawancara ({selectedIds.length})
-                </button>
+                <div className="flex flex-wrap items-center gap-1.5 rounded-lg border border-blue-200 bg-white/90 px-2.5 py-1.5">
+                  <span className="text-[11px] font-bold text-slate-700">Ujian:</span>
+                  <input
+                    type="datetime-local"
+                    aria-label="Waktu ujian massal"
+                    value={bulkExamAt}
+                    onChange={(e) => setBulkExamAt(e.target.value)}
+                    className="rounded border border-slate-200 bg-white px-2 py-1 text-xs text-slate-700"
+                  />
+                  <input
+                    type="text"
+                    aria-label="Lokasi ujian massal"
+                    placeholder="Lokasi ujian"
+                    value={bulkExamLoc}
+                    onChange={(e) => setBulkExamLoc(e.target.value)}
+                    className="w-32 rounded border border-slate-200 bg-white px-2 py-1 text-xs text-slate-700"
+                  />
+                  <span className="ml-1 text-[11px] font-bold text-slate-700">Wawancara:</span>
+                  <input
+                    type="datetime-local"
+                    aria-label="Waktu wawancara massal"
+                    value={bulkInterviewAt}
+                    onChange={(e) => setBulkInterviewAt(e.target.value)}
+                    className="rounded border border-slate-200 bg-white px-2 py-1 text-xs text-slate-700"
+                  />
+                  <input
+                    type="text"
+                    aria-label="Lokasi wawancara massal"
+                    placeholder="Lokasi wawancara"
+                    value={bulkInterviewLoc}
+                    onChange={(e) => setBulkInterviewLoc(e.target.value)}
+                    className="w-32 rounded border border-slate-200 bg-white px-2 py-1 text-xs text-slate-700"
+                  />
+                  {globalSchedule && (
+                    <button
+                      type="button"
+                      onClick={handleCopyGlobalToBulkSchedule}
+                      className="rounded border border-sky-200 bg-sky-50 px-2 py-1 text-[11px] font-semibold text-sky-800 hover:bg-sky-100"
+                    >
+                      Salin Jadwal Umum
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    disabled={bulkBusy}
+                    onClick={handleBulkInterviewSchedule}
+                    className="rounded-lg bg-blue-600 px-3 py-1 text-xs font-semibold text-white hover:bg-blue-700 disabled:opacity-50"
+                  >
+                    Jadwalkan Ujian &amp; Wawancara ({selectedIds.length})
+                  </button>
+                </div>
                 <select
                   aria-label="Program Diterima Massal"
                   value={bulkProgramChoice}
@@ -1751,56 +2369,62 @@ export function PpdbAdminWorkspace({ mode = 'all' }: { mode?: WorkspaceMode }) {
         </div>
       )}
 
-      {/* Tabel Pendaftar */}
-      <div className="overflow-x-auto rounded-xl border bg-white shadow-sm">
-        <table className="min-w-full divide-y divide-slate-200 text-left text-sm">
-          <thead className="bg-slate-50 text-xs font-semibold uppercase text-slate-600">
-            <tr>
-              {(mode === 'selection' || mode === 'all' || mode === 'wave_stages') && (
-                <th className="w-10 px-3 py-3 text-center">
+      {/* Tabel Pendaftar / Monitoring Spreadsheet 1 Layar */}
+      {viewLayout === 'spreadsheet' ? (
+        <div className="overflow-x-auto rounded-xl border border-slate-300 bg-white shadow-sm">
+          <table className="min-w-full border-collapse text-left text-xs">
+            <thead className="sticky top-0 z-10 bg-slate-900 text-[11px] font-semibold uppercase tracking-wide text-white">
+              <tr>
+                <th className="sticky left-0 z-20 w-10 border border-slate-700 bg-slate-900 px-2.5 py-2.5 text-center">
                   <input
                     type="checkbox"
-                    aria-label="Pilih semua pendaftar eligible"
+                    aria-label="Pilih semua baris spreadsheet"
                     checked={
-                      filtered.some((a) => mode === 'wave_stages' || ((a.payment_status === 'verified' || Boolean(a.user_id)) && !['accepted_final', 'enrolled'].includes(a.status))) &&
-                      filtered
-                        .filter((a) => mode === 'wave_stages' || ((a.payment_status === 'verified' || Boolean(a.user_id)) && !['accepted_final', 'enrolled'].includes(a.status)))
-                        .every((a) => selectedIds.includes(a.id))
+                      filtered.some(isRowBulkSelectable) &&
+                      filtered.filter(isRowBulkSelectable).every((a) => selectedIds.includes(a.id))
                     }
                     onChange={(e) => {
-                      const eligibleIds = filtered
-                        .filter((a) => mode === 'wave_stages' || ((a.payment_status === 'verified' || Boolean(a.user_id)) && !['accepted_final', 'enrolled'].includes(a.status)))
-                        .map((a) => a.id);
-                      setSelectedIds(e.target.checked ? eligibleIds : []);
+                      setSelectedIds(e.target.checked ? filtered.filter(isRowBulkSelectable).map((a) => a.id) : []);
                     }}
                   />
                 </th>
-              )}
-              <th className="px-4 py-3">Calon Murid</th>
-              <th className="px-4 py-3">Program &amp; Asal</th>
-              <th className="px-4 py-3">Pembayaran Formulir</th>
-              <th className="px-4 py-3">Jadwal &amp; Hasil Seleksi</th>
-              <th className="px-4 py-3">Status Tahap</th>
-              <th className="px-4 py-3">Aksi Admin</th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-slate-100">
-            {loading ? (
-              <tr><td colSpan={mode === 'selection' || mode === 'all' || mode === 'wave_stages' ? 7 : 6} className="px-4 py-6 text-center text-slate-500">Memuat data pendaftar...</td></tr>
-            ) : filtered.length === 0 ? (
-              <tr><td colSpan={mode === 'selection' || mode === 'all' || mode === 'wave_stages' ? 7 : 6} className="px-4 py-6 text-center text-slate-500">Belum ada pendaftar pada filter ini.</td></tr>
-            ) : (
-              filtered.map((item) => {
-                const payKey = item.payment_status || (item.user_id ? 'verified' : 'pending');
-                const payBadge = PAYMENT_BADGE[payKey] ?? PAYMENT_BADGE.pending;
-                const isPaymentVerified = payKey === 'verified' || Boolean(item.user_id);
-                const canBulkSelect = mode === 'wave_stages' || (isPaymentVerified && !['accepted_final', 'enrolled'].includes(item.status));
+                <th className="sticky left-10 z-20 border border-slate-700 bg-slate-900 px-3 py-2.5 whitespace-nowrap">No. Pendaftaran</th>
+                <th className="border border-slate-700 px-3 py-2.5 whitespace-nowrap">Nama Siswa</th>
+                <th className="border border-slate-700 px-3 py-2.5 whitespace-nowrap">Program</th>
+                <th className="border border-slate-700 px-3 py-2.5 whitespace-nowrap">Gelombang / Tahap</th>
+                <th className="border border-slate-700 px-3 py-2.5 whitespace-nowrap">Tahap 1: Bayar Form</th>
+                <th className="border border-slate-700 px-3 py-2.5 whitespace-nowrap">Kelengkapan Berkas</th>
+                <th className="border border-slate-700 px-3 py-2.5 whitespace-nowrap">Tahap 2: Ujian &amp; Wawancara</th>
+                <th className="border border-slate-700 px-3 py-2.5 whitespace-nowrap">Status Seleksi</th>
+                <th className="border border-slate-700 px-3 py-2.5 whitespace-nowrap">Tahap 3: Data Daftar Ulang</th>
+                <th className="border border-slate-700 px-3 py-2.5 whitespace-nowrap">Bayar Daftar Ulang</th>
+                <th className="border border-slate-700 px-3 py-2.5 whitespace-nowrap">Bayar Seragam</th>
+                <th className="border border-slate-700 px-3 py-2.5 whitespace-nowrap">Tahap 4: Akun Siswa</th>
+                <th className="border border-slate-700 px-3 py-2.5 whitespace-nowrap">Aksi Cepat</th>
+              </tr>
+            </thead>
+            <tbody>
+              {loading ? (
+                <tr><td colSpan={14} className="border border-slate-200 px-4 py-6 text-center text-slate-500">Memuat data spreadsheet...</td></tr>
+              ) : filtered.length === 0 ? (
+                <tr><td colSpan={14} className="border border-slate-200 px-4 py-6 text-center text-slate-500">Belum ada data pendaftar pada filter ini.</td></tr>
+              ) : (
+                filtered.map((item, idx) => {
+                  const payKey = item.payment_status || (item.user_id ? 'verified' : 'pending');
+                  const isPayOk = payKey === 'verified' || Boolean(item.user_id);
+                  const rr = item.re_registration;
+                  const docs = item.documents ?? [];
+                  const docSum = item.documents_summary;
+                  const docLabel = docSum
+                    ? docSum.is_complete
+                      ? `Lengkap (${docSum.uploaded_count}/${docSum.required_count})`
+                      : `Kurang (${docSum.uploaded_count}/${docSum.required_count})`
+                    : `${docs.filter((d) => d.status === 'valid').length}/${docs.length} berkas`;
 
-                return (
-                  <tr key={item.id} className="hover:bg-slate-50">
-                    {(mode === 'selection' || mode === 'all' || mode === 'wave_stages') && (
-                      <td className="px-3 py-3 text-center">
-                        {canBulkSelect ? (
+                  return (
+                    <tr key={item.id} className={idx % 2 === 0 ? 'bg-white hover:bg-sky-50/50' : 'bg-slate-50/60 hover:bg-sky-50/50'}>
+                      <td className="sticky left-0 z-10 border border-slate-200 bg-inherit px-2.5 py-2 text-center">
+                        {isRowBulkSelectable(item) ? (
                           <input
                             type="checkbox"
                             aria-label={`Pilih ${item.full_name}`}
@@ -1812,10 +2436,367 @@ export function PpdbAdminWorkspace({ mode = 'all' }: { mode?: WorkspaceMode }) {
                             }
                           />
                         ) : (
-                          <span className="text-slate-300">—</span>
+                          '—'
                         )}
                       </td>
-                    )}
+                      <td className="sticky left-10 z-10 border border-slate-200 bg-inherit px-3 py-2 font-mono font-semibold text-slate-900 whitespace-nowrap">
+                        {item.registration_no}
+                      </td>
+                      <td className="border border-slate-200 px-3 py-2 font-semibold text-slate-900 whitespace-nowrap">
+                        {item.full_name}
+                        <span className="block text-[10px] font-normal text-slate-500">WA: {item.whatsapp_number ?? '-'}</span>
+                      </td>
+                      <td className="border border-slate-200 px-3 py-2 whitespace-nowrap">
+                        {PROGRAM_LABELS[item.program_choice ?? ''] ?? item.program_choice ?? '-'}
+                      </td>
+                      <td className="border border-slate-200 px-3 py-2 whitespace-nowrap">
+                        {item.wave?.name ?? '-'} • {item.wave_stage ?? 'Belum'}
+                      </td>
+                      <td className="border border-slate-200 px-3 py-2 whitespace-nowrap">
+                        <span className={`inline-flex rounded px-1.5 py-0.5 font-semibold ${isPayOk ? 'bg-emerald-100 text-emerald-800' : payKey === 'rejected' ? 'bg-rose-100 text-rose-800' : 'bg-amber-100 text-amber-800'}`}>
+                          {isPayOk ? 'Terverifikasi' : payKey === 'rejected' ? 'Ditolak' : 'Menunggu'}
+                        </span>
+                      </td>
+                      <td className="border border-slate-200 px-3 py-2 whitespace-nowrap">
+                        <span
+                          className={`inline-flex rounded px-1.5 py-0.5 font-semibold ${
+                            docSum?.is_complete
+                              ? 'bg-emerald-100 text-emerald-800'
+                              : docSum
+                                ? 'bg-amber-100 text-amber-800'
+                                : 'bg-slate-100 text-slate-700'
+                          }`}
+                          title={docSum?.missing_labels?.length ? `Kurang: ${docSum.missing_labels.join(', ')}` : undefined}
+                        >
+                          {docLabel}
+                        </span>
+                      </td>
+                      <td className="border border-slate-200 px-3 py-2 whitespace-nowrap text-[11px]">
+                        {item.exam_schedule_at || item.interview_schedule_at ? (
+                          <div>
+                            {item.exam_schedule_at ? `Tes: ${formatScheduleDateTime(item.exam_schedule_at)}` : ''}
+                            {item.exam_schedule_at && item.interview_schedule_at ? ' | ' : ''}
+                            {item.interview_schedule_at ? `Wwcr: ${formatScheduleDateTime(item.interview_schedule_at)}` : ''}
+                          </div>
+                        ) : (
+                          <span className="text-slate-400">Belum dijadwalkan</span>
+                        )}
+                      </td>
+                      <td className="border border-slate-200 px-3 py-2 whitespace-nowrap">
+                        <span className={`inline-flex rounded px-1.5 py-0.5 font-semibold ${
+                          item.selection_status === 'passed'
+                            ? 'bg-emerald-100 text-emerald-800'
+                            : item.selection_status === 'failed'
+                              ? 'bg-rose-100 text-rose-800'
+                              : item.selection_status === 'scheduled'
+                                ? 'bg-blue-100 text-blue-800'
+                                : 'bg-slate-100 text-slate-700'
+                        }`}>
+                          {item.selection_status === 'passed'
+                            ? 'LULUS'
+                            : item.selection_status === 'failed'
+                              ? 'TIDAK DITERIMA'
+                              : item.selection_status === 'scheduled'
+                                ? 'TERJADWAL'
+                                : 'MENUNGGU'}
+                        </span>
+                      </td>
+                      <td className="border border-slate-200 px-3 py-2 whitespace-nowrap">
+                        {['re_registration_submitted', 'accepted_final', 'enrolled'].includes(item.status)
+                          ? 'Sudah Kirim'
+                          : item.status === 'revision'
+                            ? 'Revisi'
+                            : item.selection_status === 'passed'
+                              ? 'Belum Kirim'
+                              : '-'}
+                      </td>
+                      <td className="border border-slate-200 px-3 py-2 whitespace-nowrap">
+                        {rr?.dpp_paid_verified ? (
+                          <span className="font-mono text-emerald-700 font-semibold">{rr.dpp_receipt_no ?? 'Lunas'}</span>
+                        ) : rr?.has_dpp_proof ? (
+                          <span className="text-amber-700">Menunggu Cek</span>
+                        ) : (
+                          <span className="text-slate-400">Belum</span>
+                        )}
+                      </td>
+                      <td className="border border-slate-200 px-3 py-2 whitespace-nowrap">
+                        {globalSchedule?.uniform_enabled === false ? (
+                          <span className="text-slate-400">Nonaktif</span>
+                        ) : rr?.uniform_paid_verified ? (
+                          <span className="font-mono text-teal-700 font-semibold">{rr.uniform_receipt_no ?? 'Lunas'}</span>
+                        ) : rr?.has_uniform_proof ? (
+                          <span className="text-amber-700">Menunggu Cek</span>
+                        ) : (
+                          <span className="text-slate-400">Belum</span>
+                        )}
+                      </td>
+                      <td className="border border-slate-200 px-3 py-2 whitespace-nowrap">
+                        {item.student_account ? (
+                          <span className="font-mono text-emerald-800 font-semibold">
+                            NIS {item.student_account.nis} / {item.student_account.username}
+                          </span>
+                        ) : item.status === 'accepted_final' ? (
+                          <span className="text-indigo-700 font-semibold">Siap Aktivasi</span>
+                        ) : (
+                          <span className="text-slate-400">-</span>
+                        )}
+                      </td>
+                      <td className="border border-slate-200 px-3 py-2 whitespace-nowrap">
+                        <div className="flex gap-1">
+                          {isPayOk && (
+                            <button
+                              type="button"
+                              onClick={() => openSelectionModal(item)}
+                              className="rounded bg-blue-600 px-2 py-1 text-[10px] font-semibold text-white hover:bg-blue-700"
+                            >
+                              Seleksi
+                            </button>
+                          )}
+                          {['selected', 're_registration_submitted', 'revision', 'accepted_final'].includes(item.status) && (
+                            <button
+                              type="button"
+                              onClick={() => openReRegModal(item)}
+                              className="rounded bg-amber-600 px-2 py-1 text-[10px] font-semibold text-white hover:bg-amber-700"
+                            >
+                              Daftar Ulang
+                            </button>
+                          )}
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })
+              )}
+            </tbody>
+          </table>
+        </div>
+      ) : (
+      <div className="overflow-x-auto rounded-xl border bg-white shadow-sm">
+        <table className="min-w-full divide-y divide-slate-200 text-left text-sm">
+          <thead className="bg-slate-50 text-xs font-semibold uppercase text-slate-600">
+            {mode === 're_registration' ? (
+              <tr>
+                <th className="w-10 px-3 py-3 text-center">
+                  <input
+                    type="checkbox"
+                    aria-label="Pilih semua daftar ulang"
+                    checked={filtered.length > 0 && filtered.every((a) => selectedIds.includes(a.id))}
+                    onChange={(e) => setSelectedIds(e.target.checked ? filtered.map((a) => a.id) : [])}
+                  />
+                </th>
+                <th className="px-4 py-3 whitespace-nowrap">No. Pendaftaran</th>
+                <th className="px-4 py-3">Nama Siswa</th>
+                <th className="px-4 py-3">1. Pembayaran Daftar Ulang</th>
+                <th className="px-4 py-3">2. Pembayaran Seragam</th>
+                <th className="px-4 py-3">3. Berkas &amp; Data Lengkap</th>
+                <th className="px-4 py-3">Aksi Admin</th>
+              </tr>
+            ) : (
+            <tr>
+                <th className="w-10 px-3 py-3 text-center">
+                  <input
+                    type="checkbox"
+                    aria-label="Pilih semua pendaftar eligible"
+                    checked={
+                      filtered.some((a) =>
+                        mode === 'wave_stages' || mode === 'payment' || mode === 'activation'
+                          ? true
+                          : (a.payment_status === 'verified' || Boolean(a.user_id)) && !['accepted_final', 'enrolled'].includes(a.status)
+                      ) &&
+                      filtered
+                        .filter((a) =>
+                          mode === 'wave_stages' || mode === 'payment' || mode === 'activation'
+                            ? true
+                            : (a.payment_status === 'verified' || Boolean(a.user_id)) && !['accepted_final', 'enrolled'].includes(a.status)
+                        )
+                        .every((a) => selectedIds.includes(a.id))
+                    }
+                    onChange={(e) => {
+                      const eligibleIds = filtered
+                        .filter((a) =>
+                          mode === 'wave_stages' || mode === 'payment' || mode === 'activation'
+                            ? true
+                            : (a.payment_status === 'verified' || Boolean(a.user_id)) && !['accepted_final', 'enrolled'].includes(a.status)
+                        )
+                        .map((a) => a.id);
+                      setSelectedIds(e.target.checked ? eligibleIds : []);
+                    }}
+                  />
+                </th>
+              <th className="px-4 py-3 whitespace-nowrap">No. Pendaftaran</th>
+              <th className="px-4 py-3">Nama Siswa</th>
+              <th className="px-4 py-3">Program &amp; Asal</th>
+              <th className="px-4 py-3">Pembayaran Formulir</th>
+              <th className="px-4 py-3">Jadwal &amp; Hasil Seleksi</th>
+              <th className="px-4 py-3">Status Tahap</th>
+              <th className="px-4 py-3">Aksi Admin</th>
+            </tr>
+            )}
+          </thead>
+          <tbody className="divide-y divide-slate-100">
+            {loading ? (
+              <tr><td colSpan={mode === 're_registration' ? 7 : 8} className="px-4 py-6 text-center text-slate-500">Memuat data pendaftar...</td></tr>
+            ) : filtered.length === 0 ? (
+              <tr><td colSpan={mode === 're_registration' ? 7 : 8} className="px-4 py-6 text-center text-slate-500">Belum ada pendaftar pada filter ini.</td></tr>
+            ) : (
+              filtered.map((item) => {
+                const payKey = item.payment_status || (item.user_id ? 'verified' : 'pending');
+                const payBadge = PAYMENT_BADGE[payKey] ?? PAYMENT_BADGE.pending;
+                const isPaymentVerified = payKey === 'verified' || Boolean(item.user_id);
+                const canBulkSelect =
+                  mode === 'wave_stages' ||
+                  mode === 'payment' ||
+                  mode === 'activation' ||
+                  (isPaymentVerified && !['accepted_final', 'enrolled'].includes(item.status));
+
+                if (mode === 're_registration') {
+                  const rr = item.re_registration;
+                  const docs = item.documents ?? [];
+                  const validDocs = docs.filter((d) => d.status === 'valid').length;
+                  const rejectedDocs = docs.filter((d) => d.status === 'ditolak').length;
+                  const dppVerified = Boolean(rr?.dpp_paid_verified);
+                  const dppHasProof = Boolean(rr?.has_dpp_proof);
+                  const uniformVerified = Boolean(rr?.uniform_paid_verified);
+                  const uniformHasProof = Boolean(rr?.has_uniform_proof);
+                  const submittedData = ['re_registration_submitted', 'accepted_final', 'enrolled'].includes(item.status);
+
+                  return (
+                    <tr key={item.id} className="hover:bg-slate-50">
+                      <td className="px-3 py-3 text-center">
+                        <input
+                          type="checkbox"
+                          aria-label={`Pilih ${item.full_name}`}
+                          checked={selectedIds.includes(item.id)}
+                          onChange={(e) =>
+                            setSelectedIds((prev) =>
+                              e.target.checked ? [...prev, item.id] : prev.filter((id) => id !== item.id)
+                            )
+                          }
+                        />
+                      </td>
+                      <td className="px-4 py-3 font-mono text-xs font-semibold text-slate-800 whitespace-nowrap">
+                        {item.registration_no}
+                        <span className="block text-[11px] font-normal text-slate-500">NISN: {item.nisn ?? item.nis ?? '-'}</span>
+                      </td>
+                      <td className="px-4 py-3">
+                        <div className="font-semibold text-slate-900">
+                          {item.full_name}
+                          {item.gender && (
+                            <span className="ml-1.5 rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-semibold text-slate-600">
+                              {item.gender === 'P' ? 'P' : 'L'}
+                            </span>
+                          )}
+                        </div>
+                        <div className="text-[11px] text-slate-500">
+                          {PROGRAM_LABELS[item.program_choice ?? ''] ?? item.program_choice ?? '-'} • WA: {item.whatsapp_number ?? '-'}
+                        </div>
+                        <div className="mt-1 flex flex-wrap gap-1">
+                          <span className="inline-flex rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-semibold text-slate-700">
+                            {item.wave?.name ?? 'Tanpa Gelombang'}
+                          </span>
+                          <span className={`inline-flex rounded px-1.5 py-0.5 text-[10px] font-semibold ${item.wave_stage ? 'bg-sky-100 text-sky-800' : 'bg-amber-50 text-amber-700'}`}>
+                            {item.wave_stage ?? 'Belum Diklasifikasi'}
+                          </span>
+                        </div>
+                      </td>
+                      <td className="px-4 py-3 text-xs space-y-1">
+                        <span className={`inline-flex rounded-full px-2.5 py-0.5 font-semibold ${dppVerified ? 'bg-emerald-100 text-emerald-800' : rr?.dpp_status === 'ditolak' ? 'bg-rose-100 text-rose-800' : dppHasProof ? 'bg-amber-100 text-amber-800' : 'bg-slate-100 text-slate-600'}`}>
+                          {dppVerified ? 'Lunas Terverifikasi' : rr?.dpp_status === 'ditolak' ? 'Ditolak' : dppHasProof ? 'Menunggu Cek Bukti' : 'Belum Bayar'}
+                        </span>
+                        <div className="text-[11px] text-slate-600">{formatRupiah(rr?.dpp_amount)}</div>
+                        {rr?.dpp_receipt_no && (
+                          <div className="font-mono text-[10px] text-emerald-700">{rr.dpp_receipt_no}</div>
+                        )}
+                      </td>
+                      <td className="px-4 py-3 text-xs space-y-1">
+                        {globalSchedule?.uniform_enabled === false ? (
+                          <span className="inline-flex rounded-full bg-slate-100 px-2.5 py-0.5 text-[11px] font-semibold text-slate-600">
+                            Nonaktif oleh Panitia
+                          </span>
+                        ) : (
+                          <>
+                            <span className={`inline-flex rounded-full px-2.5 py-0.5 font-semibold ${uniformVerified ? 'bg-emerald-100 text-emerald-800' : rr?.uniform_status === 'ditolak' ? 'bg-rose-100 text-rose-800' : uniformHasProof ? 'bg-amber-100 text-amber-800' : 'bg-slate-100 text-slate-600'}`}>
+                              {uniformVerified ? 'Lunas Terverifikasi' : rr?.uniform_status === 'ditolak' ? 'Ditolak' : uniformHasProof ? 'Menunggu Cek Bukti' : 'Belum Bayar'}
+                            </span>
+                            <div className="text-[11px] text-slate-600">{formatRupiah(rr?.uniform_amount)}</div>
+                            {rr?.uniform_receipt_no && (
+                              <div className="font-mono text-[10px] text-teal-700">{rr.uniform_receipt_no}</div>
+                            )}
+                          </>
+                        )}
+                      </td>
+                      <td className="px-4 py-3 text-xs space-y-1">
+                        <span className={`inline-flex rounded-full px-2.5 py-0.5 font-semibold ${
+                          item.status === 'accepted_final' || item.status === 'enrolled'
+                            ? 'bg-emerald-100 text-emerald-800'
+                            : item.status === 'revision'
+                              ? 'bg-rose-100 text-rose-800'
+                              : submittedData
+                                ? 'bg-blue-100 text-blue-800'
+                                : 'bg-amber-100 text-amber-800'
+                        }`}>
+                          {item.status === 'accepted_final'
+                            ? 'Disetujui Final'
+                            : item.status === 'enrolled'
+                              ? 'Resmi Siswa Aktif'
+                              : item.status === 'revision'
+                                ? 'Perlu Revisi'
+                                : submittedData
+                                  ? 'Data Terkirim'
+                                  : 'Belum Kirim Data'}
+                        </span>
+                        <div className="text-[11px] text-slate-600">
+                          Berkas: <strong>{validDocs}/{docs.length}</strong> valid
+                          {rejectedDocs > 0 ? <span className="ml-1 font-semibold text-rose-600">({rejectedDocs} ditolak)</span> : null}
+                        </div>
+                      </td>
+                      <td className="px-4 py-3">
+                        <div className="flex flex-wrap gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() => openReRegModal(item)}
+                            className="rounded-lg bg-amber-600 px-2.5 py-1.5 text-xs font-semibold text-white hover:bg-amber-700"
+                          >
+                            3. Verifikasi Daftar Ulang
+                          </button>
+                          {item.user_id && item.account_issued_at && !['accepted_final', 'enrolled'].includes(item.status) && (
+                            <button
+                              type="button"
+                              disabled={deadlineBusyId === item.id || (item.document_extension_count ?? 0) >= 1}
+                              onClick={() => handleExtendDocumentDeadline(item)}
+                              className="rounded-lg border border-amber-300 bg-amber-50 px-2.5 py-1.5 text-xs font-semibold text-amber-800 hover:bg-amber-100 disabled:cursor-not-allowed disabled:opacity-50"
+                            >
+                              {(item.document_extension_count ?? 0) >= 1 ? 'Batas Diperpanjang' : 'Perpanjang Batas'}
+                            </button>
+                          )}
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                }
+
+                return (
+                  <tr key={item.id} className="hover:bg-slate-50">
+                    <td className="px-3 py-3 text-center">
+                      {canBulkSelect ? (
+                        <input
+                          type="checkbox"
+                          aria-label={`Pilih ${item.full_name}`}
+                          checked={selectedIds.includes(item.id)}
+                          onChange={(e) =>
+                            setSelectedIds((prev) =>
+                              e.target.checked ? [...prev, item.id] : prev.filter((id) => id !== item.id)
+                            )
+                          }
+                        />
+                      ) : (
+                        <span className="text-slate-300">—</span>
+                      )}
+                    </td>
+                    <td className="px-4 py-3 font-mono text-xs font-semibold text-slate-800 whitespace-nowrap">
+                      {item.registration_no}
+                      <span className="block text-[11px] font-normal text-slate-500">NISN: {item.nisn ?? item.nis ?? '-'}</span>
+                    </td>
                     <td className="px-4 py-3">
                       <div className="font-semibold text-slate-900">
                         {item.full_name}
@@ -1824,9 +2805,6 @@ export function PpdbAdminWorkspace({ mode = 'all' }: { mode?: WorkspaceMode }) {
                             {item.gender === 'P' ? 'P' : 'L'}
                           </span>
                         )}
-                      </div>
-                      <div className="font-mono text-xs text-slate-500">
-                        {item.registration_no} • NISN: {item.nisn ?? item.nis ?? '-'}
                       </div>
                       <div className="text-[11px] text-slate-500">
                         WA Ortu: {item.whatsapp_number ?? '-'}
@@ -1839,6 +2817,18 @@ export function PpdbAdminWorkspace({ mode = 'all' }: { mode?: WorkspaceMode }) {
                         <span className={`inline-flex rounded px-1.5 py-0.5 text-[10px] font-semibold ${item.wave_stage ? 'bg-sky-100 text-sky-800' : 'bg-amber-50 text-amber-700'}`}>
                           {item.wave_stage ?? 'Belum Diklasifikasi'}
                         </span>
+                        {item.documents_summary && (
+                          <span
+                            className={`inline-flex rounded px-1.5 py-0.5 text-[10px] font-semibold ${
+                              item.documents_summary.is_complete ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'
+                            }`}
+                            title={item.documents_summary.missing_labels.length ? `Kurang: ${item.documents_summary.missing_labels.join(', ')}` : 'Berkas Lengkap'}
+                          >
+                            {item.documents_summary.is_complete
+                              ? `Berkas Lengkap (${item.documents_summary.uploaded_count}/${item.documents_summary.required_count})`
+                              : `Berkas Kurang (${item.documents_summary.uploaded_count}/${item.documents_summary.required_count})`}
+                          </span>
+                        )}
                       </div>
                     </td>
                     <td className="px-4 py-3">
@@ -1888,6 +2878,13 @@ export function PpdbAdminWorkspace({ mode = 'all' }: { mode?: WorkspaceMode }) {
                       {item.selection_status && (
                         <div className="mt-1 text-[11px] text-slate-500">Seleksi: {item.selection_status}</div>
                       )}
+                      {item.student_account && (
+                        <div className="mt-1 space-y-0.5 rounded bg-emerald-50 px-2 py-1 text-[10px] text-emerald-900">
+                          <div>NIS: <strong className="font-mono">{item.student_account.nis ?? '-'}</strong></div>
+                          <div>User Siswa: <strong className="font-mono">{item.student_account.username ?? '-'}</strong></div>
+                          <div>Email: <span className="font-mono">{item.student_account.email ?? '-'}</span></div>
+                        </div>
+                      )}
                     </td>
                     <td className="px-4 py-3">
                       <div className="flex flex-wrap gap-1.5">
@@ -1927,11 +2924,11 @@ export function PpdbAdminWorkspace({ mode = 'all' }: { mode?: WorkspaceMode }) {
                           </button>
                         )}
 
-                        {(mode === 'all' || mode === 're_registration') &&
+                        {mode === 'all' &&
                           (['re_registration_submitted', 'selected', 'revision'].includes(item.status) ||
                             (item.status === 'accepted_final' &&
                               (!item.re_registration?.dpp_paid_verified ||
-                                (Boolean(globalSchedule?.uniform_enabled) && !item.re_registration?.uniform_paid_verified)))) &&
+                                (globalSchedule?.uniform_enabled !== false && !item.re_registration?.uniform_paid_verified)))) &&
                           isPaymentVerified && (
                           <button
                             type="button"
@@ -1977,6 +2974,7 @@ export function PpdbAdminWorkspace({ mode = 'all' }: { mode?: WorkspaceMode }) {
           </tbody>
         </table>
       </div>
+      )}
 
       {/* Modal Tahap 1: Inspeksi & Verifikasi Pembayaran Formulir */}
       {verifyingPayment && (
@@ -2104,6 +3102,13 @@ export function PpdbAdminWorkspace({ mode = 'all' }: { mode?: WorkspaceMode }) {
               </div>
               <button onClick={() => setEditing(null)} className="text-xs text-slate-500 hover:text-slate-800">✕</button>
             </div>
+
+            {editing.documents_summary && !editing.documents_summary.is_complete && (
+              <div className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-xs text-amber-950">
+                <strong>Berkas Persyaratan Belum Lengkap ({editing.documents_summary.uploaded_count}/{editing.documents_summary.required_count}):</strong>{' '}
+                {editing.documents_summary.missing_labels.join(', ') || 'Ada berkas ditolak'}. Peserta harus melengkapi berkas terlebih dahulu sebelum dijadwalkan ujian.
+              </div>
+            )}
 
             {/* Bagian 1: Jadwal */}
             <div className="space-y-2">
@@ -2247,11 +3252,19 @@ export function PpdbAdminWorkspace({ mode = 'all' }: { mode?: WorkspaceMode }) {
 
       {/* Modal Tahap 3: Verifikasi Pembayaran & Seluruh Data Daftar Ulang */}
       {verifyingReReg && (() => {
-        const personal = reRegDetail?.step_data?.personal ?? {};
-        const originSchool = reRegDetail?.step_data?.origin_school ?? {};
-        const grades = reRegDetail?.step_data?.grades ?? {};
-        const detailParents = reRegDetail?.parents ?? [];
-        const detailDocs = reRegDetail?.documents ?? [];
+        const stepData = reRegDetail?.step_data ?? verifyingReReg.step_data;
+        const personal = stepData?.personal ?? {};
+        const originSchool = {
+          ...(stepData?.school ?? {}),
+          ...(stepData?.origin_school ?? {}),
+        };
+        const grades = stepData?.grades ?? {};
+        const detailParents = reRegDetail?.parents ?? verifyingReReg.parents ?? [];
+        const detailDocs = reRegDetail?.documents ?? verifyingReReg.documents ?? [];
+        const detailUniforms = reRegDetail?.uniforms ?? verifyingReReg.uniforms ?? [];
+        const effectiveReReg = reRegDetail?.re_registration ?? verifyingReReg.re_registration;
+        const effectiveGenderCode = String(personal.gender || reRegDetail?.gender || verifyingReReg.gender || '').toUpperCase();
+        const effectiveGenderLabel = effectiveGenderCode === 'P' ? 'Perempuan' : effectiveGenderCode === 'L' ? 'Laki-laki' : '-';
 
         const ktpFullAddr = [
           personal.ktp_address,
@@ -2266,7 +3279,7 @@ export function PpdbAdminWorkspace({ mode = 'all' }: { mode?: WorkspaceMode }) {
           .join(', ');
 
         const domFullAddr = [
-          personal.address,
+          personal.address || reRegDetail?.address,
           personal.rt_rw ? `RT/RW ${personal.rt_rw}` : null,
           personal.village,
           personal.district,
@@ -2277,9 +3290,11 @@ export function PpdbAdminWorkspace({ mode = 'all' }: { mode?: WorkspaceMode }) {
           .filter(Boolean)
           .join(', ');
 
+        const showAll = reRegTab === 'all';
+
         return (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 overflow-y-auto">
-          <div className="my-6 w-full max-w-4xl rounded-xl bg-white p-6 shadow-xl space-y-4 max-h-[92vh] overflow-y-auto">
+          <div className="my-6 w-full max-w-5xl rounded-xl bg-white p-6 shadow-xl space-y-4 max-h-[92vh] overflow-y-auto">
             <div className="flex items-start justify-between border-b pb-3">
               <div>
                 <h3 className="text-lg font-bold text-slate-900">
@@ -2287,22 +3302,61 @@ export function PpdbAdminWorkspace({ mode = 'all' }: { mode?: WorkspaceMode }) {
                 </h3>
                 <p className="text-xs text-slate-500">
                   No. Reg: <span className="font-mono">{verifyingReReg.registration_no}</span> • Nominal Bayar:{' '}
-                  <strong>{formatRupiah(verifyingReReg.re_registration?.payment_amount)}</strong> • Orang Tua Terdata:{' '}
-                  <strong>{reRegDetail ? detailParents.length : (verifyingReReg.parents?.length ?? 0)}</strong> • Berkas:{' '}
-                  <strong>{reRegDetail ? detailDocs.length : (verifyingReReg.documents?.length ?? 0)}</strong>
+                  <strong>{formatRupiah(effectiveReReg?.payment_amount)}</strong> • Orang Tua Terdata:{' '}
+                  <strong>{detailParents.length}</strong> • Berkas:{' '}
+                  <strong>{detailDocs.length}</strong> • Seragam:{' '}
+                  <strong>{detailUniforms.length}</strong>
                 </p>
               </div>
               <button onClick={() => setVerifyingReReg(null)} className="text-sm text-slate-500 hover:text-slate-800">✕</button>
             </div>
 
+            {reRegDetailError && (
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-900">
+                <span>{reRegDetailError}</span>
+                <button
+                  type="button"
+                  onClick={() => openReRegModal(verifyingReReg)}
+                  className="rounded-md bg-amber-700 px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-amber-800"
+                >
+                  Muat Ulang Detail
+                </button>
+              </div>
+            )}
+
+            {/* Ringkasan Checklist 3 Hal Wajib Daftar Ulang */}
+            <div className="grid gap-2 sm:grid-cols-3">
+              <div className={`rounded-lg border px-3 py-2 text-xs ${dppPaidVerified || effectiveReReg?.has_dpp_proof ? 'border-emerald-200 bg-emerald-50 text-emerald-900' : 'border-blue-200 bg-blue-50 text-blue-900'}`}>
+                <p className="font-bold">1. Pembayaran Daftar Ulang</p>
+                <p className="text-[11px]">{dppPaidVerified ? 'Sudah Lunas & Kwitansi Siap' : 'Otomatis diverifikasi saat disetujui'}</p>
+              </div>
+              <div className={`rounded-lg border px-3 py-2 text-xs ${globalSchedule?.uniform_enabled === false || uniformPaidVerified ? 'border-emerald-200 bg-emerald-50 text-emerald-900' : 'border-amber-200 bg-amber-50 text-amber-900'}`}>
+                <p className="font-bold">2. Pembayaran Seragam</p>
+                <p className="text-[11px]">
+                  {globalSchedule?.uniform_enabled === false
+                    ? 'Nonaktif di Jadwal'
+                    : uniformPaidVerified
+                      ? 'Sudah Lunas & Kwitansi Siap'
+                      : 'Belum Diverifikasi Lunas'}
+                </p>
+              </div>
+              <div className={`rounded-lg border px-3 py-2 text-xs ${detailDocs.length > 0 && !detailDocs.some((d) => d.status === 'ditolak') ? 'border-emerald-200 bg-emerald-50 text-emerald-900' : 'border-amber-200 bg-amber-50 text-amber-900'}`}>
+                <p className="font-bold">3. Berkas &amp; Data Lengkap</p>
+                <p className="text-[11px]">
+                  {detailDocs.filter((d) => d.status === 'valid').length}/{detailDocs.length} berkas valid • {detailParents.length} ortu
+                </p>
+              </div>
+            </div>
+
             {/* Tab Pemeriksaan Data & Berkas */}
             <div className="flex flex-wrap gap-2 border-b pb-3">
               {[
-                { id: 'payment', label: '1. Bukti Bayar' },
-                { id: 'personal', label: '2. Data Diri & Alamat Siswa' },
-                { id: 'parents', label: `3. Data Orang Tua (${reRegDetail ? detailParents.length : (verifyingReReg.parents?.length ?? 0)})` },
+                { id: 'all', label: 'Semua Data (Lengkap)' },
+                { id: 'payment', label: '1. Bukti Bayar & Seragam' },
+                { id: 'personal', label: '2. Data Diri & Alamat' },
+                { id: 'parents', label: `3. Orang Tua (${detailParents.length})` },
                 { id: 'school', label: '4. Asal Sekolah & Nilai' },
-                { id: 'docs', label: `5. Berkas & KTP (${reRegDetail ? detailDocs.length : (verifyingReReg.documents?.length ?? 0)})` },
+                { id: 'docs', label: `5. Berkas & KTP (${detailDocs.length})` },
               ].map((t) => (
                 <button
                   key={t.id}
@@ -2319,59 +3373,62 @@ export function PpdbAdminWorkspace({ mode = 'all' }: { mode?: WorkspaceMode }) {
               ))}
             </div>
 
-            {reRegDetailLoading && reRegTab !== 'payment' && (
-              <div className="rounded-lg border bg-slate-50 p-4 text-xs text-slate-500">
-                Memuat detail data &amp; berkas pendaftar...
+            {reRegDetailLoading && (
+              <div className="rounded-lg border border-blue-200 bg-blue-50 p-3 text-xs text-blue-800">
+                Memuat detail lengkap biodata, orang tua, seragam &amp; berkas pendaftar...
               </div>
             )}
 
-            {reRegTab === 'payment' && (
+            {(showAll || reRegTab === 'payment') && (
               <div className="space-y-4">
+                {showAll && (
+                  <h4 className="text-xs font-bold uppercase tracking-wide text-slate-700 border-b pb-1">
+                    1. Pembayaran Daftar Ulang, Seragam &amp; Pilihan Ukuran
+                  </h4>
+                )}
                 <div className="grid gap-4 md:grid-cols-2">
-                  {/* A. Verifikasi Pembayaran DPP */}
+                  {/* A. Pembayaran Daftar Ulang (VA Sistem UM) */}
                   <div className="rounded-xl border border-blue-200 bg-blue-50/60 p-4 space-y-3">
                     <div className="flex items-start justify-between gap-2">
                       <div>
-                        <p className="text-xs font-bold text-blue-950">A. Verifikasi Pembayaran DPP (VA Sistem UM)</p>
-                        {reRegDetail?.re_registration?.dpp_receipt_no && (
+                        <p className="text-xs font-bold text-blue-950">A. Pembayaran Daftar Ulang (VA Sistem UM)</p>
+                        {effectiveReReg?.dpp_receipt_no && (
                           <p className="mt-0.5 text-[11px] font-mono text-emerald-700">
-                            Kwitansi Digital: {reRegDetail.re_registration.dpp_receipt_no}
+                            Kwitansi Digital: {effectiveReReg.dpp_receipt_no}
                           </p>
                         )}
                       </div>
-                      <label className="inline-flex items-center gap-1.5 rounded-lg bg-white border border-blue-200 px-2.5 py-1 text-xs font-bold text-slate-800 cursor-pointer">
-                        <input
-                          type="checkbox"
-                          checked={dppPaidVerified}
-                          onChange={(e) => setDppPaidVerified(e.target.checked)}
-                          className="h-4 w-4 rounded text-emerald-600"
-                        />
-                        <span>DPP Sudah Bayar</span>
-                      </label>
+                      <span className={`inline-flex rounded-full px-2.5 py-0.5 text-[11px] font-bold ${dppPaidVerified ? 'bg-emerald-100 text-emerald-800' : 'bg-blue-100 text-blue-800'}`}>
+                        {dppPaidVerified ? 'Lunas Terverifikasi' : 'Otomatis Terbit saat Disetujui'}
+                      </span>
                     </div>
                     <div>
-                      <label className="block text-[11px] font-medium text-slate-700">Nominal DPP (Rp)</label>
+                      <label className="block text-[11px] font-medium text-slate-700">Nominal Pembayaran Daftar Ulang (Rp)</label>
                       <input
                         type="number"
                         min="0"
                         value={dppAmountInput}
                         onChange={(e) => setDppAmountInput(e.target.value)}
-                        placeholder="Nominal DPP"
+                        placeholder="Nominal Daftar Ulang"
                         className="mt-1 w-full rounded-lg border bg-white px-2.5 py-1.5 text-xs"
                       />
                     </div>
-                    <ProofPreviewBox applicantId={verifyingReReg.id} type="dpp" />
+                    <ProofPreviewBox
+                      applicantId={verifyingReReg.id}
+                      type="dpp"
+                      hasProof={effectiveReReg?.has_dpp_proof}
+                    />
                   </div>
 
-                  {/* B. Verifikasi Pembayaran Seragam (hanya tampil bila modul seragam diaktifkan) */}
-                  {Boolean(globalSchedule?.uniform_enabled) && (
+                  {/* B. Verifikasi Pembayaran Seragam */}
+                  {globalSchedule?.uniform_enabled !== false && (
                   <div className="rounded-xl border border-teal-200 bg-teal-50/60 p-4 space-y-3">
                     <div className="flex items-start justify-between gap-2">
                       <div>
                         <p className="text-xs font-bold text-teal-950">B. Verifikasi Pembayaran Seragam (Rekening Sekolah)</p>
-                        {reRegDetail?.re_registration?.uniform_receipt_no && (
+                        {effectiveReReg?.uniform_receipt_no && (
                           <p className="mt-0.5 text-[11px] font-mono text-emerald-700">
-                            Kwitansi Digital: {reRegDetail.re_registration.uniform_receipt_no}
+                            Kwitansi Digital: {effectiveReReg.uniform_receipt_no}
                           </p>
                         )}
                       </div>
@@ -2396,16 +3453,40 @@ export function PpdbAdminWorkspace({ mode = 'all' }: { mode?: WorkspaceMode }) {
                         className="mt-1 w-full rounded-lg border bg-white px-2.5 py-1.5 text-xs"
                       />
                     </div>
-                    <ProofPreviewBox applicantId={verifyingReReg.id} type="uniform" />
+                    <ProofPreviewBox
+                      applicantId={verifyingReReg.id}
+                      type="uniform"
+                      hasProof={effectiveReReg?.has_uniform_proof}
+                    />
                   </div>
+                  )}
+                </div>
+
+                {/* Pilihan Ukuran Seragam Siswa */}
+                <div className="rounded-xl border border-slate-200 bg-slate-50 p-3.5 text-xs space-y-2">
+                  <p className="font-bold text-slate-800">Pilihan Ukuran Seragam Calon Murid ({detailUniforms.length} item)</p>
+                  {detailUniforms.length === 0 ? (
+                    <p className="text-slate-500">Calon murid belum memilih ukuran seragam.</p>
+                  ) : (
+                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
+                      {detailUniforms.map((u) => (
+                        <div key={u.id} className="flex items-center justify-between rounded-lg border bg-white px-3 py-2">
+                          <div>
+                            <p className="font-semibold text-slate-900">{u.item_name}</p>
+                            <p className="text-[11px] text-slate-500">Jumlah: {u.quantity ?? 1}{u.notes ? ` • ${u.notes}` : ''}</p>
+                          </div>
+                          <span className="rounded-full bg-teal-100 px-2.5 py-0.5 text-xs font-bold text-teal-800">
+                            {u.size || '-'}
+                          </span>
+                        </div>
+                      ))}
+                    </div>
                   )}
                 </div>
 
                 <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-emerald-200 bg-emerald-50/60 p-3">
                   <p className="text-xs text-emerald-950">
-                    {globalSchedule?.uniform_enabled
-                      ? <>Centang kotak <strong>DPP Sudah Bayar</strong> / <strong>Seragam Sudah Bayar</strong> lalu klik simpan agar kwitansi digital langsung muncul di akun orang tua.</>
-                      : <>Centang kotak <strong>DPP Sudah Bayar</strong> lalu klik simpan agar kwitansi digital langsung muncul di akun orang tua.</>}
+                    Pembayaran Daftar Ulang diverifikasi otomatis saat daftar ulang disetujui — tanpa perlu centang manual berulang. Anda juga bisa langsung menerbitkan kwitansi digital sekarang.
                   </p>
                   <button
                     type="button"
@@ -2413,88 +3494,104 @@ export function PpdbAdminWorkspace({ mode = 'all' }: { mode?: WorkspaceMode }) {
                     onClick={handleSaveSplitPayments}
                     className="rounded-lg bg-emerald-700 px-3.5 py-1.5 text-xs font-bold text-white hover:bg-emerald-800 disabled:opacity-50"
                   >
-                    {savingSplitPayments ? 'Menyimpan...' : globalSchedule?.uniform_enabled ? 'Simpan Verifikasi DPP & Seragam' : 'Simpan Verifikasi DPP'}
+                    {savingSplitPayments ? 'Menyimpan...' : globalSchedule?.uniform_enabled !== false ? 'Simpan Pembayaran Daftar Ulang & Seragam' : 'Simpan Pembayaran Daftar Ulang'}
                   </button>
                 </div>
 
-                {reRegDetail?.re_registration?.has_payment_proof && (
+                {effectiveReReg?.has_payment_proof && (
                   <div>
                     <p className="mb-2 text-xs font-semibold text-slate-700">Lampiran Bukti Daftar Ulang Gabungan (Bila Ada)</p>
-                    <ProofPreviewBox applicantId={verifyingReReg.id} type="re-registration" />
+                    <ProofPreviewBox
+                      applicantId={verifyingReReg.id}
+                      type="re-registration"
+                      hasProof={effectiveReReg.has_payment_proof}
+                    />
                   </div>
                 )}
               </div>
             )}
 
-            {reRegTab === 'personal' && !reRegDetailLoading && (
-              <div className="rounded-xl border border-slate-200 bg-slate-50 p-4 space-y-3 text-xs">
-                <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
-                  <div><span className="text-slate-400 block">Nama Lengkap</span><strong className="text-slate-900">{String(personal.full_name || reRegDetail?.full_name || '-')}</strong></div>
-                  <div><span className="text-slate-400 block">Nama Panggilan</span><strong className="text-slate-900">{String(personal.nickname || '-')}</strong></div>
-                  <div><span className="text-slate-400 block">NIK Siswa</span><strong className="font-mono text-slate-900">{String(personal.nik || reRegDetail?.nik || '-')}</strong></div>
-                  <div><span className="text-slate-400 block">No. KK</span><strong className="font-mono text-slate-900">{String(personal.kk_number || '-')}</strong></div>
-                  <div><span className="text-slate-400 block">No. Reg. Akta Lahir</span><strong className="font-mono text-slate-900">{String(personal.akta_reg_no || '-')}</strong></div>
-                  <div><span className="text-slate-400 block">NISN</span><strong className="font-mono text-slate-900">{String(personal.nisn || reRegDetail?.nisn || '-')}</strong></div>
-                  <div><span className="text-slate-400 block">Jenis Kelamin</span><strong className="text-slate-900">{personal.gender === 'P' ? 'Perempuan' : 'Laki-laki'}</strong></div>
-                  <div><span className="text-slate-400 block">Agama / Kewarganegaraan</span><strong className="text-slate-900">{String(personal.religion || '-')} • {String(personal.nationality || 'WNI')}</strong></div>
-                  <div><span className="text-slate-400 block">Tempat, Tanggal Lahir</span><strong className="text-slate-900">{String(personal.birth_place || '-')}, {String(personal.birth_date || '-')}</strong></div>
-                  <div><span className="text-slate-400 block">No. WhatsApp Siswa</span><strong className="font-mono text-slate-900">{String(personal.whatsapp_number || verifyingReReg.whatsapp_number || '-')}</strong></div>
-                  <div><span className="text-slate-400 block">Email Siswa</span><strong className="text-slate-900">{String(personal.email || '-')}</strong></div>
-                  <div><span className="text-slate-400 block">Berkebutuhan Khusus</span><strong className="text-slate-900">{String(personal.special_needs || 'Tidak Ada')}</strong></div>
-                  <div><span className="text-slate-400 block">Gol. Darah / Status Yatim</span><strong className="text-slate-900">{String(personal.blood_type || '-')} • {String(personal.orphan_status || 'Tidak')}</strong></div>
-                  <div><span className="text-slate-400 block">Anak ke- / Saudara (Kandung/Tiri/Angkat)</span><strong className="text-slate-900">{String(personal.child_order ?? '-')} / {String(personal.siblings_count ?? '0')} • {String(personal.siblings_step_count ?? '0')} • {String(personal.siblings_foster_count ?? '0')}</strong></div>
-                  <div><span className="text-slate-400 block">Bahasa di Rumah</span><strong className="text-slate-900">{String(personal.home_language || '-')}</strong></div>
-                  <div><span className="text-slate-400 block">Tinggal Bersama</span><strong className="text-slate-900">{String(personal.living_with || '-')}</strong></div>
-                  <div><span className="text-slate-400 block">Jarak / Waktu Tempuh / Transportasi</span><strong className="text-slate-900">{String(personal.distance_km ?? '-')} km • {String(personal.travel_time_minutes ?? '-')} mnt • {String(personal.transportation_mode || '-')}</strong></div>
-                  <div><span className="text-slate-400 block">Tinggi / Berat / Lingkar Kepala</span><strong className="text-slate-900">{String(personal.height_cm ?? '-')} cm / {String(personal.weight_kg ?? '-')} kg / {String(personal.head_circumference_cm ?? '-')} cm</strong></div>
-                  <div><span className="text-slate-400 block">Riwayat Penyakit / Kelainan Jasmani</span><strong className="text-slate-900">{String(personal.medical_history || '-')} • {String(personal.physical_disability || '-')}</strong></div>
-                  <div className="col-span-2 sm:col-span-3"><span className="text-slate-400 block">Hobi / Cita-cita / Minat (Seni, Olahraga, Organisasi)</span><strong className="text-slate-900">{String(personal.hobby || '-')} • {String(personal.aspiration || '-')} • Seni: {String(personal.arts_interest || '-')} • Olahraga: {String(personal.sports_interest || '-')} • Organisasi: {String(personal.organization_interest || '-')}</strong></div>
-                </div>
-                <div className="border-t border-slate-200 pt-2.5">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <span className="text-slate-400 font-medium">Alamat Sesuai KTP / KK</span>
-                    {personal.ktp_latitude && personal.ktp_longitude && (
-                      <a
-                        href={`https://www.google.com/maps?q=${personal.ktp_latitude},${personal.ktp_longitude}`}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="font-semibold text-blue-600 hover:underline"
-                      >
-                        Lihat Titik Peta KTP ({String(personal.ktp_latitude)}, {String(personal.ktp_longitude)}) ↗
-                      </a>
-                    )}
+            {(showAll || reRegTab === 'personal') && (
+              <div className="space-y-2">
+                {showAll && (
+                  <h4 className="text-xs font-bold uppercase tracking-wide text-slate-700 border-b pb-1">
+                    2. Data Diri &amp; Alamat Siswa
+                  </h4>
+                )}
+                <div className="rounded-xl border border-slate-200 bg-slate-50 p-4 space-y-3 text-xs">
+                  <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+                    <div><span className="text-slate-400 block">Nama Lengkap</span><strong className="text-slate-900">{String(personal.full_name || reRegDetail?.full_name || verifyingReReg.full_name || '-')}</strong></div>
+                    <div><span className="text-slate-400 block">Nama Panggilan</span><strong className="text-slate-900">{String(personal.nickname || '-')}</strong></div>
+                    <div><span className="text-slate-400 block">NIK Siswa</span><strong className="font-mono text-slate-900">{String(personal.nik || reRegDetail?.nik || '-')}</strong></div>
+                    <div><span className="text-slate-400 block">No. KK</span><strong className="font-mono text-slate-900">{String(personal.kk_number || '-')}</strong></div>
+                    <div><span className="text-slate-400 block">No. Reg. Akta Lahir</span><strong className="font-mono text-slate-900">{String(personal.akta_reg_no || '-')}</strong></div>
+                    <div><span className="text-slate-400 block">NISN</span><strong className="font-mono text-slate-900">{String(personal.nisn || reRegDetail?.nisn || verifyingReReg.nisn || '-')}</strong></div>
+                    <div><span className="text-slate-400 block">Jenis Kelamin</span><strong className="text-slate-900">{effectiveGenderLabel}</strong></div>
+                    <div><span className="text-slate-400 block">Agama / Kewarganegaraan</span><strong className="text-slate-900">{String(personal.religion || reRegDetail?.religion || '-')} • {String(personal.nationality || 'WNI')}</strong></div>
+                    <div><span className="text-slate-400 block">Tempat, Tanggal Lahir</span><strong className="text-slate-900">{String(personal.birth_place || reRegDetail?.birth_place || '-')}, {String(personal.birth_date || reRegDetail?.birth_date || '-')}</strong></div>
+                    <div><span className="text-slate-400 block">No. WhatsApp Siswa</span><strong className="font-mono text-slate-900">{String(personal.whatsapp_number || personal.phone || reRegDetail?.whatsapp_number || reRegDetail?.phone || verifyingReReg.whatsapp_number || '-')}</strong></div>
+                    <div><span className="text-slate-400 block">Email Siswa</span><strong className="text-slate-900">{String(personal.email || '-')}</strong></div>
+                    <div><span className="text-slate-400 block">Berkebutuhan Khusus</span><strong className="text-slate-900">{String(personal.special_needs || 'Tidak Ada')}</strong></div>
+                    <div><span className="text-slate-400 block">Gol. Darah / Status Yatim</span><strong className="text-slate-900">{String(personal.blood_type || '-')} • {String(personal.orphan_status || 'Tidak')}</strong></div>
+                    <div><span className="text-slate-400 block">Anak ke- / Saudara (Kandung/Tiri/Angkat)</span><strong className="text-slate-900">{String(personal.child_order ?? '-')} / {String(personal.siblings_count ?? '0')} • {String(personal.siblings_step_count ?? '0')} • {String(personal.siblings_foster_count ?? '0')}</strong></div>
+                    <div><span className="text-slate-400 block">Bahasa di Rumah</span><strong className="text-slate-900">{String(personal.home_language || '-')}</strong></div>
+                    <div><span className="text-slate-400 block">Tinggal Bersama</span><strong className="text-slate-900">{String(personal.living_with || '-')}</strong></div>
+                    <div><span className="text-slate-400 block">Jarak / Waktu Tempuh / Transportasi</span><strong className="text-slate-900">{String(personal.distance_km ?? '-')} km • {String(personal.travel_time_minutes ?? '-')} mnt • {String(personal.transportation_mode || '-')}</strong></div>
+                    <div><span className="text-slate-400 block">Tinggi / Berat / Lingkar Kepala</span><strong className="text-slate-900">{String(personal.height_cm ?? '-')} cm / {String(personal.weight_kg ?? '-')} kg / {String(personal.head_circumference_cm ?? '-')} cm</strong></div>
+                    <div><span className="text-slate-400 block">Riwayat Penyakit / Kelainan Jasmani</span><strong className="text-slate-900">{String(personal.medical_history || '-')} • {String(personal.physical_disability || '-')}</strong></div>
+                    <div className="col-span-2 sm:col-span-3"><span className="text-slate-400 block">Hobi / Cita-cita / Minat (Seni, Olahraga, Organisasi)</span><strong className="text-slate-900">{String(personal.hobby || '-')} • {String(personal.aspiration || '-')} • Seni: {String(personal.arts_interest || '-')} • Olahraga: {String(personal.sports_interest || '-')} • Organisasi: {String(personal.organization_interest || '-')}</strong></div>
                   </div>
-                  <p className="mt-0.5 font-medium text-slate-900">
-                    {ktpFullAddr || '-'}
-                    {personal.ktp_dusun ? ` (Dusun: ${String(personal.ktp_dusun)})` : ''}
-                  </p>
-                </div>
-                <div className="border-t border-slate-200 pt-2.5">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <span className="text-slate-400 font-medium">
-                      Alamat Domisili Saat Ini{personal.domicile_same_as_ktp ? ' (Sama dengan KTP/KK)' : ''}
-                    </span>
-                    {personal.latitude && personal.longitude && (
-                      <a
-                        href={`https://www.google.com/maps?q=${personal.latitude},${personal.longitude}`}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="font-semibold text-blue-600 hover:underline"
-                      >
-                        Lihat Titik Peta Domisili ({String(personal.latitude)}, {String(personal.longitude)}) ↗
-                      </a>
-                    )}
+                  <div className="border-t border-slate-200 pt-2.5">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="text-slate-400 font-medium">Alamat Sesuai KTP / KK</span>
+                      {personal.ktp_latitude && personal.ktp_longitude && (
+                        <a
+                          href={`https://www.google.com/maps?q=${personal.ktp_latitude},${personal.ktp_longitude}`}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="font-semibold text-blue-600 hover:underline"
+                        >
+                          Lihat Titik Peta KTP ({String(personal.ktp_latitude)}, {String(personal.ktp_longitude)}) ↗
+                        </a>
+                      )}
+                    </div>
+                    <p className="mt-0.5 font-medium text-slate-900">
+                      {ktpFullAddr || '-'}
+                      {personal.ktp_dusun ? ` (Dusun: ${String(personal.ktp_dusun)})` : ''}
+                    </p>
                   </div>
-                  <p className="mt-0.5 font-medium text-slate-900">
-                    {domFullAddr || '-'}
-                    {personal.dusun ? ` (Dusun: ${String(personal.dusun)})` : ''}
-                  </p>
+                  <div className="border-t border-slate-200 pt-2.5">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="text-slate-400 font-medium">
+                        Alamat Domisili Saat Ini{personal.domicile_same_as_ktp ? ' (Sama dengan KTP/KK)' : ''}
+                      </span>
+                      {personal.latitude && personal.longitude && (
+                        <a
+                          href={`https://www.google.com/maps?q=${personal.latitude},${personal.longitude}`}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="font-semibold text-blue-600 hover:underline"
+                        >
+                          Lihat Titik Peta Domisili ({String(personal.latitude)}, {String(personal.longitude)}) ↗
+                        </a>
+                      )}
+                    </div>
+                    <p className="mt-0.5 font-medium text-slate-900">
+                      {domFullAddr || '-'}
+                      {personal.dusun ? ` (Dusun: ${String(personal.dusun)})` : ''}
+                    </p>
+                  </div>
                 </div>
               </div>
             )}
 
-            {reRegTab === 'parents' && !reRegDetailLoading && (
+            {(showAll || reRegTab === 'parents') && (
               <div className="space-y-3 text-xs">
+                {showAll && (
+                  <h4 className="text-xs font-bold uppercase tracking-wide text-slate-700 border-b pb-1">
+                    3. Data Orang Tua / Wali ({detailParents.length})
+                  </h4>
+                )}
                 <div className="flex flex-wrap gap-2">
                   {(['ayah', 'ibu', 'wali'] as const).map((role) => {
                     const filled = detailParents.some((p) => p.parent_type === role && (p.name || p.full_name));
@@ -2589,54 +3686,78 @@ export function PpdbAdminWorkspace({ mode = 'all' }: { mode?: WorkspaceMode }) {
               </div>
             )}
 
-            {reRegTab === 'school' && !reRegDetailLoading && (
-              <div className="rounded-xl border border-slate-200 bg-slate-50 p-4 space-y-4 text-xs">
-                <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
-                  <div><span className="text-slate-400 block">D.5 Jenis Pendaftaran (Semua)</span><strong className="text-slate-900">{String(originSchool.admission_type || 'Baru')}</strong></div>
-                  <div><span className="text-slate-400 block">D.5 Diterima Tingkat / SK</span><strong className="text-slate-900">Kelas {String(originSchool.admission_grade_level || 'VII')} {originSchool.acceptance_decree_no ? `• SK: ${String(originSchool.acceptance_decree_no)}` : ''}</strong></div>
-                  <div><span className="text-slate-400 block">D.1 PAUD Formal / Nonformal</span><strong className="text-slate-900">{originSchool.paud_formal ? 'Ya' : 'Tidak'} / {originSchool.paud_nonformal ? 'Ya' : 'Tidak'}{originSchool.paud_school_name ? ` (${String(originSchool.paud_school_name)})` : ''}</strong></div>
-                  <div><span className="text-slate-400 block">D.2 Lama Belajar SD/MI</span><strong className="text-slate-900">{String(originSchool.sd_study_duration_years ?? '-')} tahun</strong></div>
-                  <div><span className="text-slate-400 block">D.2 Nama Sekolah Asal SD/MI</span><strong className="text-slate-900">{String(originSchool.school_name || reRegDetail?.origin_school || '-')}</strong></div>
-                  <div><span className="text-slate-400 block">D.2 NPSN SD/MI</span><strong className="font-mono text-slate-900">{String(originSchool.npsn || '-')}</strong></div>
-                  <div><span className="text-slate-400 block">D.3 Tahun Lulus</span><strong className="text-slate-900">{String(originSchool.graduation_year || '-')}</strong></div>
-                  <div><span className="text-slate-400 block">D.3 Nomor / Tgl Ijazah</span><strong className="font-mono text-slate-900">{String(originSchool.ijazah_number || '-')} ({String(originSchool.ijazah_date || '-')})</strong></div>
-                  <div><span className="text-slate-400 block">D.3 Nomor SKHUN</span><strong className="font-mono text-slate-900">{String(originSchool.skhun_number || '-')}</strong></div>
-                  <div className="col-span-2 sm:col-span-3"><span className="text-slate-400 block">D.2 Kec / Kota / Prov &amp; Alamat SD</span><strong className="text-slate-900">{[originSchool.sd_district, originSchool.sd_city, originSchool.sd_province].filter(Boolean).join(', ') || '-'} — {String(originSchool.school_address || '-')}</strong></div>
-                  {originSchool.admission_type === 'Pindahan' && (
-                    <div className="col-span-2 sm:col-span-3 rounded-lg border border-amber-200 bg-amber-50 p-2.5">
-                      <span className="text-amber-900 font-semibold block">D.4 Khusus Murid Pindahan / Mutasi:</span>
-                      <span className="text-amber-900">
-                        {String(originSchool.transfer_from_school || '-')} (NPSN: {String(originSchool.transfer_from_npsn || '-')}, Dari Kelas: {String(originSchool.transfer_from_grade || '-')}) —{' '}
-                        {[originSchool.transfer_from_district, originSchool.transfer_from_city, originSchool.transfer_from_province].filter(Boolean).join(', ') || '-'}
-                        {originSchool.transfer_letter_number ? ` | No. Surat: ${String(originSchool.transfer_letter_number)} (${String(originSchool.transfer_letter_date || '-')})` : ''}
-                        {originSchool.transfer_date ? ` | Tgl Masuk: ${String(originSchool.transfer_date)}` : ''}
-                        {originSchool.transfer_reason ? ` | Alasan: ${String(originSchool.transfer_reason)}` : ''}
-                      </span>
-                    </div>
-                  )}
-                </div>
-                <div className="border-t border-slate-200 pt-3">
-                  <p className="font-semibold text-slate-800 mb-2">Data Nilai Rapor / Kelulusan</p>
-                  <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
-                    {[
-                      { k: 'matematika', label: 'Matematika' },
-                      { k: 'bahasa_indonesia', label: 'B. Indonesia' },
-                      { k: 'ipa', label: 'IPA' },
-                      { k: 'bahasa_inggris', label: 'B. Inggris' },
-                      { k: 'rata_rata', label: 'Rata-rata' },
-                    ].map((g) => (
-                      <div key={g.k} className="rounded-lg border bg-white p-2 text-center">
-                        <span className="block text-[11px] text-slate-400">{g.label}</span>
-                        <strong className="text-sm text-slate-900">{String(grades[g.k] ?? '-')}</strong>
+            {(showAll || reRegTab === 'school') && (
+              <div className="space-y-2">
+                {showAll && (
+                  <h4 className="text-xs font-bold uppercase tracking-wide text-slate-700 border-b pb-1">
+                    4. Asal Sekolah &amp; Nilai Rapor
+                  </h4>
+                )}
+                <div className="rounded-xl border border-slate-200 bg-slate-50 p-4 space-y-4 text-xs">
+                  <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+                    <div><span className="text-slate-400 block">D.5 Jenis Pendaftaran (Semua)</span><strong className="text-slate-900">{String(originSchool.admission_type || 'Baru')}</strong></div>
+                    <div><span className="text-slate-400 block">D.5 Diterima Tingkat / SK</span><strong className="text-slate-900">Kelas {String(originSchool.admission_grade_level || 'VII')} {originSchool.acceptance_decree_no ? `• SK: ${String(originSchool.acceptance_decree_no)}` : ''}</strong></div>
+                    <div><span className="text-slate-400 block">D.1 PAUD Formal / Nonformal</span><strong className="text-slate-900">{originSchool.paud_formal ? 'Ya' : 'Tidak'} / {originSchool.paud_nonformal ? 'Ya' : 'Tidak'}{originSchool.paud_school_name ? ` (${String(originSchool.paud_school_name)})` : ''}</strong></div>
+                    <div><span className="text-slate-400 block">D.2 Lama Belajar SD/MI</span><strong className="text-slate-900">{String(originSchool.sd_study_duration_years ?? '-')} tahun</strong></div>
+                    <div><span className="text-slate-400 block">D.2 Nama Sekolah Asal SD/MI</span><strong className="text-slate-900">{String(originSchool.school_name || originSchool.origin_school || reRegDetail?.school_origin || reRegDetail?.origin_school || verifyingReReg.origin_school || '-')}</strong></div>
+                    <div><span className="text-slate-400 block">D.2 NPSN SD/MI</span><strong className="font-mono text-slate-900">{String(originSchool.npsn || '-')}</strong></div>
+                    <div><span className="text-slate-400 block">D.3 Tahun Lulus</span><strong className="text-slate-900">{String(originSchool.graduation_year || '-')}</strong></div>
+                    <div><span className="text-slate-400 block">D.3 Nomor / Tgl Ijazah</span><strong className="font-mono text-slate-900">{String(originSchool.ijazah_number || '-')} ({String(originSchool.ijazah_date || '-')})</strong></div>
+                    <div><span className="text-slate-400 block">D.3 Nomor SKHUN</span><strong className="font-mono text-slate-900">{String(originSchool.skhun_number || '-')}</strong></div>
+                    <div className="col-span-2 sm:col-span-3"><span className="text-slate-400 block">D.2 Kec / Kota / Prov &amp; Alamat SD</span><strong className="text-slate-900">{[originSchool.sd_district, originSchool.sd_city, originSchool.sd_province].filter(Boolean).join(', ') || '-'} — {String(originSchool.school_address || '-')}</strong></div>
+                    {originSchool.admission_type === 'Pindahan' && (
+                      <div className="col-span-2 sm:col-span-3 rounded-lg border border-amber-200 bg-amber-50 p-2.5">
+                        <span className="text-amber-900 font-semibold block">D.4 Khusus Murid Pindahan / Mutasi:</span>
+                        <span className="text-amber-900">
+                          {String(originSchool.transfer_from_school || '-')} (NPSN: {String(originSchool.transfer_from_npsn || '-')}, Dari Kelas: {String(originSchool.transfer_from_grade || '-')}) —{' '}
+                          {[originSchool.transfer_from_district, originSchool.transfer_from_city, originSchool.transfer_from_province].filter(Boolean).join(', ') || '-'}
+                          {originSchool.transfer_letter_number ? ` | No. Surat: ${String(originSchool.transfer_letter_number)} (${String(originSchool.transfer_letter_date || '-')})` : ''}
+                          {originSchool.transfer_date ? ` | Tgl Masuk: ${String(originSchool.transfer_date)}` : ''}
+                          {originSchool.transfer_reason ? ` | Alasan: ${String(originSchool.transfer_reason)}` : ''}
+                        </span>
                       </div>
-                    ))}
+                    )}
+                  </div>
+                  <div className="border-t border-slate-200 pt-3">
+                    <p className="font-semibold text-slate-800 mb-2">Data Nilai Rapor / Kelulusan</p>
+                    <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
+                      {[
+                        { k: 'matematika', label: 'Matematika' },
+                        { k: 'bahasa_indonesia', label: 'B. Indonesia' },
+                        { k: 'ipa', label: 'IPA' },
+                        { k: 'bahasa_inggris', label: 'B. Inggris' },
+                        { k: 'rata_rata', label: 'Rata-rata' },
+                      ].map((g) => (
+                        <div key={g.k} className="rounded-lg border bg-white p-2 text-center">
+                          <span className="block text-[11px] text-slate-400">{g.label}</span>
+                          <strong className="text-sm text-slate-900">{String(grades[g.k] ?? '-')}</strong>
+                        </div>
+                      ))}
+                    </div>
                   </div>
                 </div>
               </div>
             )}
 
-            {reRegTab === 'docs' && !reRegDetailLoading && (
+            {(showAll || reRegTab === 'docs') && (
               <div className="space-y-3 text-xs">
+                <div className="flex flex-wrap items-center justify-between gap-2 border-b pb-1">
+                  <h4 className="text-xs font-bold uppercase tracking-wide text-slate-700">
+                    5. Berkas Persyaratan &amp; KTP ({detailDocs.length})
+                  </h4>
+                  {detailDocs.length > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setShowAllDocPreviews((prev) => !prev);
+                        setPreviewDocId(null);
+                      }}
+                      className="rounded-lg border border-blue-200 bg-blue-50 px-2.5 py-1 text-[11px] font-semibold text-blue-800 hover:bg-blue-100"
+                    >
+                      {showAllDocPreviews ? 'Tutup Semua Pratinjau Berkas' : 'Tampilkan Semua Pratinjau Berkas'}
+                    </button>
+                  )}
+                </div>
                 {detailDocs.length === 0 ? (
                   <div className="rounded-lg border bg-slate-50 p-4 text-slate-500">
                     Belum ada berkas persyaratan / KTP yang diunggah calon murid.
@@ -2644,7 +3765,7 @@ export function PpdbAdminWorkspace({ mode = 'all' }: { mode?: WorkspaceMode }) {
                 ) : (
                   <div className="space-y-2">
                     {detailDocs.map((doc) => {
-                      const isOpen = previewDocId === doc.id;
+                      const isOpen = showAllDocPreviews || previewDocId === doc.id;
                       const isRejecting = rejectingDocId === doc.id;
                       const docBadge = DOC_STATUS_BADGE[doc.status] ?? DOC_STATUS_BADGE.menunggu;
                       return (
@@ -2669,7 +3790,14 @@ export function PpdbAdminWorkspace({ mode = 'all' }: { mode?: WorkspaceMode }) {
                             <div className="flex flex-wrap items-center gap-1.5">
                               <button
                                 type="button"
-                                onClick={() => setPreviewDocId(isOpen ? null : doc.id)}
+                                onClick={() => {
+                                  if (showAllDocPreviews) {
+                                    setShowAllDocPreviews(false);
+                                    setPreviewDocId(null);
+                                  } else {
+                                    setPreviewDocId(isOpen ? null : doc.id);
+                                  }
+                                }}
                                 className="rounded-lg border border-blue-200 bg-white px-2.5 py-1 font-semibold text-blue-700 hover:bg-blue-50"
                               >
                                 {isOpen ? 'Tutup Pratinjau' : 'Lihat Berkas'}
@@ -2951,6 +4079,86 @@ export function PpdbAdminWorkspace({ mode = 'all' }: { mode?: WorkspaceMode }) {
                 </div>
               </div>
             )}
+          </div>
+        </div>
+      )}
+
+      {/* Modal WA Blast Kirim Link VA Daftar Ulang ke Banyak Peserta */}
+      {vaBlastModalOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 overflow-y-auto">
+          <div className="my-8 w-full max-w-lg rounded-xl bg-white p-6 shadow-xl space-y-4">
+            <div className="flex items-start justify-between border-b pb-3">
+              <div>
+                <h3 className="text-base font-bold text-slate-900">
+                  Kirim Link VA Daftar Ulang (WA Blast)
+                </h3>
+                <p className="text-xs text-slate-500">
+                  Mengirimkan link / informasi VA langsung ke WhatsApp <strong>{selectedIds.length} peserta terpilih</strong> dalam sekali kirim.
+                </p>
+              </div>
+              <button type="button" onClick={() => setVaBlastModalOpen(false)} className="text-xs text-slate-500 hover:text-slate-800">✕</button>
+            </div>
+
+            <div className="space-y-3">
+              <div>
+                <label className="block text-xs font-semibold text-slate-700">
+                  Link Portal VA atau Nomor VA Daftar Ulang
+                </label>
+                <input
+                  type="text"
+                  value={vaBlastLink}
+                  onChange={(e) => setVaBlastLink(e.target.value)}
+                  placeholder="https://va.um.ac.id/... atau nomor VA kelompok ini"
+                  className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
+                />
+                <p className="mt-1 text-[11px] text-slate-500">
+                  Isi sesuai link/nomor VA gelombang atau kelompok peserta yang dipilih saat ini (dapat diubah kapan saja).
+                </p>
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-slate-700">
+                  Catatan / Panduan Nominal (Opsional)
+                </label>
+                <textarea
+                  rows={2}
+                  value={vaBlastNotes}
+                  onChange={(e) => setVaBlastNotes(e.target.value)}
+                  placeholder="Contoh: Silakan bayar sesuai nominal tagihan daftar ulang sebelum tanggal..."
+                  className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs"
+                />
+              </div>
+
+              <label className="inline-flex items-start gap-2 rounded-lg border border-teal-200 bg-teal-50/70 p-2.5 text-xs text-teal-950 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={vaBlastSyncDashboard}
+                  onChange={(e) => setVaBlastSyncDashboard(e.target.checked)}
+                  className="mt-0.5 h-4 w-4 rounded text-teal-700"
+                />
+                <span>
+                  Simpan &amp; perbarui link VA ini langsung pada <strong>Dashboard Calon Murid</strong> masing-masing anak terpilih.
+                </span>
+              </label>
+            </div>
+
+            <div className="flex justify-end gap-2 border-t pt-3">
+              <button
+                type="button"
+                onClick={() => setVaBlastModalOpen(false)}
+                className="rounded-lg border px-4 py-2 text-xs font-semibold text-slate-700"
+              >
+                Batal
+              </button>
+              <button
+                type="button"
+                disabled={vaBlastBusy}
+                onClick={handleSubmitVaBlast}
+                className="rounded-lg bg-teal-700 px-4 py-2 text-xs font-semibold text-white hover:bg-teal-800 disabled:opacity-50"
+              >
+                {vaBlastBusy ? 'Mengirim WA Blast...' : `Kirim Link VA ke WA (${selectedIds.length})`}
+              </button>
+            </div>
           </div>
         </div>
       )}

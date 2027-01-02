@@ -62,6 +62,18 @@ export default function PPDBLoginPage() {
         localStorage.removeItem('auth_token');
       }
 
+      // Bila akun sudah resmi diaktivasi menjadi Siswa atau Orang Tua, arahkan langsung ke Portal Sekolah
+      const rawRoles = Array.isArray(res.user?.roles) ? res.user.roles : [];
+      const roleCodes = rawRoles.map((r: string | { code?: string }) => (typeof r === 'string' ? r : r?.code || ''));
+      if (roleCodes.includes('student') && typeof window !== 'undefined') {
+        window.location.assign('/portal/siswa');
+        return;
+      }
+      if (roleCodes.includes('guardian') && typeof window !== 'undefined') {
+        window.location.assign('/portal/ortu');
+        return;
+      }
+
       // Berhasil -> redirect ke dashboard pendaftar
       router.push('/spmb/dashboard');
     } catch (err: any) {

@@ -659,6 +659,11 @@ export default function StudentPpdbDashboard() {
   async function handleSubmitReRegistration(e: FormEvent, isDraft: boolean) {
     e.preventDefault();
     if (!data) return;
+    if (!isDraft && !personal.full_name.trim()) {
+      setActiveTab('profile');
+      setError('Nama lengkap calon murid wajib diisi pada Tab 2 sebelum mengirim daftar ulang.');
+      return;
+    }
     setSaving(true);
     setError(null);
     setFeedback(null);
@@ -670,8 +675,9 @@ export default function StudentPpdbDashboard() {
       if (paymentProof) fd.append('payment_proof', paymentProof);
       if (dppAmount) fd.append('dpp_amount', dppAmount);
       if (dppProof) fd.append('dpp_payment_proof', dppProof);
-      if (data.schedule?.uniform_enabled === true && uniformAmount) fd.append('uniform_amount', uniformAmount);
-      if (data.schedule?.uniform_enabled === true && uniformProof) fd.append('uniform_payment_proof', uniformProof);
+      const uniformActive = data.schedule?.uniform_enabled !== false;
+      if (uniformActive && uniformAmount) fd.append('uniform_amount', uniformAmount);
+      if (uniformActive && uniformProof) fd.append('uniform_payment_proof', uniformProof);
 
       const uniformPayload = Object.entries(uniformSelections)
         .filter(([, v]) => v.size.trim() !== '')
@@ -680,7 +686,7 @@ export default function StudentPpdbDashboard() {
           size: v.size,
           quantity: v.quantity || 1,
         }));
-      if (data.schedule?.uniform_enabled === true && uniformPayload.length > 0) {
+      if (uniformActive && uniformPayload.length > 0) {
         fd.append('uniform_selections', JSON.stringify(uniformPayload));
       }
 
@@ -725,9 +731,33 @@ export default function StudentPpdbDashboard() {
         headers: { Accept: 'application/json' },
         body: fd,
       });
-      const json = await res.json();
-      if (!res.ok) throw new Error(json.message ?? 'Gagal menyimpan data daftar ulang.');
-      setFeedback(json.message ?? 'Data daftar ulang berhasil disimpan.');
+      const rawText = await res.text();
+      let json: {
+        message?: string;
+        error?: { message?: string };
+        errors?: Record<string, string[]>;
+      } = {};
+      if (rawText) {
+        try {
+          json = JSON.parse(rawText);
+        } catch {
+          json = {};
+        }
+      }
+      if (!res.ok) {
+        if (res.status === 401) {
+          throw new Error('Sesi login Anda telah habis. Silakan login kembali lalu kirim ulang daftar ulang.');
+        }
+        if (res.status === 413) {
+          throw new Error('Ukuran file bukti pembayaran terlalu besar. Perkecil ukuran file di bawah 5 MB.');
+        }
+        const fieldErrors = json.errors
+          ? Object.values(json.errors).flat().filter(Boolean).slice(0, 3).join(' · ')
+          : '';
+        const msg = fieldErrors || json.error?.message || json.message || `Gagal menyimpan data daftar ulang (HTTP ${res.status}).`;
+        throw new Error(msg);
+      }
+      setFeedback(json.message ?? 'Data daftar ulang berhasil dikirim ke panitia.');
       setLastSavedAt(new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' }));
       setPaymentProof(null);
       setDppProof(null);
@@ -837,7 +867,7 @@ export default function StudentPpdbDashboard() {
   const statusLabel = isEnrolled
     ? 'Resmi Murid SMP LAB Malang'
     : isAcceptedFinal
-      ? data.schedule?.uniform_enabled
+      ? data.schedule?.uniform_enabled !== false
         ? 'Diterima Resmi — Pengambilan Seragam'
         : 'Diterima Resmi — Menunggu Aktivasi Akun'
       : badge.label;
@@ -859,7 +889,7 @@ export default function StudentPpdbDashboard() {
       active: data.selection_status === 'passed' && !isAcceptedFinal && !isEnrolled,
     },
     {
-      label: data.schedule?.uniform_enabled ? '4. Pengambilan Seragam' : '4. Aktivasi Akun Resmi',
+      label: data.schedule?.uniform_enabled !== false ? '4. Pengambilan Seragam' : '4. Aktivasi Akun Resmi',
       done: isEnrolled,
       active: isAcceptedFinal,
     },
@@ -1107,22 +1137,22 @@ export default function StudentPpdbDashboard() {
                   Selamat! Ananda Dinyatakan Lulus &amp; Diterima di Program {data.program_label || theme.shortTitle}
                 </h2>
                 <p className="text-xs sm:text-sm text-slate-600">
-                  Silakan lanjutkan tahap <strong>Daftar Ulang</strong>. Pembayaran <strong>DPP Daftar Ulang</strong> dilakukan dengan mengakses tautan sistem Virtual Account UM untuk melihat &amp; membuat tagihan (generate VA), sedangkan <strong>Pembayaran Seragam</strong> ditransfer ke rekening sekolah terpisah.
+                  Silakan lanjutkan tahap <strong>Daftar Ulang</strong>. Pembayaran <strong>Daftar Ulang</strong> dilakukan dengan mengakses tautan sistem Virtual Account UM untuk melihat &amp; membuat tagihan (generate VA), sedangkan <strong>Pembayaran Seragam</strong> ditransfer ke rekening sekolah terpisah.
                 </p>
                 {data.schedule?.dpp_fee_note && (
                   <p className="text-xs font-medium text-emerald-900">
-                    Catatan Biaya DPP: {data.schedule.dpp_fee_note}
+                    Catatan Biaya Daftar Ulang: {data.schedule.dpp_fee_note}
                   </p>
                 )}
               </div>
-              {data.schedule?.dpp_va_portal_url ? (
+              {data.schedule?.dpp_va_portal_url && /^https?:\/\//i.test(data.schedule.dpp_va_portal_url) ? (
                 <a
                   href={data.schedule.dpp_va_portal_url}
                   target="_blank"
                   rel="noopener noreferrer"
                   className="inline-flex shrink-0 items-center justify-center gap-2 rounded-xl bg-[#0A3D62] px-4 py-2.5 text-xs sm:text-sm font-bold text-white shadow-sm hover:bg-[#062940] transition-colors"
                 >
-                  <span>Buka Portal Generate VA DPP (UM)</span>
+                  <span>Buka Portal Generate VA Daftar Ulang (UM)</span>
                   <ExternalLink className="h-4 w-4" aria-hidden="true" />
                 </a>
               ) : (
@@ -1152,19 +1182,19 @@ export default function StudentPpdbDashboard() {
         )}
 
         {/* Ringkasan Bukti Pembayaran Digital & Status Seragam ketika sudah diterima / enrolled */}
-        {(isEnrolled || isAcceptedFinal) && data.re_registration && (
+        {(isEnrolled || isAcceptedFinal || Boolean(data.re_registration?.dpp_paid_verified) || Boolean(data.re_registration?.uniform_paid_verified)) && data.re_registration && (
           <div className="rounded-2xl border border-emerald-200 bg-white p-5 sm:p-6 shadow-xs space-y-4 spmb-fade-up">
             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
               <div>
                 <h2 className="font-pub-heading text-base sm:text-lg font-bold text-slate-900">
-                  {data.schedule?.uniform_enabled === true
-                    ? 'Bukti Pembayaran Digital & Status Penyerahan Seragam'
-                    : 'Bukti Pembayaran Digital DPP'}
+                  {data.schedule?.uniform_enabled !== false
+                    ? 'Bukti Pembayaran Digital Daftar Ulang & Status Penyerahan Seragam'
+                    : 'Bukti Pembayaran Digital Daftar Ulang'}
                 </h2>
                 <p className="text-xs text-slate-500">
-                  {data.schedule?.uniform_enabled === true
-                    ? 'Unduh kwitansi resmi pembayaran daftar ulang (DPP & Seragam) yang telah diverifikasi panitia.'
-                    : 'Unduh kwitansi resmi pembayaran DPP yang telah diverifikasi panitia.'}
+                  {data.schedule?.uniform_enabled !== false
+                    ? 'Unduh kwitansi resmi pembayaran Daftar Ulang & Seragam yang telah diverifikasi panitia.'
+                    : 'Unduh kwitansi resmi pembayaran Daftar Ulang yang telah diverifikasi panitia.'}
                 </p>
               </div>
             </div>
@@ -1173,7 +1203,7 @@ export default function StudentPpdbDashboard() {
               <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-4 flex flex-col justify-between gap-3">
                 <div>
                   <div className="flex items-center justify-between gap-2">
-                    <p className="text-xs font-bold text-slate-900">1. Pembayaran DPP</p>
+                    <p className="text-xs font-bold text-slate-900">1. Pembayaran Daftar Ulang</p>
                     <span className={`rounded-full px-2.5 py-0.5 text-[10px] font-bold ${data.re_registration.dpp_paid_verified ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'}`}>
                       {data.re_registration.dpp_paid_verified ? 'Lunas Terverifikasi' : 'Menunggu Verifikasi'}
                     </span>
@@ -1192,12 +1222,12 @@ export default function StudentPpdbDashboard() {
                     className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-emerald-700 px-3 py-2 text-xs font-semibold text-white hover:bg-emerald-800 disabled:opacity-50"
                   >
                     <Download className="h-3.5 w-3.5" />
-                    {downloadingReceipt === 'dpp' ? 'Mengunduh...' : 'Unduh Bukti Pembayaran DPP (PDF)'}
+                    {downloadingReceipt === 'dpp' ? 'Mengunduh...' : 'Unduh Bukti Pembayaran Daftar Ulang (PDF)'}
                   </button>
                 )}
               </div>
 
-              {data.schedule?.uniform_enabled === true && (
+              {data.schedule?.uniform_enabled !== false && (
               <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-4 flex flex-col justify-between gap-3">
                 <div>
                   <div className="flex items-center justify-between gap-2">
@@ -1227,7 +1257,7 @@ export default function StudentPpdbDashboard() {
               )}
             </div>
 
-            {data.schedule?.uniform_enabled === true && (data.uniforms?.length ?? 0) > 0 && (
+            {data.schedule?.uniform_enabled !== false && (data.uniforms?.length ?? 0) > 0 && (
               <div className="rounded-xl border border-slate-200 bg-slate-50 p-4 space-y-2">
                 <div className="flex items-center gap-2 text-xs font-bold text-slate-800">
                   <PackageCheck className="h-4 w-4 text-emerald-700" />
@@ -1252,7 +1282,7 @@ export default function StudentPpdbDashboard() {
         )}
 
         {/* Tahap 3: Form Daftar Ulang & Pengisian Data Lengkap (hanya terbuka bila lulus seleksi) */}
-        {data.can_re_register && !isEnrolled && (
+        {data.can_re_register && !isEnrolled && !isAcceptedFinal && (
           <div className="rounded-2xl border border-slate-200/90 bg-white p-6 shadow-xs spmb-fade-up spmb-delay-5">
             <div className="border-b border-slate-100 pb-4">
               <div className="flex flex-wrap items-center justify-between gap-2">
@@ -1267,6 +1297,11 @@ export default function StudentPpdbDashboard() {
               <p className="mt-1 text-sm text-slate-600">
                 Lengkapi data diri, orang tua, asal sekolah, serta berkas dan pembayaran daftar ulang agar data Anda dan orang tua masuk ke database sekolah.
               </p>
+              {data.status === 're_registration_submitted' && (
+                <div className="mt-3 rounded-xl border border-emerald-300 bg-emerald-50 p-3 text-xs text-emerald-900">
+                  <strong>Data Daftar Ulang Sudah Terkirim.</strong> Panitia sedang memverifikasi Pembayaran Daftar Ulang, Pembayaran Seragam, serta Berkas &amp; Data Anda. Bila perlu perbaikan sebelum disetujui, Anda masih dapat memperbarui lalu kirim ulang.
+                </div>
+              )}
               {theme.code === 'inklusi' && (
                 <p className="mt-2 rounded-xl border border-emerald-200 bg-emerald-50/80 px-3.5 py-2 text-xs text-emerald-900">
                   <strong>Catatan Program Inklusi:</strong> Mohon isi kolom <em>Berkebutuhan Khusus</em> &amp; <em>Riwayat Kesehatan</em> pada tab 1 secara rinci agar Guru Pendamping Khusus (GPK) dapat menyiapkan Program Pembelajaran Individual (PPI) dengan optimal.
@@ -1284,7 +1319,7 @@ export default function StudentPpdbDashboard() {
               {[
                 {
                   id: 'payment',
-                  label: data.schedule?.uniform_enabled ? '1. Upload DPP & Seragam' : '1. Upload DPP',
+                  label: data.schedule?.uniform_enabled !== false ? '1. Upload Daftar Ulang & Seragam' : '1. Upload Daftar Ulang',
                 },
                 { id: 'profile', label: '2. Pengisian Data (Diri, Ortu, Wali & Asal Sekolah)' },
                 { id: 'docs', label: '3. Upload Berkas' },
@@ -1309,7 +1344,7 @@ export default function StudentPpdbDashboard() {
               </p>
             )}
 
-            <form onSubmit={(e) => handleSubmitReRegistration(e, false)} className="mt-5 space-y-5 spmb-fade-up">
+            <form noValidate onSubmit={(e) => handleSubmitReRegistration(e, false)} className="mt-5 space-y-5 spmb-fade-up">
             {activeTab === 'profile' && (
               <div className="grid gap-4 md:grid-cols-2">
                 <div>
@@ -1713,11 +1748,11 @@ export default function StudentPpdbDashboard() {
                   <div className="grid gap-4 sm:grid-cols-3">
                     <div>
                       <label className="block text-xs font-medium text-slate-700">Tinggi Badan (cm)</label>
-                      <input type="number" min="50" max="250" placeholder="Contoh: 150" value={personal.height_cm} onChange={(e) => setPersonal({ ...personal, height_cm: e.target.value })} className="mt-1 w-full rounded-lg border bg-white px-3 py-2 text-sm" />
+                      <input type="number" min="30" max="250" placeholder="Contoh: 150" value={personal.height_cm} onChange={(e) => setPersonal({ ...personal, height_cm: e.target.value })} className="mt-1 w-full rounded-lg border bg-white px-3 py-2 text-sm" />
                     </div>
                     <div>
                       <label className="block text-xs font-medium text-slate-700">Berat Badan (kg)</label>
-                      <input type="number" min="15" max="200" placeholder="Contoh: 45" value={personal.weight_kg} onChange={(e) => setPersonal({ ...personal, weight_kg: e.target.value })} className="mt-1 w-full rounded-lg border bg-white px-3 py-2 text-sm" />
+                      <input type="number" min="10" max="200" placeholder="Contoh: 45" value={personal.weight_kg} onChange={(e) => setPersonal({ ...personal, weight_kg: e.target.value })} className="mt-1 w-full rounded-lg border bg-white px-3 py-2 text-sm" />
                     </div>
                     <div>
                       <label className="block text-xs font-medium text-slate-700">Lingkar Kepala (cm)</label>
@@ -2378,11 +2413,11 @@ export default function StudentPpdbDashboard() {
 
             {activeTab === 'payment' && (
               <div className="space-y-5">
-                {/* 1. Pembayaran DPP (VA Sistem UM) */}
+                {/* 1. Pembayaran Daftar Ulang (VA Sistem UM) */}
                 <div className="rounded-xl border border-blue-200 bg-blue-50/70 p-4 space-y-3">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <h3 className="text-sm font-bold text-blue-950">
-                      1. Pembayaran DPP Daftar Ulang (Generate VA Sistem UM)
+                      1. Pembayaran Daftar Ulang (Generate VA Sistem UM)
                     </h3>
                     {data.re_registration?.dpp_paid_verified ? (
                       <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 px-2.5 py-0.5 text-[11px] font-bold text-emerald-800">
@@ -2390,17 +2425,17 @@ export default function StudentPpdbDashboard() {
                       </span>
                     ) : (
                       <span className="rounded-full bg-amber-100 px-2.5 py-0.5 text-[11px] font-semibold text-amber-800">
-                        {data.re_registration?.has_dpp_proof ? 'Menunggu Verifikasi DPP' : 'Belum Unggah Bukti DPP'}
+                        {data.re_registration?.has_dpp_proof ? 'Menunggu Verifikasi Daftar Ulang' : 'Belum Unggah Bukti Daftar Ulang'}
                       </span>
                     )}
                   </div>
 
-                  {data.schedule?.dpp_va_portal_url ? (
+                  {data.schedule?.dpp_va_portal_url && /^https?:\/\//i.test(data.schedule.dpp_va_portal_url) ? (
                     <div className="rounded-lg border border-blue-200 bg-white p-3 flex flex-wrap items-center justify-between gap-3">
                       <div>
-                        <p className="text-xs font-bold text-slate-800">Portal Generate VA &amp; Cek Tagihan DPP (Sistem UM)</p>
+                        <p className="text-xs font-bold text-slate-800">Portal Generate VA &amp; Cek Tagihan Daftar Ulang (Sistem UM)</p>
                         <p className="text-[11px] text-slate-500">
-                          Klik tombol untuk membuka sistem UM, cek tagihan DPP, lalu unggah bukti bayar di bawah ini.
+                          Klik tombol untuk membuka sistem UM, cek tagihan Daftar Ulang, lalu unggah bukti bayar di bawah ini.
                         </p>
                       </div>
                       <a
@@ -2425,7 +2460,7 @@ export default function StudentPpdbDashboard() {
 
                   <div className="grid gap-3 md:grid-cols-2">
                     <div>
-                      <label className="block text-xs font-medium text-blue-950">Nominal Pembayaran DPP (Rp)</label>
+                      <label className="block text-xs font-medium text-blue-950">Nominal Pembayaran Daftar Ulang (Rp)</label>
                       <input
                         type="number"
                         value={dppAmount}
@@ -2435,7 +2470,7 @@ export default function StudentPpdbDashboard() {
                       />
                     </div>
                     <div>
-                      <label className="block text-xs font-medium text-blue-950">Upload Bukti Transfer DPP (JPG/PNG/PDF)</label>
+                      <label className="block text-xs font-medium text-blue-950">Upload Bukti Transfer Daftar Ulang (JPG/PNG/PDF)</label>
                       <input
                         type="file"
                         accept=".jpg,.jpeg,.png,.pdf"
@@ -2447,14 +2482,14 @@ export default function StudentPpdbDashboard() {
 
                   {(data.re_registration?.dpp_reject_reason || data.re_registration?.dpp_rejection_reason) && !data.re_registration.dpp_paid_verified && (
                     <p className="text-xs font-medium text-rose-700">
-                      Catatan Revisi DPP: {data.re_registration.dpp_reject_reason || data.re_registration.dpp_rejection_reason}
+                      Catatan Revisi Pembayaran Daftar Ulang: {data.re_registration.dpp_reject_reason || data.re_registration.dpp_rejection_reason}
                     </p>
                   )}
 
                   {data.re_registration?.dpp_paid_verified && (
                     <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-emerald-200 bg-emerald-50 p-3">
                       <p className="text-xs font-semibold text-emerald-900">
-                        Bukti Pembayaran Digital DPP ({data.re_registration.dpp_receipt_no ?? 'Terverifikasi'}) siap diunduh.
+                        Bukti Pembayaran Digital Daftar Ulang ({data.re_registration.dpp_receipt_no ?? 'Terverifikasi'}) siap diunduh.
                       </p>
                       <button
                         type="button"
@@ -2463,13 +2498,13 @@ export default function StudentPpdbDashboard() {
                         className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-700 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-800 disabled:opacity-50"
                       >
                         <Download className="h-3.5 w-3.5" />
-                        {downloadingReceipt === 'dpp' ? 'Mengunduh...' : 'Unduh Kwitansi DPP (PDF)'}
+                        {downloadingReceipt === 'dpp' ? 'Mengunduh...' : 'Unduh Kwitansi Daftar Ulang (PDF)'}
                       </button>
                     </div>
                   )}
                 </div>
 
-                {data.schedule?.uniform_enabled === true && (
+                {data.schedule?.uniform_enabled !== false && (
                 <>
                 {/* 2. Pembayaran Seragam (Rekening Sekolah Seragam) */}
                 <div className="rounded-xl border border-teal-200 bg-teal-50/60 p-4 space-y-3">
@@ -2650,6 +2685,17 @@ export default function StudentPpdbDashboard() {
                     );
                   })}
                 </div>
+              </div>
+            )}
+
+            {error && (
+              <div role="alert" className="rounded-lg border border-rose-200 bg-rose-50 p-3 text-xs font-medium text-rose-700">
+                {error}
+              </div>
+            )}
+            {feedback && (
+              <div role="status" className="rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-xs font-medium text-emerald-700">
+                {feedback}
               </div>
             )}
 

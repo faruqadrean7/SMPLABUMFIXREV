@@ -137,6 +137,7 @@ class PPDBInitialFlowController extends Controller
             'program_test_score' => ['nullable', 'numeric', 'min:0', 'max:100'],
             'final_selection_score' => ['nullable', 'numeric', 'min:0', 'max:100'],
             'selection_notes' => ['nullable', 'string', 'max:1000'],
+            'enforce_complete_documents' => ['nullable', 'boolean'],
         ], [
             'exam_score.min' => 'Nilai ujian minimal 0.',
             'exam_score.max' => 'Nilai ujian maksimal 100.',
@@ -157,15 +158,52 @@ class PPDBInitialFlowController extends Controller
     }
 
     /**
-     * Tahap 2 (Admin): Unduh template CSV/Excel untuk rekap kelulusan massal.
+     * Tahap 2 (Admin): Unduh template CSV/Excel (.xlsx) untuk rekap kelulusan massal.
      */
     public function exportSelectionTemplate(Request $request): Response
     {
+        $format = $request->validate(['format' => ['nullable', 'in:csv,xlsx']])['format'] ?? 'csv';
+        if ($format === 'xlsx') {
+            $table = $this->selectionImportService->buildSelectionTemplateTable($request);
+
+            return $this->xlsxDownload(
+                $table['headers'],
+                $table['rows'],
+                'template-hasil-seleksi-spmb-'.now()->format('Ymd-His').'.xlsx'
+            );
+        }
+
         $exported = $this->selectionImportService->exportTemplateCsv($request);
 
         return response($exported['content'], 200, [
             'Content-Type' => 'text/csv; charset=UTF-8',
             'Content-Disposition' => 'attachment; filename="'.$exported['filename'].'"',
+        ]);
+    }
+
+    /**
+     * Tahap 1 (Admin): Verifikasi pembayaran awal & kirim akun ke WhatsApp secara massal.
+     */
+    public function bulkIssueAccount(Request $request): JsonResponse
+    {
+        $validated = $request->validate([
+            'applicant_ids' => ['required', 'array', 'min:1', 'max:200'],
+            'applicant_ids.*' => ['required', 'uuid'],
+            'payment_amount' => ['nullable', 'numeric', 'min:0'],
+        ], [
+            'applicant_ids.required' => 'Pilih minimal satu pendaftar untuk diterbitkan akunnya.',
+            'applicant_ids.min' => 'Pilih minimal satu pendaftar untuk diterbitkan akunnya.',
+        ]);
+
+        $data = $this->service->bulkIssueAccounts(
+            $validated['applicant_ids'],
+            ['payment_amount' => $validated['payment_amount'] ?? null],
+            $request
+        );
+
+        return response()->json([
+            'message' => "Berhasil memverifikasi & menerbitkan {$data['issued_count']} akun pendaftar.",
+            'data' => $data,
         ]);
     }
 
@@ -273,7 +311,15 @@ class PPDBInitialFlowController extends Controller
         if (! $isSuperAdmin && empty($actor->school_id)) {
             throw new HttpException(403, 'Akun belum terhubung dengan sekolah sehingga tidak dapat mengekspor data SPMB.');
         }
-        $query = Applicant::with(['wave', 'reRegistration'])
+        $query = Applicant::with([
+            'wave',
+            'reRegistration',
+            'documents',
+            'parents',
+            'uniforms.uniformItem',
+            'convertedStudent.user',
+            'convertedStudent.guardians.user',
+        ])
             ->whereNotNull('user_id')
             ->whereIn('status', ['selected', 're_registration_submitted', 'revision', 'accepted_final', 'enrolled']);
         $waveId = $request->query('wave_id');
@@ -293,27 +339,13 @@ class PPDBInitialFlowController extends Controller
             $query->whereHas('wave', fn ($q) => $q->where('school_id', $actor->school_id));
         }
 
-        $headers = ['No. Pendaftaran', 'Nama', 'Gelombang', 'Tahap', 'Asal Sekolah', 'Program', 'Status', 'Status DPP', 'Nominal DPP', 'Status Seragam', 'Nominal Seragam', 'Dikirim Pada'];
+        $headers = $this->comprehensiveExportHeaders();
         $stream = fopen('php://temp', 'r+');
         $rows = [];
         fputcsv($stream, $headers);
         $query->latest('created_at')->chunk(500, function ($applicants) use ($stream, $format, &$rows): void {
             foreach ($applicants as $applicant) {
-                $reRegistration = $applicant->reRegistration;
-                $row = [
-                    $applicant->registration_no,
-                    $applicant->full_name,
-                    $applicant->wave?->name ?? '-',
-                    $applicant->wave_stage ?? 'Belum Diklasifikasi',
-                    $applicant->origin_school,
-                    $applicant->program_choice,
-                    $applicant->status,
-                    $reRegistration?->dpp_status ?? 'belum_bayar',
-                    $reRegistration?->dpp_amount,
-                    $reRegistration?->uniform_status ?? 'belum_bayar',
-                    $reRegistration?->uniform_amount,
-                    $reRegistration?->confirmed_at?->toIso8601String(),
-                ];
+                $row = $this->mapApplicantToExportRow($applicant);
                 fputcsv($stream, $row);
                 if ($format === 'xlsx') {
                     $rows[] = $row;
@@ -348,7 +380,15 @@ class PPDBInitialFlowController extends Controller
         if (! $isSuperAdmin && empty($actor->school_id)) {
             throw new HttpException(403, 'Akun belum terhubung dengan sekolah sehingga tidak dapat mengekspor data SPMB.');
         }
-        $query = Applicant::with(['wave', 'reRegistration'])->when(
+        $query = Applicant::with([
+            'wave',
+            'reRegistration',
+            'documents',
+            'parents',
+            'uniforms.uniformItem',
+            'convertedStudent.user',
+            'convertedStudent.guardians.user',
+        ])->when(
             ! $isSuperAdmin,
             fn ($q) => $q->whereHas('wave', fn ($wave) => $wave->where('school_id', $actor->school_id))
         );
@@ -374,27 +414,13 @@ class PPDBInitialFlowController extends Controller
             'activation' => $query->whereIn('status', ['accepted_final', 'enrolled']),
         };
 
-        $headers = ['No. Pendaftaran', 'Nama', 'Gelombang', 'Tahap', 'Asal Sekolah', 'Program', 'Status', 'Status Pembayaran', 'Status DPP', 'Status Seragam', 'Jadwal Ujian', 'Jadwal Wawancara', 'Lokasi Wawancara'];
+        $headers = $this->comprehensiveExportHeaders();
         $stream = fopen('php://temp', 'r+');
         $rows = [];
         fputcsv($stream, $headers);
         $query->latest('created_at')->chunk(500, function ($applicants) use ($stream, $format, &$rows): void {
             foreach ($applicants as $applicant) {
-                $row = [
-                    $applicant->registration_no,
-                    $applicant->full_name,
-                    $applicant->wave?->name ?? '-',
-                    $applicant->wave_stage ?? 'Belum Diklasifikasi',
-                    $applicant->origin_school,
-                    $applicant->program_choice,
-                    $applicant->status,
-                    $applicant->payment_status,
-                    $applicant->reRegistration?->dpp_status ?? 'belum_bayar',
-                    $applicant->reRegistration?->uniform_status ?? 'belum_bayar',
-                    $applicant->exam_schedule_at?->toIso8601String(),
-                    $applicant->interview_schedule_at?->toIso8601String(),
-                    $applicant->interview_location,
-                ];
+                $row = $this->mapApplicantToExportRow($applicant);
                 fputcsv($stream, $row);
                 if ($format === 'xlsx') {
                     $rows[] = $row;
@@ -447,11 +473,14 @@ class PPDBInitialFlowController extends Controller
     public function bulkUpdateSelection(Request $request): JsonResponse
     {
         $validated = $request->validate([
+            'enforce_complete_documents' => ['nullable', 'boolean'],
             'items' => ['required', 'array', 'min:1', 'max:500'],
             'items.*.applicant_id' => ['required', 'uuid'],
             'items.*.selection_status' => ['required', 'in:pending,scheduled,passed,failed'],
             'items.*.program_choice' => ['nullable', 'in:reguler,tahfidz,icp,inklusi'],
             'items.*.selection_notes' => ['nullable', 'string', 'max:1000'],
+            'items.*.exam_schedule_at' => ['nullable', 'date'],
+            'items.*.exam_location' => ['nullable', 'string', 'max:200'],
             'items.*.interview_schedule_at' => ['nullable', 'date'],
             'items.*.interview_location' => ['nullable', 'string', 'max:200'],
         ], [
@@ -462,7 +491,67 @@ class PPDBInitialFlowController extends Controller
         $data = $this->selectionImportService->bulkUpdateSelection($validated['items'], $request);
 
         return response()->json([
-            'message' => "Berhasil memperbarui status seleksi {$data['updated_count']} pendaftar.",
+            'message' => $data['skipped_count'] > 0 && $data['updated_count'] === 0
+                ? ($data['skipped'][0]['reason'] ?? 'Pembaruan seleksi dilewati.')
+                : "Berhasil memperbarui status seleksi {$data['updated_count']} pendaftar.",
+            'data' => $data,
+        ]);
+    }
+
+    /**
+     * Tahap 3 (Admin): Setujui daftar ulang secara massal (1 klik untuk banyak peserta).
+     */
+    public function bulkVerifyReRegistration(Request $request): JsonResponse
+    {
+        $validated = $request->validate([
+            'applicant_ids' => ['required', 'array', 'min:1', 'max:200'],
+            'applicant_ids.*' => ['required', 'uuid'],
+            'decision' => ['nullable', 'in:approve,revision'],
+            'notes' => ['nullable', 'string', 'max:1000'],
+        ], [
+            'applicant_ids.required' => 'Pilih minimal satu pendaftar untuk diproses.',
+            'applicant_ids.min' => 'Pilih minimal satu pendaftar untuk diproses.',
+        ]);
+
+        $data = $this->service->bulkVerifyReRegistration(
+            $validated['applicant_ids'],
+            [
+                'decision' => $validated['decision'] ?? 'approve',
+                'notes' => $validated['notes'] ?? null,
+            ],
+            $request
+        );
+
+        return response()->json([
+            'message' => "Berhasil menyetujui daftar ulang {$data['verified_count']} pendaftar.",
+            'data' => $data,
+        ]);
+    }
+
+    /**
+     * WA Blast (Admin): Kirim link/nomor VA Daftar Ulang ke WhatsApp banyak pendaftar terpilih sekaligus.
+     */
+    public function bulkVaBlast(Request $request): JsonResponse
+    {
+        $validated = $request->validate([
+            'applicant_ids' => ['required', 'array', 'min:1', 'max:500'],
+            'applicant_ids.*' => ['required', 'uuid'],
+            'va_link' => ['required', 'string', 'max:500'],
+            'notes' => ['nullable', 'string', 'max:500'],
+            'sync_to_dashboard' => ['nullable', 'boolean'],
+        ], [
+            'applicant_ids.required' => 'Pilih minimal satu peserta untuk dikirimi link VA Daftar Ulang.',
+            'applicant_ids.min' => 'Pilih minimal satu peserta untuk dikirimi link VA Daftar Ulang.',
+            'va_link.required' => 'Link atau nomor VA Daftar Ulang wajib diisi.',
+        ]);
+
+        $data = $this->service->bulkBlastReRegistrationVaLink($validated['applicant_ids'], $validated, $request);
+
+        return response()->json([
+            'message' => $data['gateway_sent_count'] > 0
+                ? "WA Blast Link VA terkirim otomatis ke {$data['gateway_sent_count']} peserta"
+                    .($data['manual_fallback_count'] > 0 ? " (+ {$data['manual_fallback_count']} link WA siap kirim)." : '.')
+                : "WA Blast Link VA siap dikirim ke {$data['sent_count']} peserta terpilih.",
             'data' => $data,
         ]);
     }
@@ -484,12 +573,26 @@ class PPDBInitialFlowController extends Controller
     {
         // Mendukung payload JSON langsung maupun multipart/form-data (payload string JSON + payment_proof file)
         $payload = $request->all();
+        $normalizeEmptyStringsToNull = static function (mixed $value) use (&$normalizeEmptyStringsToNull): mixed {
+            if (is_array($value)) {
+                foreach ($value as $k => $v) {
+                    $value[$k] = $normalizeEmptyStringsToNull($v);
+                }
+
+                return $value;
+            }
+
+            return $value === '' ? null : $value;
+        };
+
         foreach (['personal', 'parents', 'origin_school', 'grades', 'uniform_selections'] as $jsonField) {
             if (isset($payload[$jsonField]) && is_string($payload[$jsonField])) {
                 $decoded = json_decode($payload[$jsonField], true);
                 if (json_last_error() === JSON_ERROR_NONE) {
-                    $payload[$jsonField] = $decoded;
+                    $payload[$jsonField] = $normalizeEmptyStringsToNull($decoded);
                 }
+            } elseif (isset($payload[$jsonField]) && is_array($payload[$jsonField])) {
+                $payload[$jsonField] = $normalizeEmptyStringsToNull($payload[$jsonField]);
             }
         }
         $request->merge($payload);
@@ -692,7 +795,7 @@ class PPDBInitialFlowController extends Controller
         $result = $this->service->adminVerifyReRegistrationPayments($id, $validated, $request);
 
         return response()->json([
-            'message' => 'Status verifikasi pembayaran DPP & Seragam berhasil diperbarui.',
+            'message' => 'Status verifikasi pembayaran Daftar Ulang & Seragam berhasil diperbarui.',
             'data' => $result,
         ]);
     }
@@ -799,7 +902,7 @@ class PPDBInitialFlowController extends Controller
         $amount = $kind === 'dpp' ? $reReg->dpp_amount : $reReg->uniform_amount;
         $verifiedAt = $kind === 'dpp' ? $reReg->dpp_verified_at : $reReg->uniform_verified_at;
         $paymentTitle = $kind === 'dpp'
-            ? 'Pembayaran Dana Pengembangan Pendidikan (DPP)'
+            ? 'Pembayaran Daftar Ulang Sekolah'
             : 'Pembayaran Seragam & Perlengkapan Murid';
         $schoolName = $applicant->wave?->school?->name ?? 'SMP Laboratorium Universitas Negeri Malang';
 
@@ -817,8 +920,245 @@ class PPDBInitialFlowController extends Controller
     }
 
     /**
-     * Build a dependency-free XLSX workbook for operational exports.
-     * CSV remains the default streamed format; XLSX is opt-in for Excel users.
+     * Header lengkap ekspor Excel/CSV SPMB & Buku Induk (semua data pendaftar ikut terekspor rapi).
+     *
+     * @return array<int, string>
+     */
+    private function comprehensiveExportHeaders(): array
+    {
+        return [
+            'No. Pendaftaran',
+            'Nama Lengkap',
+            'Nama Panggilan',
+            'NIS Siswa',
+            'Username Portal Siswa',
+            'Username Portal Ortu',
+            'Gelombang',
+            'Tahap',
+            'Program',
+            'Status Pendaftaran',
+            'NISN',
+            'NIK Siswa',
+            'No. KK',
+            'No. Reg. Akta Lahir',
+            'Jenis Kelamin',
+            'Tempat Lahir',
+            'Tanggal Lahir',
+            'Agama',
+            'Kewarganegaraan',
+            'No. WA Siswa',
+            'Email Siswa',
+            'Anak Ke',
+            'Jml Saudara Kandung',
+            'Tinggal Bersama',
+            'Bahasa di Rumah',
+            'Gol. Darah',
+            'Status Yatim',
+            'Berkebutuhan Khusus',
+            'Riwayat Kesehatan',
+            'Tinggi (cm)',
+            'Berat (kg)',
+            'Lingkar Kepala (cm)',
+            'Jarak (km)',
+            'Waktu Tempuh (mnt)',
+            'Transportasi',
+            'Hobi',
+            'Cita-cita',
+            'Alamat KTP / KK',
+            'Alamat Domisili',
+            'Nama Ayah',
+            'NIK Ayah',
+            'Pendidikan Ayah',
+            'Pekerjaan Ayah',
+            'Penghasilan Ayah',
+            'No. WA/HP Ayah',
+            'Nama Ibu',
+            'NIK Ibu',
+            'Pendidikan Ibu',
+            'Pekerjaan Ibu',
+            'Penghasilan Ibu',
+            'No. WA/HP Ibu',
+            'Nama Wali',
+            'Pekerjaan Wali',
+            'No. WA/HP Wali',
+            'Jenis Pendaftaran',
+            'Asal Sekolah SD/MI',
+            'NPSN SD/MI',
+            'Tahun Lulus',
+            'No. Ijazah',
+            'Nilai Rata-rata Rapor',
+            'Status Bayar Formulir',
+            'Status Seleksi',
+            'Jadwal Ujian',
+            'Lokasi Ujian',
+            'Jadwal Wawancara',
+            'Lokasi Wawancara',
+            'Nilai Akhir Seleksi',
+            'Status Bayar Daftar Ulang',
+            'Nominal Daftar Ulang (Rp)',
+            'Kwitansi Daftar Ulang',
+            'Status Bayar Seragam',
+            'Nominal Seragam (Rp)',
+            'Kwitansi Seragam',
+            'Pilihan Ukuran Seragam',
+            'Berkas Valid',
+            'Daftar Ulang Dikirim Pada',
+        ];
+    }
+
+    /**
+     * Petakan satu model Applicant lengkap ke baris ekspor Excel/CSV.
+     *
+     * @return array<int, mixed>
+     */
+    private function mapApplicantToExportRow(Applicant $applicant): array
+    {
+        $stepData = is_array($applicant->step_data) ? $applicant->step_data : [];
+        $personal = is_array($stepData['personal'] ?? null) ? $stepData['personal'] : [];
+        $originSchool = array_merge(
+            is_array($stepData['school'] ?? null) ? $stepData['school'] : [],
+            is_array($stepData['origin_school'] ?? null) ? $stepData['origin_school'] : []
+        );
+        $grades = is_array($stepData['grades'] ?? null) ? $stepData['grades'] : [];
+        $stepParents = collect(is_array($stepData['parents'] ?? null) ? $stepData['parents'] : []);
+        $reReg = $applicant->reRegistration;
+        $student = $applicant->convertedStudent;
+        $primaryGuardian = $student?->guardians?->firstWhere('pivot.is_primary', true) ?? $student?->guardians?->first();
+
+        $findParent = static function (string $type) use ($applicant, $stepParents): array {
+            $model = $applicant->parents->firstWhere('parent_type', $type);
+            $extra = $stepParents->firstWhere('parent_type', $type);
+            $extraArr = is_array($extra) ? $extra : [];
+
+            return [
+                'name' => $model?->name ?? ($extraArr['name'] ?? ($extraArr['full_name'] ?? '-')),
+                'nik' => $extraArr['nik'] ?? ($model?->nik_enc ?: '-'),
+                'education' => $model?->education ?? ($extraArr['education'] ?? '-'),
+                'occupation' => $model?->occupation ?? ($extraArr['occupation'] ?? '-'),
+                'income' => $model?->income_range ?? ($extraArr['income_range'] ?? '-'),
+                'phone' => $model?->whatsapp_number ?? $model?->phone ?? ($extraArr['whatsapp_number'] ?? ($extraArr['phone'] ?? '-')),
+            ];
+        };
+
+        $ayah = $findParent('ayah');
+        $ibu = $findParent('ibu');
+        $wali = $findParent('wali');
+
+        $ktpAddress = implode(', ', array_filter([
+            $personal['ktp_address'] ?? null,
+            ! empty($personal['ktp_rt_rw']) ? 'RT/RW '.$personal['ktp_rt_rw'] : null,
+            $personal['ktp_village'] ?? null,
+            $personal['ktp_district'] ?? null,
+            $personal['ktp_city'] ?? null,
+            $personal['ktp_province'] ?? null,
+            $personal['ktp_postal_code'] ?? null,
+        ])) ?: '-';
+
+        $domAddress = implode(', ', array_filter([
+            $personal['address'] ?? null,
+            ! empty($personal['rt_rw']) ? 'RT/RW '.$personal['rt_rw'] : null,
+            $personal['village'] ?? null,
+            $personal['district'] ?? null,
+            $personal['city'] ?? null,
+            $personal['province'] ?? null,
+            $personal['postal_code'] ?? null,
+        ])) ?: '-';
+
+        $genderCode = strtoupper((string) ($personal['gender'] ?? $applicant->gender ?? ''));
+        $genderLabel = $genderCode === 'P' ? 'Perempuan' : ($genderCode === 'L' ? 'Laki-laki' : '-');
+
+        $uniformSummary = $applicant->uniforms
+            ->map(fn ($u) => trim(($u->uniformItem?->name ?? 'Seragam').': '.($u->size ?: '-').(((int) $u->quantity) > 1 ? ' (x'.$u->quantity.')' : '')))
+            ->filter()
+            ->implode('; ') ?: '-';
+
+        $validDocs = $applicant->documents->where('status', 'valid')->count();
+        $totalDocs = $applicant->documents->count();
+
+        return [
+            (string) ($applicant->registration_no ?: '-'),
+            (string) $applicant->full_name,
+            (string) ($personal['nickname'] ?? '-'),
+            (string) ($student?->nis ?? $applicant->nis ?? '-'),
+            (string) ($student?->user?->username ?? '-'),
+            (string) ($primaryGuardian?->user?->username ?? '-'),
+            (string) ($applicant->wave?->name ?? '-'),
+            (string) ($applicant->wave_stage ?? 'Belum Diklasifikasi'),
+            (string) (PPDBInitialFlowService::FIXED_PROGRAMS[$applicant->program_choice] ?? $applicant->program_choice ?? '-'),
+            (string) $applicant->status,
+            (string) ($student?->nisn ?? $applicant->nisn ?? $personal['nisn'] ?? '-'),
+            (string) ($applicant->nik_enc ?: ($personal['nik'] ?? '-')),
+            (string) ($personal['kk_number'] ?? '-'),
+            (string) ($personal['akta_reg_no'] ?? '-'),
+            $genderLabel,
+            (string) ($personal['birth_place'] ?? '-'),
+            (string) ($personal['birth_date'] ?? ($applicant->birth_date ? (string) $applicant->birth_date : '-')),
+            (string) ($personal['religion'] ?? '-'),
+            (string) ($personal['nationality'] ?? 'WNI'),
+            (string) ($personal['whatsapp_number'] ?? $applicant->whatsapp_number ?? '-'),
+            (string) ($personal['email'] ?? '-'),
+            (string) ($personal['child_order'] ?? '-'),
+            (string) ($personal['siblings_count'] ?? '-'),
+            (string) ($personal['living_with'] ?? '-'),
+            (string) ($personal['home_language'] ?? '-'),
+            (string) ($personal['blood_type'] ?? '-'),
+            (string) ($personal['orphan_status'] ?? '-'),
+            (string) ($personal['special_needs'] ?? 'Tidak Ada'),
+            (string) ($personal['medical_history'] ?? '-'),
+            (string) ($personal['height_cm'] ?? '-'),
+            (string) ($personal['weight_kg'] ?? '-'),
+            (string) ($personal['head_circumference_cm'] ?? '-'),
+            (string) ($personal['distance_km'] ?? '-'),
+            (string) ($personal['travel_time_minutes'] ?? '-'),
+            (string) ($personal['transportation_mode'] ?? '-'),
+            (string) ($personal['hobby'] ?? '-'),
+            (string) ($personal['aspiration'] ?? '-'),
+            $ktpAddress,
+            $domAddress,
+            (string) $ayah['name'],
+            (string) $ayah['nik'],
+            (string) $ayah['education'],
+            (string) $ayah['occupation'],
+            (string) $ayah['income'],
+            (string) $ayah['phone'],
+            (string) ($ibu['name'] !== '-' ? $ibu['name'] : ($applicant->mother_name ?: '-')),
+            (string) $ibu['nik'],
+            (string) $ibu['education'],
+            (string) $ibu['occupation'],
+            (string) $ibu['income'],
+            (string) $ibu['phone'],
+            (string) $wali['name'],
+            (string) $wali['occupation'],
+            (string) $wali['phone'],
+            (string) ($originSchool['admission_type'] ?? 'Baru'),
+            (string) ($originSchool['school_name'] ?? $originSchool['origin_school'] ?? $applicant->origin_school ?? '-'),
+            (string) ($originSchool['npsn'] ?? '-'),
+            (string) ($originSchool['graduation_year'] ?? '-'),
+            (string) ($originSchool['ijazah_number'] ?? '-'),
+            (string) ($grades['rata_rata'] ?? '-'),
+            (string) ($applicant->payment_status ?? '-'),
+            (string) ($applicant->selection_status ?? 'pending'),
+            $applicant->exam_schedule_at?->timezone('Asia/Jakarta')->format('Y-m-d H:i') ?? '-',
+            (string) ($applicant->exam_location ?? '-'),
+            $applicant->interview_schedule_at?->timezone('Asia/Jakarta')->format('Y-m-d H:i') ?? '-',
+            (string) ($applicant->interview_location ?? '-'),
+            $applicant->final_selection_score !== null ? (string) $applicant->final_selection_score : '-',
+            (string) ($reReg?->dpp_status ?? 'belum_bayar'),
+            $reReg?->dpp_amount,
+            (string) ($reReg?->dpp_receipt_no ?? '-'),
+            (string) ($reReg?->uniform_status ?? 'belum_bayar'),
+            $reReg?->uniform_amount,
+            (string) ($reReg?->uniform_receipt_no ?? '-'),
+            $uniformSummary,
+            "{$validDocs}/{$totalDocs} Valid",
+            $reReg?->confirmed_at?->timezone('Asia/Jakarta')->format('Y-m-d H:i') ?? '-',
+        ];
+    }
+
+    /**
+     * Build a dependency-free OOXML XLSX workbook (compatible with Excel & Google Sheets)
+     * with styled header, thin borders, zebra rows, autoFilter, frozen panes, currency format,
+     * and explicit Text formatting (keeps No. Pendaftaran, NIK, KK, NISN, and WA verbatim).
      */
     private function xlsxDownload(array $headers, array $rows, string $filename): Response
     {
@@ -834,28 +1174,151 @@ class PPDBInitialFlowController extends Controller
         }
 
         $escape = static fn (mixed $value): string => htmlspecialchars((string) ($value ?? ''), ENT_XML1 | ENT_COMPAT, 'UTF-8');
-        $sheetRows = [$headers, ...$rows];
-        $sheetXml = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData>';
-        foreach ($sheetRows as $rowIndex => $row) {
-            $sheetXml .= '<row r="'.($rowIndex + 1).'">';
-            foreach ($row as $columnIndex => $value) {
-                $column = '';
-                $number = $columnIndex + 1;
-                while ($number > 0) {
-                    $remainder = ($number - 1) % 26;
-                    $column = chr(65 + $remainder).$column;
-                    $number = intdiv($number - 1, 26);
-                }
-                $sheetXml .= '<c r="'.$column.($rowIndex + 1).'" t="inlineStr"><is><t>'.$escape($value).'</t></is></c>';
+        $colLetter = static function (int $zeroBasedIndex): string {
+            $column = '';
+            $number = $zeroBasedIndex + 1;
+            while ($number > 0) {
+                $remainder = ($number - 1) % 26;
+                $column = chr(65 + $remainder).$column;
+                $number = intdiv($number - 1, 26);
             }
-            $sheetXml .= '</row>';
-        }
-        $sheetXml .= '</sheetData></worksheet>';
 
-        $zip->addFromString('[Content_Types].xml', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/></Types>');
+            return $column;
+        };
+
+        $currencyCols = [];
+        foreach ($headers as $idx => $headerText) {
+            $lowerHeader = strtolower((string) $headerText);
+            if (str_contains($lowerHeader, 'nominal') || str_contains($lowerHeader, '(rp)')) {
+                $currencyCols[$idx] = true;
+            }
+        }
+
+        $sheetRows = [$headers, ...$rows];
+        $sharedStrings = [];
+        $sharedIndex = [];
+        $colCount = max(1, count($headers));
+        $colWidths = array_fill(0, $colCount, 14);
+
+        $internString = static function (string $text) use (&$sharedStrings, &$sharedIndex): int {
+            if (! array_key_exists($text, $sharedIndex)) {
+                $sharedIndex[$text] = count($sharedStrings);
+                $sharedStrings[] = $text;
+            }
+
+            return $sharedIndex[$text];
+        };
+
+        $sheetDataXml = '<sheetData>';
+        foreach ($sheetRows as $rowIndex => $row) {
+            $excelRow = $rowIndex + 1;
+            $isHeader = $rowIndex === 0;
+            $isEvenDataRow = ! $isHeader && ($rowIndex % 2 === 0);
+            $sheetDataXml .= $isHeader
+                ? '<row r="1" ht="28" customHeight="1">'
+                : '<row r="'.$excelRow.'">';
+
+            foreach ($row as $columnIndex => $value) {
+                $text = (string) ($value ?? '');
+                $len = mb_strlen($text);
+                $colWidths[$columnIndex] = min(44, max($colWidths[$columnIndex] ?? 14, $len + 4));
+                if ($columnIndex === 0) {
+                    $colWidths[$columnIndex] = max($colWidths[$columnIndex], 20);
+                } elseif ($columnIndex === 1) {
+                    $colWidths[$columnIndex] = max($colWidths[$columnIndex], 26);
+                }
+
+                $cellRef = $colLetter($columnIndex).$excelRow;
+                if ($isHeader) {
+                    $sIdx = $internString($text);
+                    $sheetDataXml .= '<c r="'.$cellRef.'" t="s" s="1"><v>'.$sIdx.'</v></c>';
+                } elseif (
+                    isset($currencyCols[$columnIndex])
+                    && $text !== ''
+                    && is_numeric($text)
+                ) {
+                    $styleId = $isEvenDataRow ? 5 : 4;
+                    $sheetDataXml .= '<c r="'.$cellRef.'" s="'.$styleId.'"><v>'.$escape($text).'</v></c>';
+                } else {
+                    $styleId = $isEvenDataRow ? 3 : 2;
+                    $sIdx = $internString($text);
+                    $sheetDataXml .= '<c r="'.$cellRef.'" t="s" s="'.$styleId.'"><v>'.$sIdx.'</v></c>';
+                }
+            }
+            $sheetDataXml .= '</row>';
+        }
+        $sheetDataXml .= '</sheetData>';
+
+        $colsXml = '<cols>';
+        foreach ($colWidths as $idx => $width) {
+            $colNum = $idx + 1;
+            $colsXml .= '<col min="'.$colNum.'" max="'.$colNum.'" width="'.$width.'" customWidth="1"/>';
+        }
+        $colsXml .= '</cols>';
+
+        $lastColLetter = $colLetter($colCount - 1);
+        $lastRowNum = count($sheetRows);
+        $paneXml = $colCount >= 2
+            ? '<pane xSplit="2" ySplit="1" topLeftCell="C2" activePane="bottomRight" state="frozen"/>'
+            : '<pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/>';
+
+        $sheetXml = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+            .'<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">'
+            .'<sheetViews><sheetView workbookViewId="0">'.$paneXml.'</sheetView></sheetViews>'
+            .$colsXml
+            .$sheetDataXml
+            .'<autoFilter ref="A1:'.$lastColLetter.$lastRowNum.'"/>'
+            .'</worksheet>';
+
+        $sstXml = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+            .'<sst xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" count="'.count($sharedStrings).'" uniqueCount="'.count($sharedStrings).'">';
+        foreach ($sharedStrings as $str) {
+            $sstXml .= '<si><t xml:space="preserve">'.$escape($str).'</t></si>';
+        }
+        $sstXml .= '</sst>';
+
+        $stylesXml = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+            .'<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">'
+            .'<numFmts count="1"><numFmt numFmtId="164" formatCode="#,##0"/></numFmts>'
+            .'<fonts count="2">'
+            .'<font><sz val="10"/><color rgb="FF0F172A"/><name val="Calibri"/></font>'
+            .'<font><b/><sz val="10"/><color rgb="FFFFFFFF"/><name val="Calibri"/></font>'
+            .'</fonts>'
+            .'<fills count="5">'
+            .'<fill><patternFill patternType="none"/></fill>'
+            .'<fill><patternFill patternType="gray125"/></fill>'
+            .'<fill><patternFill patternType="solid"><fgColor rgb="FF0F172A"/><bgColor indexed="64"/></patternFill></fill>'
+            .'<fill><patternFill patternType="solid"><fgColor rgb="FFF8FAFC"/><bgColor indexed="64"/></patternFill></fill>'
+            .'<fill><patternFill patternType="solid"><fgColor rgb="FFFFFFFF"/><bgColor indexed="64"/></patternFill></fill>'
+            .'</fills>'
+            .'<borders count="2">'
+            .'<border><left/><right/><top/><bottom/><diagonal/></border>'
+            .'<border>'
+            .'<left style="thin"><color rgb="FFCBD5E1"/></left>'
+            .'<right style="thin"><color rgb="FFCBD5E1"/></right>'
+            .'<top style="thin"><color rgb="FFCBD5E1"/></top>'
+            .'<bottom style="thin"><color rgb="FFCBD5E1"/></bottom>'
+            .'<diagonal/>'
+            .'</border>'
+            .'</borders>'
+            .'<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>'
+            .'<cellXfs count="6">'
+            .'<xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>'
+            .'<xf numFmtId="49" fontId="1" fillId="2" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyNumberFormat="1" applyAlignment="1"><alignment horizontal="center" vertical="center" wrapText="1"/></xf>'
+            .'<xf numFmtId="49" fontId="0" fillId="4" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyNumberFormat="1" applyAlignment="1"><alignment vertical="top" wrapText="1"/></xf>'
+            .'<xf numFmtId="49" fontId="0" fillId="3" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyNumberFormat="1" applyAlignment="1"><alignment vertical="top" wrapText="1"/></xf>'
+            .'<xf numFmtId="164" fontId="0" fillId="4" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyNumberFormat="1" applyAlignment="1"><alignment horizontal="right" vertical="top"/></xf>'
+            .'<xf numFmtId="164" fontId="0" fillId="3" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyNumberFormat="1" applyAlignment="1"><alignment horizontal="right" vertical="top"/></xf>'
+            .'</cellXfs>'
+            .'<cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles>'
+            .'</styleSheet>';
+
+        $zip->addFromString('[Content_Types].xml', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/><Override PartName="/xl/sharedStrings.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sharedStrings+xml"/></Types>');
         $zip->addFromString('_rels/.rels', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>');
-        $zip->addFromString('xl/workbook.xml', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="SPMB" sheetId="1" r:id="rId1"/></sheets></workbook>');
-        $zip->addFromString('xl/_rels/workbook.xml.rels', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/></Relationships>');
+        $zip->addFromString('xl/workbook.xml', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="Rekap SPMB" sheetId="1" r:id="rId1"/></sheets></workbook>');
+        $zip->addFromString('xl/_rels/workbook.xml.rels', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/><Relationship Id="rId3" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/sharedStrings" Target="sharedStrings.xml"/></Relationships>');
+        $zip->addFromString('xl/styles.xml', $stylesXml);
+        $zip->addFromString('xl/sharedStrings.xml', $sstXml);
         $zip->addFromString('xl/worksheets/sheet1.xml', $sheetXml);
         $zip->close();
 

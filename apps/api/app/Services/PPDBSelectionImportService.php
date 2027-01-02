@@ -21,11 +21,11 @@ class PPDBSelectionImportService
     public const MAX_SHEET_BYTES = 2097152; // 2 MB
 
     /**
-     * Unduh template CSV (kompatibel Excel) berisi pendaftar yang siap ditetapkan kelulusannya.
+     * Siapkan header dan baris template seleksi (dipakai untuk ekspor CSV maupun Excel .xlsx).
      *
-     * @return array{filename: string, content: string}
+     * @return array{headers: array<int, string>, rows: array<int, array<int, string>>}
      */
-    public function exportTemplateCsv(Request $request): array
+    public function buildSelectionTemplateTable(Request $request): array
     {
         /** @var User|null $actor */
         $actor = $request->user();
@@ -55,12 +55,7 @@ class PPDBSelectionImportService
             ->orderBy('registration_no')
             ->get();
 
-        $handle = fopen('php://temp', 'r+');
-        if ($handle === false) {
-            throw new HttpException(500, 'Gagal menyiapkan template CSV hasil seleksi.');
-        }
-
-        fputcsv($handle, [
+        $headers = [
             'No. Pendaftaran',
             'Nama Lengkap',
             'Asal Sekolah',
@@ -68,8 +63,9 @@ class PPDBSelectionImportService
             'Keputusan (LULUS / TIDAK DITERIMA)',
             'Program Diterima (Reguler / Tahfiz / ICP / Inklusi)',
             'Catatan Panitia',
-        ]);
+        ];
 
+        $rows = [];
         foreach ($applicants as $app) {
             $decisionLabel = match ($app->selection_status) {
                 'passed' => 'LULUS',
@@ -79,15 +75,39 @@ class PPDBSelectionImportService
             };
             $programLabel = PPDBInitialFlowService::FIXED_PROGRAMS[$app->program_choice] ?? ucfirst((string) $app->program_choice);
 
-            fputcsv($handle, [
-                $this->sanitizeCsvCell((string) $app->registration_no),
-                $this->sanitizeCsvCell((string) $app->full_name),
-                $this->sanitizeCsvCell((string) ($app->origin_school ?? '')),
-                $this->sanitizeCsvCell($programLabel),
-                $this->sanitizeCsvCell($decisionLabel),
-                $this->sanitizeCsvCell($programLabel),
-                $this->sanitizeCsvCell((string) ($app->selection_notes ?? '')),
-            ]);
+            $rows[] = [
+                (string) $app->registration_no,
+                (string) $app->full_name,
+                (string) ($app->origin_school ?? ''),
+                $programLabel,
+                $decisionLabel,
+                $programLabel,
+                (string) ($app->selection_notes ?? ''),
+            ];
+        }
+
+        return [
+            'headers' => $headers,
+            'rows' => $rows,
+        ];
+    }
+
+    /**
+     * Unduh template CSV (kompatibel Excel) berisi pendaftar yang siap ditetapkan kelulusannya.
+     *
+     * @return array{filename: string, content: string}
+     */
+    public function exportTemplateCsv(Request $request): array
+    {
+        $table = $this->buildSelectionTemplateTable($request);
+        $handle = fopen('php://temp', 'r+');
+        if ($handle === false) {
+            throw new HttpException(500, 'Gagal menyiapkan template CSV hasil seleksi.');
+        }
+
+        fputcsv($handle, $table['headers']);
+        foreach ($table['rows'] as $row) {
+            fputcsv($handle, array_map(fn ($cell) => $this->sanitizeCsvCell((string) $cell), $row));
         }
 
         rewind($handle);
@@ -313,13 +333,16 @@ class PPDBSelectionImportService
         $actor = $request->user();
         $loginUrl = rtrim((string) config('app.frontend_url', config('app.url')), '/').'/spmb/masuk';
 
-        return DB::transaction(function () use ($items, $actor, $request, $loginUrl) {
+        $enforceCompleteDocuments = $request->boolean('enforce_complete_documents');
+        $appService = app(PPDBApplicationService::class);
+
+        return DB::transaction(function () use ($items, $actor, $request, $loginUrl, $enforceCompleteDocuments, $appService) {
             $dedupedItems = collect($items)->keyBy('applicant_id')->values()->all();
             $updated = [];
             $skipped = [];
 
             foreach ($dedupedItems as $item) {
-                $applicant = Applicant::with('wave')->lockForUpdate()->find($item['applicant_id']);
+                $applicant = Applicant::with(['wave', 'track.requirements', 'documents'])->lockForUpdate()->find($item['applicant_id']);
                 if (! $applicant) {
                     $skipped[] = [
                         'applicant_id' => $item['applicant_id'],
@@ -355,6 +378,21 @@ class PPDBSelectionImportService
 
                 $oldStatus = $applicant->status;
                 $selectionStatus = $item['selection_status'];
+                $hasMandatoryTrackReqs = $applicant->track?->requirements?->contains('is_required', true) ?? false;
+                if ($selectionStatus === 'scheduled' && ($enforceCompleteDocuments || $hasMandatoryTrackReqs)) {
+                    $docSummary = $appService->computeDocumentsSummary($applicant);
+                    if (! $docSummary['is_complete']) {
+                        $skipped[] = [
+                            'applicant_id' => $applicant->id,
+                            'registration_no' => $applicant->registration_no,
+                            'reason' => $docSummary['rejected_count'] > 0 && $docSummary['missing_labels'] === []
+                                ? 'Masih ada berkas persyaratan yang berstatus ditolak.'
+                                : 'Berkas persyaratan belum lengkap: '.implode(', ', $docSummary['missing_labels']).'.',
+                        ];
+
+                        continue;
+                    }
+                }
                 $programChoice = ! empty($item['program_choice'])
                     ? (string) $item['program_choice']
                     : ($applicant->program_choice ?: 'reguler');
@@ -367,11 +405,17 @@ class PPDBSelectionImportService
                 if (array_key_exists('selection_notes', $item) && $item['selection_notes'] !== null && $item['selection_notes'] !== '') {
                     $updates['selection_notes'] = $item['selection_notes'];
                 }
-                if (array_key_exists('interview_schedule_at', $item)) {
+                if (array_key_exists('exam_schedule_at', $item) && $item['exam_schedule_at'] !== null && $item['exam_schedule_at'] !== '') {
+                    $updates['exam_schedule_at'] = $item['exam_schedule_at'];
+                }
+                if (array_key_exists('exam_location', $item) && $item['exam_location'] !== null && trim((string) $item['exam_location']) !== '') {
+                    $updates['exam_location'] = trim((string) $item['exam_location']);
+                }
+                if (array_key_exists('interview_schedule_at', $item) && $item['interview_schedule_at'] !== null && $item['interview_schedule_at'] !== '') {
                     $updates['interview_schedule_at'] = $item['interview_schedule_at'];
                 }
-                if (array_key_exists('interview_location', $item)) {
-                    $updates['interview_location'] = $item['interview_location'];
+                if (array_key_exists('interview_location', $item) && $item['interview_location'] !== null && trim((string) $item['interview_location']) !== '') {
+                    $updates['interview_location'] = trim((string) $item['interview_location']);
                 }
 
                 if ($selectionStatus === 'passed') {
@@ -405,13 +449,24 @@ class PPDBSelectionImportService
 
                 $wa = null;
                 if (in_array($selectionStatus, ['scheduled', 'passed', 'failed'], true) && ! empty($applicant->whatsapp_number)) {
+                    $scheduleParts = [];
+                    if ($applicant->exam_schedule_at) {
+                        $scheduleParts[] = '• Ujian/Tes: '.$applicant->exam_schedule_at->format('d/m/Y H:i').' WIB'
+                            .($applicant->exam_location ? ' ('.$applicant->exam_location.')' : '');
+                    }
+                    if ($applicant->interview_schedule_at) {
+                        $scheduleParts[] = '• Wawancara: '.$applicant->interview_schedule_at->format('d/m/Y H:i').' WIB'
+                            .($applicant->interview_location ? ' ('.$applicant->interview_location.')' : '');
+                    }
+                    $scheduleBlock = $scheduleParts !== [] ? "\n".implode("\n", $scheduleParts)."\n" : "\n";
+
                     $waMessage = match ($selectionStatus) {
                         'passed' => "Halo {$applicant->full_name}, pengumuman hasil seleksi SPMB SMP LAB Malang ({$applicant->registration_no}): "
                             ."Selamat, Anda dinyatakan LULUS dan DITERIMA pada Program {$programLabel}. Silakan login ke Dashboard Calon Murid ({$loginUrl}) untuk melanjutkan Daftar Ulang.",
                         'failed' => "Halo {$applicant->full_name}, hasil seleksi SPMB SMP LAB Malang ({$applicant->registration_no}) pada Program {$programLabel} telah tersedia. "
                             ."Silakan login ke Dashboard Calon Murid ({$loginUrl}) untuk melihat pengumuman resmi.",
-                        default => "Halo {$applicant->full_name}, jadwal seleksi SPMB SMP LAB Malang ({$applicant->registration_no}) telah diperbarui. "
-                            ."Silakan login ke Dashboard Calon Murid ({$loginUrl}) untuk melihat informasi terbaru.",
+                        default => "Halo {$applicant->full_name}, jadwal ujian & wawancara SPMB SMP LAB Malang ({$applicant->registration_no}) telah ditetapkan:{$scheduleBlock}"
+                            ."Silakan login ke Dashboard Calon Murid ({$loginUrl}) untuk melihat informasi lengkap.",
                     };
                     $wa = PPDBInitialFlowService::dispatchWhatsAppHybrid($applicant->whatsapp_number, $waMessage);
                 }

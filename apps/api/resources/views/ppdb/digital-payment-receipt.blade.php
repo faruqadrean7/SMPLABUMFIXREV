@@ -155,13 +155,13 @@
                     <strong>{{ $paymentTitle }}</strong><br>
                     <span style="font-size:10px; color:#64748b;">
                         @if($kind === 'dpp')
-                            Dana Pengembangan Pendidikan (VA Sistem UM) — Daftar Ulang SPMB
+                            Pembayaran Daftar Ulang Resmi (VA Sistem UM) — SPMB
                         @else
                             Pembayaran Seragam & Perlengkapan Murid Baru — Rekening Sekolah
                         @endif
                     </span>
                 </td>
-                <td>{{ strtoupper($kind) }}</td>
+                <td>{{ $kind === 'dpp' ? 'DAFTAR ULANG' : strtoupper($kind) }}</td>
                 <td class="amount-col">
                     @if($amount !== null && (float)$amount > 0)
                         Rp {{ number_format((float)$amount, 0, ',', '.') }}

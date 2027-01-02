@@ -118,6 +118,8 @@ Route::middleware('auth:sanctum')->group(function () {
     // BE-PPDB-08: PPDB - Daftar Ulang & Konversi ke Siswa
     // =====================================================================
     Route::post('/ppdb/applications/{id}/re-register', [PPDBEnrollmentController::class, 'reRegister']);
+    Route::post('/ppdb/applications/bulk-enroll', [PPDBEnrollmentController::class, 'bulkEnroll'])
+        ->middleware('permission:ppdb.applicant.verify');
     Route::post('/ppdb/applications/{id}/enroll', [PPDBEnrollmentController::class, 'enroll'])
         ->middleware('permission:ppdb.applicant.verify');
     Route::post('/ppdb/applications/{id}/send-portal-accounts', [PPDBEnrollmentController::class, 'sendPortalAccounts'])
@@ -141,6 +143,8 @@ Route::middleware('auth:sanctum')->group(function () {
 
     Route::post('/ppdb/applications/classify-wave-stage', [PPDBInitialFlowController::class, 'classifyWaveStage'])
         ->middleware('permission:ppdb.applicant.verify,ppdb.selection.run,ppdb.wave.manage');
+    Route::post('/ppdb/applications/bulk-issue-account', [PPDBInitialFlowController::class, 'bulkIssueAccount'])
+        ->middleware('permission:ppdb.applicant.verify');
     Route::post('/ppdb/applications/{id}/issue-account', [PPDBInitialFlowController::class, 'adminIssueAccount'])
         ->middleware('permission:ppdb.applicant.verify');
     Route::patch('/ppdb/applications/{id}/document-deadline/extend', [PPDBInitialFlowController::class, 'extendDocumentDeadline'])
@@ -157,6 +161,10 @@ Route::middleware('auth:sanctum')->group(function () {
         ->middleware('permission:ppdb.selection.run');
     Route::patch('/ppdb/applications/{id}/selection-stage', [PPDBInitialFlowController::class, 'adminUpdateSelection'])
         ->middleware('permission:ppdb.selection.run');
+    Route::post('/ppdb/applications/bulk-reregistration-verify', [PPDBInitialFlowController::class, 'bulkVerifyReRegistration'])
+        ->middleware('permission:ppdb.applicant.verify');
+    Route::post('/ppdb/applications/bulk-va-blast', [PPDBInitialFlowController::class, 'bulkVaBlast'])
+        ->middleware('permission:ppdb.applicant.verify');
     Route::patch('/ppdb/applications/{id}/re-registration/verify', [PPDBInitialFlowController::class, 'adminVerifyReRegistration'])
         ->middleware('permission:ppdb.applicant.verify');
     Route::patch('/ppdb/applications/{id}/re-registration-payments', [PPDBInitialFlowController::class, 'adminVerifyPayments'])

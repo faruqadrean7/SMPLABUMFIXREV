@@ -104,4 +104,42 @@ class PPDBEnrollmentController extends Controller
             return $this->errorResponse('Terjadi kesalahan saat menyiapkan akun portal siswa & orang tua', 'INTERNAL_ERROR', 500);
         }
     }
+
+    /**
+     * Tahap 4 (Admin): Aktivasi siswa massal + kirim akun portal siswa & orang tua ke WhatsApp.
+     * POST /api/v1/spmb/applications/bulk-enroll
+     */
+    public function bulkEnroll(Request $request): JsonResponse
+    {
+        $validated = $request->validate([
+            'applicant_ids' => ['required', 'array', 'min:1', 'max:200'],
+            'applicant_ids.*' => ['required', 'uuid'],
+            'class_id' => ['nullable', 'uuid', 'exists:classes,id'],
+            'academic_year_id' => ['nullable', 'uuid', 'exists:academic_years,id'],
+            'resend_if_enrolled' => ['nullable', 'boolean'],
+        ], [
+            'applicant_ids.required' => 'Pilih minimal satu pendaftar untuk diaktivasi atau dikirim akun.',
+            'applicant_ids.min' => 'Pilih minimal satu pendaftar untuk diaktivasi atau dikirim akun.',
+        ]);
+
+        try {
+            $result = $this->service->bulkEnrollApplicants(
+                $validated['applicant_ids'],
+                [
+                    'class_id' => $validated['class_id'] ?? null,
+                    'academic_year_id' => $validated['academic_year_id'] ?? null,
+                    'resend_if_enrolled' => $validated['resend_if_enrolled'] ?? true,
+                ],
+                $request
+            );
+
+            return $this->successResponse($result);
+        } catch (HttpException $e) {
+            return $this->errorResponse($e->getMessage(), 'BUSINESS_RULE_VIOLATION', $e->getStatusCode());
+        } catch (Throwable $e) {
+            report($e);
+
+            return $this->errorResponse('Terjadi kesalahan saat memproses aktivasi & kirim massal akun siswa', 'INTERNAL_ERROR', 500);
+        }
+    }
 }

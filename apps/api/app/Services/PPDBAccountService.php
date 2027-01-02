@@ -344,6 +344,7 @@ class PPDBAccountService
     {
         $normalizedIdentifier = trim($identifier);
         $expiredAccount = Applicant::query()
+            ->where('status', '!=', 'enrolled')
             ->whereNotNull('login_expires_at')
             ->where('login_expires_at', '<', now())
             ->where(function ($query) use ($normalizedIdentifier) {

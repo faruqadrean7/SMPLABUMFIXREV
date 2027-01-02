@@ -137,11 +137,11 @@ export function ParentSpmbSummaryCard({ childId }: { childId: string }) {
         </div>
       )}
 
-      {/* 2 Kartu Kwitansi Digital: DPP & Seragam */}
+      {/* 2 Kartu Kwitansi Digital: Daftar Ulang & Seragam */}
       <div className="grid gap-3 md:grid-cols-2">
         {(
           [
-            { key: 'dpp', title: 'Pembayaran DPP (VA Sistem UM)', data: summary.payments.dpp },
+            { key: 'dpp', title: 'Pembayaran Daftar Ulang (VA Sistem UM)', data: summary.payments.dpp },
             { key: 'uniform', title: 'Pembayaran Seragam & Perlengkapan', data: summary.payments.uniform },
           ] as const
         ).map(({ key, title, data }) => (

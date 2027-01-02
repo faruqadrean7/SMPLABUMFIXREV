@@ -29,7 +29,7 @@ class PPDBApplicationService
         $user = $request->user();
         $isAdmin = $user->hasPermission('ppdb.applicant.read');
 
-        $query = Applicant::with(['wave', 'track', 'parents', 'reRegistration', 'documents']);
+        $query = Applicant::with(['wave', 'track.requirements', 'parents', 'reRegistration', 'uniforms.uniformItem', 'documents.file', 'convertedStudent.user', 'convertedStudent.guardians.user']);
 
         if (! $isAdmin) {
             // Applicant only sees their own applications
@@ -113,7 +113,7 @@ class PPDBApplicationService
             }
         }
 
-        $perPage = max(1, min(200, (int) $request->query('limit', 15)));
+        $perPage = max(1, min(500, (int) $request->query('limit', 15)));
 
         return $query->orderBy('created_at', 'desc')->paginate($perPage);
     }
@@ -136,6 +136,8 @@ class PPDBApplicationService
             'documents.verifier',
             'statusHistory.actor',
             'user',
+            'convertedStudent.user',
+            'convertedStudent.guardians.user',
         ])->findOrFail($id);
 
         // IDOR check: must be owner or have ppdb.applicant.read permission (same school for non-super_admin)
@@ -169,17 +171,22 @@ class PPDBApplicationService
         $originSchool = is_array($step['origin_school'] ?? null) ? $step['origin_school'] : [];
         $stepParents = collect(is_array($step['parents'] ?? null) ? $step['parents'] : []);
         $reRegistration = $a->relationLoaded('reRegistration') ? $a->reRegistration : null;
+        $convertedStudent = $a->relationLoaded('convertedStudent') ? $a->convertedStudent : null;
+        $primaryGuardian = $convertedStudent?->relationLoaded('guardians')
+            ? ($convertedStudent->guardians->firstWhere('pivot.is_primary', true) ?? $convertedStudent->guardians->first())
+            : null;
 
         return [
             'id' => $a->id,
             'user_id' => $a->user_id,
+            'student_id' => $a->student_id,
             'wave_id' => $a->wave_id,
             'wave' => $a->wave,
             'track_id' => $a->track_id,
             'track' => $a->track,
             'registration_no' => $a->registration_no,
             'full_name' => $a->full_name,
-            'nis' => $a->nis,
+            'nis' => $convertedStudent?->nis ?? $a->nis,
             'program_choice' => $a->program_choice,
             'program_label' => PPDBInitialFlowService::FIXED_PROGRAMS[$a->program_choice] ?? ucfirst((string) $a->program_choice),
             'whatsapp_number' => $a->whatsapp_number,
@@ -196,7 +203,19 @@ class PPDBApplicationService
             'gender' => $a->gender ?? ($personal['gender'] ?? 'L'),
             'birth_place' => $personal['birth_place'] ?? null,
             'birth_date' => $a->birth_date,
-            'nisn' => $a->nisn ?? ($personal['nisn'] ?? null),
+            'nisn' => $convertedStudent?->nisn ?? $a->nisn ?? ($personal['nisn'] ?? null),
+            'student_account' => $convertedStudent ? [
+                'student_id' => $convertedStudent->id,
+                'nis' => $convertedStudent->nis,
+                'nisn' => $convertedStudent->nisn,
+                'username' => $convertedStudent->user?->username,
+                'email' => $convertedStudent->user?->email ?? $convertedStudent->email,
+                'status' => $convertedStudent->status,
+                'guardian_username' => $primaryGuardian?->user?->username,
+                'guardian_name' => $primaryGuardian?->full_name,
+                'guardian_phone' => $primaryGuardian?->whatsapp_number ?? $primaryGuardian?->phone,
+            ] : null,
+            'documents_summary' => $this->computeDocumentsSummary($a),
             'nik' => $a->nik_enc ?: ($personal['nik'] ?? null),
             'school_origin' => $originSchool['school_name'] ?? ($school['origin_school'] ?? ($personal['school_origin'] ?? $a->origin_school)),
             'origin_school' => $a->origin_school,
@@ -260,50 +279,94 @@ class PPDBApplicationService
                     'notes' => $u->notes,
                 ])->values()
                 : [],
-            'parents' => $a->parents->map(function ($p) use ($stepParents) {
-                $extra = $stepParents->firstWhere('parent_type', $p->parent_type) ?? [];
+            'parents' => ($a->parents->isNotEmpty()
+                ? $a->parents->map(function ($p) use ($stepParents) {
+                    $extra = $stepParents->firstWhere('parent_type', $p->parent_type) ?? [];
 
-                return [
-                    'id' => $p->id,
-                    'applicant_id' => $p->applicant_id,
-                    'parent_type' => $p->parent_type,
-                    'relationship' => $p->parent_type,
-                    'name' => $p->name,
-                    'full_name' => $p->name,
-                    'nik' => $extra['nik'] ?? ($p->nik_enc ?: null),
-                    'gender' => $p->gender,
-                    'birth_place' => $p->birth_place,
-                    'birth_date' => $p->birth_date?->toDateString(),
-                    'religion' => $extra['religion'] ?? null,
-                    'nationality' => $extra['nationality'] ?? 'WNI',
-                    'education' => $p->education,
-                    'phone' => $p->phone,
-                    'whatsapp_number' => $p->whatsapp_number,
-                    'email' => $p->email,
-                    'occupation' => $p->occupation,
-                    'income' => $p->income_range,
-                    'income_range' => $p->income_range,
-                    'special_needs' => $extra['special_needs'] ?? null,
-                    'address' => $p->address,
-                    'rt_rw' => $extra['rt_rw'] ?? null,
-                    'dusun' => $extra['dusun'] ?? null,
-                    'village' => $extra['village'] ?? null,
-                    'district' => $extra['district'] ?? null,
-                    'city' => $extra['city'] ?? null,
-                    'province' => $extra['province'] ?? null,
-                    'postal_code' => $extra['postal_code'] ?? null,
-                    'latitude' => $extra['latitude'] ?? null,
-                    'longitude' => $extra['longitude'] ?? null,
-                    'domicile_same_as_ktp' => (bool) ($extra['domicile_same_as_ktp'] ?? false),
-                    'domicile_same_as_father' => (bool) ($extra['domicile_same_as_father'] ?? false),
-                    'ktp_address' => $extra['ktp_address'] ?? null,
-                    'ktp_latitude' => $extra['ktp_latitude'] ?? null,
-                    'ktp_longitude' => $extra['ktp_longitude'] ?? null,
-                    'work_address' => $p->work_address,
-                    'is_alive' => (bool) $p->is_alive,
-                    'is_primary_contact' => (bool) $p->is_primary_contact,
-                ];
-            })->values(),
+                    return [
+                        'id' => $p->id,
+                        'applicant_id' => $p->applicant_id,
+                        'parent_type' => $p->parent_type,
+                        'relationship' => $p->parent_type,
+                        'name' => $p->name,
+                        'full_name' => $p->name,
+                        'nik' => $extra['nik'] ?? ($p->nik_enc ?: null),
+                        'gender' => $p->gender,
+                        'birth_place' => $p->birth_place,
+                        'birth_date' => $p->birth_date?->toDateString(),
+                        'religion' => $extra['religion'] ?? null,
+                        'nationality' => $extra['nationality'] ?? 'WNI',
+                        'education' => $p->education,
+                        'phone' => $p->phone,
+                        'whatsapp_number' => $p->whatsapp_number,
+                        'email' => $p->email,
+                        'occupation' => $p->occupation,
+                        'income' => $p->income_range,
+                        'income_range' => $p->income_range,
+                        'special_needs' => $extra['special_needs'] ?? null,
+                        'address' => $p->address,
+                        'rt_rw' => $extra['rt_rw'] ?? null,
+                        'dusun' => $extra['dusun'] ?? null,
+                        'village' => $extra['village'] ?? null,
+                        'district' => $extra['district'] ?? null,
+                        'city' => $extra['city'] ?? null,
+                        'province' => $extra['province'] ?? null,
+                        'postal_code' => $extra['postal_code'] ?? null,
+                        'latitude' => $extra['latitude'] ?? null,
+                        'longitude' => $extra['longitude'] ?? null,
+                        'domicile_same_as_ktp' => (bool) ($extra['domicile_same_as_ktp'] ?? false),
+                        'domicile_same_as_father' => (bool) ($extra['domicile_same_as_father'] ?? false),
+                        'ktp_address' => $extra['ktp_address'] ?? null,
+                        'ktp_latitude' => $extra['ktp_latitude'] ?? null,
+                        'ktp_longitude' => $extra['ktp_longitude'] ?? null,
+                        'work_address' => $p->work_address,
+                        'is_alive' => (bool) $p->is_alive,
+                        'is_primary_contact' => (bool) $p->is_primary_contact,
+                    ];
+                })->values()
+                : $stepParents
+                    ->filter(fn ($sp) => is_array($sp) && trim((string) ($sp['name'] ?? $sp['full_name'] ?? '')) !== '')
+                    ->values()
+                    ->map(fn ($sp, $idx) => [
+                        'id' => 'draft-parent-'.$idx,
+                        'applicant_id' => $a->id,
+                        'parent_type' => $sp['parent_type'] ?? 'wali',
+                        'relationship' => $sp['parent_type'] ?? 'wali',
+                        'name' => $sp['name'] ?? ($sp['full_name'] ?? ''),
+                        'full_name' => $sp['name'] ?? ($sp['full_name'] ?? ''),
+                        'nik' => $sp['nik'] ?? null,
+                        'gender' => $sp['gender'] ?? null,
+                        'birth_place' => $sp['birth_place'] ?? null,
+                        'birth_date' => $sp['birth_date'] ?? null,
+                        'religion' => $sp['religion'] ?? null,
+                        'nationality' => $sp['nationality'] ?? 'WNI',
+                        'education' => $sp['education'] ?? null,
+                        'phone' => $sp['phone'] ?? null,
+                        'whatsapp_number' => $sp['whatsapp_number'] ?? ($sp['phone'] ?? null),
+                        'email' => $sp['email'] ?? null,
+                        'occupation' => $sp['occupation'] ?? null,
+                        'income' => $sp['income_range'] ?? null,
+                        'income_range' => $sp['income_range'] ?? null,
+                        'special_needs' => $sp['special_needs'] ?? null,
+                        'address' => $sp['address'] ?? null,
+                        'rt_rw' => $sp['rt_rw'] ?? null,
+                        'dusun' => $sp['dusun'] ?? null,
+                        'village' => $sp['village'] ?? null,
+                        'district' => $sp['district'] ?? null,
+                        'city' => $sp['city'] ?? null,
+                        'province' => $sp['province'] ?? null,
+                        'postal_code' => $sp['postal_code'] ?? null,
+                        'latitude' => $sp['latitude'] ?? null,
+                        'longitude' => $sp['longitude'] ?? null,
+                        'domicile_same_as_ktp' => (bool) ($sp['domicile_same_as_ktp'] ?? false),
+                        'domicile_same_as_father' => (bool) ($sp['domicile_same_as_father'] ?? false),
+                        'ktp_address' => $sp['ktp_address'] ?? null,
+                        'ktp_latitude' => $sp['ktp_latitude'] ?? null,
+                        'ktp_longitude' => $sp['ktp_longitude'] ?? null,
+                        'work_address' => $sp['work_address'] ?? null,
+                        'is_alive' => (bool) ($sp['is_alive'] ?? true),
+                        'is_primary_contact' => (bool) ($sp['is_primary_contact'] ?? false),
+                    ])->values()),
             'documents' => $a->documents->map(fn ($d) => [
                 'id' => $d->id,
                 'applicant_id' => $d->applicant_id,
@@ -718,6 +781,71 @@ class PPDBApplicationService
         }
 
         return false;
+    }
+
+    /**
+     * Hitung kelengkapan berkas persyaratan pendaftar (untuk validasi jadwal ujian & monitoring spreadsheet).
+     *
+     * @return array{is_complete: bool, required_count: int, uploaded_count: int, valid_count: int, rejected_count: int, missing_labels: array<int, string>}
+     */
+    public function computeDocumentsSummary(Applicant $applicant): array
+    {
+        $docs = $applicant->relationLoaded('documents') ? $applicant->documents : $applicant->documents()->get();
+        $activeDocs = $docs->filter(fn ($d) => $d->status !== 'ditolak');
+        $uploadedCodes = $activeDocs
+            ->map(fn ($d) => strtoupper(trim((string) $d->document_type)))
+            ->filter()
+            ->unique()
+            ->values()
+            ->all();
+
+        $rejectedCount = $docs->where('status', 'ditolak')->count();
+        $validCount = $docs->where('status', 'valid')->count();
+
+        $trackReqs = $applicant->relationLoaded('track')
+            ? ($applicant->track?->relationLoaded('requirements') ? $applicant->track->requirements : $applicant->track?->requirements()->get())
+            : null;
+        $mandatoryTrackReqs = $trackReqs?->where('is_required', true)->values();
+
+        $missingLabels = [];
+        if ($mandatoryTrackReqs && $mandatoryTrackReqs->isNotEmpty()) {
+            $requiredCount = $mandatoryTrackReqs->count();
+            foreach ($mandatoryTrackReqs as $req) {
+                $code = strtoupper(trim((string) $req->document_type));
+                if (! in_array($code, $uploadedCodes, true)) {
+                    $missingLabels[] = $req->description ?: $code;
+                }
+            }
+            $uploadedRequiredCount = $requiredCount - count($missingLabels);
+        } else {
+            $coreDocs = [
+                'KK' => 'Kartu Keluarga (KK)',
+                'AKTA' => 'Akta Kelahiran',
+                'IJAZAH_SKL' => 'Ijazah / SKL SD',
+                'PAS_FOTO' => 'Pas Foto Murid',
+                'RAPOR' => 'Scan Rapor SD',
+            ];
+            foreach ($coreDocs as $code => $label) {
+                if (! in_array($code, $uploadedCodes, true)) {
+                    $missingLabels[] = $label;
+                }
+            }
+            $hasParentKtp = count(array_intersect($uploadedCodes, ['KTP_AYAH', 'KTP_IBU', 'KTP_WALI', 'KTP_ORTU'])) > 0;
+            if (! $hasParentKtp) {
+                $missingLabels[] = 'KTP Orang Tua / Wali';
+            }
+            $requiredCount = count($coreDocs) + 1;
+            $uploadedRequiredCount = $requiredCount - count($missingLabels);
+        }
+
+        return [
+            'is_complete' => $missingLabels === [] && $rejectedCount === 0,
+            'required_count' => $requiredCount,
+            'uploaded_count' => max(0, $uploadedRequiredCount),
+            'valid_count' => $validCount,
+            'rejected_count' => $rejectedCount,
+            'missing_labels' => $missingLabels,
+        ];
     }
 
     /**

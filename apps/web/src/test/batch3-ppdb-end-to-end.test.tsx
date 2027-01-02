@@ -205,7 +205,7 @@ describe('BATCH 3: PPDB End-to-End Remediation & Re-registration Suite', () => {
       expect(screen.getByText(/Jadwal Wawancara/i)).toBeInTheDocument();
       expect(screen.getByText(/Jadwal Resmi SPMB/i)).toBeInTheDocument();
       expect(screen.getByText(/Tahap 3: Daftar Ulang/i)).toBeInTheDocument();
-      expect(screen.getByRole('button', { name: /1\. Upload DPP/i })).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: /1\. Upload Daftar Ulang/i })).toBeInTheDocument();
       const tabProfile = screen.getByRole('button', { name: /2\. Pengisian Data \(Diri, Ortu, Wali & Asal Sekolah\)/i });
       expect(tabProfile).toBeInTheDocument();
       expect(screen.getByRole('button', { name: /3\. Upload Berkas/i })).toBeInTheDocument();

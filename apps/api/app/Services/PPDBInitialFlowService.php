@@ -535,7 +535,7 @@ class PPDBInitialFlowService
                 .self::formatWhatsAppCopyField('Username / Email', (string) $user->email)."\n\n"
                 .self::formatWhatsAppCopyField('Kata Sandi (ketuk & salin lalu tempel)', $plainPassword)."\n\n"
                 ."Informasi Penyerahan Berkas:\n"
-                ."Mohon segera menyerahkan berkas calon siswa maksimal 3 hari setelah terverifikasi, meliputi:\n\n"
+                ."Mohon segera menyerahkan berkas calon siswa maksimal 3 hari kerja (tidak termasuk Sabtu & Minggu) setelah terverifikasi, meliputi:\n\n"
                 ."• Fotokopi Akte Kelahiran\n"
                 ."• Fotokopi Kartu Keluarga (KK)\n"
                 ."• Fotokopi KTP orang tua kandung (Ayah dan Ibu)\n"
@@ -548,12 +548,12 @@ class PPDBInitialFlowService
             $wa = self::dispatchWhatsAppHybrid($applicant->whatsapp_number, $waMessage);
 
             // Masa login dimulai saat pesan akun disiapkan untuk dikirim.
-            // Batas berkas dimulai bersamaan dengan penerbitan akun.
+            // Batas berkas dihitung 3 hari kerja (melewati Sabtu & Minggu).
             $issuedAt = $applicant->account_issued_at ?? now();
             $applicant->update([
                 'whatsapp_sent_at' => $wa['wa_dispatched'] ? now() : null,
                 'login_expires_at' => now()->addHours(24),
-                'document_deadline_at' => $issuedAt->copy()->addDays(3),
+                'document_deadline_at' => self::addOperationalWeekdays($issuedAt->copy(), 3),
                 'document_extension_until' => null,
                 'document_extension_count' => 0,
             ]);
@@ -587,7 +587,7 @@ class PPDBInitialFlowService
         $actor = $request->user();
 
         return DB::transaction(function () use ($applicantId, $data, $actor, $request) {
-            $applicant = Applicant::with('wave')->lockForUpdate()->findOrFail($applicantId);
+            $applicant = Applicant::with(['wave', 'track.requirements', 'documents'])->lockForUpdate()->findOrFail($applicantId);
             $this->assertSchoolScope($actor, $applicant);
 
             // Syarat alur: pendaftar harus sudah diverifikasi pembayaran formulir / memiliki akun calon siswa
@@ -600,6 +600,20 @@ class PPDBInitialFlowService
 
             $oldStatus = $applicant->status;
             $selectionStatus = $data['selection_status'];
+
+            $hasMandatoryTrackReqs = $applicant->track?->requirements?->contains('is_required', true) ?? false;
+            if ($selectionStatus === 'scheduled' && (! empty($data['enforce_complete_documents']) || $hasMandatoryTrackReqs)) {
+                $docSummary = app(PPDBApplicationService::class)->computeDocumentsSummary($applicant);
+                if (! $docSummary['is_complete']) {
+                    $reason = $docSummary['rejected_count'] > 0 && $docSummary['missing_labels'] === []
+                        ? 'Masih ada berkas persyaratan yang berstatus ditolak.'
+                        : 'Berkas persyaratan belum lengkap: '.implode(', ', $docSummary['missing_labels']).'.';
+                    throw new HttpException(
+                        422,
+                        'Calon murid belum dapat dijadwalkan mengikuti ujian. '.$reason
+                    );
+                }
+            }
 
             $examScore = array_key_exists('exam_score', $data)
                 ? ($data['exam_score'] !== null && $data['exam_score'] !== '' ? round((float) $data['exam_score'], 2) : null)
@@ -874,8 +888,21 @@ class PPDBInitialFlowService
                 'program_type' => $applicant->convertedStudent->program_type,
                 'status' => $applicant->convertedStudent->status,
             ] : null,
-            // Jadwal PPDB global (buka/tutup daftar, ujian, wawancara, pengumuman, daftar ulang)
-            'schedule' => app(PPDBScheduleService::class)->get(),
+            // Jadwal PPDB global (disesuaikan bila pendaftar punya link VA khusus hasil WA Blast panitia)
+            'schedule' => (function () use ($applicant): array {
+                $schedule = app(PPDBScheduleService::class)->get();
+                $stepData = is_array($applicant->step_data) ? $applicant->step_data : [];
+                $customVaUrl = isset($stepData['custom_va_url']) ? trim((string) $stepData['custom_va_url']) : '';
+                $customVaNote = isset($stepData['custom_va_note']) ? trim((string) $stepData['custom_va_note']) : '';
+                if ($customVaUrl !== '' && preg_match('/^https?:\/\//i', $customVaUrl)) {
+                    $schedule['dpp_va_portal_url'] = $customVaUrl;
+                }
+                if ($customVaNote !== '') {
+                    $schedule['dpp_fee_note'] = $customVaNote;
+                }
+
+                return $schedule;
+            })(),
         ];
     }
 
@@ -901,7 +928,7 @@ class PPDBInitialFlowService
             $baseDeadline = $applicant->document_extension_until
                 ?? $applicant->document_deadline_at
                 ?? $applicant->account_issued_at;
-            $extensionUntil = Carbon::parse($baseDeadline)->max(now())->addDays(3);
+            $extensionUntil = self::addOperationalWeekdays(Carbon::parse($baseDeadline)->max(now()), 3);
 
             $applicant->update([
                 'document_extension_until' => $extensionUntil,
@@ -954,9 +981,7 @@ class PPDBInitialFlowService
         $actor = $request->user();
 
         return DB::transaction(function () use ($applicantId, $data, $paymentProof, $dppProof, $uniformProof, $actor, $request) {
-            // Seragam masih manual secara default. Jangan biarkan field seragam
-            // mengubah progres daftar ulang sebelum panitia mengaktifkannya.
-            $uniformEnabled = (bool) (app(PPDBScheduleService::class)->get()['uniform_enabled'] ?? false);
+            $uniformEnabled = (bool) (app(PPDBScheduleService::class)->get()['uniform_enabled'] ?? true);
             if (! $uniformEnabled) {
                 $uniformProof = null;
                 unset($data['uniform_amount'], $data['uniform_selections']);
@@ -975,17 +1000,21 @@ class PPDBInitialFlowService
             }
 
             $eligible = $applicant->selection_status === 'passed'
-                || in_array($applicant->status, ['selected', 're_registration_submitted'], true);
+                || in_array($applicant->status, ['selected', 're_registration_submitted', 'revision'], true);
             if (! $eligible) {
                 throw new HttpException(422, 'Hanya calon siswa yang lulus seleksi yang dapat mengisi data daftar ulang.');
             }
 
-            $effectiveDeadline = $applicant->document_extension_until ?? $applicant->document_deadline_at;
-            if ((string) $applicant->user_id === (string) $actor->id && $effectiveDeadline && now()->gt($effectiveDeadline)) {
-                throw new HttpException(422, 'Batas pengumpulan data dan berkas telah berakhir. Hubungi panitia SPMB untuk perpanjangan akses.');
-            }
+            // Calon murid yang sudah dinyatakan lulus pada tahap daftar ulang tidak diblokir oleh batas berkas Tahap 1.
+            // Bila panitia mengatur tanggal akhir daftar ulang (re_registration_end), batas penutupan tetap dipatuhi.
             if (! $actor->hasPermission('ppdb.applicant.verify')) {
-                $this->assertScheduleWindow('re_registration_start', 're_registration_end', 'Daftar ulang SPMB');
+                $schedule = app(PPDBScheduleService::class)->get();
+                $end = ! empty($schedule['re_registration_end'])
+                    ? Carbon::parse($schedule['re_registration_end'])->endOfDay()
+                    : null;
+                if ($end && Carbon::today()->gt($end)) {
+                    throw new HttpException(422, 'Daftar ulang SPMB sudah ditutup sesuai jadwal panitia.');
+                }
             }
 
             $stepData = $applicant->step_data ?? [];
@@ -1145,7 +1174,7 @@ class PPDBInitialFlowService
             $isUniformLocked = (bool) ($existingReReg?->uniform_paid_verified ?? false);
 
             if ($isDppLocked && $dppProof) {
-                throw new HttpException(422, 'Bukti pembayaran DPP sudah diverifikasi lunas dan tidak dapat diubah.');
+                throw new HttpException(422, 'Bukti pembayaran Daftar Ulang sudah diverifikasi lunas dan tidak dapat diubah.');
             }
             if ($isUniformLocked && $uniformProof) {
                 throw new HttpException(422, 'Bukti pembayaran seragam sudah diverifikasi lunas dan tidak dapat diubah.');
@@ -1299,7 +1328,7 @@ class PPDBInitialFlowService
         $decision = $data['decision']; // approve | revision
 
         return DB::transaction(function () use ($applicantId, $data, $actor, $decision, $request) {
-            if (! (bool) (app(PPDBScheduleService::class)->get()['uniform_enabled'] ?? false)) {
+            if (! (bool) (app(PPDBScheduleService::class)->get()['uniform_enabled'] ?? true)) {
                 unset($data['uniform_paid_verified'], $data['reject_uniform'], $data['uniform_reject_reason']);
             }
             $applicant = Applicant::with(['wave', 'reRegistration', 'documents'])->lockForUpdate()->findOrFail($applicantId);
@@ -1414,7 +1443,10 @@ class PPDBInitialFlowService
                 'notes' => $data['notes'] ?? 'Seluruh data, berkas, dan pembayaran daftar ulang telah diverifikasi.',
             ];
 
-            if (! empty($data['dpp_paid_verified'])) {
+            $shouldVerifyDpp = ! array_key_exists('dpp_paid_verified', $data)
+                ? true
+                : (bool) $data['dpp_paid_verified'];
+            if ($shouldVerifyDpp || $reReg->dpp_paid_verified) {
                 $reRegPayload['dpp_paid_verified'] = true;
                 $reRegPayload['dpp_status'] = 'lunas';
                 $reRegPayload['dpp_verified_at'] = $reReg->dpp_verified_at ?? now();
@@ -1422,7 +1454,10 @@ class PPDBInitialFlowService
                 $reRegPayload['dpp_receipt_no'] = $reReg->dpp_receipt_no ?: $this->buildReceiptNo('DPP', $applicant->id);
                 $reRegPayload['dpp_reject_reason'] = null;
             }
-            if (! empty($data['uniform_paid_verified'])) {
+            $shouldVerifyUniform = array_key_exists('uniform_paid_verified', $data)
+                ? (bool) $data['uniform_paid_verified']
+                : ((bool) $reReg->uniform_paid_verified || (bool) $reReg->uniform_proof_file_id);
+            if ($shouldVerifyUniform) {
                 $reRegPayload['uniform_paid_verified'] = true;
                 $reRegPayload['uniform_status'] = 'lunas';
                 $reRegPayload['uniform_verified_at'] = $reReg->uniform_verified_at ?? now();
@@ -1432,6 +1467,7 @@ class PPDBInitialFlowService
             }
 
             $reReg->update($reRegPayload);
+            $reReg->refresh();
 
             ApplicantStatusHistory::create([
                 'applicant_id' => $applicant->id,
@@ -1470,9 +1506,19 @@ class PPDBInitialFlowService
 
             $wa = null;
             if (! empty($applicant->whatsapp_number)) {
-                $waMsg = "Selamat {$applicant->full_name}! Daftar ulang SPMB SMP LAB Malang ({$applicant->registration_no}) telah DIVERIFIKASI.\n"
-                    ."Akun resmi portal sekolah segera diaktifkan oleh panitia.\n"
-                    ."Pantau Dashboard Calon Murid: {$loginUrl}";
+                $receiptLines = [];
+                if (! empty($reReg->dpp_receipt_no)) {
+                    $receiptLines[] = "• Kwitansi Daftar Ulang: {$reReg->dpp_receipt_no}";
+                }
+                if (! empty($reReg->uniform_receipt_no)) {
+                    $receiptLines[] = "• Kwitansi Seragam: {$reReg->uniform_receipt_no}";
+                }
+                $receiptBlock = $receiptLines !== []
+                    ? "\nBukti Kwitansi Digital Resmi:\n".implode("\n", $receiptLines)."\n"
+                    : "\n";
+                $waMsg = "Selamat {$applicant->full_name}! Daftar ulang SPMB SMP LAB Malang ({$applicant->registration_no}) telah DIVERIFIKASI (Daftar Ulang, Seragam, & Berkas Lengkap).\n"
+                    .$receiptBlock
+                    ."Unduh 2 kwitansi resmi & pantau aktivasi akun portal sekolah di Dashboard Calon Murid: {$loginUrl}";
                 $wa = self::dispatchWhatsAppHybrid($applicant->whatsapp_number, $waMsg);
             }
 
@@ -1527,14 +1573,14 @@ class PPDBInitialFlowService
                     $updates['dpp_reject_reason'] = null;
                 } elseif (! empty($data['reject_dpp'])) {
                     $updates['dpp_status'] = 'ditolak';
-                    $updates['dpp_reject_reason'] = $data['dpp_reject_reason'] ?? 'Bukti pembayaran DPP perlu diperbaiki.';
+                    $updates['dpp_reject_reason'] = $data['dpp_reject_reason'] ?? 'Bukti pembayaran Daftar Ulang perlu diperbaiki.';
                 } else {
                     $updates['dpp_status'] = $reReg->dpp_proof_file_id ? 'menunggu' : 'belum_bayar';
                 }
             } elseif (! empty($data['reject_dpp'])) {
                 $updates['dpp_paid_verified'] = false;
                 $updates['dpp_status'] = 'ditolak';
-                $updates['dpp_reject_reason'] = $data['dpp_reject_reason'] ?? 'Bukti pembayaran DPP perlu diperbaiki.';
+                $updates['dpp_reject_reason'] = $data['dpp_reject_reason'] ?? 'Bukti pembayaran Daftar Ulang perlu diperbaiki.';
             }
 
             if (array_key_exists('uniform_paid_verified', $data)) {
@@ -1569,12 +1615,13 @@ class PPDBInitialFlowService
 
             $paidLabels = [];
             if ($reReg->dpp_paid_verified) {
-                $paidLabels[] = "DPP ({$reReg->dpp_receipt_no})";
+                $paidLabels[] = "Daftar Ulang ({$reReg->dpp_receipt_no})";
             }
             if ($reReg->uniform_paid_verified) {
                 $paidLabels[] = "Seragam ({$reReg->uniform_receipt_no})";
             }
 
+            $wa = null;
             if ($paidLabels !== []) {
                 $labelText = implode(' & ', $paidLabels);
                 if ($applicant->user_id) {
@@ -1606,6 +1653,13 @@ class PPDBInitialFlowService
                         ],
                     ]);
                 }
+
+                if (! empty($applicant->whatsapp_number)) {
+                    $loginUrl = rtrim((string) config('app.frontend_url', config('app.url')), '/').'/spmb/masuk';
+                    $waMsg = "Halo {$applicant->full_name}, pembayaran daftar ulang SPMB SMP LAB Malang ({$applicant->registration_no}) telah DIVERIFIKASI untuk {$labelText}.\n"
+                        ."Silakan login ke Dashboard Calon Murid ({$loginUrl}) untuk mengunduh kwitansi digital resmi.";
+                    $wa = self::dispatchWhatsAppHybrid($applicant->whatsapp_number, $waMsg);
+                }
             }
 
             $this->logAudit($actor->id, 'ppdb.reregistration_payments_updated', 'PPDBReRegistration', $reReg->id, null, $reReg->toArray(), $request);
@@ -1613,8 +1667,225 @@ class PPDBInitialFlowService
             return [
                 'applicant_id' => $applicant->id,
                 're_registration' => $reReg->fresh(),
+                'whatsapp_notification' => $wa,
             ];
         });
+    }
+
+    /**
+     * Hitung tenggat hari kerja dengan melewati hari Sabtu & Minggu.
+     */
+    public static function addOperationalWeekdays(Carbon $from, int $weekdays = 3): Carbon
+    {
+        return $from->copy()->addWeekdays(max(0, $weekdays));
+    }
+
+    /**
+     * Tahap 1 (Admin): Verifikasi pembayaran formulir awal & terbitkan akun secara massal + kirim WA.
+     */
+    public function bulkIssueAccounts(array $applicantIds, array $data, Request $request): array
+    {
+        $issued = [];
+        $skipped = [];
+
+        foreach ($applicantIds as $applicantId) {
+            try {
+                $applicant = Applicant::select(['id', 'registration_no', 'full_name', 'whatsapp_number', 'payment_status', 'user_id'])
+                    ->find($applicantId);
+                if (! $applicant) {
+                    $skipped[] = [
+                        'applicant_id' => $applicantId,
+                        'reason' => 'Data pendaftar tidak ditemukan.',
+                    ];
+
+                    continue;
+                }
+
+                $result = $this->adminVerifyPaymentAndIssueAccount($applicantId, $data, $request);
+                $issued[] = array_merge($result, [
+                    'full_name' => $applicant->full_name,
+                    'whatsapp_number' => $applicant->whatsapp_number,
+                ]);
+            } catch (HttpException $e) {
+                $skipped[] = [
+                    'applicant_id' => $applicantId,
+                    'reason' => $e->getMessage(),
+                ];
+            }
+        }
+
+        return [
+            'issued_count' => count($issued),
+            'skipped_count' => count($skipped),
+            'items' => $issued,
+            'skipped' => $skipped,
+        ];
+    }
+
+    /**
+     * Tahap 3 (Admin): Setujui / verifikasi daftar ulang secara massal + terbitkan kwitansi.
+     */
+    public function bulkVerifyReRegistration(array $applicantIds, array $data, Request $request): array
+    {
+        $verified = [];
+        $skipped = [];
+        $decision = $data['decision'] ?? 'approve';
+
+        foreach ($applicantIds as $applicantId) {
+            try {
+                $res = $this->adminVerifyReRegistration($applicantId, [
+                    'decision' => $decision,
+                    'notes' => $data['notes'] ?? null,
+                ], $request);
+                $app = $res['applicant'];
+                $verified[] = [
+                    'applicant_id' => $app->id,
+                    'registration_no' => $app->registration_no,
+                    'full_name' => $app->full_name,
+                    'status' => $app->status,
+                    'whatsapp_url' => $res['whatsapp_notification']['whatsapp_url'] ?? null,
+                    'wa_status' => $res['whatsapp_notification']['wa_status'] ?? null,
+                ];
+            } catch (HttpException $e) {
+                $skipped[] = [
+                    'applicant_id' => $applicantId,
+                    'reason' => $e->getMessage(),
+                ];
+            }
+        }
+
+        return [
+            'verified_count' => count($verified),
+            'skipped_count' => count($skipped),
+            'items' => $verified,
+            'skipped' => $skipped,
+        ];
+    }
+
+    /**
+     * WA Blast (Admin): Kirim link / informasi VA Daftar Ulang ke WhatsApp banyak pendaftar sekaligus
+     * & sinkronkan ke dashboard pendaftar masing-masing bila diinginkan.
+     */
+    public function bulkBlastReRegistrationVaLink(array $applicantIds, array $data, Request $request): array
+    {
+        /** @var User $actor */
+        $actor = $request->user();
+        $vaLink = trim((string) ($data['va_link'] ?? ''));
+        if ($vaLink === '') {
+            throw new HttpException(422, 'Link atau nomor VA Daftar Ulang wajib diisi.');
+        }
+
+        $notes = isset($data['notes']) ? trim((string) $data['notes']) : '';
+        $syncToDashboard = array_key_exists('sync_to_dashboard', $data) ? (bool) $data['sync_to_dashboard'] : true;
+        $isHttpUrl = (bool) preg_match('/^https?:\/\//i', $vaLink);
+        $loginUrl = rtrim((string) config('app.frontend_url', config('app.url')), '/').'/spmb/masuk';
+
+        $items = [];
+        $skipped = [];
+        $gatewaySentCount = 0;
+        $manualFallbackCount = 0;
+
+        foreach (array_values(array_unique($applicantIds)) as $applicantId) {
+            $applicant = Applicant::with('wave')->find($applicantId);
+            if (! $applicant) {
+                $skipped[] = [
+                    'applicant_id' => $applicantId,
+                    'reason' => 'Data pendaftar tidak ditemukan.',
+                ];
+
+                continue;
+            }
+
+            try {
+                $this->assertSchoolScope($actor, $applicant);
+            } catch (HttpException $e) {
+                $skipped[] = [
+                    'applicant_id' => $applicant->id,
+                    'registration_no' => $applicant->registration_no,
+                    'reason' => $e->getMessage(),
+                ];
+
+                continue;
+            }
+
+            if (empty(trim((string) $applicant->whatsapp_number))) {
+                $skipped[] = [
+                    'applicant_id' => $applicant->id,
+                    'registration_no' => $applicant->registration_no,
+                    'reason' => 'Nomor WhatsApp pendaftar belum tersedia.',
+                ];
+
+                continue;
+            }
+
+            if ($syncToDashboard) {
+                $stepData = is_array($applicant->step_data) ? $applicant->step_data : [];
+                if ($isHttpUrl) {
+                    $stepData['custom_va_url'] = $vaLink;
+                    if ($notes !== '') {
+                        $stepData['custom_va_note'] = $notes;
+                    }
+                } else {
+                    $stepData['custom_va_note'] = trim("Info VA Daftar Ulang: {$vaLink}".($notes !== '' ? " — {$notes}" : ''));
+                }
+                $stepData['va_blast_sent_at'] = now()->toIso8601String();
+                $applicant->update(['step_data' => $stepData]);
+            }
+
+            $noteBlock = $notes !== '' ? "\nCatatan Panitia:\n{$notes}\n" : "\n";
+            $waMessage = "Halo {$applicant->full_name} (No. Pendaftaran: {$applicant->registration_no}),\n"
+                ."Berikut informasi link / pembayaran VA Daftar Ulang SPMB SMP LAB Malang:\n"
+                ."{$vaLink}\n"
+                .$noteBlock
+                ."Setelah melakukan pembayaran, silakan unggah bukti pembayaran & lengkapi daftar ulang di Dashboard Calon Murid:\n{$loginUrl}";
+
+            $wa = self::dispatchWhatsAppHybrid($applicant->whatsapp_number, $waMessage);
+            if ($wa['wa_dispatched']) {
+                $gatewaySentCount++;
+            } else {
+                $manualFallbackCount++;
+            }
+
+            if ($applicant->user_id) {
+                Notification::create([
+                    'user_id' => $applicant->user_id,
+                    'notif_type' => 'ppdb.va_link_blast_sent',
+                    'title' => 'Link Pembayaran VA Daftar Ulang SPMB',
+                    'body' => "Panitia mengirimkan informasi VA Daftar Ulang ({$vaLink})".($notes !== '' ? " — {$notes}" : ''),
+                    'data' => [
+                        'applicant_id' => $applicant->id,
+                        'va_link' => $vaLink,
+                        'notes' => $notes !== '' ? $notes : null,
+                    ],
+                ]);
+            }
+
+            $items[] = array_merge([
+                'applicant_id' => $applicant->id,
+                'registration_no' => $applicant->registration_no,
+                'full_name' => $applicant->full_name,
+                'whatsapp_number' => $applicant->whatsapp_number,
+                'va_link' => $vaLink,
+            ], $wa);
+        }
+
+        $this->logAudit($actor->id, 'ppdb.va_link_blast_sent', 'Applicant', null, null, [
+            'sent_count' => count($items),
+            'gateway_sent_count' => $gatewaySentCount,
+            'manual_fallback_count' => $manualFallbackCount,
+            'skipped_count' => count($skipped),
+            'sync_to_dashboard' => $syncToDashboard,
+        ], $request);
+
+        return [
+            'sent_count' => count($items),
+            'gateway_sent_count' => $gatewaySentCount,
+            'manual_fallback_count' => $manualFallbackCount,
+            'skipped_count' => count($skipped),
+            'va_link' => $vaLink,
+            'items' => $items,
+            'skipped' => $skipped,
+        ];
     }
 
     protected function buildReceiptNo(string $prefix, string $applicantId): string

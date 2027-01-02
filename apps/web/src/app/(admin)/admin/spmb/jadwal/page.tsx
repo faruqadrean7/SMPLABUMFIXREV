@@ -523,21 +523,21 @@ function PpdbScheduleForm() {
 
               <div className="sm:col-span-2 rounded-xl border border-blue-200 bg-blue-50/50 p-4 space-y-3 mt-1">
                 <h3 className="text-xs font-bold uppercase tracking-wider text-blue-900">
-                  Pengaturan Pembayaran Daftar Ulang: A. Pembayaran DPP (Link Generate VA Sistem UM)
+                  Pengaturan Pembayaran Daftar Ulang: A. Pembayaran Daftar Ulang (Link Generate VA Sistem UM)
                 </h3>
                 <div className="grid gap-3 sm:grid-cols-2">
                   <label className="text-xs font-medium text-slate-700 sm:col-span-2">
-                    Link Portal Generate VA DPP (Sistem UM)
+                    Link Portal Generate VA Daftar Ulang (Sistem UM)
                     <input
                       type="url"
                       value={form.dpp_va_portal_url ?? ''}
                       onChange={(e) => set('dpp_va_portal_url', e.target.value)}
-                      placeholder="https://va.um.ac.id/... (ditampilkan pada Pengumuman Lulus & Form DPP)"
+                      placeholder="https://va.um.ac.id/... (ditampilkan pada Pengumuman Lulus & Form Daftar Ulang)"
                       className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
                     />
                   </label>
                   <label className="text-xs font-medium text-slate-700 sm:col-span-2">
-                    Keterangan Nominal / Panduan Pembayaran DPP
+                    Keterangan Nominal / Panduan Pembayaran Daftar Ulang
                     <input
                       type="text"
                       value={form.dpp_fee_note ?? ''}

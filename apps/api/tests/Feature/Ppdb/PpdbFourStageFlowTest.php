@@ -373,7 +373,7 @@ class PpdbFourStageFlowTest extends TestCase
         $this->assertEquals(92, $student->previous_academic_scores['rata_rata']);
         $this->assertTrue($student->user->hasRole('student'));
         $this->assertEquals('0014567891', $student->user->username);
-        $this->assertTrue($student->user->must_change_password);
+        $this->assertFalse($student->user->must_change_password);
         $this->assertTrue($student->documents->pluck('document_type')->contains('KTP_AYAH'));
         $this->assertTrue($student->documents->pluck('document_type')->contains('BUKTI_BAYAR_FORMULIR'));
         $this->assertTrue($student->documents->pluck('document_type')->contains('BUKTI_BAYAR_DAFTAR_ULANG'));
@@ -392,7 +392,7 @@ class PpdbFourStageFlowTest extends TestCase
         $this->assertEquals('Jl. Veteran No. 10, Ketawanggede', $primaryGuardian->ktp_address);
         $this->assertEquals('-7.955500', $primaryGuardian->ktp_latitude);
         $this->assertEquals('081298765432', $primaryGuardian->user->username);
-        $this->assertTrue($primaryGuardian->user->must_change_password);
+        $this->assertFalse($primaryGuardian->user->must_change_password);
         $this->assertTrue($primaryGuardian->user->hasRole('guardian'));
 
         // Admin kirim ulang akun belajar siswa & ortu via WA

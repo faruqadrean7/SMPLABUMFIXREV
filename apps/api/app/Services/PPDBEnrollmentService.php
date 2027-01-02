@@ -160,11 +160,29 @@ class PPDBEnrollmentService
             if ($applicant->student_id !== null || $applicant->status === 'enrolled') {
                 $existingStudent = Student::with(['user.roles', 'guardians.user', 'classes'])->find($applicant->student_id);
                 if ($existingStudent) {
+                    $primaryGuardian = $existingStudent->guardians->firstWhere('pivot.is_primary', true)
+                        ?? $existingStudent->guardians->first();
+
                     return [
                         'is_idempotent' => true,
-                        'message' => 'Pendaftar telah dikonversi menjadi siswa sebelumnya (idempoten)',
+                        'message' => 'Pendaftar telah dikonversi menjadi siswa sebelumnya (idempoten). Gunakan tombol Kirim Akun ke WA bila ingin menerbitkan ulang kata sandi baru.',
                         'student' => $existingStudent,
                         'applicant' => $applicant->fresh(['statusHistory', 'reRegistration']),
+                        'credentials' => [
+                            'student' => $existingStudent->user ? [
+                                'username' => $existingStudent->user->username,
+                                'nis' => $existingStudent->nis,
+                                'nisn' => $existingStudent->nisn,
+                                'email' => $existingStudent->user->email,
+                                'whatsapp_number' => $existingStudent->whatsapp_number ?: $applicant->whatsapp_number,
+                            ] : null,
+                            'guardian' => $primaryGuardian?->user ? [
+                                'full_name' => $primaryGuardian->full_name,
+                                'username' => $primaryGuardian->user->username,
+                                'email' => $primaryGuardian->user->email,
+                                'whatsapp_number' => $primaryGuardian->whatsapp_number ?: $primaryGuardian->phone,
+                            ] : null,
+                        ],
                     ];
                 }
 
@@ -260,24 +278,44 @@ class PPDBEnrollmentService
                 return $candidate;
             };
 
+            $parentEmails = $applicant->parents
+                ->pluck('email')
+                ->filter()
+                ->map(fn ($e) => strtolower(trim((string) $e)))
+                ->values()
+                ->all();
+
             if ($applicant->user_id) {
                 $alreadyUsed = Student::where('user_id', $applicant->user_id)->exists();
                 if (! $alreadyUsed && $applicant->user) {
                     $studentUser = $applicant->user;
                     $studentUsername = $resolveUniqueUsername((string) $nisn, $studentUser->id);
-                    $studentEmail = $studentEmailInput && ! User::withTrashed()->where('email', $studentEmailInput)->where('id', '!=', $studentUser->id)->exists()
+                    $isTemporaryPpdbEmail = $studentUser->email
+                        && str_ends_with(strtolower((string) $studentUser->email), '@ppdb.smplab.sch.id');
+                    $existingNonTempEmail = (! $isTemporaryPpdbEmail && $studentUser->email)
+                        ? $studentUser->email
+                        : null;
+                    $canUsePersonalEmail = $studentEmailInput
+                        && ! in_array($studentEmailInput, $parentEmails, true)
+                        && ! User::withTrashed()->where('email', $studentEmailInput)->where('id', '!=', $studentUser->id)->exists();
+                    $studentEmail = $canUsePersonalEmail
                         ? $studentEmailInput
-                        : ($studentUser->email ?: "{$studentUsername}@siswa.sistlabum.sch.id");
+                        : ($existingNonTempEmail ?: "{$studentUsername}@siswa.sistlabum.sch.id");
 
+                    if ($studentUser->trashed()) {
+                        $studentUser->restore();
+                    }
                     $studentUser->update([
+                        'school_id' => $applicant->wave?->school_id ?? $studentUser->school_id,
                         'username' => $studentUsername,
                         'email' => $studentEmail,
                         'phone' => $studentWaPhone ?: $studentUser->phone,
                         'status' => 'active',
                         'password_hash' => Hash::make($studentPlainPassword),
-                        'must_change_password' => true,
+                        'must_change_password' => false,
                     ]);
                     $studentUser->roles()->sync([$roleStudent->id]);
+                    $studentUser->tokens()->delete();
                     $studentUser->flushPermissionCache();
                     $studentUserId = $studentUser->id;
                 }
@@ -285,7 +323,10 @@ class PPDBEnrollmentService
 
             if (! $studentUserId) {
                 $studentUsername = $resolveUniqueUsername((string) $nisn);
-                $studentEmail = $studentEmailInput && ! User::withTrashed()->where('email', $studentEmailInput)->exists()
+                $canUsePersonalEmail = $studentEmailInput
+                    && ! in_array($studentEmailInput, $parentEmails, true)
+                    && ! User::withTrashed()->where('email', $studentEmailInput)->exists();
+                $studentEmail = $canUsePersonalEmail
                     ? $studentEmailInput
                     : "{$studentUsername}@siswa.sistlabum.sch.id";
 
@@ -298,7 +339,7 @@ class PPDBEnrollmentService
                     'phone' => $studentWaPhone,
                     'password_hash' => Hash::make($studentPlainPassword),
                     'status' => 'active',
-                    'must_change_password' => true,
+                    'must_change_password' => false,
                 ]);
 
                 $studentUser->roles()->attach($roleStudent->id);
@@ -349,7 +390,7 @@ class PPDBEnrollmentService
                 'address' => $address,
                 'phone' => $personal['phone'] ?? $applicant->whatsapp_number,
                 'whatsapp_number' => $personal['whatsapp_number'] ?? $applicant->whatsapp_number,
-                'email' => $personal['email'] ?? $studentUser?->email,
+                'email' => $studentEmail,
                 'nationality' => $personal['nationality'] ?? 'WNI',
                 'child_order' => isset($personal['child_order']) && $personal['child_order'] !== '' ? (int) $personal['child_order'] : null,
                 'siblings_count' => isset($personal['siblings_count']) && $personal['siblings_count'] !== '' ? (int) $personal['siblings_count'] : null,
@@ -539,8 +580,9 @@ class PPDBEnrollmentService
                             $guardianUser->update([
                                 'password_hash' => Hash::make($guardianPlainPassword),
                                 'status' => 'active',
-                                'must_change_password' => true,
+                                'must_change_password' => false,
                             ]);
+                            $guardianUser->roles()->syncWithoutDetaching([$roleGuardian->id]);
                             $guardianUser->flushPermissionCache();
                         } else {
                             $guardianUsername = $resolveUniqueUsername($baseWaUsername);
@@ -556,7 +598,7 @@ class PPDBEnrollmentService
                                 'phone' => $guardianPhone,
                                 'password_hash' => Hash::make($guardianPlainPassword),
                                 'status' => 'active',
-                                'must_change_password' => true,
+                                'must_change_password' => false,
                             ]);
 
                             $guardianUser->roles()->attach($roleGuardian->id);
@@ -662,6 +704,7 @@ class PPDBEnrollmentService
             $oldStatus = $applicant->status;
             $applicant->student_id = $student->id;
             $applicant->status = 'enrolled';
+            $applicant->login_expires_at = null;
             $applicant->save();
 
             PPDBApplicantUniform::where('applicant_id', $applicant->id)
@@ -741,6 +784,7 @@ class PPDBEnrollmentService
                 'credentials' => [
                     'student' => array_merge([
                         'username' => $studentUser->username,
+                        'nis' => $student->nis,
                         'nisn' => $student->nisn,
                         'email' => $studentUser->email,
                         'password' => $studentPlainPassword,
@@ -802,18 +846,34 @@ class PPDBEnrollmentService
                     'phone' => $student->whatsapp_number ?: $applicant->whatsapp_number,
                     'password_hash' => Hash::make($studentPlainPassword),
                     'status' => 'active',
-                    'must_change_password' => true,
+                    'must_change_password' => false,
                 ]);
                 $studentUser->roles()->attach($roleStudent->id);
                 $student->update(['user_id' => $studentUser->id]);
             } else {
+                $normalizedStudentEmail = $studentUser->email;
+                if (! $normalizedStudentEmail || str_ends_with(strtolower((string) $normalizedStudentEmail), '@ppdb.smplab.sch.id')) {
+                    $normalizedStudentEmail = "{$studentUser->username}@siswa.sistlabum.sch.id";
+                }
+                if ($studentUser->trashed()) {
+                    $studentUser->restore();
+                }
                 $studentUser->update([
+                    'school_id' => $student->school_id ?? $studentUser->school_id,
+                    'email' => $normalizedStudentEmail,
                     'password_hash' => Hash::make($studentPlainPassword),
                     'status' => 'active',
-                    'must_change_password' => true,
+                    'must_change_password' => false,
                 ]);
-                $studentUser->roles()->syncWithoutDetaching([$roleStudent->id]);
+                if (! $student->email || str_ends_with(strtolower((string) $student->email), '@ppdb.smplab.sch.id')) {
+                    $student->update(['email' => $normalizedStudentEmail]);
+                }
+                $studentUser->roles()->sync([$roleStudent->id]);
                 $studentUser->flushPermissionCache();
+            }
+
+            if ($applicant->login_expires_at !== null) {
+                $applicant->update(['login_expires_at' => null]);
             }
 
             $studentPhone = $student->whatsapp_number ?: $applicant->whatsapp_number;
@@ -849,7 +909,7 @@ class PPDBEnrollmentService
                         'phone' => $guardianPhone,
                         'password_hash' => Hash::make($guardianPlainPassword),
                         'status' => 'active',
-                        'must_change_password' => true,
+                        'must_change_password' => false,
                     ]);
                     $guardianUser->roles()->attach($roleGuardian->id);
                     $primaryGuardian->update(['user_id' => $guardianUser->id]);
@@ -857,7 +917,7 @@ class PPDBEnrollmentService
                     $guardianUser->update([
                         'password_hash' => Hash::make($guardianPlainPassword),
                         'status' => 'active',
-                        'must_change_password' => true,
+                        'must_change_password' => false,
                     ]);
                     $guardianUser->roles()->syncWithoutDetaching([$roleGuardian->id]);
                     $guardianUser->flushPermissionCache();
@@ -900,6 +960,7 @@ class PPDBEnrollmentService
                 'credentials' => [
                     'student' => array_merge([
                         'username' => $studentUser->username,
+                        'nis' => $student->nis,
                         'nisn' => $student->nisn,
                         'email' => $studentUser->email,
                         'password' => $studentPlainPassword,
@@ -908,6 +969,71 @@ class PPDBEnrollmentService
                 ],
             ];
         });
+    }
+
+    /**
+     * Tahap 4 (Admin): Aktivasi siswa massal dan/atau kirim ulang akun portal via WhatsApp.
+     */
+    public function bulkEnrollApplicants(array $applicantIds, array $data, Request $request): array
+    {
+        $resendIfEnrolled = (bool) ($data['resend_if_enrolled'] ?? true);
+        $processed = [];
+        $skipped = [];
+
+        foreach ($applicantIds as $applicantId) {
+            try {
+                $applicant = Applicant::select(['id', 'registration_no', 'full_name', 'status', 'student_id'])
+                    ->find($applicantId);
+                if (! $applicant) {
+                    $skipped[] = [
+                        'applicant_id' => $applicantId,
+                        'reason' => 'Data pendaftar tidak ditemukan.',
+                    ];
+
+                    continue;
+                }
+
+                if ($applicant->status === 'enrolled' && $applicant->student_id) {
+                    if ($resendIfEnrolled) {
+                        $res = $this->resendPortalAccounts($applicantId, $request);
+                        $processed[] = array_merge($res, [
+                            'applicant_id' => $applicant->id,
+                            'registration_no' => $applicant->registration_no,
+                            'full_name' => $applicant->full_name,
+                            'action' => 'resend_accounts',
+                        ]);
+                    } else {
+                        $skipped[] = [
+                            'applicant_id' => $applicantId,
+                            'registration_no' => $applicant->registration_no,
+                            'reason' => 'Sudah aktif terdaftar sebagai siswa.',
+                        ];
+                    }
+
+                    continue;
+                }
+
+                $res = $this->enrollApplicant($applicantId, $data, $request);
+                $processed[] = array_merge($res, [
+                    'applicant_id' => $applicant->id,
+                    'registration_no' => $applicant->registration_no,
+                    'full_name' => $applicant->full_name,
+                    'action' => 'enrolled',
+                ]);
+            } catch (HttpException $e) {
+                $skipped[] = [
+                    'applicant_id' => $applicantId,
+                    'reason' => $e->getMessage(),
+                ];
+            }
+        }
+
+        return [
+            'processed_count' => count($processed),
+            'skipped_count' => count($skipped),
+            'items' => $processed,
+            'skipped' => $skipped,
+        ];
     }
 
     /**

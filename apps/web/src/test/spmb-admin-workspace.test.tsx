@@ -317,4 +317,168 @@ describe('SPMB Admin Workspace Integration', () => {
 
     expect(await screen.findByText(/Berhasil mengklasifikasikan 1 pendaftar\./i)).toBeTruthy();
   });
+
+  it('menampilkan Dashboard Daftar Ulang satu layar dengan status 3 hal (DPP, Seragam, Berkas) dan penjadwalan ujian+wawancara massal', async () => {
+    const reregApplicants = [
+      {
+        ...sampleApplicants[0],
+        status: 're_registration_submitted',
+        selection_status: 'passed',
+        documents: [
+          { id: 'doc-1', document_type: 'kk', status: 'valid' },
+          { id: 'doc-2', document_type: 'akta', status: 'menunggu' },
+        ],
+        re_registration: {
+          status: 'dikonfirmasi',
+          dpp_paid_verified: true,
+          dpp_amount: 3500000,
+          dpp_receipt_no: 'KW-DPP-2027-001',
+          uniform_paid_verified: false,
+          has_uniform_proof: true,
+          uniform_amount: 850000,
+        },
+      },
+    ];
+
+    mockApiFetch.mockImplementation(async (url: string) => {
+      if (url.startsWith('/api/v1/spmb/applications?') || url.startsWith('/api/v1/ppdb/applications?')) {
+        return new Response(JSON.stringify({ data: reregApplicants }), { status: 200 });
+      }
+      if (url === '/api/v1/public/spmb/schedule' || url === '/api/v1/public/ppdb/schedule') {
+        return new Response(JSON.stringify({ data: { uniform_enabled: true } }), { status: 200 });
+      }
+      return new Response(JSON.stringify({ data: [] }), { status: 200 });
+    });
+
+    render(<PpdbAdminWorkspace mode="re_registration" />);
+
+    expect(await screen.findByText('Dashboard Daftar Ulang — Verifikasi 3 Hal')).toBeTruthy();
+    expect(screen.getAllByText(/1\. Pembayaran Daftar Ulang/i).length).toBeGreaterThanOrEqual(2);
+    expect(screen.getAllByText(/2\. Pembayaran Seragam/i).length).toBeGreaterThanOrEqual(2);
+    expect(screen.getAllByText(/3\. Berkas & Data/i).length).toBeGreaterThanOrEqual(1);
+    expect(screen.getByText('No. Pendaftaran')).toBeTruthy();
+    expect(screen.getByText('Nama Siswa')).toBeTruthy();
+    expect(screen.getByRole('button', { name: '25 Siswa' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: '50 Siswa' })).toBeTruthy();
+    expect(screen.getByText('KW-DPP-2027-001')).toBeTruthy();
+    expect(screen.getByText('Menunggu Cek Bukti')).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Monitoring Spreadsheet' }));
+    expect(await screen.findByText('Kelengkapan Berkas')).toBeTruthy();
+    expect(screen.getByText('Bayar Daftar Ulang')).toBeTruthy();
+    expect(screen.getByText('Tahap 4: Akun Siswa')).toBeTruthy();
+  });
+
+  it('menahan penjadwalan ujian jika berkas persyaratan calon murid belum lengkap', async () => {
+    const incompleteApplicant = [
+      {
+        ...sampleApplicants[0],
+        status: 'verified',
+        selection_status: 'pending',
+        documents_summary: {
+          is_complete: false,
+          required_count: 6,
+          uploaded_count: 1,
+          valid_count: 0,
+          rejected_count: 0,
+          missing_labels: ['Kartu Keluarga (KK)', 'Akta Kelahiran'],
+        },
+      },
+    ];
+
+    mockApiFetch.mockImplementation(async (url: string) => {
+      if (url.startsWith('/api/v1/spmb/applications?') || url.startsWith('/api/v1/ppdb/applications?')) {
+        return new Response(JSON.stringify({ data: incompleteApplicant }), { status: 200 });
+      }
+      if (url === '/api/v1/public/spmb/schedule') {
+        return new Response(JSON.stringify({ data: { uniform_enabled: true } }), { status: 200 });
+      }
+      return new Response(JSON.stringify({ data: [] }), { status: 200 });
+    });
+
+    render(<PpdbAdminWorkspace mode="selection" />);
+
+    expect(await screen.findByText('Berkas Kurang (1/6)')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: /2\. Atur Hasil & Jadwal/i }));
+    expect(await screen.findByText(/Berkas Persyaratan Belum Lengkap/i)).toBeTruthy();
+
+    const statusSelect = screen.getByDisplayValue('Menunggu Jadwal');
+    fireEvent.change(statusSelect, { target: { value: 'scheduled' } });
+    fireEvent.click(screen.getByRole('button', { name: /Simpan Keputusan & Jadwal/i }));
+    expect(await screen.findByText(/Tidak dapat menjadwalkan ujian karena berkas persyaratan/i)).toBeTruthy();
+  });
+
+  it('dapat memilih peserta sebelum daftar ulang dan mengirim WA Blast Link VA Daftar Ulang sekali klik', async () => {
+    const selectionCandidate = [
+      {
+        ...sampleApplicants[0],
+        status: 'verified',
+        selection_status: 'pending',
+      },
+    ];
+
+    mockApiFetch.mockImplementation(async (url: string, opts?: RequestInit) => {
+      if (url.startsWith('/api/v1/spmb/applications?') || url.startsWith('/api/v1/ppdb/applications?')) {
+        return new Response(JSON.stringify({ data: selectionCandidate }), { status: 200 });
+      }
+      if (url === '/api/v1/public/spmb/schedule') {
+        return new Response(
+          JSON.stringify({ data: { uniform_enabled: true, dpp_va_portal_url: 'https://va.um.ac.id/awal' } }),
+          { status: 200 }
+        );
+      }
+      if (url === '/api/v1/spmb/applications/bulk-va-blast' && opts?.method === 'POST') {
+        return new Response(
+          JSON.stringify({
+            message: 'WA Blast Link VA siap dikirim ke 1 peserta terpilih.',
+            data: {
+              sent_count: 1,
+              gateway_sent_count: 0,
+              manual_fallback_count: 1,
+              items: [
+                {
+                  applicant_id: 'app-1',
+                  registration_no: '3599-27-01-001',
+                  full_name: 'FIKTIF HAFIDZ PUTRA',
+                  whatsapp_url: 'https://wa.me/6281277788899?text=LinkVA',
+                  wa_status: 'manual_link_only',
+                },
+              ],
+            },
+          }),
+          { status: 200 }
+        );
+      }
+      return new Response(JSON.stringify({ data: [] }), { status: 200 });
+    });
+
+    render(<PpdbAdminWorkspace mode="selection" />);
+
+    fireEvent.click(await screen.findByLabelText('Pilih FIKTIF HAFIDZ PUTRA'));
+    fireEvent.click(await screen.findByRole('button', { name: /Kirim Link VA Daftar Ulang \(1\)/i }));
+
+    const vaInput = await screen.findByPlaceholderText(/https:\/\/va\.um\.ac\.id/i);
+    fireEvent.change(vaInput, { target: { value: 'https://va.um.ac.id/gelombang-2' } });
+    const notesInput = screen.getByPlaceholderText(/Silakan bayar sesuai nominal/i);
+    fireEvent.change(notesInput, { target: { value: 'Batas bayar Jumat pukul 15.00 WIB' } });
+
+    fireEvent.click(screen.getByRole('button', { name: /Kirim Link VA ke WA \(1\)/i }));
+
+    await waitFor(() => {
+      expect(mockApiFetch).toHaveBeenCalledWith(
+        '/api/v1/spmb/applications/bulk-va-blast',
+        expect.objectContaining({
+          method: 'POST',
+          body: JSON.stringify({
+            applicant_ids: ['app-1'],
+            va_link: 'https://va.um.ac.id/gelombang-2',
+            notes: 'Batas bayar Jumat pukul 15.00 WIB',
+            sync_to_dashboard: true,
+          }),
+        })
+      );
+    });
+
+    expect(await screen.findByText(/Antrean Kirim Massal WhatsApp/i)).toBeTruthy();
+  });
 });
